@@ -1,0 +1,14 @@
+#!/bin/bash
+set -eu
+cd "$(dirname "$0")/.."
+folder=${1:-"$HOME/Desktop/Paramon スクリーンショット"}
+mkdir -p "$folder" Logs
+folder=$(cd "$folder" && pwd)
+player=Builds/Paramon.app/Contents/MacOS/Paramon
+pages=(Home Dress Settings Enemies Battle Result Analysis Multiplayer)
+labels=(ホーム きせかえ AI設定 あいてをえらぶ バトル 対戦結果 分析 ルーム)
+for i in "${!pages[@]}"; do
+    image="$folder/0$((i+1))-${labels[$i]}.png"
+    "$player" -screen-fullscreen 0 -screen-width 1180 -screen-height 820 -paramonPage "${pages[$i]}" -paramonCapture "$image" -logFile "$PWD/Logs/capture-${pages[$i]}.log"
+    test -s "$image"
+done

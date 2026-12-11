@@ -16,6 +16,7 @@ public sealed class Capture : MonoBehaviour
 
     IEnumerator Start()
     {
+        Application.runInBackground = true;
         var args = Environment.GetCommandLineArgs();
         var path = args[Array.IndexOf(args, "-paramonCapture") + 1];
         yield return new WaitForSecondsRealtime(2);
