@@ -7,38 +7,11 @@
 import Foundation
 import Network
 
-// 状態へのアクセスと Network.framework のコールバックを同じキューにそろえる。
+/// 状態へのアクセスと Network.framework のコールバックを同じキューにそろえる。
 final class LocalSession: @unchecked Sendable {
     static let serviceType = "_paramon._tcp"
-    private static let frameLimit = 65_536
+    private static let frameLimit = 65536
     private static let protocolVersion = 1
-
-    struct Room: Codable {
-        let id: String
-        let name: String
-    }
-
-    struct Event: Codable {
-        let kind: String
-        var state: String? = nil
-        var peerName: String? = nil
-        var error: String? = nil
-        var rooms: [Room]? = nil
-        var seed: Int32? = nil
-        var payload: String? = nil
-    }
-
-    private struct Message: Codable {
-        enum Kind: String, Codable {
-            case hello, match, action
-        }
-
-        let kind: Kind
-        var version: Int? = nil
-        var name: String? = nil
-        var seed: Int32? = nil
-        var payload: String? = nil
-    }
 
     private enum Role {
         case idle
@@ -100,7 +73,7 @@ final class LocalSession: @unchecked Sendable {
             switch role {
             case .idle:
                 setState(.idle)
-            case .host(let room, _):
+            case let .host(room, _):
                 startHost(room: room)
             case .guest:
                 startBrowser()
@@ -154,10 +127,10 @@ final class LocalSession: @unchecked Sendable {
                 switch newState {
                 case .ready, .setup, .cancelled:
                     break
-                case .waiting(let error), .failed(let error):
-                    self.fail(error)
+                case let .waiting(error), let .failed(error):
+                    fail(error)
                 @unknown default:
-                    self.fail("部屋を作れませんでした。")
+                    fail("部屋を作れませんでした。")
                 }
             }
             listener.newConnectionHandler = { [weak self, weak listener] connection in
@@ -167,7 +140,7 @@ final class LocalSession: @unchecked Sendable {
                 }
                 self.listener = nil
                 listener.cancel()
-                self.attach(connection)
+                attach(connection)
             }
             setState(.hosting)
             listener.start(queue: queue)
@@ -184,17 +157,17 @@ final class LocalSession: @unchecked Sendable {
             switch newState {
             case .ready, .setup, .cancelled:
                 break
-            case .waiting(let error):
-                if case .dns(-65570) = error { self.fail(error) }
-            case .failed(let error):
-                self.fail(error)
+            case let .waiting(error):
+                if case .dns(-65570) = error { fail(error) }
+            case let .failed(error):
+                fail(error)
             @unknown default:
-                self.fail("部屋を探せませんでした。")
+                fail("部屋を探せませんでした。")
             }
         }
         browser.browseResultsChangedHandler = { [weak self, weak browser] results, _ in
             guard let self, let browser, self.browser === browser else { return }
-            self.updateRooms(results)
+            updateRooms(results)
         }
         setState(.browsing)
         browser.start(queue: queue)
@@ -219,97 +192,20 @@ final class LocalSession: @unchecked Sendable {
             guard let self, let connection, self.connection === connection else { return }
             switch newState {
             case .ready:
-                self.exchangeHello(on: connection)
+                exchangeHello(on: connection)
             case .waiting, .preparing, .setup, .cancelled:
                 break
             case .failed:
-                self.connectionEnded()
+                connectionEnded()
             @unknown default:
-                self.connectionEnded()
+                connectionEnded()
             }
         }
         queue.asyncAfter(deadline: .now() + 10) { [weak self, weak connection] in
-            guard let self, let connection, self.connection === connection, self.state == .connecting else { return }
-            self.fail("相手に接続できませんでした。")
+            guard let self, let connection, self.connection === connection, state == .connecting else { return }
+            fail("相手に接続できませんでした。")
         }
         connection.start(queue: queue)
-    }
-
-    private func exchangeHello(on connection: NWConnection) {
-        let player: String
-        switch role {
-        case .idle:
-            return
-        case .host(_, let name), .guest(let name):
-            player = name
-        }
-        if send(Message(kind: .hello, version: Self.protocolVersion, name: player)) {
-            receiveHeader(on: connection)
-        }
-    }
-
-    private func receiveHeader(on connection: NWConnection) {
-        connection.receive(minimumIncompleteLength: 4, maximumLength: 4) { [weak self, weak connection] data, _, _, error in
-            guard let self, let connection, self.connection === connection else { return }
-            guard error == nil, let data, data.count == 4 else {
-                self.connectionEnded()
-                return
-            }
-            let size = data.reduce(0) { ($0 << 8) | Int($1) }
-            guard (1...Self.frameLimit).contains(size) else {
-                self.fail("対戦データの形式が違います。")
-                return
-            }
-            self.receiveMessage(on: connection, size: size)
-        }
-    }
-
-    private func receiveMessage(on connection: NWConnection, size: Int) {
-        connection.receive(minimumIncompleteLength: size, maximumLength: size) { [weak self, weak connection] data, _, _, error in
-            guard let self, let connection, self.connection === connection else { return }
-            guard error == nil, let data, data.count == size else {
-                self.connectionEnded()
-                return
-            }
-            guard let message = try? JSONDecoder().decode(Message.self, from: data), self.accept(message) else {
-                self.fail("対戦データの形式が違います。")
-                return
-            }
-            self.receiveHeader(on: connection)
-        }
-    }
-
-    private func accept(_ message: Message) -> Bool {
-        switch message.kind {
-        case .hello:
-            guard state == .connecting, message.version == Self.protocolVersion,
-                  let name = message.name, !name.isEmpty else { return false }
-            setState(.connected, peerName: name)
-        case .match:
-            guard case .guest = role, state == .connected,
-                  let seed = message.seed, let payload = message.payload else { return false }
-            events.append(Event(kind: "match", seed: seed, payload: payload))
-        case .action:
-            guard state == .connected, let payload = message.payload else { return false }
-            events.append(Event(kind: "action", payload: payload))
-        }
-        return true
-    }
-
-    private func send(_ message: Message) -> Bool {
-        guard let connection, let data = try? JSONEncoder().encode(message) else { return false }
-        guard data.count <= Self.frameLimit else {
-            fail("対戦データが大きすぎます。")
-            return false
-        }
-        var size = UInt32(data.count).bigEndian
-        var frame = withUnsafeBytes(of: &size) { Data($0) }
-        frame.append(data)
-        connection.send(content: frame, completion: .contentProcessed { [weak self, weak connection] error in
-            guard let self, let connection, self.connection === connection, error != nil else { return }
-            self.connectionEnded()
-        })
-        return true
     }
 
     private func connectionEnded() {
@@ -355,5 +251,117 @@ final class LocalSession: @unchecked Sendable {
     private func reset() {
         closeTransport()
         events.removeAll()
+    }
+}
+
+extension LocalSession {
+    struct Room: Codable {
+        let id: String
+        let name: String
+    }
+
+    struct Event: Codable {
+        let kind: String
+        var state: String?
+        var peerName: String?
+        var error: String?
+        var rooms: [Room]?
+        var seed: Int32?
+        var payload: String?
+    }
+
+    private enum MessageKind: String, Codable {
+        case hello, match, action
+    }
+
+    private struct Message: Codable {
+        let kind: MessageKind
+        var version: Int?
+        var name: String?
+        var seed: Int32?
+        var payload: String?
+    }
+
+    private func exchangeHello(on connection: NWConnection) {
+        let player: String
+        switch role {
+        case .idle:
+            return
+        case let .host(_, name), let .guest(name):
+            player = name
+        }
+        if send(Message(kind: .hello, version: Self.protocolVersion, name: player)) {
+            receiveHeader(on: connection)
+        }
+    }
+
+    private func receiveHeader(on connection: NWConnection) {
+        connection.receive(
+            minimumIncompleteLength: 4,
+            maximumLength: 4
+        ) { [weak self, weak connection] data, _, _, error in
+            guard let self, let connection, self.connection === connection else { return }
+            guard error == nil, let data, data.count == 4 else {
+                connectionEnded()
+                return
+            }
+            let size = data.reduce(0) { ($0 << 8) | Int($1) }
+            guard (1 ... Self.frameLimit).contains(size) else {
+                fail("対戦データの形式が違います。")
+                return
+            }
+            receiveMessage(on: connection, size: size)
+        }
+    }
+
+    private func receiveMessage(on connection: NWConnection, size: Int) {
+        connection.receive(
+            minimumIncompleteLength: size,
+            maximumLength: size
+        ) { [weak self, weak connection] data, _, _, error in
+            guard let self, let connection, self.connection === connection else { return }
+            guard error == nil, let data, data.count == size else {
+                connectionEnded()
+                return
+            }
+            guard let message = try? JSONDecoder().decode(Message.self, from: data), accept(message) else {
+                fail("対戦データの形式が違います。")
+                return
+            }
+            receiveHeader(on: connection)
+        }
+    }
+
+    private func accept(_ message: Message) -> Bool {
+        switch message.kind {
+        case .hello:
+            guard state == .connecting, message.version == Self.protocolVersion,
+                  let name = message.name, !name.isEmpty else { return false }
+            setState(.connected, peerName: name)
+        case .match:
+            guard case .guest = role, state == .connected,
+                  let seed = message.seed, let payload = message.payload else { return false }
+            events.append(Event(kind: "match", seed: seed, payload: payload))
+        case .action:
+            guard state == .connected, let payload = message.payload else { return false }
+            events.append(Event(kind: "action", payload: payload))
+        }
+        return true
+    }
+
+    private func send(_ message: Message) -> Bool {
+        guard let connection, let data = try? JSONEncoder().encode(message) else { return false }
+        guard data.count <= Self.frameLimit else {
+            fail("対戦データが大きすぎます。")
+            return false
+        }
+        var size = UInt32(data.count).bigEndian
+        var frame = withUnsafeBytes(of: &size) { Data($0) }
+        frame.append(data)
+        connection.send(content: frame, completion: .contentProcessed { [weak self, weak connection] error in
+            guard let self, let connection, self.connection === connection, error != nil else { return }
+            connectionEnded()
+        })
+        return true
     }
 }

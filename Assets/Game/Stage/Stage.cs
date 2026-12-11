@@ -108,15 +108,17 @@ public sealed class Stage : MonoBehaviour
         Disc(transform, "Porcelain deck", -.09f, 10, .17f, White);
         Disc(transform, "Track", .006f, 9.25f, .016f, steel);
         var deck = Disc(transform, "Landing deck", .021f, 8.99f, .02f, ceramic);
-        deck.GetComponent<Renderer>().sharedMaterial = new Material(deck.GetComponent<Renderer>().sharedMaterial);
+        deck.GetComponent<Renderer>().sharedMaterial =
+            new Material(deck.GetComponent<Renderer>().sharedMaterial);
         deck.GetComponent<Renderer>().sharedMaterial.SetFloat("_Deck", 1);
 
         for (int i = 0; i < 48; i++)
         {
             float angle = i * Mathf.PI / 24;
             bool major = i % 4 == 0;
-            var mark = Box(transform, "Track marker", Mathf.Sin(angle) * 4.73f, .012f, Mathf.Cos(angle) * 4.73f,
-                           major ? .095f : .055f, .022f, major ? .30f : .14f, major ? Gold : steel);
+            var mark =
+                Box(transform, "Track marker", Mathf.Sin(angle) * 4.73f, .012f, Mathf.Cos(angle) * 4.73f,
+                    major ? .095f : .055f, .022f, major ? .30f : .14f, major ? Gold : steel);
             mark.localRotation = Quaternion.Euler(0, angle * Mathf.Rad2Deg, 0);
         }
 
@@ -159,8 +161,8 @@ public sealed class Stage : MonoBehaviour
         shuttle.SetParent(transform, false);
         Ball(shuttle, "Shuttle hull", 0, 0, 0, 1.45f, .27f, .48f, ceramic);
         Ball(shuttle, "Shuttle canopy", .28f, .12f, -.03f, .49f, .21f, .38f, slate);
-        Box(shuttle, "Shuttle wing", -.27f, -.03f, 0, .57f, .07f, 1.16f, steel)
-            .localRotation = Quaternion.Euler(0, 24, 0);
+        Box(shuttle, "Shuttle wing", -.27f, -.03f, 0, .57f, .07f, 1.16f, steel).localRotation =
+            Quaternion.Euler(0, 24, 0);
         Ball(shuttle, "Shuttle engine", -.53f, -.065f, -.18f, .26f, .15f, .17f, Glow);
     }
     void Spawn(int left, int right, int a, int b, int accessory, int rightAccessory)
@@ -278,10 +280,10 @@ public sealed class Stage : MonoBehaviour
             else if (type == 5)
             {
                 Ball(p, "Pincer casing", arm, 1, -.11f, .44f, .50f, .57f, c);
-                Ball(p, "Upper pincer", arm, 1.12f, -.43f, .23f, .18f, .62f, White)
-                    .localRotation = Quaternion.Euler(-19, sign * 10, 0);
-                Ball(p, "Lower pincer", arm, .84f, -.43f, .23f, .18f, .56f, shell)
-                    .localRotation = Quaternion.Euler(19, sign * 10, 0);
+                Ball(p, "Upper pincer", arm, 1.12f, -.43f, .23f, .18f, .62f, White).localRotation =
+                    Quaternion.Euler(-19, sign * 10, 0);
+                Ball(p, "Lower pincer", arm, .84f, -.43f, .23f, .18f, .56f, shell).localRotation =
+                    Quaternion.Euler(19, sign * 10, 0);
             }
             else
             {
@@ -291,8 +293,8 @@ public sealed class Stage : MonoBehaviour
 
             if (type != 4)
             {
-                var eye = Ball(p, "Optic", sign * .28f, headY, -.735f,
-                               type == 3 ? .23f : .13f, type == 3 ? .079f : .22f, .05f, Glow);
+                var eye = Ball(p, "Optic", sign * .28f, headY, -.735f, type == 3 ? .23f : .13f,
+                               type == 3 ? .079f : .22f, .05f, Glow);
                 eye.localRotation = Quaternion.Euler(0, sign * -14, type == 3 ? sign * 16 : 0);
             }
 
@@ -315,8 +317,8 @@ public sealed class Stage : MonoBehaviour
         if (type == 5)
         {
             Box(p, "Survey mast", 0, 2.38f, .13f, .14f, .40f, .13f, Ink);
-            Ball(p, "Survey dish", 0, 2.60f, .09f, .76f, .19f, .56f, White)
-                .localRotation = Quaternion.Euler(25, 0, -15);
+            Ball(p, "Survey dish", 0, 2.60f, .09f, .76f, .19f, .56f, White).localRotation =
+                Quaternion.Euler(25, 0, -15);
             Ball(p, "Survey receiver", 0, 2.68f, -.12f, .16f, .19f, .15f, Gold);
         }
         if (accessory == 1)
@@ -348,7 +350,8 @@ public sealed class Stage : MonoBehaviour
     void Update()
     {
         float flight = Mathf.Repeat(Time.time * .063f + .18f, 1);
-        shuttle.localPosition = new Vector3(Mathf.Lerp(-18, 18, flight), 3.65f + .32f * Mathf.Sin(flight * 12), 23);
+        shuttle.localPosition =
+            new Vector3(Mathf.Lerp(-18, 18, flight), 3.65f + .32f * Mathf.Sin(flight * 12), 23);
         for (int i = 0; i < 2; i++)
             if (bots[i])
             {

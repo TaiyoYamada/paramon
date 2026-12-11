@@ -7,6 +7,6 @@ let package = Package(
     products: [.library(name: "ParamonNetwork", targets: ["ParamonNetwork"])],
     targets: [
         .target(name: "ParamonNetwork"),
-        .testTarget(name: "ParamonNetworkTests", dependencies: ["ParamonNetwork"]),
+        .testTarget(name: "ParamonNetworkTests", dependencies: ["ParamonNetwork"])
     ]
 )

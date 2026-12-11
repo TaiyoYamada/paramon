@@ -6,8 +6,8 @@
 
 import Foundation
 import Network
-import XCTest
 @testable import ParamonNetwork
+import XCTest
 
 final class LocalSessionTests: XCTestCase {
     func testBonjourJoinMatchActionsAndRetry() async throws {

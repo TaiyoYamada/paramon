@@ -1,3 +1,4 @@
 Language: CSharp
 BasedOnStyle: Microsoft
 ColumnLimit: 110
+BreakStringLiterals: false
