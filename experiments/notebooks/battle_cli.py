@@ -1,0 +1,44 @@
+import os
+import subprocess
+from io import StringIO
+from pathlib import Path
+
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parents[2]
+RESULTS = ROOT / "experiments/results"
+SOURCES = sorted((ROOT / "Assets/Game/Battle").glob("*.cs")) + [
+    ROOT / "experiments/BattleCli.cs"
+]
+
+
+class BattleCli:
+    def __init__(self):
+        default_mono = "/Applications/Unity/Hub/Editor/6000.3.29f1/Unity.app/Contents/Resources/Scripting/MonoBleedingEdge"
+        mono_dir = Path(os.environ.get("UNITY_MONO", default_mono))
+        self.mono = mono_dir / "bin/mono"
+        self.executable = ROOT / "experiments/.build/BattleCli.exe"
+        self.executable.parent.mkdir(exist_ok=True)
+        subprocess.run(
+            [
+                self.mono,
+                mono_dir / "lib/mono/4.5/csc.exe",
+                "-nologo",
+                "-optimize+",
+                f"-out:{self.executable}",
+                *SOURCES,
+            ],
+            check=True,
+        )
+
+    def play(self, commands):
+        process = subprocess.run(
+            [self.mono, self.executable],
+            input=commands,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        frame = pd.read_csv(StringIO(process.stdout))
+        frame["score"] = frame.won + 0.5 * frame.draw
+        return frame
