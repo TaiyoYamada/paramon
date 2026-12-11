@@ -1,0 +1,9 @@
+{
+  "sensitivity_battles": 8160,
+  "interaction_battles": 28800,
+  "search_battles": 7740,
+  "validation_battles": 1280,
+  "side_swap_matches": 256,
+  "identical_draws": 256,
+  "repeated_traces": 32
+}

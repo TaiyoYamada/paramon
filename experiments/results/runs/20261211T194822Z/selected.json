@@ -1,0 +1,10 @@
+{
+  "default": "default",
+  "specialist_0": "sobol_044",
+  "specialist_1": "sobol_003",
+  "specialist_2": "sobol_006",
+  "specialist_3": "sobol_055",
+  "specialist_4": "sobol_004",
+  "average": "sobol_042",
+  "maximin": "sobol_042"
+}

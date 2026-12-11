@@ -1,0 +1,12 @@
+{
+  "rush":"sobol_046",
+  "buster":"sobol_079",
+  "shell":"sobol_053",
+  "step":"sobol_104",
+  "repair":"sobol_109",
+  "criterion":0.35212,
+  "maximin":0.125,
+  "max_average":0.8,
+  "default_score":0.35,
+  "default_time":19.11
+}
