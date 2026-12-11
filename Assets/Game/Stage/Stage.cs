@@ -18,6 +18,9 @@ public sealed class Stage : MonoBehaviour
     readonly float[] acted = new float[2];
     readonly string[] actions = new string[2];
     readonly Transform[] shields = new Transform[2];
+    readonly Transform[] healing = new Transform[2];
+    readonly Transform[] refilling = new Transform[2];
+    Transform shuttle;
     readonly List<Transform> shots = new List<Transform>();
     bool duel;
     Camera lens;
@@ -63,8 +66,7 @@ public sealed class Stage : MonoBehaviour
         obj.transform.localScale = scale;
         if (!materials.TryGetValue(color, out var material))
         {
-            material = new Material(Shader.Find("Standard")) { color = color };
-            material.SetFloat("_Glossiness", .38f);
+            material = new Material(Resources.Load<Shader>("Enamel")) { color = color };
             materials.Add(color, material);
         }
         obj.GetComponent<Renderer>().sharedMaterial = material;
@@ -98,29 +100,68 @@ public sealed class Stage : MonoBehaviour
         light.type = LightType.Directional;
         light.intensity = 1.25f;
         light.transform.rotation = Quaternion.Euler(42, 32, 0);
-        Disc(transform, "Platform hull", -.51f, 10, .8f, Ink);
+        var steel = new Color32(70, 100, 125, 255);
+        var slate = new Color32(29, 63, 89, 255);
+        var ceramic = new Color32(186, 212, 223, 255);
+        Disc(transform, "Platform hull", -.51f, 10, .8f, slate);
         Disc(transform, "Luminous belt", -.2f, 10.04f, .10f, Glow);
         Disc(transform, "Porcelain deck", -.09f, 10, .17f, White);
-        Disc(transform, "Track", .006f, 8.9f, .016f, new Color32(88, 155, 202, 255));
-        Disc(transform, "Field", .021f, 8.69f, .02f, new Color32(171, 211, 233, 255));
+        Disc(transform, "Track", .006f, 9.25f, .016f, steel);
+        var deck = Disc(transform, "Landing deck", .021f, 8.99f, .02f, ceramic);
+        deck.GetComponent<Renderer>().sharedMaterial = new Material(deck.GetComponent<Renderer>().sharedMaterial);
+        deck.GetComponent<Renderer>().sharedMaterial.SetFloat("_Deck", 1);
+
         for (int i = 0; i < 48; i++)
         {
-            float a = i * Mathf.PI / 24;
-            var mark = Box(transform, "Track marker", Mathf.Sin(a) * 4.64f, .012f, Mathf.Cos(a) * 4.64f,
-                           .065f, .022f, i % 4 == 0 ? .37f : .17f, i % 4 == 0 ? Gold : Ink);
-            mark.localRotation = Quaternion.Euler(0, a * Mathf.Rad2Deg, 0);
+            float angle = i * Mathf.PI / 24;
+            bool major = i % 4 == 0;
+            var mark = Box(transform, "Track marker", Mathf.Sin(angle) * 4.73f, .012f, Mathf.Cos(angle) * 4.73f,
+                           major ? .095f : .055f, .022f, major ? .30f : .14f, major ? Gold : steel);
+            mark.localRotation = Quaternion.Euler(0, angle * Mathf.Rad2Deg, 0);
         }
-        for (int i = 0; i < 30; i++)
+
+        Box(transform, "Harbor foundation", 0, -2.95f, 19, 75, 2.5f, 21, slate);
+        Box(transform, "Harbor seawall", 0, -1.7f, 9, 75, .24f, .5f, steel);
+        Box(transform, "Service causeway", 0, -1.05f, 8, 3.8f, .28f, 9.5f, ceramic);
+        for (int side = -1; side <= 1; side += 2)
         {
-            float x = (i - 15) * 1.6f, h = 1.4f + Mathf.Abs(Mathf.Sin(i * 7.1f)) * 5;
-            float z = 13 + Mathf.Cos(i * 9) * 2;
-            var tint = Color.Lerp(new Color32(119, 192, 218, 255), new Color32(64, 135, 186, 255),
-                                  .5f + .5f * Mathf.Cos(i));
-            Box(transform, "Skyline", x, h / 2 - 2, z, 1.3f, h, 1, tint);
-            Box(transform, "Roof", x, h - 1.99f, z, 1.42f, .12f, 1.1f, White);
-            for (int k = 0; k < 3; k++)
-                Box(transform, "Light strip", x, h - 2.35f - k * .4f, z - .51f, .86f, .065f, .02f, Glow);
+            Box(transform, "Causeway rail", side * 1.84f, -.81f, 8, .11f, .11f, 9.5f, Glow);
+            Box(transform, "Hangar", side * 7.8f, -.72f, 13, 6.2f, 2.2f, 3.8f, steel);
+            Box(transform, "Hangar roof", side * 7.8f, .44f, 13, 6.55f, .22f, 4.05f, ceramic);
+            Box(transform, "Hangar door", side * 7.8f, -.87f, 11.08f, 5.4f, 1.62f, .09f, slate);
+            Box(transform, "Door header", side * 7.8f, -.05f, 11.02f, 5.5f, .065f, .09f, Glow);
+            for (int rib = -2; rib <= 2; rib++)
+                Box(transform, "Door seam", side * 7.8f + rib * .96f, -.9f, 11.02f, .035f, 1.5f, .04f, steel);
+
+            float towerX = side * (side < 0 ? 8.8f : 11.6f);
+            float towerZ = side < 0 ? 17 : 22;
+            Box(transform, "Tower column", towerX, .47f, towerZ, 1.2f, 4.35f, 1.4f, slate);
+            Box(transform, "Tower overlook", towerX, 2.84f, towerZ, 2.3f, .7f, 1.93f, steel);
+            Box(transform, "Tower windows", towerX, 2.91f, towerZ - .97f, 2.02f, .26f, .06f, Glow);
+            Box(transform, "Tower roof", towerX, 3.26f, towerZ, 2.47f, .15f, 2.12f, ceramic);
+            Box(transform, "Tower mast", towerX, 3.69f, towerZ, .06f, .8f, .06f, slate);
+            Ball(transform, "Navigation light", towerX, 4.11f, towerZ, .16f, .16f, .16f, Gold);
         }
+
+        Box(transform, "Outer harbor", 0, -2.65f, 29, 100, 2, 12, steel);
+        for (int i = 0; i < 15; i++)
+        {
+            float x = (i - 7) * 3.15f;
+            float height = .8f + Mathf.Abs(Mathf.Sin(i * 7.1f)) * 3.9f;
+            float z = 26 + Mathf.Cos(i * 9) * 2;
+            var tint = Color.Lerp(steel, ceramic, .12f + .3f * Mathf.Cos(i));
+            Box(transform, "Outer port module", x, height / 2 - 1.7f, z, 2.6f, height, 2, tint);
+            Box(transform, "Outer port roof", x, height - 1.7f, z, 2.72f, .1f, 2.13f, ceramic);
+            Box(transform, "Outer port windows", x, height - 2.0f, z - 1.02f, 1.98f, .09f, .04f, Glow);
+        }
+
+        shuttle = new GameObject("Harbor shuttle").transform;
+        shuttle.SetParent(transform, false);
+        Ball(shuttle, "Shuttle hull", 0, 0, 0, 1.45f, .27f, .48f, ceramic);
+        Ball(shuttle, "Shuttle canopy", .28f, .12f, -.03f, .49f, .21f, .38f, slate);
+        Box(shuttle, "Shuttle wing", -.27f, -.03f, 0, .57f, .07f, 1.16f, steel)
+            .localRotation = Quaternion.Euler(0, 24, 0);
+        Ball(shuttle, "Shuttle engine", -.53f, -.065f, -.18f, .26f, .15f, .17f, Glow);
     }
     void Spawn(int left, int right, int a, int b, int accessory, int rightAccessory)
     {
@@ -147,55 +188,137 @@ public sealed class Stage : MonoBehaviour
             MakeBot(root, model, c, i == 0 ? accessory : rightAccessory);
             shields[i] = Ball(root, "Guard halo", 0, 1.12f, .36f, 2.25f, 2.4f, .13f, Glow);
             shields[i].gameObject.SetActive(false);
+            healing[i] = new GameObject("Healing effect").transform;
+            healing[i].SetParent(root, false);
+            var mint = new Color32(112, 255, 169, 255);
+            for (int plus = 0; plus < 3; plus++)
+            {
+                float x = (plus - 1) * .91f, y = 1.25f + (plus % 2) * .48f;
+                Box(healing[i], "Heal cross", x, y, -.78f, .10f, .37f, .05f, mint);
+                Box(healing[i], "Heal cross", x, y, -.78f, .37f, .10f, .05f, mint);
+            }
+            healing[i].gameObject.SetActive(false);
+            refilling[i] = new GameObject("Refill effect").transform;
+            refilling[i].SetParent(root, false);
+            for (int spark = 0; spark < 8; spark++)
+            {
+                float angle = spark * Mathf.PI / 4;
+                var cell = Box(refilling[i], "Energy cell", Mathf.Sin(angle), .26f, Mathf.Cos(angle) * .72f,
+                               .13f, .22f, .13f, Gold);
+                cell.localRotation = Quaternion.Euler(0, angle * Mathf.Rad2Deg, 45);
+            }
+            refilling[i].gameObject.SetActive(false);
             acted[i] = -10;
         }
     }
     static void MakeBot(Transform p, int type, Color c, int accessory)
     {
         float width = type == 3 ? 1.65f : type == 4 ? .94f : 1.24f;
-        Ball(p, "Soft contact shadow", 0, .045f, 0, 1.62f, .02f, .84f, new Color32(112, 157, 187, 255));
+        float headY = type == 3 ? 1.54f : type == 1 ? 1.87f : 1.77f;
+        float headHeight = type == 3 ? .91f : 1.13f;
+        Color shell = Color.Lerp(c, Ink, .20f);
+        Ball(p, "Soft contact shadow", 0, .045f, 0, width + .49f, .02f, .89f,
+             new Color32(112, 157, 187, 255));
         for (int sign = -1; sign <= 1; sign += 2)
         {
-            Ball(p, "Boot", sign * .39f, .24f, -.06f, .59f, .38f, .75f, Ink);
-            Ball(p, "Boot cap", sign * .39f, .31f, -.17f, .54f, .31f, .58f, White);
-        }
-        Ball(p, "Reactor shell", 0, .87f, .02f, width, 1.23f, .98f, c);
-        Ball(p, "Chest plate", 0, .88f, -.43f, .83f, .79f, .33f, White);
-        Ball(p, "Core", 0, 1, -.6f, .31f, .32f, .10f, Ink);
-        Ball(p, "Core diode", 0, 1, -.66f, .19f, .19f, .05f, Glow);
-        for (int sign = -1; sign <= 1; sign += 2)
-        {
-            Ball(p, "Joint", sign * width * .51f, 1.1f, .01f, .37f, .44f, .41f, Ink);
-            Ball(p, "Gauntlet", sign * width * .61f, .91f, -.11f, .50f, type == 3 ? .87f : .59f, .62f, c);
-            Ball(p, "Emitter", sign * width * .61f, .92f, -.4f, .30f, .30f, .09f, White);
-        }
-        Ball(p, "Helmet", 0, 1.77f, 0, width + .27f, 1.20f, 1.17f, c);
-        Ball(p, "Visor surround", 0, 1.71f, -.34f, width + .08f, .85f, .71f, White);
-        Ball(p, "Glass", 0, 1.73f, -.45f, width, .69f, .59f, Ink);
-        for (int sign = -1; sign <= 1; sign += 2)
-        {
-            var eye = Ball(p, "Optic", sign * .28f, 1.77f, -.735f, .13f, .22f, .05f, Glow);
-            eye.localRotation = Quaternion.Euler(0, sign * -14, type == 3 ? sign * -22 : 0);
-            if (type == 1 || type == 4)
+            float x = sign * (type == 3 ? .63f : .39f);
+            if (type == 3)
             {
-                var fin =
-                    Ball(p, "Receiver fin", sign * .48f, 2.37f, .03f, .26f, type == 1 ? .83f : .55f, .32f, c);
-                fin.localRotation = Quaternion.Euler(0, 0, -sign * (type == 1 ? 17 : 44));
+                Ball(p, "Armored tread", x, .31f, 0, .66f, .53f, 1.09f, Ink);
+                Box(p, "Tread fairing", x, .43f, .06f, .57f, .23f, .8f, shell);
+                for (int stripe = 0; stripe < 3; stripe++)
+                    Box(p, "Tread grip", x, .22f + stripe * .09f, -.49f, .38f, .035f, .045f, White);
             }
-            if (type == 2 || type == 5)
+            else if (type == 2)
             {
-                var wing = Ball(p, "Stabilizer", sign * .89f, 1.67f, .22f, type == 2 ? .85f : .34f, .28f,
-                                type == 5 ? .88f : .42f, Gold);
-                wing.localRotation = Quaternion.Euler(0, 0, sign * 26);
+                Ball(p, "Lift thruster", x, .49f, .11f, .42f, .62f, .52f, Ink);
+                Ball(p, "Exhaust", x, .26f, .11f, .28f, .18f, .35f, Glow);
+            }
+            else if (type != 4)
+            {
+                if (type == 1)
+                    Ball(p, "Suspension", x, .49f, .04f, .19f, .63f, .26f, Ink);
+                Ball(p, "Boot", x, .24f, -.06f, .59f, .38f, .75f, Ink);
+                Ball(p, "Boot cap", x, .31f, -.17f, .54f, .31f, .58f, White);
             }
         }
-        if (type == 0 || type == 5)
+        if (type == 4)
         {
-            Box(p, "Antenna", .28f, 2.40f, .08f, .065f, .41f, .065f, Ink);
+            Ball(p, "Gyro wheel", 0, .36f, .08f, .55f, .64f, .78f, Ink);
+            Ball(p, "Wheel rim", 0, .39f, -.28f, .37f, .36f, .08f, White);
+            Ball(p, "Wheel hub", 0, .39f, -.33f, .19f, .19f, .06f, Glow);
+        }
+
+        float bodyY = type == 2 ? 1.03f : .87f;
+        Ball(p, "Reactor shell", 0, bodyY, .02f, width, type == 3 ? .98f : 1.18f, .98f, shell);
+        Ball(p, "Chest plate", 0, bodyY, -.43f, .83f, type == 3 ? .60f : .74f, .33f, White);
+        Ball(p, "Core", 0, bodyY + .12f, -.60f, .31f, .32f, .10f, Ink);
+        Ball(p, "Core diode", 0, bodyY + .12f, -.66f, .19f, .19f, .05f, Glow);
+
+        Ball(p, "Helmet", 0, headY, 0, width + .27f, headHeight, 1.17f, c);
+        Ball(p, "Visor surround", 0, headY - .06f, -.34f, width + .08f, headHeight * .71f, .71f, White);
+        Ball(p, "Glass", 0, headY - .04f, -.45f, width, headHeight * .59f, .59f, Ink);
+        if (type == 4)
+        {
+            Ball(p, "Optical housing", 0, headY, -.71f, .39f, .39f, .15f, shell);
+            Ball(p, "Optical lens", 0, headY, -.79f, .25f, .25f, .11f, Glow);
+        }
+
+        for (int sign = -1; sign <= 1; sign += 2)
+        {
+            float shoulder = sign * width * .51f;
+            float arm = sign * width * .64f;
+            Ball(p, "Joint", shoulder, 1.1f, .01f, .37f, .44f, .41f, Ink);
+            if (type == 2)
+            {
+                var wing = Ball(p, "Swept wing", sign * .91f, 1.26f, .16f, 1.17f, .20f, .74f, c);
+                wing.localRotation = Quaternion.Euler(0, -sign * 23, sign * 21);
+                Ball(p, "Wingtip light", sign * 1.43f, 1.44f, .33f, .21f, .12f, .29f, Gold);
+            }
+            else if (type == 5)
+            {
+                Ball(p, "Pincer casing", arm, 1, -.11f, .44f, .50f, .57f, c);
+                Ball(p, "Upper pincer", arm, 1.12f, -.43f, .23f, .18f, .62f, White)
+                    .localRotation = Quaternion.Euler(-19, sign * 10, 0);
+                Ball(p, "Lower pincer", arm, .84f, -.43f, .23f, .18f, .56f, shell)
+                    .localRotation = Quaternion.Euler(19, sign * 10, 0);
+            }
+            else
+            {
+                Ball(p, "Gauntlet", arm, .91f, -.11f, .50f, type == 3 ? .87f : .59f, .62f, c);
+                Ball(p, "Emitter", arm, .92f, -.4f, .30f, .30f, .09f, White);
+            }
+
+            if (type != 4)
+            {
+                var eye = Ball(p, "Optic", sign * .28f, headY, -.735f,
+                               type == 3 ? .23f : .13f, type == 3 ? .079f : .22f, .05f, Glow);
+                eye.localRotation = Quaternion.Euler(0, sign * -14, type == 3 ? sign * 16 : 0);
+            }
+
+            if (type == 1)
+            {
+                var fin = Ball(p, "Receiver fin", sign * .48f, 2.44f, .03f, .22f, .86f, .30f, c);
+                fin.localRotation = Quaternion.Euler(0, 0, -sign * 19);
+                Ball(p, "Receiver stripe", sign * .56f, 2.55f, -.085f, .13f, .36f, .075f, White)
+                    .localRotation = fin.localRotation;
+            }
+        }
+
+        if (type == 0)
+        {
+            Box(p, "Antenna", .28f, 2.4f, .08f, .065f, .41f, .065f, Ink);
             Ball(p, "Beacon", .28f, 2.63f, .08f, .20f, .20f, .2f, Gold);
         }
         if (type == 3)
-            Box(p, "Crest", 0, 2.29f, .03f, .27f, .27f, .82f, Gold);
+            Box(p, "Armored brow", 0, 1.92f, -.42f, 1.36f, .10f, .41f, shell);
+        if (type == 5)
+        {
+            Box(p, "Survey mast", 0, 2.38f, .13f, .14f, .40f, .13f, Ink);
+            Ball(p, "Survey dish", 0, 2.60f, .09f, .76f, .19f, .56f, White)
+                .localRotation = Quaternion.Euler(25, 0, -15);
+            Ball(p, "Survey receiver", 0, 2.68f, -.12f, .16f, .19f, .15f, Gold);
+        }
         if (accessory == 1)
         {
             for (int ray = 0; ray < 5; ray++)
@@ -224,6 +347,8 @@ public sealed class Stage : MonoBehaviour
     }
     void Update()
     {
+        float flight = Mathf.Repeat(Time.time * .063f + .18f, 1);
+        shuttle.localPosition = new Vector3(Mathf.Lerp(-18, 18, flight), 3.65f + .32f * Mathf.Sin(flight * 12), 23);
         for (int i = 0; i < 2; i++)
             if (bots[i])
             {
@@ -241,6 +366,11 @@ public sealed class Stage : MonoBehaviour
                 bots[i].localScale = new Vector3(1 + squash, 1 - squash, 1 + squash) * (duel ? 1.02f : 1.22f);
                 bots[i].localPosition = anchors[i] + offset;
                 shields[i].gameObject.SetActive(actions[i] == "guard" && age < .45f);
+                healing[i].gameObject.SetActive(actions[i] == "heal" && age < .6f);
+                healing[i].localPosition = Vector3.up * Mathf.Clamp01(age / .6f) * .5f;
+                refilling[i].gameObject.SetActive(actions[i] == "refill" && age < .6f);
+                refilling[i].localPosition = Vector3.up * Mathf.Clamp01(age / .6f) * 1.4f;
+                refilling[i].localRotation = Quaternion.Euler(0, age * 250, 0);
             }
         for (int i = shots.Count - 1; i >= 0; i--)
         {
