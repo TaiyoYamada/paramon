@@ -1,0 +1,15 @@
+/Library/
+/Logs/
+/Temp/
+/UserSettings/
+/Builds/
+/obj/
+.venv/
+.build/
+__pycache__/
+.DS_Store
+*.csproj
+*.sln
+.ipynb_checkpoints/
+.swiftpm/
+*.xcuserstate

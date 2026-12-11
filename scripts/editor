@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+mkdir -p Logs
+method=${1:-}
+editor="/Applications/Unity/Hub/Editor/6000.3.29f1/Unity.app/Contents/MacOS/Unity"
+set -- -projectPath "$PWD" -batchmode -quit -logFile "Logs/${method:-import}.log"
+case "$method" in
+    IOS) set -- "$@" -buildTarget iOS ;;
+    Mac) set -- "$@" -buildTarget StandaloneOSX ;;
+esac
+if [ -n "$method" ]; then set -- "$@" -executeMethod "Harness.$method"; fi
+exec "$editor" "$@"
