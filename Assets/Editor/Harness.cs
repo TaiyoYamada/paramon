@@ -31,10 +31,36 @@ public static class Harness
         PlayerSettings.allowedAutorotateToLandscapeRight = true;
         PlayerSettings.defaultScreenWidth = 1180;
         PlayerSettings.defaultScreenHeight = 820;
+        var icon = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Artwork/AppIcon.png");
+        var platform = UnityEditor.Build.NamedBuildTarget.iOS;
+        foreach (var kind in PlayerSettings.GetSupportedIconKinds(platform))
+        {
+            var slots = PlayerSettings.GetPlatformIcons(platform, kind);
+            foreach (var slot in slots)
+                slot.SetTexture(icon);
+            PlayerSettings.SetPlatformIcons(platform, kind, slots);
+        }
         AssetDatabase.SaveAssets();
     }
 
+    public static void Verify() => BattleChecks.Run();
     public static void Mac() => Build(BuildTarget.StandaloneOSX, "Builds/Paramon.app");
+    public static void Simulator()
+    {
+        var previous = PlayerSettings.iOS.sdkVersion;
+        try
+        {
+            PlayerSettings.iOS.sdkVersion = iOSSdkVersion.SimulatorSDK;
+            PlayerSettings.iOS.simulatorSdkArchitecture = AppleMobileArchitectureSimulator.ARM64;
+            Build(BuildTarget.iOS, "Builds/Simulator");
+        }
+        finally
+        {
+            PlayerSettings.iOS.sdkVersion = previous;
+            AssetDatabase.SaveAssets();
+        }
+    }
+
     public static void IOS() => Build(BuildTarget.iOS, "Builds/iOS");
     static void Build(BuildTarget target, string path)
     {

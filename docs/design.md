@@ -17,3 +17,32 @@ iPadの横画面に合わせ、ホームでは中央に自分のパラモンを�
 ## 日本語と音
 
 画面の漢字は読みを持つまとまりごとに組み、上段にひらがなのルビを描く。端末が持つ日本語フォントに依存しないよう、SIL Open Font LicenseのNoto Sans JPを同梱する。入力できる名前はかな、英数字、空白、ハイフンに絞る。ボタン、攻撃の命中、結果表示の音はゲーム内で合成する。
+
+### 日本語フォントの再生成
+
+画面文言を変えたら、リポジトリのルートで次を実行する。Google Fontsの固定リビジョンからNoto Sans JPを取得し、ウェイト600の静的フォントに変換する。画面文言に使う文字と、名前入力用のASCII・かな、全角句読点を残す。出力に入る更新日時は元フォントの日時に固定する。
+
+```sh
+(
+set -e
+export SOURCE_DATE_EPOCH=1667216068
+font_build_dir=$(mktemp -d)
+trap 'rm -r "$font_build_dir"' EXIT
+python3 -m venv "$font_build_dir/venv"
+"$font_build_dir/venv/bin/python" -m pip install fonttools==4.69.1
+curl -fLsS 'https://raw.githubusercontent.com/google/fonts/295d98a7a0c17c68f1341eaeea354e7960ea70d3/ofl/notosansjp/NotoSansJP%5Bwght%5D.ttf' \
+  -o "$font_build_dir/NotoSansJP.ttf"
+printf '%s  %s\n' 'c2f3b4d463500a2ddcd3849cded1fceeb9fd6d1c32e6cbecd568453ba50fc68f' \
+  "$font_build_dir/NotoSansJP.ttf" | shasum -a 256 -c -
+"$font_build_dir/venv/bin/fonttools" varLib.instancer "$font_build_dir/NotoSansJP.ttf" \
+  wght=600 --output "$font_build_dir/NotoSansJP-600.ttf"
+cat Assets/Game/Presentation/*.cs > "$font_build_dir/text.txt"
+"$font_build_dir/venv/bin/pyftsubset" "$font_build_dir/NotoSansJP-600.ttf" \
+  --text-file="$font_build_dir/text.txt" \
+  --unicodes='U+0020-007E,U+3000-30FF,U+FF01-FF65' \
+  --name-IDs='0,1,2,3,4,5,6,13,14,16,17' \
+  --output-file=Assets/Game/Presentation/Resources/ParamonJapanese.ttf
+)
+```
+
+ライセンス文は同じディレクトリの `NotoSansJP-LICENSE.txt` にある。
