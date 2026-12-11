@@ -1,0 +1,16 @@
+#!/bin/bash
+set -eu
+device=${1:-booted}
+folder=${2:-"$HOME/Desktop/Paramon スクリーンショット/iPad Air 11インチ（シミュレーター）"}
+mkdir -p "$folder"
+pages=(Home Dress Settings Enemies Battle Result Analysis Multiplayer)
+labels=(ホーム きせかえ AI設定 あいてをえらぶ バトル 対戦結果 分析 ルーム)
+for i in "${!pages[@]}"; do
+    image="$folder/0$((i+1))-${labels[$i]}.png"
+    SIMCTL_CHILD_PARAMON_CAPTURE_PAGE="${pages[$i]}" xcrun simctl launch --terminate-running-process "$device" jp.csed.paramon
+    sleep 5
+    xcrun simctl io "$device" screenshot "$image"
+    width=$(sips -g pixelWidth "$image" | awk '/pixelWidth:/ {print $2}')
+    height=$(sips -g pixelHeight "$image" | awk '/pixelHeight:/ {print $2}')
+    if ((height > width)); then sips -r 270 "$image" >/dev/null; fi
+done

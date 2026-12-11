@@ -9,7 +9,10 @@ public sealed partial class ParamonGame
     {
         string[] args = Environment.GetCommandLineArgs();
         int index = Array.IndexOf(args, "-paramonPage");
-        if (index < 0 || index + 1 >= args.Length)
+        string requestedPage = index >= 0 && index + 1 < args.Length
+                                   ? args[index + 1]
+                                   : Environment.GetEnvironmentVariable("PARAMON_CAPTURE_PAGE");
+        if (string.IsNullOrEmpty(requestedPage))
             return;
 
         capture = true;
@@ -17,7 +20,7 @@ public sealed partial class ParamonGame
         notebook = new Notebook();
         playerName = player.Name;
         enemy = 1;
-        switch (args[index + 1])
+        switch (requestedPage)
         {
         case "Home":
             Go(Page.Home);
