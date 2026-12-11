@@ -1,0 +1,15 @@
+name: 戦闘の調整
+description: 改善したい体験と、変更の効果を確かめる方法を記録する
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: 誰のどの判断を変えたいか
+    validations:
+      required: true
+  - type: textarea
+    id: experiment
+    attributes:
+      label: 比較条件、測定項目、完了条件
+    validations:
+      required: true

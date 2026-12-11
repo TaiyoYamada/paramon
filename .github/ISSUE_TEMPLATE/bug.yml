@@ -1,0 +1,17 @@
+name: 不具合
+description: 戦闘、画面、通信で起きた不具合を記録する
+title: "[不具合] "
+body:
+  - type: textarea
+    id: observed
+    attributes:
+      label: 起きたことと期待した動作
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: 再現手順
+      description: 対戦相手、設定値、シード、端末、OS、ビルドを記入してください。
+    validations:
+      required: true
