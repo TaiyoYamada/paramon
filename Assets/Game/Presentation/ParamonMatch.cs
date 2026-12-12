@@ -76,6 +76,9 @@ public sealed partial class ParamonGame
             }
         }
 
+        OpponentTag(R(422, 30, 105, 38), "じぶん", orange);
+        OpponentTag(R(575, 30, 170, 38), $"［相手{{あいて}}］・{GameCopy.Styles[selectedStyle]}", aqua);
+
         Text(R(372, 614, 773, 40), GameCopy.Traits[selectedStyle], 24, gold, false, true);
         Plate(R(371, 661, 777, 48), ink, 10);
         Text(R(382, 663, 99, 44), "［特技{とくぎ}］", 19, aqua, true, true);
@@ -87,13 +90,31 @@ public sealed partial class ParamonGame
             batchEnemies[enemy] = true;
             Go(Page.Batch);
         }
-        if (Button(R(348, 746, 229, 72), "パラメータ［調整{ちょうせい}］", null, 22))
+        if (Button(R(348, 746, 229, 72), "パラメータ［調整{ちょうせい}］", white, 19,
+                   symbol: HomeIcon.Settings))
             Go(Page.Settings);
         SeedKey(R(589, 746, 238, 72));
         Rect start = R(840, 742, 332, 76);
         if (Button(start, "バトル［開始{かいし}］", orange, 30))
             StartSolo(SoloSeed(enemy));
         NavigationIcon(R(start.xMax - 62, start.y + 13 + (Down(start) ? 5 : 0), 39, 39), 3, ink);
+    }
+
+    private void OpponentTag(Rect tag, string label, Color tint)
+    {
+        if (Event.current.type != EventType.Repaint)
+            return;
+
+        Plate(R(tag.x + 1, tag.y + 3, tag.width - 2, tag.height), new Color32(16, 21, 31, 128), 9);
+        var matrix = GUI.matrix;
+        GUI.matrix *= Matrix4x4.TRS(new Vector3(tag.center.x, tag.yMax - 1, 0),
+                                    Quaternion.Euler(0, 0, 45), Vector3.one);
+        Fill(R(-4, -4, 8, 8), ink);
+        GUI.matrix = matrix;
+
+        Plate(tag, ink, 9);
+        Plate(Inset(tag, 2), tint, 7, enamel);
+        Text(tag, label, 18, ink, true, true);
     }
 
     private void ArenaPicker()
