@@ -90,6 +90,7 @@ for relative in (
     "Game/Stage/Resources/Ruins.png",
     "Game/Stage/Resources/Falls.png",
     "Game/Actors/Resources/ActorSurface.shader",
+    "Game/Actors/Resources/rock_face_diff_1k.jpg",
     "Artwork/AppIcon.png",
 ):
     resource = assets / relative
@@ -139,6 +140,9 @@ for number in range(11):
         errors.append(f"{path} と同じ形状のキャラクターが既にあります")
     shapes.add(raw)
     with path.open("rb") as stream:
+        if stream.read(4) != b"PM02":
+            errors.append(f"{path} のモデル形式が古いか壊れています")
+            continue
         joint_count = int.from_bytes(stream.read(2), "little")
         joints = []
         for joint in range(joint_count):
@@ -155,6 +159,8 @@ for number in range(11):
             errors.append(f"{path} の色と材質が共通パレットと異なります")
         parts = int.from_bytes(stream.read(2), "little")
         openness = set()
+        pigments = set()
+        polish = set()
         worn = set()
         used = set()
         for part in range(parts):
@@ -164,14 +170,20 @@ for number in range(11):
                 break
             worn.add(joints[joint][:6])
             used.add(material)
-            data = stream.read(19 * vertices)
-            openness.update(data[18::19])
+            data = stream.read(21 * vertices)
+            pigments.update(data[18::21])
+            polish.update(data[19::21])
+            openness.update(data[20::21])
             indices = struct.unpack(f"<{count}H", stream.read(2 * count))
             if max(indices) >= vertices:
                 errors.append(f"{path} の部品 {part} が存在しない頂点を参照しています")
         # 全方向で最大半径0.18 mの同一関節に0.006 mで当たったときが最も暗い。
         if len(openness) < 2 or min(openness) < 93:
             errors.append(f"{path} の頂点の開放度が一定か、計算範囲外です")
+        if number == 0 and (pigments != {128} or polish != {128}):
+            errors.append(f"{path} の服や素体に相手用の模様があります")
+        if number and (len(pigments) < 2 or len(polish) < 2):
+            errors.append(f"{path} の濃淡か光沢が一様です")
         if number:
             # 各行は材質3値の後に5型のRGB。使わない材質の色違いを数に含めない。
             variants = set()

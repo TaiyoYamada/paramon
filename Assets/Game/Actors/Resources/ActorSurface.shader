@@ -6,6 +6,7 @@ Shader "Paramon/ActorSurface"
         _Metallic ("Metallic", Range(0,1)) = 0
         _Glossiness ("Smoothness", Range(0,1)) = .5
         _EmissionColor ("Emission", Color) = (0,0,0,0)
+        _Strata ("Basalt", 2D) = "gray" {}
     }
     SubShader
     {
@@ -19,19 +20,20 @@ Shader "Paramon/ActorSurface"
         half _Metallic;
         half _Glossiness;
         half4 _EmissionColor;
+        sampler2D _Strata;
 
         struct Input
         {
-            fixed4 tint : COLOR;
+            half4 tint : COLOR;
             float3 worldNormal;
             float3 worldPos;
-            float3 clothPosition;
+            float3 localPosition;
         };
 
         void actorVertex(inout appdata_full vertex, out Input output)
         {
             UNITY_INITIALIZE_OUTPUT(Input, output);
-            output.clothPosition = vertex.vertex.xyz;
+            output.localPosition = vertex.vertex.xyz;
         }
 
         void surf(Input input, inout SurfaceOutputStandard output)
@@ -65,12 +67,13 @@ Shader "Paramon/ActorSurface"
             output.Occlusion = openness;
             output.Albedo = _Color.rgb * lerp(.77, .96, skyFacing) * lerp(.22, 1, openness);
             output.Metallic = _Metallic;
-            output.Smoothness = saturate(_Glossiness * .65 + .13 * darkCoating + .16 * metal);
+            half smoothness = _Glossiness * .65 + .13 * darkCoating + .16 * metal;
+            output.Smoothness = saturate(smoothness);
             UNITY_BRANCH
             if (input.tint.r > .25)
             {
                 half rib = step(.75, input.tint.r);
-                float3 position = input.clothPosition;
+                float3 position = input.localPosition;
                 half3 localNormal = normalize(mul((float3x3)unity_WorldToObject, normal));
                 half sideFacing = saturate(.5 + .75 * (abs(localNormal.x) - abs(localNormal.z)));
                 // 表と側面で織り目の向きをつなぎ、細い模様は画素に収まるうちに薄める。
@@ -86,6 +89,32 @@ Shader "Paramon/ActorSurface"
                 half alongYarn = localReflection.y;
                 half sheen = rim * lerp(.020, .068, alongYarn * alongYarn);
                 reflection = reflection * .28 + sheen * sqrt(_Color.rgb);
+            }
+            else if (emissionPeak <= 0)
+            {
+                // GとBの128を基準に、頂点に焼いた塗色と光沢の差を戻す。
+                const half neutral = 128.0 / 255.0;
+                half2 coating = (input.tint.gb - neutral) * (255.0 / 254.0);
+                half paint = 1 + coating.x;
+                output.Albedo *= paint;
+                bounce *= paint;
+                output.Smoothness = saturate(smoothness + coating.y);
+                UNITY_BRANCH
+                if (input.tint.r > .05)
+                {
+                    // 岩にだけ三方向から投影。色違いの石にも同じ粒と割れ目を残す。
+                    float3 p = input.localPosition * .73;
+                    half3 weights = abs(mul((float3x3)unity_WorldToObject, normal));
+                    weights *= weights;
+                    weights *= weights;
+                    weights /= max(.001, weights.x + weights.y + weights.z);
+                    half grain = tex2D(_Strata, p.zy).r * weights.x
+                               + tex2D(_Strata, p.xz).r * weights.y
+                               + tex2D(_Strata, p.xy).r * weights.z;
+                    half relief = clamp((grain - .365) * 2.2, -.43, .38);
+                    output.Albedo *= 1 + relief;
+                    output.Smoothness = saturate(output.Smoothness + .21 * relief);
+                }
             }
             output.Emission = glow + (bounce + reflection) * openness;
             output.Alpha = 1;

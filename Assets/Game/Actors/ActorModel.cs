@@ -51,6 +51,11 @@ public sealed class ActorModel : MonoBehaviour
     Vector3 pelvis;
     int species;
     static readonly string[] sides = { "Left", "Right" };
+    static readonly (string Root, string Upper, string Lower)[] lids =
+    {
+        ("LeftLid", "LeftLidUpper", "LeftLidLower"),
+        ("RightLid", "RightLidUpper", "RightLidLower"),
+    };
     // 相手選択の会場カードに翼端が重ならない位置に立たせる。
     internal float DisplayOffset => species switch { 3 => .23f, 7 => .36f, 8 => -.14f, _ => .58f };
     internal float DisplayYaw => species == 8 ? 235 : 227;
@@ -109,6 +114,8 @@ public sealed class ActorModel : MonoBehaviour
     {
         var source = Resources.Load<TextAsset>("ParamonActors/" + species.ToString("D2"));
         using var reader = new BinaryReader(new MemoryStream(source.bytes));
+        if (Encoding.ASCII.GetString(reader.ReadBytes(4)) != "PM02")
+            throw new InvalidDataException("ParamonActors/" + source.name);
         int joints = reader.ReadUInt16();
         var shape = new Geometry { Names = new string[joints], Parents = new int[joints],
                                    Pivots = new Vector3[joints] };
@@ -122,6 +129,8 @@ public sealed class ActorModel : MonoBehaviour
         int colors = reader.ReadUInt16();
         var shader = Resources.Load<Shader>("ActorSurface");
         bool first = palette == null;
+        const int stone = 7, slate = 8;
+        var strata = first ? Resources.Load<Texture2D>("rock_face_diff_1k") : null;
         if (first)
             palette = new Material[colors, Styles];
         for (int i = 0; i < colors; i++)
@@ -146,6 +155,8 @@ public sealed class ActorModel : MonoBehaviour
                 material.SetFloat("_Metallic", metallic);
                 material.SetFloat("_Glossiness", gloss);
                 material.SetColor("_EmissionColor", (Color)color * emission);
+                if (i == stone || i == slate)
+                    material.SetTexture("_Strata", strata);
                 palette[i, style] = material;
             }
         }
@@ -158,7 +169,7 @@ public sealed class ActorModel : MonoBehaviour
             int points = reader.ReadUInt16();
             int indices = (int)reader.ReadUInt32();
             string name = shape.Names[joint];
-            byte fabric = 0;
+            byte finish = 0;
             // 部位名と生成元の色番号を組み合わせ、着替えの布地だけに織り方を渡す。
             const int porcelain = 0, carbon = 1, black = 2, orange = 4;
             if (species == 0)
@@ -166,13 +177,15 @@ public sealed class ActorModel : MonoBehaviour
                 if ((name.StartsWith("Wear21") && material == black) ||
                     (name.StartsWith("Wear31") && material == carbon) ||
                     (name.StartsWith("Wear32Knee") && material == carbon))
-                    fabric = 255;
+                    finish = 255;
                 else if (((name.StartsWith("Wear01") || name.StartsWith("Wear21") ||
                            name.StartsWith("Wear32")) && (material == carbon || material == orange)) ||
                          (name.StartsWith("Wear31") && material == orange) ||
                          (name.StartsWith("Wear41") && material == porcelain))
-                    fabric = 128;
+                    finish = 128;
             }
+            else if (species == 1 && (material == stone || (material == slate && name != "Head")))
+                finish = 32;
             var vertices = new Vector3[points];
             var normals = new Vector3[points];
             var colors32 = new Color32[points];
@@ -181,7 +194,7 @@ public sealed class ActorModel : MonoBehaviour
             {
                 vertices[k] = ReadPoint(reader);
                 normals[k] = new Vector3(reader.ReadInt16(), reader.ReadInt16(), reader.ReadInt16()) / 32767;
-                colors32[k] = new Color32(fabric, 255, 255, reader.ReadByte());
+                colors32[k] = new Color32(finish, reader.ReadByte(), reader.ReadByte(), reader.ReadByte());
             }
             for (int k = 0; k < indices; k++)
                 triangles[k] = reader.ReadUInt16();
@@ -615,6 +628,60 @@ public sealed class ActorModel : MonoBehaviour
             float opening = 1 - .9f * Mathf.Max(blink, squint);
             joints["LeftEye"].localScale = new Vector3(1, opening, 1);
             joints["RightEye"].localScale = new Vector3(1, opening * (1 - wink * .9f), 1);
+        }
+        else if (species == 4 || species == 5 || species == 10)
+        {
+            bool blinkAction = species == 4 ? action == "guard"
+                               : species == 5 ? action == "refill" || action == "recharge"
+                                              : action == "dodge";
+            float center = species == 4 ? .16f : species == 5 ? .19f : .10f;
+            float blink = blinkAction ? Mathf.SmoothStep(1, 0, Mathf.Abs(phase - center) / .095f) : 0;
+            if (action == "idle")
+            {
+                float period = species == 4 ? 4.12f : species == 5 ? 4.35f : 4.58f;
+                float idleCenter = species == 4 ? 1.70f : species == 5 ? 1.80f : 1.90f;
+                float time = Mathf.Repeat(phase, period);
+                blink = Mathf.SmoothStep(1, 0, Mathf.Abs(time - idleCenter) / .095f);
+            }
+            float closed = Mathf.Max(blink, Mathf.Clamp01(jolt) * .57f);
+            if (species == 5)
+            {
+                var lenses = joints["ScreenLenses"];
+                var screenRest = joints["ScreenRest"];
+                const float lineThreshold = .70f;
+                bool sleeping = closed >= lineThreshold;
+                if (lenses.gameObject.activeSelf == sleeping)
+                    lenses.gameObject.SetActive(!sleeping);
+                if (screenRest.gameObject.activeSelf != sleeping)
+                    screenRest.gameObject.SetActive(sleeping);
+                if (sleeping)
+                    screenRest.localPosition = new Vector3(0, .081f, .267f);
+                else
+                {
+                    float squeeze = closed / lineThreshold;
+                    lenses.localScale = new Vector3(1, Mathf.Lerp(1, .19f, squeeze * squeeze), 1);
+                }
+            }
+            else
+            {
+                foreach (var names in lids)
+                {
+                    var lid = joints[names.Root];
+                    var upper = joints[names.Upper];
+                    var lower = joints[names.Lower];
+                    bool showing = closed > .02f;
+                    if (lid.gameObject.activeSelf != showing)
+                        lid.gameObject.SetActive(showing);
+                    if (!showing)
+                        continue;
+                    // 書き出した球面を拡大し、まぶただけを眼球の周りで回す。
+                    lid.localScale = species == 4 ? new Vector3(13.4f, 14.8f, 12.6f)
+                                                  : new Vector3(25.8f, 24.2f, 23.4f);
+                    float opening = 1 - closed;
+                    upper.localRotation = Quaternion.Euler(-84 * opening, 0, 0);
+                    lower.localRotation = Quaternion.Euler((species == 4 ? 88 : 99) * opening, 0, 0);
+                }
+            }
         }
         float wag = home ? -48 + 15 * Mathf.Sin(phase * 3.1f) - 16 * wave : stride * 28 + breath * 8;
         Turn("Tail", -5 * breath + tilt / 3, wag);
