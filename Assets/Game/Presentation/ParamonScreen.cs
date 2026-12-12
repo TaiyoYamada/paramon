@@ -25,7 +25,7 @@ public sealed partial class ParamonGame
         var full = R(-safe.x / scale - (safe.width / scale - Width) * .5f,
                      -(Screen.height - safe.yMax) / scale - (safe.height / scale - Height) * .5f,
                      Screen.width / scale, Screen.height / scale);
-        bool garage = page == Page.Presets || page == Page.History || page == Page.Multiplayer ||
+        bool garage = page is Page.Options or Page.Terms or Page.Privacy || page == Page.Presets || page == Page.History || page == Page.Multiplayer ||
                       page == Page.Batch || page == Page.BatchResult || page == Page.Conditions;
         if (Event.current.type == EventType.Repaint)
         {
@@ -46,6 +46,13 @@ public sealed partial class ParamonGame
                 Header();
             switch (page)
             {
+            case Page.Options:
+                Options();
+                break;
+            case Page.Terms:
+            case Page.Privacy:
+                Policy();
+                break;
             case Page.Dress:
                 Dress();
                 break;
@@ -127,33 +134,42 @@ public sealed partial class ParamonGame
         string title;
         switch (page)
         {
+        case Page.Options:
+            title=L.T("options.title");
+            break;
+        case Page.Terms:
+            title=L.T("terms.title");
+            break;
+        case Page.Privacy:
+            title=L.T("privacy.title");
+            break;
         case Page.Dress:
-            title = "きせかえ";
+            title = L.T("homeart.outfit");
             break;
         case Page.Settings:
-            title = "パラメータ［調整{ちょうせい}］";
+            title = L.T("batch.tune");
             break;
         case Page.Enemies:
-            title = "［相手{あいて}］を［選{えら}］ぶ";
+            title = L.T("screen.pick_a_rival");
             break;
 
         case Page.History:
-            title = "［対戦成績{たいせんせいせき}］";
+            title = L.T("batch.battle_log");
             break;
         case Page.Presets:
-            title = "［設定{せってい}］を［保存{ほぞん}］";
+            title = L.T("lab.save_preset");
             break;
         case Page.Batch:
-            title = "まとめて［対戦{たいせん}］";
+            title = L.T("match.batch");
             break;
         case Page.Conditions:
-            title = "バトルの［条件{じょうけん}］";
+            title = L.T("batch.battle_setup");
             break;
         case Page.BatchResult:
-            title = "まとめて［対戦{たいせん}］した［成績{せいせき}］";
+            title = L.T("screen.batch_results");
             break;
         default:
-            title = "みんなでバトル";
+            title = L.T("homeart.local_play");
             break;
         }
 
@@ -165,6 +181,8 @@ public sealed partial class ParamonGame
         {
             if (page == Page.Multiplayer)
                 LeaveMultiplayer();
+            else if (page is Page.Terms or Page.Privacy)
+                Go(Page.Options);
             else if (page == Page.History)
                 Go(returnFromHistory);
             else if (page == Page.Conditions)

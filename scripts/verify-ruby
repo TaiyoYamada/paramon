@@ -1,34 +1,62 @@
 #!/usr/bin/env python3
+"""日英のキーと差し込み値を照合し、画面の漢字にルビがあることを調べる。"""
+
+import json
 import re
 from pathlib import Path
 
 presentation = Path(__file__).resolve().parents[1] / "Assets/Game/Presentation"
-literal = re.compile(
-    r'(?P<interpolated>\$)?(?P<verbatim>@"(?:[^"]|"")*"|"(?:[^"\\]|\\.)*")'
-)
+literal = re.compile(r'\$?@?"(?:[^"\\]|\\.)*"')
 kanji = re.compile("[㐀-䶿一-鿿豈-﫿々〆〇]")
 ruby = re.compile(r"［([^［］{}]+)\{([ぁ-ゖァ-ヺー]+)\}］")
-
-interpolated_ruby = re.compile(r"［([^［］{}]+)\{\{([ぁ-ゖァ-ヺー]+)\}\}］")
-
+fields = re.compile(r"\{([0-9]+)(:[0#.,]+)?\}")
 violations = []
 checked = 0
+tables = {}
+for language in ("ja", "en"):
+    path = presentation / "Resources/Localization" / f"{language}.json"
+    entries = json.loads(path.read_text())["entries"]
+    table = {}
+    for item in entries:
+        key, text = item["key"], item["text"]
+        location = f"{path.name} {key}"
+        if not key or key in table or not text.strip():
+            violations.append(f"{location} キーの重複または空欄")
+        parameters = sorted(fields.findall(text))
+        table[key] = parameters
+        if parameters:
+            text = text.replace("{{", "{").replace("}}", "}")
+        if kanji.search(text):
+            checked += 1
+        plain = fields.sub("", ruby.sub("", text))
+        if kanji.search(plain) or re.search(r"[［］{}]", plain):
+            violations.append(f"{location} ルビまたは差し込み値が不正 {text}")
+        if language == "en" and key != "options.ja" and re.search("[ぁ-ヺ一-龥]",text):
+            violations.append(f"{location} に日本語が残っています")
+    tables[language] = table
+
+for key in sorted(tables["ja"].keys() | tables["en"].keys()):
+    if tables["ja"].get(key) != tables["en"].get(key):
+        violations.append(f"{key} 日英のキーまたは差し込み値が一致しません")
+
 for file in sorted(
     [*presentation.glob("*.cs"), *(presentation.parent / "Stage").glob("*.cs")]
 ):
     source = file.read_text(encoding="utf-8")
     for match in literal.finditer(source):
         text = match.group()
-        if not kanji.search(text):
-            continue
-        checked += 1
-        # 補間文字列では二重の波括弧だけが読みとして画面に渡る。
-        markup = interpolated_ruby if match["interpolated"] else ruby
-        outside_ruby = markup.sub("", text)
-        if kanji.search(outside_ruby):
+        if kanji.search(text):
             number = source.count("\n", 0, match.start()) + 1
-            violations.append(f"{file.name}:{number} {text}")
-
+            violations.append(f"{file.name}:{number} 翻訳表に移してください {text}")
+    for method,key in re.findall(r'\bL\.([TF])\("([a-z0-9_.]+)"',source):
+        if key not in tables["ja"] or bool(tables["ja"][key]) != (method=="F"):
+            violations.append(f"{file.name} のキーまたは書式呼び出しが不正 {key}")
+for document in ("terms","privacy"):
+    for index in range(1,6):
+        for part in ("heading","body"):
+            key=f"{document}.{index}.{part}"
+            if key not in tables["ja"]:
+                violations.append(f"{key} がありません")
 if violations or checked == 0:
     raise SystemExit("\n".join(violations) or "検証対象のテキストがありません。")
-print(f"漢字を含む {checked} 個の文字列のルビを検証しました。")
+print(f"日英 {len(tables['ja'])} キーと漢字を含む {checked} 件のルビを検証しました。")

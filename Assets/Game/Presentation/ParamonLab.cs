@@ -16,14 +16,7 @@ public sealed partial class ParamonGame
     private float dressDragX;
     private int dressChangedSlot = -1;
     private float dressChangedAt;
-    private static readonly string[,] DressDetails = {
-        { "", "つばのある［帽子{ぼうし}］", "［黒{くろ}］いシェル" },
-        { "", "オレンジのふち", "あごのフィルター" },
-        { "", "ジッパーつき", "［胸{むね}］のプレート" },
-        { "", "［短{みじか}］いズボン", "［横{よこ}］にポケット" },
-        { "", "［白{しろ}］いひも［靴{ぐつ}］", "［足首{あしくび}］を［覆{おお}］う" },
-        { "", "ポケットつき", "2［本{ほん}］のノズル" }
-    };
+    private static string[,] DressDetails {get; set;}
 
     private void Dress()
     {
@@ -31,7 +24,7 @@ public sealed partial class ParamonGame
         fittings ??= Resources.Load<Texture2D>("Fittings");
         turnArrows ??= Resources.Load<Texture2D>("Turn");
         Panel(R(28, 132, 296, 648));
-        Text(R(46, 151, 260, 50), "きせかえるところ", 25, white, false, true);
+        Text(R(46, 151, 260, 50), L.T("lab.outfit_preview"), 25, white, false, true);
         for (int slot = 0; slot < GameCopy.Slots.Length; slot++)
         {
             float x = 44 + slot % 2 * 137;
@@ -59,7 +52,7 @@ public sealed partial class ParamonGame
 
         Panel(R(876, 132, 296, 648));
         Text(R(894, 149, 128, 54), GameCopy.Slots[dressSlot], 30, white, false, true);
-        Text(R(1022, 154, 131, 44), "つけるものを［選{えら}］ぶ", 17, muted, true);
+        Text(R(1022, 154, 131, 44), L.T("lab.pick_an_item"), 17, muted, true);
         float change = dressChangedSlot == dressSlot
                            ? Mathf.Clamp01(1 - (Time.unscaledTime - dressChangedAt) / .32f)
                            : 0;
@@ -72,14 +65,14 @@ public sealed partial class ParamonGame
             y += InstrumentKey(card, fittings, worn);
             DressThumbnail(R(902, y + 16, 118, 142), dressSlot, piece, pulse);
             Text(R(1030, y + 30, 115, 43), GameCopy.Clothes[dressSlot, piece], 22, white, false, true);
-            Text(R(1030, y + 76, 115, 42), piece == 0 ? "はずす" : DressDetails[dressSlot, piece], 17, muted);
+            Text(R(1030, y + 76, 115, 42), piece == 0 ? L.T("lab.remove") : DressDetails[dressSlot, piece], 17, muted);
             if (worn)
             {
                 float badgeY = y + 127 - 5 * pulse;
                 Plate(R(1028, badgeY, 117, 31), Color.Lerp(orange, white, pulse), 9);
                 Beam(new Vector2(1035, badgeY + 15), new Vector2(1039, badgeY + 19), 2.5f, ink);
                 Beam(new Vector2(1039, badgeY + 19), new Vector2(1046, badgeY + 11), 2.5f, ink);
-                Text(R(1049, badgeY, 92, 31), piece == 0 ? "はずしている" : "つけている", 15, ink, true,
+                Text(R(1049, badgeY, 92, 31), piece == 0 ? L.T("lab.off") : L.T("lab.on"), 15, ink, true,
                      true);
             }
             if (Press(card, playSound: worn) && !worn)
@@ -120,7 +113,7 @@ public sealed partial class ParamonGame
         }
 
         Plate(R(473, 705, 254, 35), ink, 12);
-        Text(R(477, 704, 246, 35), "［左右{さゆう}］になぞってまわす", 18, white, true);
+        Text(R(477, 704, 246, 35), L.T("lab.swipe_to_turn"), 18, white, true);
         for (int side = 0; side < 2; side++)
         {
             bool left = side == 0;
@@ -135,7 +128,7 @@ public sealed partial class ParamonGame
                                              R(side * .5f, 0, .5f, 1));
             }
             Text(R(key.x + (left ? 61 : 3), key.y, key.width - 64, key.height),
-                 left ? "［左{ひだり}］にまわす" : "［右{みぎ}］にまわす", 22, white, true, true);
+                 left ? L.T("lab.turn_left") : L.T("lab.turn_right"), 22, white, true, true);
         }
     }
 
@@ -156,7 +149,7 @@ public sealed partial class ParamonGame
         WearPreview(preview, slot, piece);
     }
 
-    private static readonly int[] SettingIcons = { 6, 7, 0, 5, 1, 2, 1, 3, 3, 4 };
+    private static int[] SettingIcons {get; set;}
 
     private void DemonstrationScale()
     {
@@ -222,10 +215,10 @@ public sealed partial class ParamonGame
         {
             var prediction = R(610, 392, 400, 42);
             Plate(prediction, ink, 14);
-            Text(R(620, 393, 169, 40), $"［予想{{よそう}}］ダメージ {value:0}", 18, white, true, true);
+            Text(R(620, 393, 169, 40), L.F("lab.incoming", value), 18, white, true, true);
             string sign = value < limit ? "＜" : value > limit ? "＞" : "＝";
             Text(R(790, 392, 40, 42), sign, 26, value >= limit ? aqua : gold, true, true);
-            Text(R(833, 393, 160, 40), $"［守{{まも}}］る［目安{{めやす}}］ {limit:0}", 18, aqua, true, true);
+            Text(R(833, 393, 160, 40), L.F("lab.guard_at", limit), 18, aqua, true, true);
             return;
         }
 
@@ -250,7 +243,7 @@ public sealed partial class ParamonGame
         }
         string amount = health   ? $"HP {value:0.#}"
                         : energy ? $"{value:0} / {capacity:0}"
-                                 : $"{value:0.0}［秒{{びょう}}］";
+                                 : L.F("lab.s", value);
         Text(R(875, 397, 88, 36), amount, 18, color, true, true);
     }
 
@@ -292,23 +285,23 @@ public sealed partial class ParamonGame
         if (comparing)
         {
             Plate(R(44, 141, 368, 45), ink, 10);
-            Text(R(56, 141, 194, 45), $"［記録{{きろく}}］ #{referenceNumber} から", 21, white, false, true);
+            Text(R(56, 141, 194, 45), L.F("lab.from_log", referenceNumber), 21, white, false, true);
             Plate(R(248, 158, 11, 11), aqua, 5.5f, graphite);
-            Text(R(261, 141, 141, 45), $"{changed} か［所{{しょ}}］［変更{{へんこう}}］", 21, aqua, true,
+            Text(R(261, 141, 141, 45), L.F("lab.changed", changed), 21, aqua, true,
                  true);
         }
 
-        if (batchRecords.Count > 0 && Button(R(535, 34, 203, 57), "まとめて［対戦{たいせん}］へ", null, 20))
+        if (batchRecords.Count > 0 && Button(R(535, 34, 203, 57), L.T("lab.go_to_batch"), null, 20))
             Go(Page.Batch);
-        if (Button(R(747, 34, 195, 57), "［対戦成績{たいせんせいせき}］", null, 22))
+        if (Button(R(747, 34, 195, 57), L.T("batch.battle_log"), null, 22))
             Go(Page.History);
-        if (Button(R(951, 34, 221, 57), "［設定{せってい}］を［保存{ほぞん}］", null, 22))
+        if (Button(R(951, 34, 221, 57), L.T("lab.save_preset"), null, 22))
             Go(Page.Presets);
         Plate(R(448, 117, 518, 50), ink, 13);
-        string example = setting == 5 ? "［移動{いどう}］の［例{れい}］" : "［動{うご}］きの［例{れい}］";
+        string example = setting == 5 ? L.T("lab.movement_preview") : L.T("lab.action_preview");
         Text(R(456, 118, 103, 48), example, 17, gold, true, true);
         Text(R(569, 118, 385, 48), Stage.PreviewReadout, 20, white);
-        if (Button(R(982, 117, 190, 50), "もう［一度{いちど}］［実演{じつえん}］", null, 20))
+        if (Button(R(982, 117, 190, 50), L.T("lab.play_again"), null, 20))
         {
             Stage.Preview(setting, shown, replay: true);
             previewShotsPlayed = dragSettings == null && (setting == 1 || setting == 2) ? 0 : -1;
@@ -326,7 +319,7 @@ public sealed partial class ParamonGame
         Text(R(468, 454, 341, 47), current.Name, 27, white, false, true);
         if (showPrevious)
         {
-            Text(R(814, 453, 80, 48), comparing ? "［記録{きろく}］" : "［変更前{へんこうまえ}］", 20,
+            Text(R(814, 453, 80, 48), comparing ? L.T("lab.saved") : L.T("lab.before"), 20,
                  comparing ? aqua : muted, true, true);
             Text(R(895, 453, 78, 48), current.Format(previousSettings.GetValue(setting)), 22, white, true,
                  true);
@@ -425,13 +418,13 @@ public sealed partial class ParamonGame
 
         var limits = BattleSettings.Default();
         limits.SetStep(setting, 0);
-        Effects(466, "［小{ちい}］さい［値{あたい}］  " + current.Format(limits.GetValue(setting)),
+        Effects(466, L.T("lab.lower") + current.Format(limits.GetValue(setting)),
                 current.Effects[0], current.Effects[1]);
         limits.SetStep(setting, lastStep);
-        Effects(816, "［大{おお}］きい［値{あたい}］  " + current.Format(limits.GetValue(setting)),
+        Effects(816, L.T("lab.higher") + current.Format(limits.GetValue(setting)),
                 current.Effects[2], current.Effects[3]);
 
-        if (Button(R(466, 756, 302, 48), "［直前{ちょくぜん}］の［変更{へんこう}］をもどす", null, 20,
+        if (Button(R(466, 756, 302, 48), L.T("lab.undo_last_change"), null, 20,
                    beforeAdjustment != null))
         {
             previewShotsPlayed = -1;
@@ -443,7 +436,7 @@ public sealed partial class ParamonGame
             Stage.Preview(setting, player.Settings, replay: true);
             PersistPlayer();
         }
-        if (Button(R(785, 756, 367, 48), "この［設定{せってい}］でバトルへ", orange, 22))
+        if (Button(R(785, 756, 367, 48), L.T("lab.battle_with_these_settings"), orange, 22))
             Go(Page.Enemies);
 
         if (previewShotsPlayed >= 0 && Event.current.type == EventType.Repaint)
@@ -489,6 +482,18 @@ public sealed partial class ParamonGame
         Text(R(x + 45, 651, 278, 41), gain, 19);
         Text(R(x + 12, 695, 26, 41), "−", 23, coral, true, true);
         Text(R(x + 45, 695, 278, 41), cost, 19, white);
+    }
+    internal static void RefreshClothes()
+    {
+        DressDetails = new string[,] {
+        { "", L.T("lab.brimmed_cap"), L.T("lab.black_shell") },
+        { "", L.T("lab.orange_trim"), L.T("lab.chin_filter") },
+        { "", L.T("lab.zip_front"), L.T("lab.chest_plate") },
+        { "", L.T("lab.shorts"), L.T("lab.side_pockets") },
+        { "", L.T("lab.white_laces"), L.T("lab.ankle_boots") },
+        { "", L.T("lab.with_pockets"), L.T("lab.twin_nozzles") }
+    };
+        SettingIcons = new int[] { 6, 7, 0, 5, 1, 2, 1, 3, 3, 4 };
     }
 }
 }

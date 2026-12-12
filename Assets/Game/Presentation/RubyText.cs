@@ -88,7 +88,7 @@ internal static class RubyText
                 character == ' ' || character == '-' || character == 'ー')
                 safe.Append(character);
         }
-        return safe.Length == 0 && !allowEmpty ? "プレイヤー" : safe.ToString();
+        return safe.Length == 0 && !allowEmpty ? L.T("game.player") : safe.ToString();
     }
 
     private static GUIStyle Style(int size, bool bold)

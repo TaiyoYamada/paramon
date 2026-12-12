@@ -47,11 +47,11 @@ public sealed partial class ParamonGame
     {
         CombatHud(replayIndex, replayTime);
         Panel(R(491, 28, 218, 67));
-        Text(R(500, 30, 200, 30), "バトルをふりかえる", 20, white, true, true);
+        Text(R(500, 30, 200, 30), L.T("replay.replay"), 20, white, true, true);
         float shownTime = result.Frames[replayIndex].Time;
-        Text(R(494, 57, 212, 34), $"いま {shownTime:0.0} / {result.Duration:0.0}［秒{{びょう}}］", 20, gold,
+        Text(R(494, 57, 212, 34), L.F("replay.now_s", shownTime, result.Duration), 20, gold,
              true, true);
-        if (Button(R(491, 104, 218, 52), "〈 ［結果{けっか}］へ", null, 21))
+        if (Button(R(491, 104, 218, 52), L.T("replay.results"), null, 21))
         {
             replayPlaying = false;
             Go(Page.Result);
@@ -64,16 +64,16 @@ public sealed partial class ParamonGame
             replayDesk ??= Resources.Load<Texture2D>("ReplayDesk");
             GUI.DrawTexture(replayPanel, replayDesk);
         }
-        Text(R(52, 571, 173, 43), "HPの［変化{へんか}］", 23, white, false, true);
+        Text(R(52, 571, 173, 43), L.T("replay.hp_changes"), 23, white, false, true);
         Plate(R(238, 590, 24, 7), orange, 3);
-        Text(R(269, 571, 90, 43), "じぶん", 19, white);
+        Text(R(269, 571, 90, 43), L.T("lobby.you"), 19, white);
         Plate(R(368, 590, 24, 7), aqua, 3);
-        Text(R(399, 571, 111, 43), "［相手{あいて}］", 19, white);
-        Text(R(526, 571, 155, 43), "− へった", 19, coral, false, true);
-        Text(R(687, 571, 147, 43), "+ ふえた", 19, replayHeal, false, true);
+        Text(R(399, 571, 111, 43), L.T("batch.opponent"), 19, white);
+        Text(R(526, 571, 155, 43), L.T("replay.lost"), 19, coral, false, true);
+        Text(R(687, 571, 147, 43), L.T("replay.gained"), 19, replayHeal, false, true);
         Rect seekHint = R(835, 576, 303, 34);
         Plate(seekHint, ink, 8);
-        Text(seekHint, "なぞって［時間{じかん}］を［移動{いどう}］", 20, white, true, true);
+        Text(seekHint, L.T("replay.drag_to_skip_through_time"), 20, white, true, true);
 
         Rect chart = R(107, 619, 1029, 74);
         ReplayChart(chart);
@@ -90,17 +90,17 @@ public sealed partial class ParamonGame
         }
 
         int last = result.Frames.Count - 1;
-        if (Button(R(52, 748, 344, 57), "〈 ［前{まえ}］のできごと", null, 21, replayIndex > 0))
+        if (Button(R(52, 748, 344, 57), L.T("replay.last_event"), null, 21, replayIndex > 0))
             JumpReplay(-1);
         if (Button(R(428, 748, 344, 57),
-                   replayPlaying ? "Ⅱ  ［一時停止{いちじていし}］" : "▶  0.5×で［再生{さいせい}］", orange,
+                   replayPlaying ? L.T("replay.ii_pause") : L.T("replay.play_at_x"), orange,
                    23))
         {
             if (replayIndex == last)
                 SeekReplay(0);
             replayPlaying = !replayPlaying;
         }
-        if (Button(R(804, 748, 344, 57), "［次{つぎ}］のできごと 〉", null, 21, replayIndex < last))
+        if (Button(R(804, 748, 344, 57), L.T("replay.next_event"), null, 21, replayIndex < last))
             JumpReplay(1);
     }
 
@@ -137,7 +137,7 @@ public sealed partial class ParamonGame
         timecode ??= Resources.Load<Texture2D>("Timecode");
         GUI.DrawTexture(caption, timecode);
         Plate(R(caption.x + 23, caption.y + 22, 9, 9), gold, 4.5f);
-        Text(R(caption.x + 34, caption.y + 5, 99, 41), $"{seconds:0.0}［秒{{びょう}}］に", 20, gold, true,
+        Text(R(caption.x + 34, caption.y + 5, 99, 41), L.F("replay.at_s", seconds), 20, gold, true,
              true);
 
         bool both = change.local != 0 && change.opponent != 0;
@@ -149,9 +149,9 @@ public sealed partial class ParamonGame
             float amount = left ? change.local : change.opponent;
             if (amount == 0)
                 continue;
-            string name = left ? "じぶん" : "［相手{あいて}］";
+            string name = left ? L.T("lobby.you") : L.T("batch.opponent");
             if (!both)
-                name += "のHP";
+                name += L.T("replay.hp");
             float label = both ? 77 : 168;
             Text(R(x, caption.y + 5, label, 41), name, both ? 19 : 22, left ? orange : aqua, true, true);
             Text(R(x + label, caption.y + 6, width - label, 40), amount.ToString("+0.#;−0.#"), both ? 19 : 26,

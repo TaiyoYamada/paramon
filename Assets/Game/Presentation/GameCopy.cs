@@ -22,66 +22,9 @@ internal static class GameCopy
         public string Format(float value) => value.ToString(Digits == 0 ? "0" : "0.0") + Unit;
     }
 
-    internal static readonly Setting[] Settings = {
-        new Setting("［相手{あいて}］との［距離{きょり}］", " m", 1,
-                    "［直接攻撃{ちょくせつこうげき}］が［届{とど}］きやすい",
-                    "［相手{あいて}］の［直接攻撃{ちょくせつこうげき}］も［届{とど}］きやすい",
-                    "［相手{あいて}］の［直接攻撃{ちょくせつこうげき}］が［届{とど}］きにくい",
-                    "［自分{じぶん}］も［直接攻撃{ちょくせつこうげき}］が［届{とど}］きにくい"),
-        new Setting("ためる［時間{じかん}］", "［秒{びょう}］", 1, "すばやく［攻撃{こうげき}］できる",
-                    "1［発{ぱつ}］が［弱{よわ}］くなる",
-                    "［攻撃{こうげき}］が［強{つよ}］く、［弾{たま}］も［速{はや}］い",
-                    "［攻撃{こうげき}］を［出{だ}］すまでが［長{なが}］い"),
-        new Setting("［続{つづ}］けて［攻撃{こうげき}］する［回数{かいすう}］", "［回{かい}］", 0,
-                    "エネルギーを［残{のこ}］しやすい",
-                    "ため［直{なお}］す［回数{かいすう}］が［増{ふ}］えやすい",
-                    "ため［直{なお}］さず［何度{なんど}］も［攻撃{こうげき}］できる",
-                    "エネルギーを［多{おお}］く［使{つか}］う"),
-        new Setting(
-            "［攻撃{こうげき}］をやめるダメージ", "", 0, "ガードやよける［動{うご}］きに［移{うつ}］りやすい",
-            "ためや［連射{れんしゃ}］がとぎれやすい", "ためや［連射{れんしゃ}］を［続{つづ}］けやすい",
-            "［攻撃中{こうげきちゅう}］にダメージを［受{う}］けやすい"),
-        new Setting("ガードを［始{はじ}］めるダメージ", "", 0,
-                    "［小{ちい}］さいダメージから［守{まも}］りやすい",
-                    "［弱{よわ}］い［攻撃{こうげき}］にも［反応{はんのう}］する",
-                    "［弱{よわ}］い［攻撃{こうげき}］で［手{て}］を［止{と}］めにくい",
-                    "ガードやよける［反応{はんのう}］が［減{へ}］る"),
-        new Setting("［横{よこ}］によける［距離{きょり}］", " m", 1, "よけるエネルギーが［少{すく}］なくすむ",
-                    "ガードができるときはガードを［選{えら}］ぶ", "ガードより［先{さき}］によけることがある",
-                    "エネルギーを［多{おお}］く［使{つか}］う"),
-        new Setting("ガードする［時間{じかん}］", "［秒{びょう}］", 1,
-                    "［次{つぎ}］の［行動{こうどう}］に［早{はや}］く［移{うつ}］れる",
-                    "［後{あと}］から［来{く}］た［弾{たま}］に［弱{よわ}］い",
-                    "［続{つづ}］けて［来{く}］る［弾{たま}］にも［強{つよ}］い",
-                    "［動{うご}］けない［時間{じかん}］が［長{なが}］くなる"),
-        new Setting("［回復{かいふく}］を［始{はじ}］めるHP", "", 0,
-                    "HPが［少{すく}］なくなるまで［戦{たたか}］える",
-                    "［回復前{かいふくまえ}］に［倒{たお}］されやすい",
-                    "HPが［多{おお}］めでも［回復{かいふく}］できる",
-                    "2［回{かい}］の［回復{かいふく}］を［早{はや}］く［使{つか}］いやすい"),
-        new Setting("［回復{かいふく}］する［時間{じかん}］", "［秒{びょう}］", 1,
-                    "［次{つぎ}］の［行動{こうどう}］に［早{はや}］く［移{うつ}］れる",
-                    "1［回{かい}］で［戻{もど}］るHPが［少{すく}］ない",
-                    "1［回{かい}］で［戻{もど}］るHPが［多{おお}］い",
-                    "［回復中{かいふくちゅう}］は［守{まも}］れない"),
-        new Setting("エネルギーをためる［時間{じかん}］", "［秒{びょう}］", 1,
-                    "［次{つぎ}］の［行動{こうどう}］に［早{はや}］く［移{うつ}］れる",
-                    "1［回{かい}］にたまるエネルギーが［少{すく}］ない", "まとめてエネルギーがたまる",
-                    "ためている［間{あいだ}］は［守{まも}］れない")
-    };
+    internal static Setting[] Settings {get; private set;}
 
-    internal static readonly string[] Questions = {
-        "［相手{あいて}］と どれだけはなれる？",
-        "［攻撃{こうげき}］をためるのは［何秒{なんびょう}］？",
-        "［何回{なんかい}］つづけて［攻撃{こうげき}］する？",
-        "［何{なん}］ダメージ［受{う}］けそうなら［攻撃中断{こうげきちゅうだん}］？",
-        "［何{なん}］ダメージ［受{う}］けそうなら［守{まも}］る？",
-        "どこまで［横{よこ}］によける？",
-        "［何秒{なんびょう}］ガードする？",
-        "［自分{じぶん}］のHPがいくつ［以下{いか}］で［回復{かいふく}］？",
-        "［何秒{なんびょう}］かけて［回復{かいふく}］する？",
-        "エネルギーをためるのは［何秒{なんびょう}］？"
-    };
+    internal static string[] Questions {get; private set;}
 
     internal static string SettingConnection(int index, BattleSettings settings)
     {
@@ -89,96 +32,43 @@ internal static class GameCopy
         switch (index)
         {
         case 0:
-            return "この［距離{きょり}］を［目安{めやす}］に［移動{いどう}］。［攻撃{こうげき}］するときに［近{ちか}］ければ［直接攻撃{ちょくせつこうげき}］、［遠{とお}］ければ［弾{たま}］。";
+            return L.T("combat.move_to_this_range_strike");
         case 1:
-            return "［攻撃前{こうげきまえ}］にためる［時間{じかん}］。この［秒数{びょうすう}］だと［弾{たま}］の［種類{しゅるい}］は " +
-                   Element(settings.PlayerElement()) + "。";
+            return L.F("combat.charge_before_attacking_your_shot", Element(settings.PlayerElement()));
         case 2:
-            return At(1) +
-                   " ためた［後{あと}］の［最大回数{さいだいかいすう}］。エネルギーが［足{た}］りないと［止{と}］まる。";
+            return L.F("combat.after_charging_for_keep_attacking", At(1));
         case 3:
-            return "［予想{よそう}］ダメージがこの［値{あたい}］とガードの " + At(4) +
-                   "［両方{りょうほう}］に［届{とど}］くと、ためや［連射{れんしゃ}］をやめて［守{まも}］ることがある。";
+            return L.F("combat.stop_to_defend_if_a", At(4));
         case 4:
-            return "ガードやよける［判断{はんだん}］に［使{つか}］う［予想{よそう}］ダメージ。ためや［連射中{れんしゃちゅう}］は " +
-                   At(3) + " にも［届{とど}］く［必要{ひつよう}］がある。";
+            return L.F("combat.guard_or_dodge_hits_at", At(3));
         case 5:
             int cost = BattleSimulation.DodgeCost(settings);
             var first = BattleSimulation.Defense(settings, BattleAction.Wait, settings.GuardThreshold, 0,
                                                  BattleSimulation.MaxAmmo, 0, 0);
-            string action = first == BattleAction.Dodge ? "よけるのが［先{さき}］" : "ガードが［先{さき}］";
-            return $"よけるとエネルギーを {cost} ［使{{つか}}］う。［両方{{りょうほう}}］できるときは {action}。";
+            string action = first == BattleAction.Dodge ? L.T("combat.dodge_first") : L.T("combat.guard_first");
+            return L.F("combat.dodging_costs_energy_if_both", cost, action);
         case 6:
-            return "ガードしている［間{あいだ}］は［動{うご}］けない。［当{あ}］たったときのダメージが［減{へ}］る。";
+            return L.T("combat.guard_to_take_less_damage");
         case 7:
-            return "HPがこの［値{あたい}］［以下{いか}］で［回復{かいふく}］。エネルギーが2［必要{ひつよう}］で、1バトルに2［回{かい}］まで。";
+            return L.T("combat.heal_at_or_below_this");
         case 8:
-            return "HPが " + At(7) +
-                   " ［以下{いか}］で［回復{かいふく}］できる。HPは［回復{かいふく}］が［終{お}］わったときに［戻{もど}］る。";
+            return L.F("combat.heal_at_hp_or_less", At(7));
         case 9:
-            return "エネルギーが2［以下{いか}］のときにためられる。［終{お}］わったときにまとめてたまる。";
+            return L.T("combat.refill_at_energy_or_less");
         default:
             throw new System.ArgumentOutOfRangeException(nameof(index));
         }
     }
 
-    internal static readonly string[] Models = {
-        "［岩{いわ}］の［巨人{きょじん}］", "マシンウルフ", "ドラゴン", "［植物{しょくぶつ}］", "アンドロイド",
-        "［昆虫{こんちゅう}］", "［深海{しんかい}］", "［鳥{とり}］", "［恐竜{きょうりゅう}］", "エイリアン",
-        "カニ", "クラゲ", "マンタ", "サソリ", "キノコ", "コブラ", "カメ", "コウモリ", "イカ", "サメ",
-        "ランタン", "ドリル", "マグネット", "コマ", "サボテン", "ユニコーン", "オバケ", "スライム",
-        "トルネード", "［時計{とけい}］フクロウ"
-    };
+    internal static string[] Models {get; private set;}
 
-    internal static readonly (string Name, string Attack, string Hint)[] EnemyMoves = {
-        ("［地割{じわ}］れ", "ドン！ ［足元{あしもと}］まで［地面{じめん}］がわれる。", "ひびがのびたら［横{よこ}］へ。"),
-        ("とびかかり", "しゃがんでから、まっすぐとびかかる。", "ジャンプの［前{まえ}］に［横{よこ}］へ。"),
-        ("［炎{ほのお}］のブレス", "［口{くち}］から［炎{ほのお}］をはく。［前{まえ}］いっぱいに［広{ひろ}］がる。", "［正面{しょうめん}］をはずすか、［遠{とお}］くへ。"),
-        ("はじける［種{たね}］", "まいた［種{たね}］が、あとからはじける。", "［落{お}］ちた［種{たね}］からはなれよう。"),
-        ("ねらいうちレーザー", "ねらいを［決{き}］めて、まっすぐレーザー。", "ねらいが［決{き}］まったら［横{よこ}］へ。"),
-        ("とげの［連射{れんしゃ}］", "とがった［針{はり}］がつづけて［飛{と}］んでくる。", "［針{はり}］が［止{と}］まったらチャンス。"),
-        ("こおりの［波{なみ}］", "［氷{こおり}］の［波{なみ}］が［広{ひろ}］がってくる。", "［波{なみ}］をよけるなら［横{よこ}］に［大{おお}］きく。"),
-        ("［羽{はね}］のシャワー", "ななめに［羽{はね}］が［飛{と}］んでくる。", "［羽{はね}］のすき［間{ま}］を［見{み}］よう。"),
-        ("かみつき", "ガブッ！ ［目{め}］の［前{まえ}］にかみつく。", "［口{くち}］の［届{とど}］かない［所{ところ}］までさがろう。"),
-        ("おいかけボール", "よけても［曲{ま}］がって［追{お}］ってくる。", "ひきつけて、くるっと［横{よこ}］へ。"),
-        ("ダブルハサミ", "［左右{さゆう}］からハサミがせまる。", "すき［間{ま}］か、ハサミのうしろへ。"),
-        ("ビリビリリング", "ビリビリの［輪{わ}］が［広{ひろ}］がる。", "［輪{わ}］が［届{とど}］く［前{まえ}］にはなれよう。"),
-        ("クロスビーム", "ビームが［十字{じゅうじ}］に［走{はし}］る。", "［十字{じゅうじ}］のななめがあいている。"),
-        ("しっぽの［一撃{いちげき}］", "しっぽから［上{うえ}］へ。［弾{たま}］が［頭{あたま}］の［上{うえ}］から［落{お}］ちてくる。", "［落{お}］ちる［場所{ばしょ}］をあけよう。"),
-        ("きのこボム", "ふわふわの［弾{たま}］が、［途中{とちゅう}］ではじけて［分{わ}］かれる。", "はじける［前{まえ}］に［横{よこ}］へ。"),
-        ("くねくね［毒{どく}］", "［毒{どく}］がくねくね［曲{ま}］がってくる。", "くねくねの［外{そと}］までよけよう。"),
-        ("こうらスピン", "こうらをぐるぐる［回{まわ}］してせまる。", "［回{まわ}］っている［間{あいだ}］ははなれよう。"),
-        ("ダブルエコー", "キーン！ ［音{おと}］の［波{なみ}］が2［回{かい}］くる。", "1［回{かい}］よけても、もう1［回{かい}］。"),
-        ("スミだまり", "はいたスミが［地面{じめん}］に［残{のこ}］る。", "スミの［外{そと}］に［出{で}］よう。"),
-        ("とびだしアタック", "もぐったあと、［飛{と}］び［出{だ}］して［突進{とっしん}］。", "サメの［前{まえ}］を［横切{よこぎ}］らない。"),
-        ("くるくる［灯{あか}］り", "［火{ひ}］の［玉{たま}］がランタンのまわりを［回{まわ}］る。", "［火{ひ}］の［玉{たま}］が［通{とお}］る［外{そと}］へ。"),
-        ("ドリルラッシュ", "ドリルでまっすぐ［突{つ}］っこんでくる。", "ドリルが［向{む}］いた［線{せん}］から［横{よこ}］へ。"),
-        ("ひきよせマグネット", "グイッと［手前{てまえ}］に［引{ひ}］きよせる。", "はなれておくか、ガード。"),
-        ("はねコマ", "コマが［回{まわ}］りながらはね［返{かえ}］る。", "はね［返{かえ}］った［先{さき}］も［見{み}］よう。"),
-        ("トゲばらまき", "トゲをまわりに［飛{と}］ばす。", "トゲとトゲのすき［間{ま}］へ。"),
-        ("ツノストライク", "まっすぐツノで［突{つ}］く。", "ツノの［正面{しょうめん}］から［横{よこ}］へ。"),
-        ("おばけワープ", "ふっと［消{き}］えて、べつの［場所{ばしょ}］で［飛{と}］び［出{だ}］す。", "［消{き}］える［前{まえ}］に［出{で}］たしるしからはなれよう。"),
-        ("もちもちジャンプ", "ぼよん！ ［高{たか}］く［飛{と}］んで、ドスンと［落{お}］ちる。", "［落{お}］ちてくる［所{ところ}］からはなれよう。"),
-        ("おいかけ［竜巻{たつまき}］", "ぐるぐる［回{まわ}］る［風{かぜ}］がせまってくる。", "［風{かぜ}］がせまる［前{まえ}］にはなれよう。"),
-        ("おくれ［針{ばり}］", "［針{はり}］を［飛{と}］ばす。［一拍{いっぱく}］おいて、もう［一発{いっぱつ}］。", "［最初{さいしょ}］の［針{はり}］をよけたあとも［止{と}］まらない。")
-    };
+    internal static (string Name, string Attack, string Hint)[] EnemyMoves {get; private set;}
 
-    internal static readonly string[] Arenas = { "［空中都市{くうちゅうとし}］", "［軌道{きどう}］ラボ",
-                                                 "［光{ひかり}］の［滝{たき}］" };
-    internal static readonly string[] Slots = { "［帽子{ぼうし}］", "［顔{かお}］", "［上着{うわぎ}］",
-                                                "ズボン",           "［靴{くつ}］", "［背中{せなか}］" };
-    internal static readonly string[,] Clothes = {
-        { "なし", "キャップ", "ヘルメット" },     { "なし", "ゴーグル", "マスク" },
-        { "なし", "ジャケット", "プロテクター" }, { "なし", "ショーツ", "カーゴ" },
-        { "なし", "スニーカー", "ブーツ" },       { "なし", "リュック", "ブースター" }
-    };
+    internal static string[] Arenas {get; private set;}
+    internal static string[] Slots {get; private set;}
+    internal static string[,] Clothes {get; private set;}
 
-    internal static readonly string[] Metrics = {
-        "［勝率{しょうりつ}］",       "［残{のこ}］りHP",
-        "［時間{じかん}］",           "［攻撃回数{こうげきかいすう}］",
-        "［命中率{めいちゅうりつ}］", "［回避率{かいひりつ}］",
-        "［回復量{かいふくりょう}］", "エネルギー［切{ぎ}］れの［回数{かいすう}］"
-    };
+    internal static string[] Metrics {get; private set;}
 
     internal static string MetricValue(int metric, float value)
     {
@@ -189,25 +79,25 @@ internal static class GameCopy
         case 5:
             return value.ToString("0%");
         case 2:
-            return value.ToString("0.0") + "［秒{びょう}］";
+            return value.ToString("0.0") + L.T("combat.s");
         default:
             return value.ToString("0.#");
         }
     }
 
-    internal const string DodgeRateHelp =
-        "［相手{あいて}］の［攻撃{こうげき}］のうち、［横{よこ}］によけて［当{あ}］たらなかった［割合{わりあい}］。";
+    internal static string DodgeRateHelp =>
+        L.T("combat.share_of_incoming_attacks_avoided");
 
     internal static string Element(BattleElement element)
     {
         switch (element)
         {
         case BattleElement.Fire:
-            return "［炎{ほのお}］";
+            return L.T("combat.fire");
         case BattleElement.Ice:
-            return "［氷{こおり}］";
+            return L.T("combat.ice");
         case BattleElement.Lightning:
-            return "［雷{かみなり}］";
+            return L.T("combat.spark");
         default:
             throw new System.ArgumentOutOfRangeException(nameof(element));
         }
@@ -220,26 +110,142 @@ internal static class GameCopy
         switch (action)
         {
         case BattleAction.Attack:
-            return "［弾{たま}］";
+            return L.T("combat.shot");
         case BattleAction.Melee:
-            return "［直接攻撃{ちょくせつこうげき}］";
+            return L.T("combat.melee");
         case BattleAction.Charge:
-            return "ためる";
+            return L.T("combat.charge");
         case BattleAction.Guard:
-            return "ガード";
+            return L.T("combat.guard");
         case BattleAction.Dodge:
-            return "よける";
+            return L.T("combat.dodge");
         case BattleAction.Heal:
-            return "［回復{かいふく}］";
+            return L.T("combat.heal");
         case BattleAction.Refill:
-            return "エネルギーをためる";
+            return L.T("combat.refill");
         case BattleAction.Move:
-            return "［移動{いどう}］";
+            return L.T("combat.move");
         case BattleAction.Ability:
-            return "［特別{とくべつ}］な［技{わざ}］";
+            return L.T("combat.special");
         default:
-            return "［待機{たいき}］";
+            return L.T("combat.wait");
         }
+    }
+    internal static void Refresh()
+    {
+        Settings = new Setting[] {
+        new Setting(L.T("combat.keep_distance"), " m", 1,
+                    L.T("combat.your_melee_hits_reach_them"),
+                    L.T("combat.their_melee_hits_reach_you"),
+                    L.T("combat.stay_out_of_melee_range"),
+                    L.T("combat.your_own_melee_hits_may")),
+        new Setting(L.T("combat.charge_time"), L.T("combat.s"), 1, L.T("combat.fire_sooner"),
+                    L.T("combat.each_hit_is_weaker"),
+                    L.T("combat.hit_harder_with_faster_shots"),
+                    L.T("combat.wait_longer_to_fire")),
+        new Setting(L.T("combat.hits_per_burst"), L.T("combat.x"), 0,
+                    L.T("combat.save_energy"),
+                    L.T("combat.charge_more_often"),
+                    L.T("combat.land_more_hits_per_charge"),
+                    L.T("combat.spend_more_energy")),
+        new Setting(
+            L.T("combat.stop_attacking_at"), "", 0, L.T("combat.switch_to_guard_or_dodge"),
+            L.T("combat.cut_more_bursts_short"), L.T("combat.finish_more_bursts"),
+            L.T("combat.take_more_hits_while_attacking")),
+        new Setting(L.T("combat.guard_at"), "", 0,
+                    L.T("combat.block_even_light_hits"),
+                    L.T("combat.pause_for_weaker_hits_too"),
+                    L.T("combat.keep_going_through_light_hits"),
+                    L.T("combat.guard_or_dodge_less_often")),
+        new Setting(L.T("combat.dodge_distance"), " m", 1, L.T("combat.use_less_energy_to_dodge"),
+                    L.T("combat.guard_first_when_possible"), L.T("combat.dodge_before_guarding"),
+                    L.T("combat.spend_more_energy")),
+        new Setting(L.T("combat.guard_time"), L.T("combat.s"), 1,
+                    L.T("combat.act_again_sooner"),
+                    L.T("combat.late_shots_can_sneak_through"),
+                    L.T("combat.block_a_string_of_hits"),
+                    L.T("combat.stay_still_for_longer")),
+        new Setting(L.T("combat.heal_at_hp"), "", 0,
+                    L.T("combat.stay_in_the_fight_longer"),
+                    L.T("combat.you_could_fall_before_healing"),
+                    L.T("combat.heal_while_hp_is_still"),
+                    L.T("combat.use_up_both_heals_early")),
+        new Setting(L.T("combat.heal_time"), L.T("combat.s"), 1,
+                    L.T("combat.act_again_sooner"),
+                    L.T("combat.get_less_hp_back"),
+                    L.T("combat.get_more_hp_back"),
+                    L.T("combat.no_defense_while_healing")),
+        new Setting(L.T("combat.refill_time"), L.T("combat.s"), 1,
+                    L.T("combat.act_again_sooner"),
+                    L.T("combat.get_less_energy_back"), L.T("combat.get_more_energy_at_once"),
+                    L.T("combat.no_defense_while_refilling"))
+    };
+        Questions = new string[] {
+        L.T("combat.how_far_from_your_rival"),
+        L.T("combat.how_long_to_charge"),
+        L.T("combat.how_many_hits_in_a"),
+        L.T("combat.how_much_damage_stops_a"),
+        L.T("combat.how_much_damage_triggers_guard"),
+        L.T("combat.how_far_to_dodge"),
+        L.T("combat.how_long_to_guard"),
+        L.T("combat.at_what_hp_should_you"),
+        L.T("combat.how_long_to_heal"),
+        L.T("combat.how_long_to_refill")
+    };
+        Models = new string[] {
+        L.T("enemy.golem"), L.T("enemy.volt_wolf"), L.T("enemy.dragon"), L.T("enemy.flytrap"), L.T("enemy.android"),
+        L.T("enemy.hornet"), L.T("enemy.abyss"), L.T("enemy.falcon"), L.T("enemy.rex"), L.T("enemy.alien"),
+        L.T("enemy.crab"), L.T("enemy.jelly"), L.T("enemy.manta"), L.T("enemy.scorpion"), L.T("enemy.shroom"), L.T("enemy.cobra"), L.T("enemy.turtle"), L.T("enemy.bat"), L.T("enemy.squid"), L.T("enemy.shark"),
+        L.T("enemy.lantern"), L.T("enemy.drill"), L.T("enemy.magnet"), L.T("enemy.spinner"), L.T("enemy.cactus"), L.T("enemy.unicorn"), L.T("enemy.ghost"), L.T("enemy.slime"),
+        L.T("enemy.twister"), L.T("enemy.clock_owl")
+    };
+        EnemyMoves = new (string Name, string Attack, string Hint)[] {
+        (L.T("enemy.golem.move"), L.T("enemy.golem.attack"), L.T("enemy.golem.hint")),
+        (L.T("enemy.volt_wolf.move"), L.T("enemy.volt_wolf.attack"), L.T("enemy.volt_wolf.hint")),
+        (L.T("enemy.dragon.move"), L.T("enemy.dragon.attack"), L.T("enemy.dragon.hint")),
+        (L.T("enemy.flytrap.move"), L.T("enemy.flytrap.attack"), L.T("enemy.flytrap.hint")),
+        (L.T("enemy.android.move"), L.T("enemy.android.attack"), L.T("enemy.android.hint")),
+        (L.T("enemy.hornet.move"), L.T("enemy.hornet.attack"), L.T("enemy.hornet.hint")),
+        (L.T("enemy.abyss.move"), L.T("enemy.abyss.attack"), L.T("enemy.abyss.hint")),
+        (L.T("enemy.falcon.move"), L.T("enemy.falcon.attack"), L.T("enemy.falcon.hint")),
+        (L.T("enemy.rex.move"), L.T("enemy.rex.attack"), L.T("enemy.rex.hint")),
+        (L.T("enemy.alien.move"), L.T("enemy.alien.attack"), L.T("enemy.alien.hint")),
+        (L.T("enemy.crab.move"), L.T("enemy.crab.attack"), L.T("enemy.crab.hint")),
+        (L.T("enemy.jelly.move"), L.T("enemy.jelly.attack"), L.T("enemy.jelly.hint")),
+        (L.T("enemy.manta.move"), L.T("enemy.manta.attack"), L.T("enemy.manta.hint")),
+        (L.T("enemy.scorpion.move"), L.T("enemy.scorpion.attack"), L.T("enemy.scorpion.hint")),
+        (L.T("enemy.shroom.move"), L.T("enemy.shroom.attack"), L.T("enemy.shroom.hint")),
+        (L.T("enemy.cobra.move"), L.T("enemy.cobra.attack"), L.T("enemy.cobra.hint")),
+        (L.T("enemy.turtle.move"), L.T("enemy.turtle.attack"), L.T("enemy.turtle.hint")),
+        (L.T("enemy.bat.move"), L.T("enemy.bat.attack"), L.T("enemy.bat.hint")),
+        (L.T("enemy.squid.move"), L.T("enemy.squid.attack"), L.T("enemy.squid.hint")),
+        (L.T("enemy.shark.move"), L.T("enemy.shark.attack"), L.T("enemy.shark.hint")),
+        (L.T("enemy.lantern.move"), L.T("enemy.lantern.attack"), L.T("enemy.lantern.hint")),
+        (L.T("enemy.drill.move"), L.T("enemy.drill.attack"), L.T("enemy.drill.hint")),
+        (L.T("enemy.magnet.move"), L.T("enemy.magnet.attack"), L.T("enemy.magnet.hint")),
+        (L.T("enemy.spinner.move"), L.T("enemy.spinner.attack"), L.T("enemy.spinner.hint")),
+        (L.T("enemy.cactus.move"), L.T("enemy.cactus.attack"), L.T("enemy.cactus.hint")),
+        (L.T("enemy.unicorn.move"), L.T("enemy.unicorn.attack"), L.T("enemy.unicorn.hint")),
+        (L.T("enemy.ghost.move"), L.T("enemy.ghost.attack"), L.T("enemy.ghost.hint")),
+        (L.T("enemy.slime.move"), L.T("enemy.slime.attack"), L.T("enemy.slime.hint")),
+        (L.T("enemy.twister.move"), L.T("enemy.twister.attack"), L.T("enemy.twister.hint")),
+        (L.T("enemy.clock_owl.move"), L.T("enemy.clock_owl.attack"), L.T("enemy.clock_owl.hint"))
+    };
+        Arenas = new string[] { L.T("combat.sky_city"), L.T("combat.orbit_lab"),
+                                                 L.T("combat.light_falls") };
+        Slots = new string[] { L.T("combat.head"), L.T("combat.face"), L.T("combat.top"),
+                                                L.T("combat.legs"),           L.T("combat.feet"), L.T("combat.back") };
+        Clothes = new string[,] {
+        { L.T("combat.none"), L.T("combat.cap"), L.T("combat.helmet") },     { L.T("combat.none"), L.T("combat.goggles"), L.T("combat.mask") },
+        { L.T("combat.none"), L.T("combat.jacket"), L.T("combat.armor") }, { L.T("combat.none"), L.T("combat.shorts"), L.T("combat.cargo") },
+        { L.T("combat.none"), L.T("combat.sneakers"), L.T("combat.boots") },       { L.T("combat.none"), L.T("combat.pack"), L.T("combat.boosters") }
+    };
+        Metrics = new string[] {
+        L.T("combat.win_rate"),       L.T("combat.hp_left"),
+        L.T("combat.time"),           L.T("combat.attacks"),
+        L.T("combat.hit_rate"), L.T("combat.dodge_rate"),
+        L.T("combat.hp_healed"), L.T("combat.out_of_energy")
+    };
     }
 }
 }

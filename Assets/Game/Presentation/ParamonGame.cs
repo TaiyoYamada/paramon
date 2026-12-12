@@ -11,6 +11,9 @@ public sealed partial class ParamonGame : MonoBehaviour
     private enum Page
     {
         Home,
+        Options,
+        Terms,
+        Privacy,
         Dress,
         Settings,
         Enemies,
@@ -28,7 +31,7 @@ public sealed partial class ParamonGame : MonoBehaviour
     [Serializable]
     private sealed class Player
     {
-        public string Name = "プレイヤー";
+        public string Name = L.T("game.player");
         public BattleSettings Settings = BattleSettings.Default();
         public int Version;
         public int[] Outfit = { 0, 0, 0, 0, 0, 2 };
@@ -49,6 +52,7 @@ public sealed partial class ParamonGame : MonoBehaviour
         public int Rules;
         public string Date;
         public string Opponent;
+        public string DisplayName => CurrentEnemy(this) ? GameCopy.EnemyName(Enemy) : Opponent;
         public bool Multiplayer;
         public int Enemy;
         public int Seed;
@@ -139,7 +143,7 @@ public sealed partial class ParamonGame : MonoBehaviour
     private float entered;
     private float elapsed;
     private bool capture;
-    private string roomName = "パラモンルーム";
+    private string roomName;
     private string playerName;
     private AudioSource meter;
 
@@ -151,6 +155,9 @@ public sealed partial class ParamonGame : MonoBehaviour
 
     private void Awake()
     {
+        L.Initialize();
+        RefreshLanguage();
+        roomName=L.T("game.paramon_room");
         RubyText.Font = Resources.Load<Font>("ParamonJapanese");
         RubyText.Heavy = Resources.Load<Font>("ParamonHeavy");
         LoadArt();
@@ -233,6 +240,7 @@ public sealed partial class ParamonGame : MonoBehaviour
     {
         if (!paused)
             return;
+        StopEnemyMoveSound();
         previewShotsPlayed = -1;
         if (dragSettings != null)
         {
@@ -611,9 +619,9 @@ public sealed partial class ParamonGame : MonoBehaviour
         Go(Page.Home);
     }
 
-    private static string Outcome(int outcome) => outcome == 1   ? "［勝利{しょうり}］"
-                                                  : outcome == 0 ? "［引{ひ}］き［分{わ}］け"
-                                                                 : "［敗北{はいぼく}］";
+    private static string Outcome(int outcome) => outcome == 1   ? L.T("game.victory")
+                                                  : outcome == 0 ? L.T("game.draw")
+                                                                 : L.T("game.defeat");
 
     private Color OutcomeColor(int outcome) => outcome == 1 ? orange : outcome == 0 ? gold : coral;
 }

@@ -9,7 +9,7 @@ public sealed partial class ParamonGame
     private void Batch()
     {
         Panel(R(28, 124, 376, 698));
-        Text(R(48, 136, 335, 42), "どの［相手{あいて}］とバトル？", 25, white, false, true);
+        Text(R(48, 136, 335, 42), L.T("batch.who_s_in_the_batch"), 25, white, false, true);
         int first = batchRosterPage * EnemiesPerPage;
         for (int slot = 0; slot < EnemiesPerPage; slot++)
         {
@@ -29,12 +29,12 @@ public sealed partial class ParamonGame
             if (chosen)
                 count++;
         }
-        if (Button(R(46, 750, 160, 53), "すべて［選{えら}］ぶ", null, 20, count < batchEnemies.Length))
+        if (Button(R(46, 750, 160, 53), L.T("batch.select_all"), null, 20, count < batchEnemies.Length))
         {
             System.Array.Fill(batchEnemies, true);
             count = batchEnemies.Length;
         }
-        if (Button(R(222, 750, 165, 53), "すべてはずす", null, 20, count > 0))
+        if (Button(R(222, 750, 165, 53), L.T("batch.clear_all"), null, 20, count > 0))
         {
             System.Array.Clear(batchEnemies, 0, batchEnemies.Length);
             count = 0;
@@ -49,26 +49,26 @@ public sealed partial class ParamonGame
         MoveIcon(R(443, 389, 41, 41), 9);
         Text(R(491, 384, 360, 51), move.Name, 25, gold, false, true);
         Text(R(446, 440, 407, 56), move.Attack, 21);
-        Text(R(446, 502, 407, 33), "よけるヒント", 18, aqua, false, true);
+        Text(R(446, 502, 407, 33), L.T("batch.dodge_tip"), 18, aqua, false, true);
         Text(R(446, 535, 407, 49), move.Hint, 21, white, false, true);
 
         Panel(R(895, 487, 275, 115));
-        Text(R(915, 493, 231, 36), "バトルの［条件{じょうけん}］", 20, white, false, true);
+        Text(R(915, 493, 231, 36), L.T("batch.battle_setup"), 20, white, false, true);
         SeedKey(R(908, 532, 250, 57));
 
         Panel(R(423, 625, 749, 197));
-        Text(R(450, 644, 248, 41), "［選{えら}］んだ［相手{あいて}］", 23, white, false, true);
-        Text(R(450, 685, 248, 58), $"{count} / {batchEnemies.Length}［体{{たい}}］", 36, gold, false, true);
+        Text(R(450, 644, 248, 41), L.T("batch.selected"), 23, white, false, true);
+        Text(R(450, 685, 248, 58), L.F("batch.roster_count", count, batchEnemies.Length), 36, gold, false, true);
         float gap = 230f / batchEnemies.Length;
         for (int opponent = 0; opponent < batchEnemies.Length; opponent++)
         {
             Plate(R(452 + opponent * gap, 756, gap - 2, 10), batchEnemies[opponent] ? orange : ink, 2);
         }
-        string hint = count == 0 ? "カードをタップして［相手{あいて}］を［選{えら}］ぼう。"
-                              : randomSeed ? "シードは［毎回{まいかい}］［引{ひ}］き［直{なお}］し。"
-                                           : "［同{おな}］じ［相手{あいて}］とシードで［成績{せいせき}］を［比{くら}］べよう。";
+        string hint = count == 0 ? L.T("batch.tap_a_card_to_pick")
+                              : randomSeed ? L.T("batch.a_fresh_seed_for_each")
+                                           : L.T("batch.use_the_same_opponents_and");
         Text(R(710, 646, 435, 55), hint, 20, muted);
-        if (Button(R(710, 716, 441, 75), "まとめてバトル！", orange, 27, count > 0))
+        if (Button(R(710, 716, 441, 75), L.T("batch.start_batch"), orange, 27, count > 0))
             RunBatch();
     }
 
@@ -116,12 +116,12 @@ public sealed partial class ParamonGame
 
     private void BatchResult()
     {
-        if (Button(R(849, 30, 323, 68), "パラメータ［調整{ちょうせい}］", white, 23,
+        if (Button(R(849, 30, 323, 68), L.T("batch.tune"), white, 23,
                    symbol: HomeIcon.Settings))
             Go(Page.Settings);
         Panel(R(28, 124, 302, 698));
         Panel(R(350, 124, 822, 698));
-        Text(R(48, 139, 262, 46), "［見{み}］たい［成績{せいせき}］", 25, white, false, true);
+        Text(R(48, 139, 262, 46), L.T("batch.pick_a_stat"), 25, white, false, true);
         for (int metric = 0; metric < GameCopy.Metrics.Length; metric++)
         {
             float y = 191 + metric * 65;
@@ -132,32 +132,32 @@ public sealed partial class ParamonGame
             if (Press(row))
                 batchMetric = metric;
         }
-        if (Button(R(46, 746, 266, 56), "［対戦成績{たいせんせいせき}］", null, 22))
+        if (Button(R(46, 746, 266, 56), L.T("batch.battle_log"), null, 22))
             Go(Page.History);
 
-        string title = GameCopy.Metrics[batchMetric] + (batchMetric == 0 ? "" : "の［平均{へいきん}］");
+        string title = GameCopy.Metrics[batchMetric] + (batchMetric == 0 ? "" : L.T("batch.avg"));
         Text(R(375, 134, 606, 45), title, 29, white, false, true);
         Plate(R(1014, 137, 134, 39), ink, 12);
-        Text(R(1017, 137, 128, 39), batchRecords.Count + "［戦{せん}］", 22, gold, true, true);
+        Text(R(1017, 137, 128, 39), batchRecords.Count + L.T("batch.battles"), 22, gold, true, true);
 
         float maximum = BatchGraphMaximum();
         float current = BatchAverage(batchRecords);
         Plate(R(373, 184, 775, batchMetric == 0 && comparableBatch ? 132 : 113), ink, 14);
-        BatchSummary(190, "［今回{こんかい}］", batchRecords, current, maximum, orange);
+        BatchSummary(190, L.T("batch.this_run"), batchRecords, current, maximum, orange);
         if (comparableBatch)
         {
             float previous = BatchAverage(previousBatch);
-            BatchSummary(230, "［前回{ぜんかい}］", previousBatch, previous, maximum, aqua);
+            BatchSummary(230, L.T("batch.last_run"), previousBatch, previous, maximum, aqua);
             string change = BatchChange(current, previous);
-            Text(R(851, batchMetric == 0 ? 274 : 262, 281, 34), "［前回{ぜんかい}］との［差{さ}］  " + change,
+            Text(R(851, batchMetric == 0 ? 274 : 262, 281, 34), L.T("batch.change") + change,
                  19, gold, true, true);
         }
         else
         {
             string message =
                 previousBatch.Count == 0
-                    ? "［次{つぎ}］も［同{おな}］じ［相手{あいて}］とシードなら［比{くら}］べられる。"
-                    : "［前回{ぜんかい}］と［相手{あいて}］かシードがちがう。";
+                    ? L.T("batch.compare_next_batch")
+                    : L.T("batch.the_opponents_or_seeds_changed");
             Text(R(390, 231, 742, 36), message, 20, muted);
         }
         if (batchMetric != 0)
@@ -168,10 +168,10 @@ public sealed partial class ParamonGame
 
         if (batchMetric == 5)
             Text(R(376, 298, 767, 34), GameCopy.DodgeRateHelp, 18, muted);
-        Text(R(389, 332, 285, 30), "［相手{あいて}］", 19, muted);
-        Text(R(701, 332, 146, 30), "［今回{こんかい}］", 19, orange, true, true);
+        Text(R(389, 332, 285, 30), L.T("batch.opponent"), 19, muted);
+        Text(R(701, 332, 146, 30), L.T("batch.this_run"), 19, orange, true, true);
         if (comparableBatch)
-            Text(R(859, 332, 146, 30), "［前回{ぜんかい}］", 19, aqua, true, true);
+            Text(R(859, 332, 146, 30), L.T("batch.last_run"), 19, aqua, true, true);
 
         const int rows = 8;
         float rowPitch = Mathf.Min(75, 376f / Mathf.Min(rows, batchRecords.Count));
@@ -189,7 +189,7 @@ public sealed partial class ParamonGame
             if (comparableBatch)
             {
                 BatchResultValue(859, y, previousBatch[index], maximum, aqua);
-                if (Button(R(1018, top + 1, 128, rowHeight - 2), "［比{くら}］べる", null, 19))
+                if (Button(R(1018, top + 1, 128, rowHeight - 2), L.T("batch.compare"), null, 19))
                 {
                     firstRecord = notebook.Entries.IndexOf(record);
                     secondRecord = notebook.Entries.IndexOf(previousBatch[index]);
@@ -207,7 +207,7 @@ public sealed partial class ParamonGame
             batchOffset += rows;
         Text(
             R(492, 751, 539, 50),
-            $"{batchOffset + 1}〜{Mathf.Min(batchOffset + rows, batchRecords.Count)} / {batchRecords.Count}［戦{{せん}}］",
+            L.F("batch.battle_range", batchOffset + 1, Mathf.Min(batchOffset + rows, batchRecords.Count), batchRecords.Count),
             20, muted, true);
     }
 
@@ -236,9 +236,9 @@ public sealed partial class ParamonGame
             Plate(R(x, y + 15, winWidth, 12), orange, 2);
             Plate(R(x + winWidth, y + 15, lossWidth, 12), coral, 2);
             Plate(R(x + winWidth + lossWidth, y + 15, width * draws / records.Count, 12), gold, 2);
-            Text(R(822, y, 78, 39), $"{wins}［勝{{しょう}}］", 20, orange, false, true);
-            Text(R(904, y, 78, 39), $"{losses}［敗{{はい}}］", 20, coral, false, true);
-            Text(R(986, y, 145, 39), $"{draws}［引{{ひ}}］き［分{{わ}}］け", 20, gold, false, true);
+            Text(R(822, y, 78, 39), L.F("batch.w", wins), 20, orange, false, true);
+            Text(R(904, y, 78, 39), L.F("batch.l", losses), 20, coral, false, true);
+            Text(R(986, y, 145, 39), L.F("batch.d", draws), 20, gold, false, true);
         }
         else
         {
@@ -250,12 +250,12 @@ public sealed partial class ParamonGame
     {
         bool rate = batchMetric == 0 || batchMetric == 4 || batchMetric == 5;
         float delta = current - previous;
-        string absolute = rate ? (Mathf.Abs(delta) * 100).ToString("0.#") + "ポイント"
+        string absolute = rate ? (Mathf.Abs(delta) * 100).ToString("0.#") + L.T("batch.points")
                                : GameCopy.MetricValue(batchMetric, Mathf.Abs(delta));
         if (Mathf.Approximately(current, previous))
-            return "［変化{へんか}］なし";
-        if (absolute == (rate ? "0ポイント" : GameCopy.MetricValue(batchMetric, 0)))
-            return delta > 0 ? "わずかに↑" : "わずかに↓";
+            return L.T("batch.no_change");
+        if (absolute == (rate ? L.T("batch.no_points") : GameCopy.MetricValue(batchMetric, 0)))
+            return delta > 0 ? L.T("batch.slightly_up") : L.T("batch.slightly_down");
         return (delta > 0 ? "↑  +" : "↓  −") + absolute;
     }
 

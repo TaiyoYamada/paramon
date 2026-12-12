@@ -32,17 +32,17 @@ public sealed partial class ParamonGame
         Panel(R(460, 124, 712, 184));
         Panel(R(460, 326, 712, 496));
         WorkshopIcon(R(48, 137, 68, 68), 2);
-        Text(R(126, 145, 174, 52), "［保存{ほぞん}］した［設定{せってい}］", 24, white, false, true);
-        Text(R(310, 133, 111, 29), $"{PresetLimit}［件{{けん}}］まで", 15, muted, true, true);
+        Text(R(126, 145, 174, 52), L.T("presets.presets"), 24, white, false, true);
+        Text(R(310, 133, 111, 29), L.F("presets.up_to_presets", PresetLimit), 15, muted, true, true);
         Plate(R(310, 164, 111, 38), white, 9);
         Text(R(310, 162, 111, 42), $"{sets.Count} / {PresetLimit}", 23, ink, true, true);
 
         if (sets.Count == 0)
         {
             WorkshopIcon(R(104, 295, 263, 263), 2);
-            Text(R(52, 554, 367, 58), "ここに［設定{せってい}］がたまるよ", 26, white, true, true);
+            Text(R(52, 554, 367, 58), L.T("presets.no_presets_yet"), 26, white, true, true);
             Text(R(52, 617, 367, 76),
-                 "バトルで［試{ため}］した［設定{せってい}］に\n［名前{なまえ}］をつけて［残{のこ}］そう", 21,
+                 L.T("presets.tried_a_setup_you_like"), 21,
                  muted, true);
         }
 
@@ -86,13 +86,13 @@ public sealed partial class ParamonGame
             if (Button(R(340, 214, 84, 51), "〉", null, 23,
                        !confirming && presetOffset + PresetsPerPage < sets.Count))
                 presetOffset += PresetsPerPage;
-            Text(R(138, 211, 194, 50), $"{presetOffset / PresetsPerPage + 1} / {pageCount} ページ", 20, muted,
+            Text(R(138, 211, 194, 50), L.F("presets.page", presetOffset / PresetsPerPage + 1, pageCount), 20, muted,
                  true, true);
         }
 
-        Text(R(482, 137, 411, 50), "［今{いま}］の［設定{せってい}］を［保存{ほぞん}］", 27, white, false,
+        Text(R(482, 137, 411, 50), L.T("presets.save_current_setup"), 27, white, false,
              true);
-        Text(R(485, 192, 420, 35), "［名前{なまえ}］を［入{い}］れる（かな・［英数字{えいすうじ}］）", 18,
+        Text(R(485, 192, 420, 35), L.T("presets.name_kana_letters_or_numbers"), 18,
              muted, false, true);
         Rect nameArea = R(482, 232, 433, 54);
         if (confirming)
@@ -100,7 +100,7 @@ public sealed partial class ParamonGame
         else
             presetName = NameField(nameArea, "presetName", presetName);
         string name = presetName.Trim();
-        if (Button(R(930, 232, 220, 55), "［新{あたら}］しく［保存{ほぞん}］", orange, 23,
+        if (Button(R(930, 232, 220, 55), L.T("presets.save_new_preset"), orange, 23,
                    !confirming && name.Length > 0 && sets.Count < PresetLimit))
         {
             GUIUtility.keyboardControl = 0;
@@ -118,15 +118,15 @@ public sealed partial class ParamonGame
         {
             float flash = Mathf.Clamp01(1 - sinceSave * 2);
             Plate(R(931, 145, 217, 43), Color.Lerp(ink, aqua, flash * .18f), 11);
-            Text(R(931, 145, 217, 43), "［保存{ほぞん}］したよ", 23, aqua, true, true);
+            Text(R(931, 145, 217, 43), L.T("presets.saved"), 23, aqua, true, true);
         }
         else if (sets.Count >= PresetLimit)
         {
-            Text(R(931, 144, 217, 46), $"{PresetLimit}［件{{けん}}］でいっぱい", 19, gold, true, true);
+            Text(R(931, 144, 217, 46), L.F("presets.all_slots_full", PresetLimit), 19, gold, true, true);
         }
         else if (!confirming)
         {
-            Text(R(931, 194, 217, 30), "［別{べつ}］の［設定{せってい}］として［残{のこ}］す", 16, muted,
+            Text(R(931, 194, 217, 30), L.T("presets.save_as_new_preset"), 16, muted,
                  true);
         }
 
@@ -137,12 +137,12 @@ public sealed partial class ParamonGame
             Panel(R(28, y, 415, 258));
             WorkshopIcon(R(48, y + 15, 65, 65), 2);
             Text(R(124, y + 14, 295, 31),
-                 chosen == null ? "［今{いま}］の［設定{せってい}］" : "［選{えら}］んだ［設定{せってい}］",
+                 chosen == null ? L.T("presets.current_setup") : L.T("presets.selected_preset"),
                  19, muted, false, true);
             if (chosen != null)
                 Text(R(124, y + 47, 295, 31), chosen.Name, 23, white, false, true);
             else
-                Text(R(124, y + 47, 295, 31), "［上{うえ}］から［設定{せってい}］を［選{えら}］ぼう", 20,
+                Text(R(124, y + 47, 295, 31), L.T("presets.pick_a_preset_above"), 20,
                      white, false, true);
 
             var guideSettings = chosen?.Settings ?? player.Settings;
@@ -155,10 +155,10 @@ public sealed partial class ParamonGame
                 Plate(R(x, y + 138 - height, 24, height), gold, 4);
                 Text(R(x, y + 141, 24, 22), $"{index + 1}", 15, white, true, true);
             }
-            Text(R(48, y + 175, 375, 29), "［棒{ぼう}］の［高{たか}］さは［値{あたい}］の［大{おお}］きさ",
+            Text(R(48, y + 175, 375, 29), L.T("presets.taller_bars_mean_higher_values"),
                  18, white, true);
             if (!confirming)
-                Text(R(48, y + 204, 375, 29), "［番号{ばんごう}］は［右{みぎ}］とおなじ", 18, white, true);
+                Text(R(48, y + 204, 375, 29), L.T("presets.numbers_match_the_list_on"), 18, white, true);
         }
 
         if (confirming)
@@ -167,29 +167,29 @@ public sealed partial class ParamonGame
             Color accent = delete ? coral : gold;
             WorkshopIcon(R(755, 337, 122, 122), 2);
             Text(R(502, 463, 628, 55),
-                 delete ? "この［設定{せってい}］を［消{け}］す？"
-                        : "この［設定{せってい}］を［上書{うわが}］きする？",
+                 delete ? L.T("presets.delete_this_preset")
+                        : L.T("presets.replace_this_preset"),
                  32, accent, true, true);
             Plate(R(482, 520, 668, 96), ink, 13);
             bool renaming = !delete && name != chosen.Name;
             float originalNameY = renaming ? 526 : 548;
-            Text(R(502, originalNameY, 155, 40), "［保存{ほぞん}］した［名前{なまえ}］", 18, muted, false,
+            Text(R(502, originalNameY, 155, 40), L.T("presets.saved_name"), 18, muted, false,
                  true);
             Text(R(664, originalNameY, 466, 40), chosen.Name, 25, white, false, true);
             if (renaming)
             {
-                Text(R(502, 570, 155, 40), "［新{あたら}］しい［名前{なまえ}］", 18, muted, false, true);
+                Text(R(502, 570, 155, 40), L.T("presets.new_name"), 18, muted, false, true);
                 Text(R(664, 570, 466, 40), name, 25, white, false, true);
             }
             Text(
                 R(503, 623, 626, 45),
                 delete
-                    ? "［消{け}］した［設定{せってい}］は［戻{もど}］せないよ。"
-                    : "［保存{ほぞん}］した［値{あたい}］を、［今{いま}］の［値{あたい}］に［入{い}］れ［替{か}］えるよ。",
+                    ? L.T("presets.this_preset_will_be_gone")
+                    : L.T("presets.this_replaces_the_saved_values"),
                 22, muted, true);
-            if (Button(R(482, 680, 323, 55), "やめる", null, 25))
+            if (Button(R(482, 680, 323, 55), L.T("presets.cancel"), null, 25))
                 pendingPresetAction = PresetAction.None;
-            if (Button(R(826, 680, 324, 55), delete ? "［消{け}］す" : "［上書{うわが}］きする", accent, 25))
+            if (Button(R(826, 680, 324, 55), delete ? L.T("presets.delete") : L.T("presets.replace"), accent, 25))
             {
                 if (delete)
                 {
@@ -212,7 +212,7 @@ public sealed partial class ParamonGame
             return;
         }
 
-        Text(R(483, 338, 446, 43), chosen?.Name ?? "［今{いま}］の［設定{せってい}］", 28, white, false,
+        Text(R(483, 338, 446, 43), chosen?.Name ?? L.T("presets.current_setup"), 28, white, false,
              true);
         var shown = chosen?.Settings ?? player.Settings;
         int changes = 0;
@@ -256,34 +256,34 @@ public sealed partial class ParamonGame
             Text(
                 R(483, 737, 665, 63),
                 sets.Count == 0
-                    ? "［今{いま}］の10［個{こ}］の［値{あたい}］をまとめて［保存{ほぞん}］できるよ"
-                    : "［左{ひだり}］から［設定{せってい}］を［選{えら}］ぶと、［今{いま}］と［比{くら}］べられるよ",
+                    ? L.T("presets.save_all_settings_in_one")
+                    : L.T("presets.pick_a_preset_on_the"),
                 23, muted, true);
             return;
         }
 
         Plate(R(934, 340, 214, 38), ink, 12);
         Text(R(934, 338, 214, 42),
-             changes == 0 ? "［今{いま}］と［同{おな}］じ" : $"{changes} / 10［個{{こ}}］が［変{{か}}］わる",
+             changes == 0 ? L.T("presets.same_as_current_setup") : L.F("presets.settings_will_change", changes),
              21, changes == 0 ? muted : gold, true, true);
         Text(
             R(485, 374, 663, 33),
             changes == 0
-                ? "［保存{ほぞん}］してある10［個{こ}］の［値{あたい}］"
-                : "［読{よ}］み［込{こ}］むと  ［今{いま}］の［値{あたい}］ → ［保存{ほぞん}］した［値{あたい}］",
+                ? L.T("presets.saved_values")
+                : L.T("presets.loading_changes_your_values_to"),
             18, muted);
-        if (Button(R(482, 743, 252, 61), "［読{よ}］み［込{こ}］む", aqua, 24))
+        if (Button(R(482, 743, 252, 61), L.T("presets.load"), aqua, 24))
         {
             LoadSettings(chosen.Settings);
             return;
         }
-        if (Button(R(746, 743, 230, 61), "［今{いま}］の［設定{せってい}］で［上書{うわが}］き", null, 20,
+        if (Button(R(746, 743, 230, 61), L.T("presets.replace_with_current_setup"), null, 20,
                    name.Length > 0))
         {
             GUIUtility.keyboardControl = 0;
             pendingPresetAction = PresetAction.Overwrite;
         }
-        if (Button(R(988, 743, 162, 61), "［消{け}］す", null, 22))
+        if (Button(R(988, 743, 162, 61), L.T("presets.delete"), null, 22))
         {
             GUIUtility.keyboardControl = 0;
             pendingPresetAction = PresetAction.Delete;

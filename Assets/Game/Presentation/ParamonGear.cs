@@ -72,7 +72,7 @@ public sealed partial class ParamonGame
         if (capture && Capture.MotionTime < 0)
             return;
         // 数値を比べるときは静かにし、実演の弾と目盛りの音を残す。
-        bool lobby = page == Page.Home || page == Page.Dress || page == Page.Enemies;
+        bool lobby = page is Page.Options or Page.Terms or Page.Privacy || page == Page.Home || page == Page.Dress || page == Page.Enemies;
         bool fighting = page == Page.Battle && !finishing;
         Fade(bayTheme, lobby ? .21f : 0);
         Fade(matchTheme, fighting ? .235f : 0);

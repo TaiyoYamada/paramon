@@ -63,8 +63,8 @@ public sealed partial class Stage
             bool moving = Mathf.Abs(gap - setting) > .05f && age % 3.4f > .25f;
             pose = moving ? (setting < initialDistance ? "approach" : "retreat") : "idle";
             readout = Mathf.Abs(gap - setting) <= .05f
-                          ? $"［相手{{あいて}}］と {setting:0.0} m はなれて とまる"
-                          : $"［距離{{きょり}}］ {gap:0.0} m  →  ［目安{{めやす}}］ {setting:0.0} m";
+                          ? L.F("stagepreview.stop_m_from_the_opponent", setting)
+                          : L.F("stagepreview.distance_m_target_m", gap, setting);
             break;
         case 1:
         case 2:
@@ -105,12 +105,12 @@ public sealed partial class Stage
             value = preview == 1 ? Mathf.Min(time, delay) : fired;
             limit = preview == 1 ? delay : count;
             if (preview == 1)
-                readout = fired == 0 ? $"ためている  {time:0.0} / {delay:0.0}［秒{{びょう}}］"
-                                     : $"{delay:0.0}［秒{{びょう}}］ためて［発射{{はっしゃ}}］";
+                readout = fired == 0 ? L.F("stagepreview.charging_s", time, delay)
+                                     : L.F("stagepreview.fire_after_charging_for_s", delay);
             else
                 readout = fired == 0
-                              ? $"ためている  {time:0.0} / {delay:0.0}［秒{{びょう}}］"
-                              : $"{fired} / {count}［回{{かい}}］ ［発射{{はっしゃ}}］　エネルギー {energy}";
+                              ? L.F("stagepreview.charging_s", time, delay)
+                              : L.F("stagepreview.shots_energy", fired, count, energy);
             break;
         case 3:
         case 4:
@@ -128,7 +128,7 @@ public sealed partial class Stage
                 BattleSimulation.Defense(demonstration, current, damage, 0, BattleSimulation.MaxAmmo, 0, 0);
             float elapsed = step - .68f;
             pose = preview == 3 ? "charge" : "idle";
-            string response = "［弾{たま}］が［来{く}］る";
+            string response = L.T("stagepreview.incoming_shot");
             if (reaction == BattleAction.Dodge)
             {
                 enemyZ = 2.4f;
@@ -143,20 +143,20 @@ public sealed partial class Stage
                 if (reaction == BattleAction.Dodge)
                 {
                     Evade(elapsed);
-                    response = preview == 3 ? "ためるのをやめてよける" : "よける";
+                    response = preview == 3 ? L.T("stagepreview.stop_charging_and_dodge") : L.T("combat.dodge");
                 }
                 else if (reaction == BattleAction.Guard)
                 {
                     pose = elapsed < demonstration.GuardDuration ? "guard" : "idle";
-                    response = preview == 3 ? "ためるのをやめてガード" : "ガードする";
+                    response = preview == 3 ? L.T("stagepreview.stop_charging_and_guard") : L.T("stagepreview.guard");
                 }
                 else
-                    response = preview == 3 ? "ため［続{つづ}］ける" : "ガードしない";
+                    response = preview == 3 ? L.T("stagepreview.keep_charging") : L.T("stagepreview.no_guard");
                 if (preview == 3 && damage >= demonstration.InterruptThreshold &&
                     damage < demonstration.GuardThreshold)
-                    response = "ガードの［目安{めやす}］にとどかない";
+                    response = L.T("stagepreview.too_little_damage_to_guard");
             }
-            readout = $"［予想{{よそう}}］ダメージ {damage:0}  →  {response}";
+            readout = L.F("stagepreview.est_damage", damage, response);
             break;
         case 5:
             float dodgeTime = age % 3.4f;
@@ -165,7 +165,7 @@ public sealed partial class Stage
             value = moved;
             distance = 12.5f;
             viewMidpoint = -.84f;
-            readout = $"よけると［決{{き}}］めた［後{{あと}}］　{moved:0.0} / {setting:0.0} m";
+            readout = L.F("stagepreview.dodging_m", moved, setting);
             break;
         case 6:
             float guardTime = age % (setting + 1.65f) - .55f;
@@ -176,9 +176,9 @@ public sealed partial class Stage
             if (guardTime >= 0 && guardTime < setting)
                 pose = "guard";
             readout =
-                guardTime < 0 ? $"［弾{{たま}}］が［来{{く}}］る  →  {setting:0.0}［秒{{びょう}}］ガード"
-                : guardTime < setting ? $"ガード  {guardTime:0.0} / {setting:0.0}［秒{{びょう}}］"
-                                      : $"{setting:0.0}［秒{{びょう}}］でガード［終了{{しゅうりょう}}］";
+                guardTime < 0 ? L.F("stagepreview.incoming_shot_guard_for_s", setting)
+                : guardTime < setting ? L.F("stagepreview.guarding_s", guardTime, setting)
+                                      : L.F("stagepreview.guard_ends_after_s", setting);
             break;
         case 7:
         case 8:
@@ -192,19 +192,19 @@ public sealed partial class Stage
             {
                 int hp = preview == 7 ? Mathf.CeilToInt(threshold - healTime * 36) : (int)threshold;
                 value = hp;
-                readout = $"HP {hp}  →  {threshold:0}［以下{{いか}}］で［回復{{かいふく}}］";
+                readout = L.F("stagepreview.hp_heal_at_or_less", hp, threshold);
             }
             else if (healTime < duration)
             {
                 pose = "heal";
                 value = threshold;
                 readout =
-                    $"HP {threshold:0}  ［回復中{{かいふくちゅう}}］  {healTime:0.0} / {duration:0.0}［秒{{びょう}}］";
+                    L.F("stagepreview.hp_healing_s", threshold, healTime, duration);
             }
             else
             {
                 value = threshold + healed;
-                readout = $"HP {threshold:0} → {threshold + healed:0.#}  ［回復完了{{かいふくかんりょう}}］";
+                readout = L.F("stagepreview.hp_heal_complete", threshold, threshold + healed);
             }
             break;
         case 9:
@@ -213,15 +213,15 @@ public sealed partial class Stage
             value = refillTime < 0 ? 3 : refillTime < setting ? 2 : filled;
             limit = filled;
             if (refillTime < 0)
-                readout = "エネルギー 3  →  2［以下{いか}］でためる";
+                readout = L.T("stagepreview.energy_refill_at_or_less");
             else if (refillTime < setting)
             {
                 pose = "refill";
                 readout =
-                    $"エネルギー 2  ［補充中{{ほじゅうちゅう}}］  {refillTime:0.0} / {setting:0.0}［秒{{びょう}}］";
+                    L.F("stagepreview.energy_refilling_s", refillTime, setting);
             }
             else
-                readout = $"エネルギー 2 → {filled}  ［補充完了{{ほじゅうかんりょう}}］";
+                readout = L.F("stagepreview.energy_refill_complete", filled);
             break;
         }
         previewReadout = readout;

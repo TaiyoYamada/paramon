@@ -77,22 +77,25 @@ public sealed partial class ParamonGame
             MoveIcon(R(772, 182 + press, 43, 43), SettingIcons[setting]);
             string value = GameCopy.Settings[setting].Format(player.Settings.GetValue(setting));
             if (setting == 3 || setting == 4)
-                value += "［以上{いじょう}］";
+                value += L.T("homeart.or_more");
             Text(R(816, 177 + press, 99, 53), value, 27, ink, true, true);
             Rect edit = Key(R(924, 181 + press, 107, 48), gold, editing);
-            Text(edit, "かえる", 20, ink, true, true);
+            Text(edit, L.T("homeart.edit"), 20, ink, true, true);
             GUI.matrix = resting;
         }
         if (openSettings)
             Go(Page.Settings);
 
-        if (HomeTool(R(38, 184, 186, 190), HomeIcon.Style, "きせかえ",
+        if (HomeTool(R(38, 184, 186, 190), HomeIcon.Style, L.T("homeart.outfit"),
                      -12 * motionScale * HomeSettle(intro, .055f, .20f)))
             Go(Page.Dress);
-        if (HomeTool(R(38, 394, 186, 190), HomeIcon.Notebook, "［対戦成績{たいせんせいせき}］",
+        if (HomeTool(R(38, 394, 186, 190), HomeIcon.Notebook, L.T("batch.battle_log"),
                      -12 * motionScale * HomeSettle(intro, .10f, .20f)))
             Go(Page.History);
 
+        var options = R(878,28,190,76);
+        if (Button(options,L.T("options.title"),slate,26))
+            Go(Page.Options);
         Rect sound = R(1086, 28, 84, 76);
         if (Press(sound, playSound: false))
         {
@@ -106,13 +109,13 @@ public sealed partial class ParamonGame
         NavigationIcon(R(speaker.x - 26, speaker.y - 26, 52, 52), meter.mute ? 1 : 0);
 
         float rise = 14 * motionScale;
-        if (HomeAction(R(28, 714, 329, 102), "みんなでバトル", slate, 25, HomeIcon.Players,
+        if (HomeAction(R(28, 714, 329, 102), L.T("homeart.local_play"), slate, 25, HomeIcon.Players,
                        rise * HomeSettle(intro, .12f, .18f, spring: true), age))
             OpenMultiplayer();
-        if (HomeAction(R(372, 714, 338, 102), "パラメータ［調整{ちょうせい}］", white, 26, HomeIcon.Settings,
+        if (HomeAction(R(372, 714, 338, 102), L.T("batch.tune"), white, 26, HomeIcon.Settings,
                        rise * HomeSettle(intro, .145f, .18f, spring: true), age))
             Go(Page.Settings);
-        if (HomeAction(R(725, 690, 447, 126), "ひとりでバトル", orange, 40, null,
+        if (HomeAction(R(725, 690, 447, 126), L.T("homeart.practice"), orange, 40, null,
                        rise * HomeSettle(intro, .17f, .18f, spring: true), age))
             Go(Page.Enemies);
     }

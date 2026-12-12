@@ -37,13 +37,7 @@ public sealed partial class ParamonGame
         public List<LegacyProfile> Entries;
     }
 
-    private static readonly string[] LegacyNames = {
-        "チャージ［時間{じかん}］",           "［連射数{れんしゃすう}］",
-        "チャージ［中断{ちゅうだん}］",       "ガードの［目安{めやす}］",
-        "［回避{かいひ}］の［目安{めやす}］", "ガード［時間{じかん}］",
-        "［回復開始{かいふくかいし}］",       "［回復終了{かいふくしゅうりょう}］",
-        "［補充開始{ほじゅうかいし}］",       "［補充終了{ほじゅうしゅうりょう}］"
-    };
+    private static string[] LegacyNames {get; set;}
 
     private static Notebook LoadNotebook()
     {
@@ -76,16 +70,16 @@ public sealed partial class ParamonGame
         Panel(R(28, 124, 343, 698));
         Panel(R(388, 124, 784, 698));
         var records = notebook.Entries;
-        Text(R(48, 141, 303, 46), "バトルの［記録{きろく}］  " + records.Count + "［件{けん}］", 25, white,
+        Text(R(48, 141, 303, 46), L.T("notebook.battle_log") + records.Count + L.T("notebook.saved"), 25, white,
              false, true);
         if (records.Count == 0)
         {
             Badge(R(681, 186, 216, 216), HomeIcon.Notebook);
-            Text(R(436, 414, 710, 74), "まだ［保存{ほぞん}］したバトルがないよ。", 34, orange, true, true);
+            Text(R(436, 414, 710, 74), L.T("notebook.no_battles_saved_yet"), 34, orange, true, true);
             Text(R(436, 505, 710, 100),
-                 "バトルをすると、ここで［設定{せってい}］や［成績{せいせき}］を［比{くら}］べられるよ。", 25,
+                 L.T("notebook.play_a_battle_to_compare"), 25,
                  muted, true);
-            if (Button(R(555, 641, 474, 90), "ひとりでバトル", orange, 31))
+            if (Button(R(555, 641, 474, 90), L.T("homeart.practice"), orange, 31))
             {
                 returnFromEnemies = returnFromHistory;
                 Go(Page.Enemies);
@@ -132,27 +126,26 @@ public sealed partial class ParamonGame
         var second = records.Count > 1 ? records[secondRecord] : null;
         if (returnFromHistory != Page.Result || !networkBattle)
         {
-            if (Button(R(878, 30, 293, 68), "Aの［設定{せってい}］で［調整{ちょうせい}］", orange, 23,
+            if (Button(R(878, 30, 293, 68), L.T("notebook.tune_with_a"), orange, 23,
                        first.Version == ProfileVersion))
                 LoadSettings(first.Settings, records.Count - firstRecord);
-            if (Button(R(569, 30, 293, 68), "Bの［設定{せってい}］で［調整{ちょうせい}］", aqua, 23,
+            if (Button(R(569, 30, 293, 68), L.T("notebook.tune_with_b"), aqua, 23,
                        second?.Version == ProfileVersion))
                 LoadSettings(second.Settings, records.Count - secondRecord);
         }
-        Text(R(409, 140, 239, 39), "バトルの［結果{けっか}］", 25, white, false, true);
-        bool hasConditions = second != null && !first.Multiplayer && !second.Multiplayer &&
-                             first.Version == ProfileVersion && second.Version == ProfileVersion;
+        Text(R(409, 140, 239, 39), L.T("match.battle_results"), 25, white, false, true);
+        bool hasConditions = CurrentEnemy(first) && CurrentEnemy(second);
         if (hasConditions)
         {
-            bool sameOpponent = first.Enemy == second.Enemy && first.Opponent == second.Opponent;
-            string opponent = sameOpponent ? "［同{おな}］じ" : "ちがう";
-            string seed = first.Seed == second.Seed ? "［同{おな}］じ" : "ちがう";
+            bool sameOpponent = first.Enemy == second.Enemy;
+            string opponent = sameOpponent ? L.T("match.same") : L.T("match.different");
+            string seed = first.Seed == second.Seed ? L.T("match.same") : L.T("match.different");
             var key = R(403, 177, 249, 52);
             if (Press(key))
                 Go(Page.Conditions);
             Rect face = Key(key, slate, Down(key));
-            Text(R(face.x, face.y, 108, face.height), "［相手{あいて}］ " + opponent, 17, white, true, true);
-            Text(R(face.x + 108, face.y, 119, face.height), "シード " + seed, 17, white, true, true);
+            Text(R(face.x, face.y, 108, face.height), L.T("match.opp") + opponent, 17, white, true, true);
+            Text(R(face.x + 108, face.y, 119, face.height), L.T("match.seed_prefix") + seed, 17, white, true, true);
             NavigationIcon(R(face.xMax - 19, face.center.y - 10, 20, 20), 4);
         }
         else
@@ -165,25 +158,25 @@ public sealed partial class ParamonGame
             HistoryOpponent(R(columnB, 140, 236, 83), second, records.Count - secondRecord, "B", aqua);
 
         if (Button(R(386, 30, 169, 68),
-                   largeSettings ? "グラフにもどる" : "［設定{せってい}］を［拡大{かくだい}］",
+                   largeSettings ? L.T("notebook.back_to_chart") : L.T("notebook.expand_settings"),
                    largeSettings ? gold : null, 21))
             largeSettings = !largeSettings;
         if (!largeSettings)
         {
             float maxHp = Paramon.Battle.BattleSimulation.MaxHp;
-            Text(R(409, 230, 243, 29), "じぶんの［残{のこ}］りHP", 18, muted);
+            Text(R(409, 230, 243, 29), L.T("notebook.your_hp_left"), 18, muted);
             HistoryBar(R(columnA + 10, 230, 213, 29), first.PlayerHp, maxHp, orange);
             if (second != null)
                 HistoryBar(R(columnB + 10, 230, 213, 29), second.PlayerHp, maxHp, aqua);
-            Text(R(409, 264, 243, 29), "［相手{あいて}］の［残{のこ}］りHP", 18, muted);
+            Text(R(409, 264, 243, 29), L.T("notebook.opponent_hp_left"), 18, muted);
             HistoryBar(R(columnA + 10, 264, 213, 29), first.OpponentHp, maxHp, orange);
             if (second != null)
                 HistoryBar(R(columnB + 10, 264, 213, 29), second.OpponentHp, maxHp, aqua);
-            Text(R(409, 298, 243, 29), "バトル［時間{じかん}］", 18, muted);
+            Text(R(409, 298, 243, 29), L.T("notebook.battle_time"), 18, muted);
             float maxTime = Mathf.Max(first.Time, second?.Time ?? 0);
-            HistoryBar(R(columnA + 10, 298, 213, 29), first.Time, maxTime, orange, "［秒{びょう}］");
+            HistoryBar(R(columnA + 10, 298, 213, 29), first.Time, maxTime, orange, L.T("combat.s"));
             if (second != null)
-                HistoryBar(R(columnB + 10, 298, 213, 29), second.Time, maxTime, aqua, "［秒{びょう}］");
+                HistoryBar(R(columnB + 10, 298, 213, 29), second.Time, maxTime, aqua, L.T("combat.s"));
 
             if (Button(R(409, 329, 243, 46), GameCopy.Metrics[historyMetric] + "  〉", null, 18))
                 historyMetric = historyMetric == GameCopy.Metrics.Length - 1 ? 3 : historyMetric + 1;
@@ -228,7 +221,7 @@ public sealed partial class ParamonGame
             var item = GameCopy.Settings[index];
             bool ratio = legacy && index != 0 && index != 1 && index != 5;
             string format = Digits(index) == 1 ? "0.0" : "0";
-            string unit = legacy ? ratio ? "%" : index == 1 ? "［発{はつ}］" : "［秒{びょう}］" : item.Unit;
+            string unit = legacy ? ratio ? "%" : index == 1 ? L.T("notebook.shots") : L.T("combat.s") : item.Unit;
             decimal displayA = DisplayValue(index, false);
             decimal displayB = comparable ? DisplayValue(index, true) : 0;
             decimal delta = displayA - displayB;
@@ -275,7 +268,7 @@ public sealed partial class ParamonGame
                 Beam(new Vector2(958, center - direction * 6), new Vector2(958, tip), 2, gold);
                 Beam(new Vector2(952, center), new Vector2(958, tip), 2, gold);
                 Beam(new Vector2(964, center), new Vector2(958, tip), 2, gold);
-                string deltaUnit = ratio ? " ポイント" : unit;
+                string deltaUnit = ratio ? L.T("notebook.points") : unit;
                 string sign = delta > 0 ? "+" : "-";
                 Text(R(973, y, 171, rowHeight), sign + Math.Abs(delta).ToString(format) + deltaUnit,
                      labelSize, gold, false, true);
@@ -286,15 +279,15 @@ public sealed partial class ParamonGame
 
         Plate(R(401, heading, 756, 45), ink, 8);
         Text(R(414, heading, 183, 45),
-             comparable ? "［設定{せってい}］の［違{ちが}］い  " + changed + "［個{こ}］"
-                        : "［設定{せってい}］",
+             comparable ? L.T("notebook.changes") + changed + L.T("notebook.total")
+                        : L.T("notebook.settings"),
              21, white, false, true);
         if (comparable &&
-            Button(R(584, heading, 128, 45), historyChangesOnly ? "すべて" : "［違{ちが}］いだけ",
+            Button(R(584, heading, 128, 45), historyChangesOnly ? L.T("notebook.show_all") : L.T("notebook.changes_only"),
                    historyChangesOnly ? gold : null, 18))
             historyChangesOnly = !historyChangesOnly;
-        string headingA = aNext ? "A ［次{つぎ}］" : bNext ? "A ［前{まえ}］" : "A";
-        string headingB = aNext ? "B ［前{まえ}］" : bNext ? "B ［次{つぎ}］" : "B";
+        string headingA = aNext ? L.T("notebook.a_after") : bNext ? L.T("notebook.a_before") : "A";
+        string headingB = aNext ? L.T("match.b_before") : bNext ? L.T("notebook.b_after") : "B";
         if (showCards)
         {
             Text(R(725, heading, 143, 45), headingB + "  #" + (records.Count - secondRecord), 20, aqua, true,
@@ -308,34 +301,34 @@ public sealed partial class ParamonGame
         if (comparable && !showCards && !showNoChanges)
         {
             Text(R(714, heading, 93, 45), headingB, 20, aqua, true, true);
-            Text(R(943, heading, 205, 45), "BからAへの［増減{ぞうげん}］", 18, white, false, true);
+            Text(R(943, heading, 205, 45), L.T("notebook.change_from_b_to_a"), 18, white, false, true);
         }
         if (showNoChanges)
         {
             float top = (heading + 46 + 763 - 156) / 2;
             Plate(R(491, top, 575, 156), slate, 16, graphite);
-            Text(R(509, top + 21, 539, 56), "2［件{けん}］の［設定{せってい}］は［同{おな}］じ", 28, white,
+            Text(R(509, top + 21, 539, 56), L.T("notebook.same_settings_in_both_logs"), 28, white,
                  true, true);
-            string conditions = hasConditions ? "［相手{あいて}］とシード" : "［相手{あいて}］";
+            string conditions = hasConditions ? L.T("notebook.opponent_seed") : L.T("batch.opponent");
             string prompt =
-                largeSettings ? conditions + "を［見{み}］て、グラフで［結果{けっか}］を［比{くら}］べよう。"
-                              : "［結果{けっか}］と" + conditions + "を［見比{みくら}］べよう。";
+                largeSettings ? conditions + L.T("notebook.see_the_chart_to_compare")
+                              : L.T("notebook.check") + conditions + L.T("notebook.and_compare_results");
             Text(R(509, top + 85, 539, 45), prompt, 20, muted, true);
         }
 
         string note;
         if (mixed)
-            note = "この2［件{けん}］は［設定{せってい}］の［項目{こうもく}］が［違{ちが}］うよ。";
+            note = L.T("notebook.these_logs_use_different_sets");
         else if (aBatch && bBatch)
             note = first.Batch == second.Batch
-                       ? "AとBは［同{おな}］じ「まとめて［対戦{たいせん}］」の［記録{きろく}］だよ。"
-                       : "AとBは［別{べつ}］の「まとめて［対戦{たいせん}］」の［記録{きろく}］だよ。";
+                       ? L.T("notebook.a_and_b_are_from")
+                       : L.T("notebook.different_batches");
         else if (aBatch || bBatch)
-            note = (aBatch ? "A" : "B") + "だけが「まとめて［対戦{たいせん}］」の［記録{きろく}］だよ。";
+            note = (aBatch ? "A" : "B") + L.T("notebook.is_the_only_log_from");
         else if (aNext || bNext)
-            note = (aNext ? "AはB" : "BはA") + "のすぐ［次{つぎ}］の［記録{きろく}］だよ。";
+            note = (aNext ? L.T("notebook.a_comes_right_after_b") : L.T("notebook.b_comes_right_after_a")) + L.T("notebook.period");
         else
-            note = "AとBの［間{あいだ}］に［別{べつ}］の［記録{きろく}］があるよ。";
+            note = L.T("notebook.there_are_other_logs_between");
         if (second != null || (!largeSettings && historyMetric == 5))
             Text(R(409, 775, 741, 34), !largeSettings && historyMetric == 5 ? GameCopy.DodgeRateHelp : note,
                  18, muted);
@@ -440,7 +433,7 @@ public sealed partial class ParamonGame
     private void HistoryOpponentName(Rect area, Record record)
     {
         const string separator = " / ";
-        string opponent = record.Opponent;
+        string opponent = record.DisplayName;
         int split = record.Multiplayer || string.IsNullOrEmpty(opponent)
                         ? -1
                         : opponent.IndexOf(separator, StringComparison.Ordinal);
@@ -459,14 +452,14 @@ public sealed partial class ParamonGame
     private static string HistoryConditions(Record first, Record second)
     {
         if (second == null)
-            return "もう1［件{けん}］あると［比{くら}］べられるよ。";
+            return L.T("notebook.play_one_more_battle_to");
         if (first.Multiplayer != second.Multiplayer)
-            return (first.Multiplayer ? "A" : "B") + "だけ\n「みんなでバトル」だよ。";
+            return (first.Multiplayer ? "A" : "B") + L.T("notebook.is_the_only_local_play");
         if (first.Multiplayer)
-            return "どちらも みんなでバトル。\n［相手{あいて}］の［設定{せってい}］はわからないよ。";
-        if (first.Version != second.Version)
-            return "ゲームの［版{はん}］が［違{ちが}］うよ。";
-        return "［前{まえ}］の［版{はん}］の［記録{きろく}］。\nシードは わからないよ。";
+            return L.T("notebook.both_are_local_play_your");
+        if (first.Version != second.Version || first.Rules != second.Rules)
+            return L.T("notebook.these_logs_use_different_game");
+        return first.Version == ProfileVersion ? L.T("notebook.previous_rules") : L.T("notebook.older_log_seed_unknown");
     }
 
     private static string HistoryMetric(Record record, int metric)
@@ -487,6 +480,16 @@ public sealed partial class ParamonGame
         Text(R(area.x, area.y, 84, area.height), value.ToString(unit.Length == 0 ? "0.#" : "0.0") + unit, 18,
              white, false, true);
         Gauge(R(area.x + 92, area.center.y - 4, area.width - 92, 8), value, max, color, ink);
+    }
+    internal static void RefreshHistory()
+    {
+        LegacyNames = new string[] {
+        L.T("notebook.charge_time"),           L.T("notebook.shot_count"),
+        L.T("notebook.charge_cancel"),       L.T("notebook.guard_at"),
+        L.T("notebook.dodge_at"), L.T("notebook.guard_time"),
+        L.T("notebook.start_healing"),       L.T("notebook.stop_healing"),
+        L.T("notebook.start_refill"),       L.T("notebook.refill_to")
+    };
     }
 }
 }

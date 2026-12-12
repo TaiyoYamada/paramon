@@ -8,7 +8,7 @@ public sealed partial class ParamonGame
     private readonly Texture2D[,] heads = new Texture2D[3, 3];
     private Texture2D navigation, badges, wordmark, hangar, shade, enamel, graphite, keys, cup, finishBoard,
         switches, panel, header, versus, lineup;
-    private readonly Texture2D[] faces = new Texture2D[GameCopy.Models.Length + 1];
+    private readonly Texture2D[] faces = new Texture2D[Paramon.Battle.BattleSimulation.Enemies.Count + 1];
     private Texture2D workshop;
     private Texture2D reflection;
     private GUIStyle nameFieldStyle;
@@ -262,7 +262,7 @@ public sealed partial class ParamonGame
         bool clicked = enabled && Press(rect, color.HasValue, playSound);
         Color face = enabled ? color ?? slate : new Color32(46, 54, 68, 255);
         Rect content = Key(rect, face, enabled && Down(rect), enabled);
-        Color foreground = !enabled ? new Color32(145, 154, 165, 255) : color.HasValue ? ink : white;
+        Color foreground = !enabled ? new Color32(145, 154, 165, 255) : face == slate ? white : ink;
         ButtonTitle(content, label, size, foreground, symbol);
         return clicked;
     }
@@ -319,7 +319,7 @@ public sealed partial class ParamonGame
         if (crop)
         {
             float visible = rect.height / rect.width;
-            GUI.DrawTextureWithTexCoords(rect, image, R(0, 1 - visible, 1, visible));
+            GUI.DrawTextureWithTexCoords(rect, image, R(0, (1 - visible) * .62f, 1, visible));
         }
         else
             GUI.DrawTexture(rect, image, ScaleMode.ScaleToFit);

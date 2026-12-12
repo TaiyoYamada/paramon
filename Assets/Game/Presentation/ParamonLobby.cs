@@ -7,6 +7,7 @@ namespace Paramon.Presentation
 public sealed partial class ParamonGame
 {
     private bool lobbyNameSuggested;
+    private int suggestedNumber;
     private string activeRoomName;
     private Record lobbyRecordAtEntry;
     private (string Player, string Room) lobbyNamesAtEntry;
@@ -20,9 +21,9 @@ public sealed partial class ParamonGame
         {
             Panel(R(238, 172, 724, 565));
             Badge(R(503, 198, 194, 194), HomeIcon.Players);
-            Text(R(270, 403, 660, 105), "この［端末{たんまつ}］ではルームを［使{つか}］えないよ。", 32, white,
+            Text(R(270, 403, 660, 105), L.T("lobby.rooms_are_unavailable_on_this"), 32, white,
                  true, true);
-            Text(R(295, 521, 610, 106), "iPadどうしで、［同{おな}］じWi-Fiにつないであそぼう。", 26, muted,
+            Text(R(295, 521, 610, 106), L.T("lobby.connect_both_ipads_to_the"), 26, muted,
                  true);
             return;
         }
@@ -30,7 +31,7 @@ public sealed partial class ParamonGame
         if (roomPicture != null)
         {
             roomPicture();
-            Text(R(510, 34, 386, 57), "［画面見本{がめんみほん}］（［通信{つうしん}］なし）", 21, gold, true,
+            Text(R(510, 34, 386, 57), L.T("lobby.preview_offline"), 21, gold, true,
                  true);
             return;
         }
@@ -59,8 +60,8 @@ public sealed partial class ParamonGame
         if (!lobbyNameSuggested)
         {
             // 同じ教室のルームを見分けやすくする。
-            int number = capture ? 2027 : 1000 + (System.Guid.NewGuid().GetHashCode() & int.MaxValue) % 9000;
-            roomName = $"ルーム{number}";
+            suggestedNumber = capture ? 2027 : 1000 + (System.Guid.NewGuid().GetHashCode() & int.MaxValue) % 9000;
+            roomName = L.F("lobby.room", suggestedNumber);
             lobbyNameSuggested = true;
         }
 
@@ -68,36 +69,36 @@ public sealed partial class ParamonGame
         if (state == SessionState.Idle)
         {
             Badge(R(47, 139, 149, 163), HomeIcon.Players);
-            Text(R(217, 151, 449, 62), "ふたりでペアになろう", 34, white, false, true);
+            Text(R(217, 151, 449, 62), L.T("lobby.play_with_a_friend"), 34, white, false, true);
             Text(R(217, 217, 449, 72),
-                 "［同{おな}］じWi-Fiにつないで、\nどちらかひとりがルームを［作{つく}］ろう。", 22, muted);
+                 L.T("lobby.join_the_same_wi_fi"), 22, muted);
         }
         else
         {
             string status = state == SessionState.Failed
-                                ? "つなげなかったよ"
-                                : "［相手{あいて}］との［接続{せつぞく}］が［切{き}］れたよ";
+                                ? L.T("lobby.couldn_t_connect")
+                                : L.T("lobby.connection_lost");
             Text(R(54, 139, 614, 50), status, 28, coral, false, true);
-            Text(R(54, 191, 614, 45), "Wi-Fiとローカルネットワークの［許可{きょか}］を［確{たし}］かめてね。",
+            Text(R(54, 191, 614, 45), L.T("lobby.check_wi_fi_and_allow"),
                  22, muted);
         }
 
-        Text(R(698, 140, 438, 40), "じぶんのニックネーム", 24, white, false, true);
+        Text(R(698, 140, 438, 40), L.T("lobby.your_nickname"), 24, white, false, true);
         playerName = NameField(R(698, 182, 438, 54), "nickname", playerName);
         Text(
             R(698, 237, 438, 65),
-            "つながると［相手{あいて}］の［画面{がめん}］に［出{で}］るよ。\nかな・ローマ［字{じ}］・［数字{すうじ}］",
+            L.T("lobby.pick_a_nickname_not_your"),
             20, muted);
 
         Panel(R(28, 350, 556, 451));
         Plate(R(54, 374, 504, 156), Color.Lerp(ink, orange, .17f), 18, graphite);
         WorkshopIcon(R(57, 376, 152, 152), 0);
-        Text(R(221, 390, 320, 61), "ルームを［作{つく}］る［人{ひと}］", 30, orange, false, true);
+        Text(R(221, 390, 320, 61), L.T("lobby.host"), 30, orange, false, true);
         Text(R(221, 442, 320, 77),
-             "［作{つく}］ったルームの［名前{なまえ}］を\n［相手{あいて}］に［教{おし}］えてね。", 22, white);
-        Text(R(54, 546, 504, 49), "ルームの［名前{なまえ}］", 24, white, false, true);
+             L.T("lobby.tell_your_friend_your_room"), 22, white);
+        Text(R(54, 546, 504, 49), L.T("lobby.room_name"), 24, white, false, true);
         roomName = NameField(R(54, 603, 504, 55), "room", roomName);
-        if (Button(R(54, 690, 504, 84), "ルームを［作{つく}］る", orange, 30))
+        if (Button(R(54, 690, 504, 84), L.T("lobby.create_room"), orange, 30))
         {
             PersistPlayer();
             lobbyRecordAtEntry = latest;
@@ -109,24 +110,24 @@ public sealed partial class ParamonGame
         Panel(R(616, 350, 556, 451));
         Plate(R(642, 374, 504, 156), Color.Lerp(ink, aqua, .17f), 18, graphite);
         WorkshopIcon(R(645, 376, 152, 152), 1);
-        Text(R(809, 390, 320, 61), "ルームを［探{さが}］す［人{ひと}］", 30, aqua, false, true);
-        Text(R(809, 442, 320, 77), "［相手{あいて}］がルームを［作{つく}］ったら\nしたのボタンをおそう。", 22,
+        Text(R(809, 390, 320, 61), L.T("lobby.join"), 30, aqua, false, true);
+        Text(R(809, 442, 320, 77), L.T("lobby.once_your_friend_makes_a"), 22,
              white);
         Plate(R(642, 547, 504, 111), Color.Lerp(ink, aqua, .10f), 14, graphite);
         Text(
             R(664, 558, 460, 89),
-            "［相手{あいて}］にルームの［名前{なまえ}］を［聞{き}］いて、\nおなじ［名前{なまえ}］を［選{えら}］ぼう。",
+            L.T("lobby.ask_for_the_room_name"),
             24, white, true, true);
-        if (Button(R(642, 690, 504, 84), "ルームを［探{さが}］す", aqua, 30))
+        if (Button(R(642, 690, 504, 84), L.T("lobby.find_room"), aqua, 30))
             BrowseLobby();
 
         if (state != SessionState.Idle)
         {
             bool canRetry = lobbyNamesAtEntry == (playerName, roomName);
             if (!canRetry)
-                Text(R(420, 239, 250, 66), "［作{つく}］るか［探{さが}］すを\n［選{えら}］んでね。", 20,
+                Text(R(420, 239, 250, 66), L.T("lobby.create_a_room_or_find"), 20,
                      white);
-            if (Button(R(54, 242, 351, 62), "もう［一度{いちど}］つなぐ", orange, 24, canRetry))
+            if (Button(R(54, 242, 351, 62), L.T("lobby.try_again"), orange, 24, canRetry))
             {
                 lobbyRecordAtEntry = latest;
                 pressedLobbyRoomId = null;
@@ -152,28 +153,28 @@ public sealed partial class ParamonGame
         Panel(R(28, 126, 352, 675));
         Plate(R(54, 152, 300, 272), Color.Lerp(ink, aqua, .17f), 18, graphite);
         WorkshopIcon(R(105, 168, 198, 198), 1);
-        Text(R(62, 358, 284, 56), "ルームを［探{さが}］す［人{ひと}］", 27, aqua, true, true);
+        Text(R(62, 358, 284, 56), L.T("lobby.join"), 27, aqua, true, true);
         Head(R(60, 443, 87, 83), player.Outfit);
-        Text(R(153, 461, 201, 49), "じぶんのニックネーム", 18, muted);
+        Text(R(153, 461, 201, 49), L.T("lobby.your_nickname"), 18, muted);
         Text(R(55, 524, 300, 53), player.Name, 25, white, true, true);
         Text(
             R(55, 590, 300, 88),
-            "［相手{あいて}］にルームの［名前{なまえ}］を\n［聞{き}］いて、［右{みぎ}］から［選{えら}］んでね。",
+            L.T("lobby.ask_for_room"),
             22, white, true);
-        if (Button(R(55, 713, 298, 59), "もう［一度{いちど}］［探{さが}］す", aqua, 22))
+        if (Button(R(55, 713, 298, 59), L.T("lobby.search_again"), aqua, 22))
             BrowseLobby();
 
         Panel(R(406, 126, 766, 675));
-        Text(R(434, 145, 526, 58), "ルームを［選{えら}］ぶ", 32, white, false, true);
-        Text(R(982, 152, 161, 45), $"{rooms.Count}ルーム", 22, aqua, true, true);
+        Text(R(434, 145, 526, 58), L.T("lobby.pick_a_room"), 32, white, false, true);
+        Text(R(982, 152, 161, 45), L.F("lobby.found", rooms.Count), 22, aqua, true, true);
         roomOffset = Mathf.Min(roomOffset, (Mathf.Max(0, rooms.Count - 1) / 5) * 5);
         if (rooms.Count == 0)
         {
             Plate(R(434, 230, 708, 401), Color.Lerp(ink, aqua, .10f), 18, graphite);
             WorkshopIcon(R(690, 247, 198, 198), 0);
-            LobbySignal(R(607, 446, 532, 62), "ルームを［探{さが}］しています", aqua, true);
+            LobbySignal(R(607, 446, 532, 62), L.T("lobby.looking_for_rooms"), aqua, true);
             Text(R(454, 513, 668, 95),
-                 "［相手{あいて}］の［端末{たんまつ}］で\n「ルームを［作{つく}］る」をおしてもらおう。", 25,
+                 L.T("lobby.ask_your_friend_to_tap"), 25,
                  muted, true);
         }
 
@@ -210,21 +211,21 @@ public sealed partial class ParamonGame
             WorkshopIcon(R(content.x + 15, content.center.y - 28, 56, 56), 0);
             Text(R(content.x + 83, content.y, content.width - 222, content.height),
                  RubyText.ExternalName(room.Name), 28, white, false, true);
-            Text(R(content.xMax - 133, content.y, 115, content.height), "［参加{さんか}］ 〉", 23, aqua, true,
+            Text(R(content.xMax - 133, content.y, 115, content.height), L.T("lobby.join_arrow"), 23, aqua, true,
                  true);
         }
         if (released)
             pressedLobbyRoomId = null;
         if (lobbyRoomChanged || !string.IsNullOrEmpty(multiplayer.Error))
             Text(R(444, 642, 688, 58),
-                 "ルームの［一覧{いちらん}］が［変{か}］わったよ。もう［一度{いちど}］［選{えら}］んでね。",
+                 L.T("lobby.the_room_list_changed_pick"),
                  23, coral, true, true);
         if (rooms.Count > 5)
         {
-            if (Button(R(434, 713, 202, 59), "〈 ［前{まえ}］へ", null, 22, roomOffset > 0))
+            if (Button(R(434, 713, 202, 59), L.T("lobby.back"), null, 22, roomOffset > 0))
                 roomOffset -= 5;
             Text(R(643, 713, 290, 59), $"{roomOffset / 5 + 1} / {(rooms.Count + 4) / 5}", 22, muted, true);
-            if (Button(R(940, 713, 202, 59), "［次{つぎ}］へ 〉", null, 22, roomOffset + 5 < rooms.Count))
+            if (Button(R(940, 713, 202, 59), L.T("lobby.next"), null, 22, roomOffset + 5 < rooms.Count))
                 roomOffset += 5;
         }
     }
@@ -238,19 +239,19 @@ public sealed partial class ParamonGame
         Color roleColor = host ? orange : aqua;
         Panel(R(28, 126, 1144, 122));
         Plate(R(53, 143, 692, 88), white, 12, graphite);
-        Text(R(72, 148, 653, 34), "ルームの［名前{なまえ}］", 19, slate, false, true);
+        Text(R(72, 148, 653, 34), L.T("lobby.room_name"), 19, slate, false, true);
         Text(R(72, 176, 653, 50), activeRoomName, 34, ink, false, true);
         Plate(R(769, 143, 376, 88), Color.Lerp(ink, roleColor, .18f), 14, graphite);
         WorkshopIcon(R(776, 144, 86, 86), host ? 0 : 1);
         Text(R(874, 145, 254, 84),
-             host ? "ルームを［作{つく}］る［人{ひと}］" : "ルームを［探{さが}］す［人{ひと}］", 25,
+             host ? L.T("lobby.host") : L.T("lobby.join"), 25,
              roleColor, false, true);
 
-        LobbySeat(R(28, 269, 556, 319), "じぶん", player.Name, orange, player.Outfit);
+        LobbySeat(R(28, 269, 556, 319), L.T("lobby.you"), player.Name, orange, player.Outfit);
         string partnerName = connected ? RubyText.ExternalName(peerName)
-                             : host    ? "［参加{さんか}］を［待{ま}］っています"
-                                       : "［接続中{せつぞくちゅう}］";
-        LobbySeat(R(616, 269, 556, 319), "［相手{あいて}］", partnerName, aqua,
+                             : host    ? L.T("lobby.waiting_for_a_player")
+                                       : L.T("lobby.connecting");
+        LobbySeat(R(616, 269, 556, 319), L.T("batch.opponent"), partnerName, aqua,
                   connected ? peer?.Outfit : null);
 
         Panel(R(28, 608, 1144, 193));
@@ -258,32 +259,32 @@ public sealed partial class ParamonGame
         string instruction;
         if (state == SessionState.Hosting)
         {
-            status = "［相手{あいて}］を［待{ま}］っています";
+            status = L.T("lobby.waiting_for_your_friend");
             instruction =
-                "［相手{あいて}］の［端末{たんまつ}］で「ルームを［探{さが}］す」をおして、\nこのルームの［名前{なまえ}］を［選{えら}］んでもらおう。";
+                L.T("lobby.share_room");
         }
         else if (state == SessionState.Connecting)
         {
-            status = "ルームにつないでいます";
-            instruction = "つながるまで、そのまま［待{ま}］ってね。";
+            status = L.T("lobby.joining_room");
+            instruction = L.T("lobby.hang_on_while_we_connect");
         }
         else if (canStart)
         {
-            status = rematch ? "もう［一度{いちど}］バトルできるよ" : "ふたりの［準備{じゅんび}］ができたよ";
-            instruction = "この［端末{たんまつ}］でバトルを［始{はじ}］めよう。";
+            status = rematch ? L.T("lobby.ready_for_a_rematch") : L.T("lobby.both_players_ready");
+            instruction = L.T("lobby.start_the_battle_on_this");
         }
         else if (host)
         {
-            status = "［相手{あいて}］の［準備{じゅんび}］を［待{ま}］っています";
+            status = L.T("lobby.waiting_for_your_friend_to");
             instruction =
                 rematch
-                    ? "［相手{あいて}］が［結果{けっか}］からルームへもどると、もう［一度{いちど}］バトルできるよ。"
-                    : "［準備{じゅんび}］ができると、バトルを［始{はじ}］められるよ。";
+                    ? L.T("lobby.you_can_play_again_when")
+                    : L.T("lobby.the_host_can_start_when");
         }
         else
         {
-            status = "つながったよ";
-            instruction = "ルームを［作{つく}］った［人{ひと}］がバトルを［始{はじ}］めるよ。";
+            status = L.T("lobby.connected");
+            instruction = L.T("lobby.the_host_starts_the_battle");
         }
 
         LobbySignal(R(53, 626, 750, 53), status, roleColor, !connected || host && !peerReady);
@@ -291,11 +292,11 @@ public sealed partial class ParamonGame
         if (rematch)
         {
             Plate(R(809, 627, 333, 47), ink, 12);
-            Text(R(822, 629, 164, 43), "さっきの［結果{けっか}］", 20, muted);
+            Text(R(822, 629, 164, 43), L.T("lobby.last_result"), 20, muted);
             Text(R(979, 629, 150, 43), Outcome(latest.Outcome), 23, OutcomeColor(latest.Outcome), true, true);
         }
         if (host &&
-            Button(R(809, 687, 333, 83), rematch ? "もう［一度{いちど}］バトル" : "バトルを［始{はじ}］める",
+            Button(R(809, 687, 333, 83), rematch ? L.T("lobby.rematch") : L.T("lobby.start_battle"),
                    orange, 27, canStart))
             multiplayer.StartMatch(Random.Range(1, 999999999), MatchProfileJson());
     }
@@ -324,7 +325,7 @@ public sealed partial class ParamonGame
 
     private void LobbyExit()
     {
-        if (Button(R(934, 34, 238, 64), "ルームを［出{で}］る", null, 22))
+        if (Button(R(934, 34, 238, 64), L.T("lobby.leave_room"), null, 22))
         {
             multiplayer.Stop();
             peer = null;
