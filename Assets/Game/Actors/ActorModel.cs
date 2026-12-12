@@ -537,8 +537,19 @@ public sealed class ActorModel : MonoBehaviour
         }
         Turn("Head", look - tilt * .54f, headYaw - twist * .55f, -stride * 5 - lean * .45f);
         if (species == 0)
+        {
             joints["Head"].localScale = Vector3.one * (showcase ? 1.085f : 1);
-        Turn("Tail", -5 * breath + tilt / 3, stride * 28 + breath * 8);
+            float blinkTime = Mathf.Repeat(phase, 7.3f);
+            float distance = Mathf.Min(Mathf.Abs(blinkTime - 3.18f), Mathf.Abs(blinkTime - 6.58f));
+            float blink = Mathf.SmoothStep(1, 0, distance / .083f);
+            float squint = action == "hit" ? recoil * .63f : 0;
+            float wink = action == "greet" ? Mathf.SmoothStep(1, 0, Mathf.Abs(phase - .44f) / .145f) : 0;
+            float opening = 1 - .9f * Mathf.Max(blink, squint);
+            joints["LeftEye"].localScale = new Vector3(1, opening, 1);
+            joints["RightEye"].localScale = new Vector3(1, opening * (1 - wink * .9f), 1);
+        }
+        float wag = showcase ? -48 + 15 * Mathf.Sin(phase * 3.1f) - 16 * wave : stride * 28 + breath * 8;
+        Turn("Tail", -5 * breath + tilt / 3, wag);
         float gape = action == "ability"                       ? 36 * push
                      : action == "melee" || action == "attack" ? 22 * push
                                                                : 2;
