@@ -83,6 +83,7 @@ for relative in (
     "Game/Stage/Resources/Backdrop.shader",
     "Game/Stage/Resources/LaunchBay.cginc",
     "Game/Stage/Resources/LaunchBay.png",
+    "Game/Stage/Resources/RiverFlow.png",
     "Game/Stage/Resources/Enamel.shader",
     "Game/Stage/Resources/Pulse.shader",
     "Game/Stage/Resources/Wild.shader",
@@ -104,7 +105,7 @@ for relative in (
             ">IIBB", header[16:26]
         ) != (width, height, 8, 6):
             errors.append(f"{relative} は{width}×{height}のRGBA画像ではありません")
-    elif relative.endswith("Sky.png"):
+    elif relative.endswith(("Sky.png", "RiverFlow.png")):
         with resource.open("rb") as stream:
             header = stream.read(26)
         width, height = struct.unpack(">II", header[16:24])
@@ -113,6 +114,11 @@ for relative in (
         importer = Path(f"{resource}.meta").read_text()
         if "wrapU: 0" not in importer or "wrapV: 1" not in importer:
             errors.append(f"{relative} は横だけを繰り返す必要があります")
+        if resource.name == "RiverFlow.png":
+            if struct.unpack(">IIBB", header[16:26]) != (8192, 1024, 8, 2):
+                errors.append("滝の流れは8192×1024の8bit RGBで出力してください")
+            if "sRGBTexture: 0" not in importer:
+                errors.append("水の落下時間は色補正せずに読み込んでください")
     elif relative.endswith("_nor_gl_1k.jpg"):
         importer = Path(f"{resource}.meta").read_text()
         if "textureType: 1" not in importer or "sRGBTexture: 0" not in importer:

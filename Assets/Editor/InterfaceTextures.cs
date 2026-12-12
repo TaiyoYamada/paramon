@@ -3,7 +3,7 @@ using UnityEngine;
 
 public sealed class InterfaceTextures : AssetPostprocessor
 {
-    public override uint GetVersion() => 4;
+    public override uint GetVersion() => 5;
 
     // 全周の遠景は縮小画像で焦点をぼかす。固定カメラの二枚は原寸だけで使う。
     static void CompressBackground(TextureImporter texture)
@@ -42,17 +42,19 @@ public sealed class InterfaceTextures : AssetPostprocessor
             terrain.textureCompression = TextureImporterCompression.CompressedHQ;
             return;
         }
-        bool sky = assetPath.StartsWith("Assets/Game/Stage/Resources/") && assetPath.EndsWith("Sky.png");
-        if (sky || assetPath == "Assets/Game/Stage/Resources/LaunchBay.png")
+        bool flow = assetPath == "Assets/Game/Stage/Resources/RiverFlow.png";
+        bool panorama = flow || (assetPath.StartsWith("Assets/Game/Stage/Resources/") && assetPath.EndsWith("Sky.png"));
+        if (panorama || assetPath == "Assets/Game/Stage/Resources/LaunchBay.png")
         {
             var scene = (TextureImporter)assetImporter;
-            scene.npotScale = sky ? TextureImporterNPOTScale.ToLarger : TextureImporterNPOTScale.None;
-            scene.wrapModeU = sky ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
+            scene.sRGBTexture = !flow;
+            scene.npotScale = panorama ? TextureImporterNPOTScale.ToLarger : TextureImporterNPOTScale.None;
+            scene.wrapModeU = panorama ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
             scene.wrapModeV = TextureWrapMode.Clamp;
             scene.filterMode = FilterMode.Trilinear;
-            scene.maxTextureSize = sky ? 16384 : 4096;
+            scene.maxTextureSize = flow ? 8192 : panorama ? 16384 : 4096;
             scene.textureCompression = TextureImporterCompression.CompressedHQ;
-            scene.mipmapEnabled = sky;
+            scene.mipmapEnabled = panorama;
             CompressBackground(scene);
             return;
         }

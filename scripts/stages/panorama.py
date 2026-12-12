@@ -92,8 +92,11 @@ def render(args):
     illuminate(scene,args.world)
     pal=land.Palette()
     stage=importlib.import_module(args.world.lower())
-    stage.build(pal)
-    haze()
+    if args.flow:
+        stage.build(pal, flow=True)
+    else:
+        stage.build(pal)
+        haze()
     camera=bpy.data.cameras.new("Horizon")
     scene.camera=land.label_object("Horizon",camera,(0,0,2.1))
     scene.camera.rotation_euler=(math.pi/2,0,-math.radians(args.angle))
@@ -132,6 +135,10 @@ def render(args):
     scene.view_settings.view_transform="AgX"
     scene.view_settings.look="AgX - Medium High Contrast"
     scene.view_settings.exposure=.13
+    if args.flow:
+        from flow import configure_pass
+
+        configure_pass(scene)
     scene.render.filepath=str(args.output)
     bpy.ops.render.render(write_still=True)
 
@@ -142,7 +149,11 @@ if __name__=="__main__":
     parser.add_argument("--width",type=int,default=4096)
     parser.add_argument("--field",type=float,default=0)
     parser.add_argument("--card",action="store_true")
+    parser.add_argument("--flow",action="store_true")
     parser.add_argument("--angle",type=float,default=0)
     parser.add_argument("--samples",type=int,default=8)
     parser.add_argument("--output",type=Path,required=True)
-    render(parser.parse_args(sys.argv[sys.argv.index("--")+1:]))
+    args=parser.parse_args(sys.argv[sys.argv.index("--")+1:])
+    if args.flow and (args.world != "Falls" or args.card or args.field):
+        parser.error("--flow requires the Falls panorama")
+    render(args)

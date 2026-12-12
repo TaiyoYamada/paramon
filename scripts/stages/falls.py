@@ -124,7 +124,7 @@ def arch(materials, angle, distance, width, height, seed):
             for t in (1.18, 1.5, 1.87, 2.14)]
 
 
-def cataract(materials, center, angle, width, height, seed, bottom=-2.8):
+def cataract(materials, center, angle, width, height, seed, bottom=-2.8, flow=False):
     rng = Random(seed)
     right = point(angle + 90, 1)
     toward = point(angle, -1)
@@ -166,6 +166,10 @@ def cataract(materials, center, angle, width, height, seed, bottom=-2.8):
     sheet.data.materials.append(foam)
     for polygon, slot in zip(sheet.data.polygons, slots):
         polygon.material_index = slot
+    if flow:
+        from flow import mark_streams
+
+        mark_streams(sheet.data, vertices, stream_count, rows, columns, seed)
 
 
 def spray_material():
@@ -310,7 +314,7 @@ def ferns(material, bases, rng):
     mesh("Fern leaflets", material, vertices, faces)
 
 
-def build(pal):
+def build(pal, flow=False):
     rng = Random(7302)
     bedding = (.44, .46, 2.65)
     basalt = stretched_surface("Cold gray strata", ("383935", "79786A"), 1.4, .13, .77, bedding)
@@ -370,7 +374,7 @@ def build(pal):
     )
     for angle, distance, width, height in falls:
         landing = point(angle, distance - 4, -1.0)
-        cataract((water, foam), point(angle, distance), angle, width, height, rng.randrange(8000))
+        cataract((water, foam), point(angle, distance), angle, width, height, rng.randrange(8000), flow=flow)
         if width > 2:
             cloud = rock(vapor, landing, (width * 1.06 + 2.4, 5.6, 2.9), tilt=.04)
             cloud.rotation_euler.z = math.radians(-angle)
@@ -386,7 +390,7 @@ def build(pal):
     for angle, distance, width, lip, bottom in ((-4, 68.4, 1.8, 10.9, 5.4), (-4.5, 66.2, 2.6, 5.6, -2.8),
                                                 (29, 70, 1.5, 11.4, 5.8), (28.5, 68, 2.3, 5.9, -2.8),
                                                 (107, 77.4, 2.1, 18, 8.4), (108, 74.2, 2.8, 8.7, -2.8)):
-        cataract((water, foam), point(angle, distance), angle, width, lip, rng.randrange(8000), bottom)
+        cataract((water, foam), point(angle, distance), angle, width, lip, rng.randrange(8000), bottom, flow=flow)
     vines = [item for item in roots if all(
         abs(((item[1] - angle + 180) % 360) - 180) > math.degrees(width * .66 / distance)
         for angle, distance, width, _ in falls
