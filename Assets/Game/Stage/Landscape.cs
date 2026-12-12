@@ -7,10 +7,12 @@ internal sealed class Landscape
 {
     readonly Material ground;
     readonly Material sky;
+    readonly Material meadow;
     readonly Mesh border;
     readonly Texture2D noise;
     int location = -1;
     static readonly string[] Views = { "Grassland", "Ruins", "Falls" };
+    static readonly float[] HorizonCenters = { .39f, .53f, .62f };
     static readonly Color[] Soil = { new Color32(174, 143, 101, 255), new Color32(117, 94, 67, 255),
                                      new Color32(138, 135, 119, 255) };
     static readonly Color[] Grass = { new Color32(124, 138, 57, 255), new Color32(81, 111, 49, 255),
@@ -53,7 +55,8 @@ internal sealed class Landscape
         edge.transform.SetParent(root, false);
         border = edge.AddComponent<MeshFilter>().mesh;
         border.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
-        edge.AddComponent<MeshRenderer>().sharedMaterial = new Material(Resources.Load<Shader>("Wild"));
+        meadow = new Material(Resources.Load<Shader>("Wild"));
+        edge.AddComponent<MeshRenderer>().sharedMaterial = meadow;
     }
 
     public void Select(int index)
@@ -62,6 +65,7 @@ internal sealed class Landscape
             return;
         location = index;
         sky.mainTexture = Resources.Load<Texture2D>(Views[index]);
+        sky.SetFloat("_HorizonCenter", HorizonCenters[index]);
         ground.SetColor("_Color", Soil[index]);
         ground.SetColor("_Grass", Grass[index]);
         var random = new System.Random(111 + index);
@@ -82,17 +86,18 @@ internal sealed class Landscape
             triangles.Add(start + 1);
             triangles.Add(start + 2);
         }
-        for (int patch = 0; patch < 4200; patch++)
+        for (int patch = 0; patch < 4650; patch++)
         {
             float angle = Sample() * Mathf.PI * 2;
-            float radius = 3 + Sample() * 14;
+            float radius = patch < 4200 ? 3 + Sample() * 14 : 2.8f + Sample() * 3.8f;
             var center = new Vector3(Mathf.Sin(angle), 0, Mathf.Cos(angle)) * radius;
-            float height = (.15f + Sample() * .45f) * Mathf.SmoothStep(.06f, 1, (radius - 5) / 5);
+            float clearing = Mathf.SmoothStep(.10f, 1, (radius - 3) / 4.8f);
+            float height = clearing * (.12f + Sample() * .47f);
             var color = Color.Lerp(Grass[index], new Color(1, .82f, .34f), Mathf.Pow(Sample(), 4) * .7f);
             for (int blade = 0; blade < 7; blade++)
             {
                 var basePoint = center + new Vector3(Sample() - .5f, 0, Sample() - .5f) * .7f;
-                var width = new Vector3(Sample() - .5f, 0, Sample() - .5f) * height * .26f;
+                var width = new Vector3(Sample() - .5f, 0, Sample() - .5f) * height * .34f;
                 var tip = basePoint + new Vector3(Sample() - .32f, .5f + Sample(), Sample() - .5f) * height;
                 var bottom = color * .48f;
                 bottom.a = 0;
@@ -127,6 +132,14 @@ internal sealed class Landscape
         border.SetColors(colors);
         border.SetTriangles(triangles, 0);
     }
+
+    public void Atmosphere(float strength)
+    {
+        sky.SetFloat("_Portrait", strength);
+        ground.SetFloat("_Portrait", strength);
+        meadow.SetFloat("_Portrait", strength);
+    }
+
     public void Shadows(Vector3 a, Vector3 b)
     {
         ground.SetVector("_Left", new Vector4(a.x, a.z, 0, 0));

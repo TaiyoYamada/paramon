@@ -4,6 +4,7 @@ Shader "PARAMON/Ground"
         _Color("Loam", Color) = (1,1,1,1)
         _Grass("Grass", Color) = (1,1,1,1)
         _Noise("Detail", 2D) = "white" {}
+        _Portrait("Portrait atmosphere", Range(0,1)) = 0
     }
     SubShader
     {
@@ -19,6 +20,7 @@ Shader "PARAMON/Ground"
             sampler2D _Noise;
             float4 _Color, _Grass;
             float4 _Left, _Right;
+            float _Portrait;
             struct Output { float4 pos:SV_POSITION; float3 world:TEXCOORD0; SHADOW_COORDS(1) };
             Output vert(appdata_base v)
             {
@@ -46,8 +48,10 @@ Shader "PARAMON/Ground"
                 ground *= .46 + detail*.52 + grit*.17 + patch*.37;
                 ground *= 1 - max(shadow(p-_Left.xy),shadow(p-_Right.xy));
                 ground *= lerp(.59,1.,SHADOW_ATTENUATION(i));
-                float haze = smoothstep(7,22,distance(_WorldSpaceCameraPos,i.world));
-                return fixed4(lerp(ground,float3(.71,.68,.55),.45*haze),1);
+                float haze = smoothstep(7 - 1.5 * _Portrait,22,distance(_WorldSpaceCameraPos,i.world));
+                float sun = smoothstep(.1,.72,patch + .085 * sin(p.x*.75 + p.y*.42));
+                ground *= lerp(1,float3(1.15,1.08,.87),sun * _Portrait);
+                return fixed4(lerp(ground,float3(.71,.68,.55),(.45 + .15 * _Portrait)*haze),1);
             }
             ENDCG
         }
