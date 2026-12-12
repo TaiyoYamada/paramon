@@ -67,6 +67,15 @@ mkdir -p Logs/ArtDirection/World
 cp Logs/ArtDirection/World/{GrasslandSky,RuinsSky}.png Assets/Game/Stage/Resources/
 ```
 
+滝では水のメッシュに[頂点の色属性](https://docs.blender.org/api/main/bpy.types.AttributeGroupMesh.html)を付け、同じカメラで水の見える割合、落下時間、筋ごとの位相をRGBに保存する。上端との高低差を h m として、緑は `sqrt(2h/9.81)/4`。二段の滝では各段で時間がゼロに戻る。手前の枝や岩で隠れた場所は黒、霧や輪郭は見える割合で3成分すべてが小さくなる。
+
+```sh
+"$blender" -b --python-exit-code 1 --python scripts/stages/panorama.py -- Falls --flow --width 8192 --samples 32 --output "$PWD/Logs/ArtDirection/World/RiverFlow.png"
+cp Logs/ArtDirection/World/RiverFlow.png Assets/Game/Stage/Resources/
+```
+
+Unity側では `RiverFlow.png` を色補正せず、緑と青を赤で割って時間と位相を戻す。現在の再生時刻から各点への落下時間を引くと、その水が上端を通った時刻になる。同じ時刻の水に同じ明暗を乗せて流す。背景の座標や岩は動かさない。`scripts/capture-motion Flow 195` でカメラを固定した相手選択画面を撮れる。
+
 Unityの [TextureImporter](https://docs.unity3d.com/6000.3/Documentation/ScriptReference/TextureImporter.SetPlatformTextureSettings.html) で iPad は ASTC 4×4、Mac は BC7 に指定する。元の寸法にミップマップを付けたままでは、明示指定後もRGBA32になった。草原の縮小画像を外すと24.5 MBになるが、遠景のぼかしに必要なため、全周画像の各辺を2の累乗へ切り上げ、縮小画像を含めて圧縮する。草原は16,384×2,048で42.7 MB。横幅は [Apple GPUの仕様表](https://developer.apple.com/metal/Metal-Feature-Set-Tables.pdf) にあるApple3の2Dテクスチャ上限に当たる。画角の決まった格納庫と整備室には縮小画像を持たせない。画像サイズはUnityの書き出しログにある `Used Assets` の値で、iPad実機のメモリ使用量は別途測る。
 
 ## 会場選択の画像

@@ -402,7 +402,8 @@ public sealed partial class Stage : MonoBehaviour
         float age = Time.time - started;
         bool home = !actors[1] && !dress && !celebration;
         atmosphere = Mathf.MoveTowards(atmosphere, home || celebration ? 1 : 0, Time.deltaTime * 3);
-        landscape.Atmosphere(frame == null ? atmosphere : 0, ActionTime);
+        float sceneTime = selection && Capture.MotionTime >= 0 ? Capture.MotionTime : ActionTime;
+        landscape.Atmosphere(frame == null ? atmosphere : 0, sceneTime);
         if (celebration)
             PresentResult(age);
         else if (preview >= 0)

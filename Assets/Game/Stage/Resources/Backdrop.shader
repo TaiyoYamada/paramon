@@ -3,6 +3,8 @@ Shader "PARAMON/Horizon"
     Properties
     {
         _MainTex ("Valley", 2D) = "white" {}
+        _Flow ("Waterfall", 2D) = "black" {}
+        _Noise ("Foam", 2D) = "gray" {}
         _Portrait ("Portrait atmosphere", Range(0,1)) = 0
     }
     SubShader
@@ -19,6 +21,8 @@ Shader "PARAMON/Horizon"
             #include "LaunchBay.cginc"
             float _Indoor;
             sampler2D _MainTex;
+            sampler2D _Flow, _Noise;
+            float _WindTime, _Habitat;
             float _Portrait;
             struct Output { float4 clip:SV_POSITION; float3 direction:TEXCOORD0; };
             Output vert(appdata_base v)
@@ -46,6 +50,18 @@ Shader "PARAMON/Horizon"
                 dy.x -= round(dy.x);
                 float footprint = exp2(1.55 * _Portrait);
                 float3 valley = tex2Dgrad(_MainTex,uv,dx * footprint,dy * footprint).rgb;
+                UNITY_BRANCH if (_Habitat > 1.5)
+                {
+                    float3 water = tex2Dgrad(_Flow,uv,dx * footprint,dy * footprint).rgb;
+                    // 水の見えている割合で割り、霧や岩の輪郭でも落下時間を保つ。
+                    float2 stream = water.gb / max(water.r,.1);
+                    float departure = _WindTime - 4. * stream.x;
+                    float2 samplePoint = float2(uv.x * 38. + .13 * stream.y, departure * .36);
+                    float2 foam = tex2Dlod(_Noise,float4(samplePoint,0,1)).rg;
+                    float strength = smoothstep(.28,.96,water.r) * (1. - .75 * _Portrait);
+                    float ripple = (smoothstep(.28,.72,foam.r) - .5) * .26 + (foam.g - .5) * .17;
+                    valley += float3(.90,.97,1.) * ripple * strength;
+                }
                 float light = pow(saturate(dot(ray,normalize(float3(.36,.20,.91)))),8);
                 valley = lerp(valley, float3(.83,.78,.61), _Portrait * (.025 + light * .04));
                 return fixed4(valley,1);

@@ -97,6 +97,10 @@ public sealed partial class ParamonGame
             Go(Page.Enemies);
             Go(Page.Conditions);
             break;
+        case "Flow":
+            arena = 2;
+            Go(Page.Enemies);
+            break;
         case "Enemies":
             Go(Page.Enemies);
             break;

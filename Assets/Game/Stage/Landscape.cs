@@ -54,6 +54,7 @@ internal sealed class Landscape
         noise.Apply(true, true);
         noise.anisoLevel = 4;
         ground.SetTexture("_Noise", noise);
+        sky.SetTexture("_Noise", noise);
         var floor = GameObject.CreatePrimitive(PrimitiveType.Plane);
         Object.Destroy(floor.GetComponent<Collider>());
         floor.transform.SetParent(root, false);
@@ -89,6 +90,9 @@ internal sealed class Landscape
             return;
         location = index;
         sky.mainTexture = Resources.Load<Texture2D>(Views[index]);
+        sky.SetFloat("_Habitat", index);
+        if (index == 2)
+            sky.SetTexture("_Flow", Resources.Load<Texture2D>("RiverFlow"));
         ground.SetTexture("_Base", Resources.Load<Texture2D>(Surfaces[index] + "_diff_1k"));
         ground.SetTexture("_Detail", Resources.Load<Texture2D>(Surfaces[index] + "_nor_gl_1k"));
         ground.SetColor("_Color", Soil[index]);
@@ -291,6 +295,7 @@ internal sealed class Landscape
     {
         ground.SetFloat("_WindTime", time);
         meadow.SetFloat("_WindTime", time);
+        sky.SetFloat("_WindTime", time);
         sky.SetFloat("_Portrait", strength);
         ground.SetFloat("_Portrait", strength);
         meadow.SetFloat("_Portrait", strength);
