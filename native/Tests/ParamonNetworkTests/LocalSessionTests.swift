@@ -48,7 +48,10 @@ final class LocalSessionTests: XCTestCase {
 
         host.startMatch(seed: 2026, settings: settings)
         let rematch = try await wait(on: guest) { $0.kind == "match" }
+        let hostRematch = try await wait(on: host) { $0.kind == "match" }
         XCTAssertEqual(rematch.seed, 2026)
+        XCTAssertEqual(hostRematch.seed, rematch.seed)
+        XCTAssertEqual(hostRematch.payload, rematch.payload)
 
         host.stop()
         _ = try await wait(on: guest) { $0.state == "Disconnected" }
@@ -77,6 +80,37 @@ final class LocalSessionTests: XCTestCase {
         try await expectRejection(of: #"{"kind":"match","seed":42}"#)
     }
 
+    func testHostDoesNotStartMatchWhenGuestDisconnectsWithoutAcknowledgment() async throws {
+        let host = LocalSession()
+        let roomName = "パラモン-" + String(UUID().uuidString.prefix(8))
+        host.host(room: roomName, player: "ホスト")
+        let endpoint = NWEndpoint.service(
+            name: roomName, type: LocalSession.serviceType, domain: "local.", interface: nil
+        )
+        let connection = NWConnection(to: endpoint, using: .tcp)
+        defer {
+            connection.cancel()
+            host.stop()
+        }
+
+        connection.start(queue: .global())
+        send(#"{"kind":"hello","version":2,"name":"ゲスト"}"#, to: connection)
+        _ = try await wait(on: host) { $0.state == "Connected" }
+
+        host.startMatch(seed: 42, settings: "{}")
+        send(#"{"kind":"action","payload":"受領確認なし"}"#, to: connection)
+        _ = try await wait(on: host) { event in
+            XCTAssertNotEqual(event.kind, "match")
+            return event.kind == "action"
+        }
+
+        connection.cancel()
+        _ = try await wait(on: host) { event in
+            XCTAssertNotEqual(event.kind, "match")
+            return event.state == "Disconnected"
+        }
+    }
+
     private func expectRejection(of message: String) async throws {
         let host = LocalSession()
         let roomName = "パラモン-" + String(UUID().uuidString.prefix(8))
@@ -90,15 +124,19 @@ final class LocalSessionTests: XCTestCase {
             host.stop()
         }
 
+        connection.start(queue: .global())
+        send(message, to: connection)
+
+        let failure = try await wait(on: host) { $0.state == "Failed" }
+        XCTAssertEqual(failure.error, "対戦データの形式が違います。")
+    }
+
+    private func send(_ message: String, to connection: NWConnection) {
         let data = Data(message.utf8)
         var size = UInt32(data.count).bigEndian
         var frame = withUnsafeBytes(of: &size) { Data($0) }
         frame.append(data)
-        connection.start(queue: .global())
         connection.send(content: frame, completion: .idempotent)
-
-        let failure = try await wait(on: host) { $0.state == "Failed" }
-        XCTAssertEqual(failure.error, "対戦データの形式が違います。")
     }
 
     private func findRoom(_ name: String, on session: LocalSession) async throws -> LocalSession.Room {
