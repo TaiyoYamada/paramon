@@ -69,6 +69,12 @@ for relative in (
         for piece in (1, 2)
     ),
     "Game/Presentation/Resources/NotoSansJP-LICENSE.txt",
+    *(
+        f"Game/Stage/Resources/{base}_{layer}_1k.jpg"
+        for base in ("park_dirt", "forest_floor", "grass_path_2")
+        for layer in ("diff", "nor_gl")
+    ),
+    *(f"Game/Stage/Resources/{base}Sky.png" for base in ("Grassland", "Ruins", "Falls")),
     "Game/Stage/Resources/Backdrop.shader",
     "Game/Stage/Resources/LaunchBay.cginc",
     "Game/Stage/Resources/LaunchBay.png",
@@ -84,6 +90,19 @@ for relative in (
     resource = assets / relative
     if not resource.is_file() or not resource.stat().st_size:
         errors.append(f"{relative} が空か、見つかりません")
+    elif relative.endswith("Sky.png"):
+        with resource.open("rb") as stream:
+            header = stream.read(26)
+        width, height = struct.unpack(">II", header[16:24])
+        if header[:8] != b"\x89PNG\r\n\x1a\n" or width != 8 * height or width < 2048:
+            errors.append(f"{relative} の水平360度・垂直45度の比率か解像度が不正です")
+        importer = Path(f"{resource}.meta").read_text()
+        if "wrapU: 0" not in importer or "wrapV: 1" not in importer:
+            errors.append(f"{relative} は横だけを繰り返す必要があります")
+    elif relative.endswith("_nor_gl_1k.jpg"):
+        importer = Path(f"{resource}.meta").read_text()
+        if "textureType: 1" not in importer or "sRGBTexture: 0" not in importer:
+            errors.append(f"{relative} が法線として読み込まれません")
     elif "/Portraits/" in relative:
         with resource.open("rb") as stream:
             header = stream.read(26)
