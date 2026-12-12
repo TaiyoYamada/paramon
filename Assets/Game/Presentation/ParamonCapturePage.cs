@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using Paramon.Battle;
+using Paramon.Multiplayer;
 using UnityEngine;
 
 namespace Paramon.Presentation
@@ -8,6 +9,7 @@ namespace Paramon.Presentation
 public sealed partial class ParamonGame
 {
     private float motionStart;
+    private Action roomPicture;
 
     private void PrepareCapture()
     {
@@ -195,6 +197,8 @@ public sealed partial class ParamonGame
             Go(Page.Presets);
             break;
         case "PresetFull":
+        case "PresetDelete":
+        case "PresetPage":
         case "PresetConfirm":
             for (int i = 0; i < PresetLimit; i++)
             {
@@ -209,6 +213,14 @@ public sealed partial class ParamonGame
             Go(Page.Presets);
             if (requestedPage == "PresetConfirm")
                 pendingPresetAction = PresetAction.Overwrite;
+            if (requestedPage == "PresetDelete")
+                pendingPresetAction = PresetAction.Delete;
+            if (requestedPage == "PresetPage")
+            {
+                presetIndex = 0;
+                presetOffset = 0;
+                presetName = player.Presets[0].Name;
+            }
             break;
         case "Presets":
             player.Presets.Add(new Preset { Name = "はやめにガード", Settings = player.Settings.Clone() });
@@ -244,6 +256,36 @@ public sealed partial class ParamonGame
                 if (requestedPage == "BatchHealth")
                     batchMetric = 1;
             }
+            break;
+        case "RoomList":
+        case "RoomEmpty":
+            OpenMultiplayer();
+            Room[] rooms = requestedPage == "RoomEmpty" ? Array.Empty<Room>() :
+                new[] { new Room("1", "ルーム1068"), new Room("2", "ルーム2027"), new Room("3", "ルーム2418"),
+                        new Room("4", "ルーム6845"), new Room("5", "ルーム9713") };
+            roomPicture = () => { LobbyRooms(rooms); LobbyExit(); };
+            break;
+        case "RoomWaiting":
+        case "RoomPaired":
+        case "RoomJoined":
+            OpenMultiplayer();
+            activeRoomName = "ルーム2027";
+            playerName = "ヒナタ";
+            player.Name = playerName;
+            peer = new MatchProfile { Outfit = new[] { 2, 1, 2, 2, 2, 1 } };
+            peerReady = requestedPage != "RoomWaiting";
+            roomPicture = () => {
+                LobbyPair(peerReady ? SessionState.Connected : SessionState.Hosting,
+                          requestedPage != "RoomJoined", "ツバサ");
+                LobbyExit();
+            };
+            break;
+        case "RoomFailure":
+            OpenMultiplayer();
+            roomName = "ルーム2027";
+            lobbyNameSuggested = true;
+            lobbyNamesAtEntry = (playerName, roomName);
+            roomPicture = () => LobbySetup(SessionState.Disconnected);
             break;
         case "Multiplayer":
             OpenMultiplayer();

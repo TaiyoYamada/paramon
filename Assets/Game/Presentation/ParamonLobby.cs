@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Paramon.Multiplayer;
 using UnityEngine;
 
@@ -26,6 +27,13 @@ public sealed partial class ParamonGame
             return;
         }
 
+        if (roomPicture != null)
+        {
+            roomPicture();
+            Text(R(510, 34, 386, 57), "［画面見本{がめんみほん}］（［通信{つうしん}］なし）", 21, gold, true, true);
+            return;
+        }
+
         var state = multiplayer.State;
         switch (state)
         {
@@ -35,11 +43,11 @@ public sealed partial class ParamonGame
             LobbySetup(state);
             break;
         case SessionState.Browsing:
-            LobbyRooms();
+            LobbyRooms(multiplayer.Rooms);
             LobbyExit();
             break;
         default:
-            LobbyPair(state);
+            LobbyPair(state, multiplayer.IsHost, multiplayer.PeerName);
             LobbyExit();
             break;
         }
@@ -133,7 +141,7 @@ public sealed partial class ParamonGame
         multiplayer.Browse(player.Name);
     }
 
-    private void LobbyRooms()
+    private void LobbyRooms(IReadOnlyList<Room> rooms)
     {
         Panel(R(28, 126, 352, 675));
         Plate(R(54, 152, 300, 272), Color.Lerp(ink, aqua, .17f), 18, graphite);
@@ -149,7 +157,6 @@ public sealed partial class ParamonGame
             BrowseLobby();
 
         Panel(R(406, 126, 766, 675));
-        var rooms = multiplayer.Rooms;
         Text(R(434, 145, 526, 58), "ルームを［選{えら}］ぶ", 32, white, false, true);
         Text(R(982, 152, 161, 45), $"{rooms.Count}ルーム", 22, aqua, true, true);
         roomOffset = Mathf.Min(roomOffset, (Mathf.Max(0, rooms.Count - 1) / 5) * 5);
@@ -215,9 +222,8 @@ public sealed partial class ParamonGame
         }
     }
 
-    private void LobbyPair(SessionState state)
+    private void LobbyPair(SessionState state, bool host, string peerName)
     {
-        bool host = multiplayer.IsHost;
         bool connected = state == SessionState.Connected;
         bool canStart = host && connected && peerReady;
         bool rematch =
@@ -233,7 +239,7 @@ public sealed partial class ParamonGame
              roleColor, false, true);
 
         LobbySeat(R(28, 269, 556, 319), "じぶん", player.Name, orange, player.Outfit);
-        string partnerName = connected ? RubyText.ExternalName(multiplayer.PeerName)
+        string partnerName = connected ? RubyText.ExternalName(peerName)
                              : host    ? "［参加{さんか}］を［待{ま}］っています"
                                        : "［接続中{せつぞくちゅう}］";
         LobbySeat(R(616, 269, 556, 319), "［相手{あいて}］", partnerName, aqua,

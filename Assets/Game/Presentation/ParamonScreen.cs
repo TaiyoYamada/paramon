@@ -11,6 +11,9 @@ public sealed partial class ParamonGame
 
     private void OnGUI()
     {
+        // 開発用の撮影で見本のルームを押しても実際の接続を始めない。
+        if (capture && Event.current.type != EventType.Repaint)
+            return;
         Rect safe = Screen.safeArea;
         float scale = Mathf.Min(safe.width / Width, safe.height / Height);
         Matrix4x4 previous = GUI.matrix;

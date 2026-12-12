@@ -280,7 +280,7 @@ public sealed partial class ParamonGame : MonoBehaviour
 
     private void Update()
     {
-        if (multiplayer != null)
+        if (!capture && multiplayer != null)
         {
             multiplayer.Poll();
             var state = multiplayer.State;
