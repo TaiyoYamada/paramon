@@ -148,6 +148,98 @@ public sealed partial class ParamonGame
 
     private static readonly int[] SettingIcons = { 6, 7, 0, 5, 1, 2, 1, 3, 3, 4 };
 
+    private void DemonstrationScale()
+    {
+        int index = Stage.PreviewIndex;
+        if (Event.current.type != EventType.Repaint || index < 0)
+            return;
+
+        float value = Stage.PreviewValue;
+        float limit = Stage.PreviewLimit;
+        if (index == 0 || index == 5)
+        {
+            // 実演のカメラが動いている間も、目盛りの端を足元に合わせる。
+            var toCanvas = GUI.matrix.inverse;
+            Vector2 Point(Vector3 pixel) => toCanvas.MultiplyPoint3x4(new Vector3(pixel.x, Screen.height - pixel.y, 0));
+            Vector2 start = Point(Stage.PreviewStart);
+            Vector2 end = Point(Stage.PreviewEnd);
+            if (start.x > end.x)
+                (start, end) = (end, start);
+            if (start.x < 454 || end.x > 1166)
+                return;
+            float y = Mathf.Clamp(Mathf.Max(start.y, end.y) + 23, 388, 416);
+            Vector2 left = new Vector2(start.x, y - Mathf.Clamp(end.y - start.y, 0, 25));
+            Vector2 right = new Vector2(end.x, y - Mathf.Clamp(start.y - end.y, 0, 25));
+            if (right.x > left.x + 1)
+            {
+                Beam(left, right, 8, ink);
+                Beam(left, right, 3, gold);
+            }
+            void Stop(Vector2 point)
+            {
+                Plate(R(point.x - 5, point.y - 12, 10, 24), ink, 4);
+                Plate(R(point.x - 2, point.y - 9, 4, 18), gold, 2);
+            }
+            Stop(left);
+            Stop(right);
+            float center = index == 0 && right.x - left.x > 115 ? (right.x + left.x) * .5f :
+                           right.x < 1056 ? right.x + 59 : left.x - 59;
+            var label = R(center - 45, y - 17, 90, 34);
+            Plate(label, ink, 12);
+            Text(label, $"{value:0.0} m", 21, gold, true, true);
+            return;
+        }
+
+        const float middle = 810;
+        if (index == 2)
+        {
+            int count = Mathf.RoundToInt(limit);
+            float width = count * 31;
+            Plate(R(middle - width / 2 - 8, 396, width + 16, 38), ink, 16);
+            for (int i = 0; i < count; i++)
+            {
+                float x = middle - width / 2 + i * 31;
+                bool fired = i < value;
+                Plate(R(x + 4, 403, 24, 24), fired ? gold : slate, 12, graphite);
+                Text(R(x, 397, 32, 35), (i + 1).ToString(), 15, fired ? ink : white, true, true);
+            }
+            return;
+        }
+
+        if (index == 3 || index == 4)
+        {
+            var prediction = R(610, 392, 400, 42);
+            Plate(prediction, ink, 14);
+            Text(R(620, 393, 169, 40), $"［予想{{よそう}}］ダメージ {value:0}", 18, white, true, true);
+            string sign = value < limit ? "＜" : value > limit ? "＞" : "＝";
+            Text(R(790, 392, 40, 42), sign, 26, value >= limit ? aqua : gold, true, true);
+            Text(R(833, 393, 160, 40), $"［守{{まも}}］る［目安{{めやす}}］ {limit:0}", 18, aqua, true, true);
+            return;
+        }
+
+        bool health = index == 7 || index == 8;
+        bool energy = index == 9;
+        float capacity = health ? BattleSimulation.MaxHp : energy ? BattleSimulation.MaxAmmo : limit;
+        Color color = health || index == 6 ? aqua : gold;
+        var back = R(648, 397, 324, 36);
+        Plate(back, ink, 14);
+        var track = R(660, 409, 211, 12);
+        Gauge(track, value, capacity, color);
+        if (health)
+        {
+            float x = track.x + track.width * limit / capacity;
+            Plate(R(x - 4, 403, 8, 24), ink, 3);
+            Plate(R(x - 2, 405, 4, 20), gold, 2);
+        }
+        else if (energy)
+        {
+            for (int i = 1; i < capacity; i++)
+                Fill(R(track.x + i * track.width / capacity - 1, 407, 2, 16), ink);
+        }
+        string amount = health ? $"HP {value:0.#}" : energy ? $"{value:0} / {capacity:0}" : $"{value:0.0}［秒{{びょう}}］";
+        Text(R(875, 397, 88, 36), amount, 18, color, true, true);
+    }
+
     private void Settings()
     {
         BattleSettings shown = dragSettings ?? player.Settings;
@@ -198,6 +290,7 @@ public sealed partial class ParamonGame
         Text(R(569, 118, 385, 48), Stage.PreviewReadout, 20, white);
         if (Button(R(982, 117, 190, 50), "もう［一度{いちど}］［実演{じつえん}］", null, 20))
             Stage.Preview(setting, shown, replay: true);
+        DemonstrationScale();
         Panel(R(448, 441, 724, 381));
         var current = GameCopy.Settings[setting];
         const int lastStep = BattleSettings.StepCount - 1;

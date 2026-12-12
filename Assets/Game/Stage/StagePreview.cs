@@ -6,7 +6,18 @@ namespace Paramon
 public sealed partial class Stage
 {
     public static string PreviewReadout => instance.previewReadout;
+    public static int PreviewIndex => instance.drawnPreview;
+    public static float PreviewValue => instance.previewValue;
+    public static float PreviewLimit => instance.previewLimit;
+    public static Vector3 PreviewStart => instance.previewStart;
+    public static Vector3 PreviewEnd => instance.previewEnd;
+
     string previewReadout = "";
+    int drawnPreview = -1;
+    float previewValue;
+    float previewLimit;
+    Vector3 previewStart;
+    Vector3 previewEnd;
 
     void Demonstrate(float age)
     {
@@ -18,6 +29,9 @@ public sealed partial class Stage
         string readout = "";
         float distance = 12.6f;
         float viewMidpoint = 0;
+        float value = 0;
+        float limit = setting;
+        var dodgeStart = new Vector3(x, 0, z);
         float Evade(float elapsed)
         {
             float duration = BattleSimulation.DodgeTicks(demonstration.DodgeDistance) * .1f;
@@ -36,6 +50,7 @@ public sealed partial class Stage
             const float initialDistance = 3.2f;
             float gap =
                 Mathf.Lerp(initialDistance, setting, Mathf.SmoothStep(0, 1, (age % 3.4f - .25f) / .8f));
+            value = gap;
             x = enemyX - gap;
             distance = 13.4f;
             viewMidpoint = -1.22f;
@@ -78,6 +93,8 @@ public sealed partial class Stage
                          Vector3.one * (.23f + delay * .16f), elements[0], Quaternion.identity);
                 }
             }
+            value = preview == 1 ? Mathf.Min(time, delay) : fired;
+            limit = preview == 1 ? delay : count;
             if (preview == 1)
                 readout = fired == 0 ? $"ためている  {time:0.0} / {delay:0.0}［秒{{びょう}}］"
                                      : $"{delay:0.0}［秒{{びょう}}］ためて［発射{{はっしゃ}}］";
@@ -93,6 +110,9 @@ public sealed partial class Stage
             float damage = example == 0   ? setting - 1
                            : example == 1 ? setting
                                           : Mathf.Max(setting, demonstration.GuardThreshold) + 1;
+            value = damage;
+            limit = preview == 3 ? Mathf.Max(demonstration.InterruptThreshold, demonstration.GuardThreshold)
+                                 : demonstration.GuardThreshold;
             BattleAction current = preview == 3 ? BattleAction.Charge : BattleAction.Wait;
             var reaction = BattleSimulation.Defense(demonstration, current, damage, 0, BattleSimulation.MaxAmmo, 0, 0);
             float elapsed = step - .68f;
@@ -130,6 +150,7 @@ public sealed partial class Stage
             float dodgeTime = age % 3.4f;
             enemyZ = 2.4f;
             float moved = Evade(dodgeTime - .68f);
+            value = moved;
             distance = 12.5f;
             viewMidpoint = -.84f;
             if (dodgeTime < 1.12f)
@@ -142,6 +163,7 @@ public sealed partial class Stage
             break;
         case 6:
             float guardTime = age % (setting + 1.65f) - .55f;
+            value = Mathf.Clamp(guardTime, 0, setting);
             if (guardTime < .15f)
                 Glow(new Vector3(Mathf.Lerp(enemyX - .35f, x + .25f, (guardTime + .55f) / .70f), 1, 0),
                      Vector3.one * .32f, 1, Quaternion.identity);
@@ -159,23 +181,31 @@ public sealed partial class Stage
             float trigger = preview == 7 ? (BattleSimulation.MaxHp - threshold) / 36f : .65f;
             float healTime = age % (trigger + duration + 1.4f) - trigger;
             float healed = Mathf.Min(BattleSimulation.MaxHp - threshold, BattleSimulation.Healing(duration));
+            limit = threshold;
             if (healTime < 0)
             {
                 int hp = preview == 7 ? Mathf.CeilToInt(threshold - healTime * 36) : (int)threshold;
+                value = hp;
                 readout = $"HP {hp}  →  {threshold:0}［以下{{いか}}］で［回復{{かいふく}}］";
             }
             else if (healTime < duration)
             {
                 pose = "heal";
+                value = threshold;
                 readout =
                     $"HP {threshold:0}  ［回復中{{かいふくちゅう}}］  {healTime:0.0} / {duration:0.0}［秒{{びょう}}］";
             }
             else
+            {
+                value = threshold + healed;
                 readout = $"HP {threshold:0} → {threshold + healed:0.#}  ［回復完了{{かいふくかんりょう}}］";
+            }
             break;
         case 9:
             float refillTime = age % (setting + 2.1f) - .7f;
             int filled = Mathf.Min(BattleSimulation.MaxAmmo, 2 + BattleSimulation.Refill(setting));
+            value = refillTime < 0 ? 3 : refillTime < setting ? 2 : filled;
+            limit = filled;
             if (refillTime < 0)
                 readout = "エネルギー 3  →  2［以下{いか}］でためる";
             else if (refillTime < setting)
@@ -196,7 +226,23 @@ public sealed partial class Stage
         actors[0].transform.SetPositionAndRotation(player, Quaternion.Euler(0, bearing + 17, 0));
         actors[1].transform.SetPositionAndRotation(enemy, Quaternion.Euler(0, bearing + 152, 0));
         float center = viewMidpoint - .158f * distance * lens.aspect / 1.42f;
-        Aim(new Vector3(center, 1.65f, -distance), new Vector3(center, 1.01f - distance * .084f, 0), 36);
+        Aim(new Vector3(center, 1.65f, -distance), new Vector3(center, .74f - distance * .084f, 0), 37);
+
+        previewValue = value;
+        previewLimit = limit;
+        previewStart = Vector3.zero;
+        previewEnd = Vector3.zero;
+        if (preview == 0)
+        {
+            previewStart = lens.WorldToScreenPoint(player);
+            previewEnd = lens.WorldToScreenPoint(enemy);
+        }
+        else if (preview == 5)
+        {
+            previewStart = lens.WorldToScreenPoint(dodgeStart);
+            previewEnd = lens.WorldToScreenPoint(player);
+        }
+        drawnPreview = preview;
     }
 }
 }
