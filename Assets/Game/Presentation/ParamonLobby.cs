@@ -20,7 +20,7 @@ public sealed partial class ParamonGame
         var state = multiplayer.State;
         bool editable =
             state == SessionState.Idle || state == SessionState.Failed || state == SessionState.Disconnected;
-        Text(R(66, 146, 473, 63), "ルーム", 38, mint, false, true);
+        Text(R(66, 146, 473, 63), "ルーム", 38, orange, false, true);
         Text(R(66, 210, 473, 52), "ニックネーム（かな・ローマ［字{じ}］）", 23);
         Text(R(66, 347, 473, 45), "ルームの［名前{なまえ}］", 23);
         if (editable)
@@ -37,7 +37,7 @@ public sealed partial class ParamonGame
             Text(R(66, 268, 472, 55), player.Name, 27);
             Text(R(66, 404, 472, 55), RubyText.ExternalName(roomName), 27);
         }
-        if (Button(R(66, 486, 472, 67), "ルームを［作{つく}］る", mint, 29, editable))
+        if (Button(R(66, 486, 472, 67), "ルームを［作{つく}］る", orange, 29, editable))
         {
             PersistPlayer();
             multiplayer.Host(RubyText.ExternalName(roomName), player.Name);
@@ -83,7 +83,7 @@ public sealed partial class ParamonGame
             status = "ルームに［参加{さんか}］する";
             break;
         }
-        Text(R(637, 146, 495, 75), status, 32, mint, false, true);
+        Text(R(637, 146, 495, 75), status, 32, orange, false, true);
 
         if (state == SessionState.Connected || state == SessionState.Hosting)
         {
@@ -112,7 +112,7 @@ public sealed partial class ParamonGame
             {
                 var room = rooms[index];
                 if (Button(R(640, 235 + (index - roomOffset) * 90, 489, 71), RubyText.ExternalName(room.Name),
-                           mint, 26))
+                           orange, 26))
                     multiplayer.Join(room.Id);
             }
             if (Button(R(640, 736, 230, 55), "〈", null, 24, roomOffset > 0))

@@ -21,7 +21,7 @@ public sealed partial class ParamonGame
             }
             count += picked;
             if (Button(R(48, 193 + model * 59, 257, 50), GameCopy.Models[model] + "   " + picked + "/5",
-                       batchModel == model ? mint : null, 22))
+                       batchModel == model ? orange : null, 22))
                 batchModel = model;
         }
 
@@ -34,7 +34,7 @@ public sealed partial class ParamonGame
             bool chosen = batchEnemies[opponent];
             if (Button(R(369, 207 + style * 76, 489, 64),
                        (chosen ? "●  " : "○  ") + GameCopy.Styles[style] + "   " + GameCopy.Traits[style],
-                       chosen ? mint : null, 18))
+                       chosen ? orange : null, 18))
                 batchEnemies[opponent] = !chosen;
         }
 
@@ -47,7 +47,7 @@ public sealed partial class ParamonGame
              false, true);
         if (Button(R(368, 723, 301, 65), randomSeed ? "ばらばら" : "［同{おな}］じはじまり", null, 24))
             randomSeed = !randomSeed;
-        if (Button(R(691, 723, 451, 65), "まとめて［対戦{たいせん}］する", mint, 27, count > 0))
+        if (Button(R(691, 723, 451, 65), "まとめて［対戦{たいせん}］する", orange, 27, count > 0))
             RunBatch();
     }
 
@@ -101,7 +101,7 @@ public sealed partial class ParamonGame
         for (int metric = 0; metric < GameCopy.Metrics.Length; metric++)
         {
             if (Button(R(50, 192 + metric * 65, 274, 54), GameCopy.Metrics[metric],
-                       batchMetric == metric ? mint : null, 20))
+                       batchMetric == metric ? orange : null, 20))
                 batchMetric = metric;
         }
         if (Button(R(50, 735, 274, 56), "［対戦成績{たいせんせいせき}］", null, 22))
@@ -110,9 +110,9 @@ public sealed partial class ParamonGame
         Text(R(388, 138, 752, 47),
              GameCopy.Metrics[batchMetric] + (batchMetric == 0 ? "" : "の［平均{へいきん}］") + "  /  " +
                  batchRecords.Count + "［戦{せん}］",
-             28, mint, false, true);
+             28, orange, false, true);
 
-        Text(R(702, 186, 206, 51), "［今回{こんかい}］  " + BatchAverage(batchRecords), 24, mint, true, true);
+        Text(R(702, 186, 206, 51), "［今回{こんかい}］  " + BatchAverage(batchRecords), 24, orange, true, true);
         if (comparableBatch)
             Text(R(928, 186, 218, 51), "［前回{ぜんかい}］  " + BatchAverage(previousBatch), 24, white, true,
                  true);
@@ -132,7 +132,7 @@ public sealed partial class ParamonGame
             float y = 283 + (index - batchOffset) * 56;
             Fill(R(389, y, 755, 48), ink);
             Text(R(403, y + 1, 294, 46), record.Opponent, 19);
-            Text(R(702, y + 1, 206, 46), BatchValue(record), 22, mint, true, true);
+            Text(R(702, y + 1, 206, 46), BatchValue(record), 22, orange, true, true);
             if (comparableBatch)
                 Text(R(928, y + 1, 218, 46), BatchValue(previousBatch[index]), 22, white, true, true);
         }

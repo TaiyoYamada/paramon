@@ -20,7 +20,7 @@ public sealed partial class ParamonGame
         for (int index = presetOffset; index < Mathf.Min(sets.Count, presetOffset + 8); index++)
         {
             if (Button(R(50, 213 + (index - presetOffset) * 64, 453, 55), sets[index].Name,
-                       presetIndex == index ? mint : null, 24))
+                       presetIndex == index ? orange : null, 24))
             {
                 presetIndex = index;
                 presetName = sets[index].Name;
@@ -43,7 +43,7 @@ public sealed partial class ParamonGame
         if (sets.Count >= PresetLimit)
             Text(R(569, 290, 571, 39), "20［個{こ}］まで［保存{ほぞん}］できるよ。", 22, muted);
         if (Button(R(569, 341, 571, 65),
-                   "［今{いま}］の［設定{せってい}］を［新{あたら}］しく［保存{ほぞん}］", mint, 26,
+                   "［今{いま}］の［設定{せってい}］を［新{あたら}］しく［保存{ほぞん}］", orange, 26,
                    name.Length > 0 && sets.Count < PresetLimit))
         {
             sets.Add(new Preset { Name = name, Settings = player.Settings.Clone() });

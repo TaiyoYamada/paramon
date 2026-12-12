@@ -68,14 +68,15 @@ public sealed partial class ParamonGame : MonoBehaviour
 
     private const string PlayerKey = "Paramon.Player.v1";
     private const string HistoryKey = "Paramon.Notebook.v1";
-    private readonly Color ink = new Color32(17, 18, 19, 255);
+    private readonly Color ink = new Color32(16, 21, 31, 255);
     private readonly Color white = new Color32(251, 248, 242, 255);
-    private readonly Color muted = new Color32(197, 193, 186, 255);
-    private readonly Color blue = new Color32(46, 47, 49, 255);
-    private readonly Color mint = new Color32(255, 133, 51, 255);
-    private readonly Color gold = new Color32(255, 153, 78, 255);
-    private readonly Color pink = new Color32(223, 216, 206, 255);
+    private readonly Color muted = new Color32(195, 207, 217, 255);
+    private readonly Color slate = new Color32(62, 75, 92, 255);
+    private readonly Color orange = new Color32(255, 147, 48, 255);
+    private readonly Color gold = new Color32(255, 211, 68, 255);
+    private readonly Color coral = new Color32(255, 137, 124, 255);
 
+    private readonly Color aqua = new Color32(94, 234, 210, 255);
     private Page page;
     private Page returnFromHistory;
     private Player player;
@@ -135,6 +136,8 @@ public sealed partial class ParamonGame : MonoBehaviour
     private void Awake()
     {
         RubyText.Font = Resources.Load<Font>("ParamonJapanese");
+        RubyText.Heavy = Resources.Load<Font>("ParamonHeavy");
+        LoadArt();
         player = LoadPlayer();
         notebook = LoadNotebook();
         if (player.Outfit == null || player.Outfit.Length != 6)
@@ -143,9 +146,8 @@ public sealed partial class ParamonGame : MonoBehaviour
         player.Version = ProfileVersion;
         playerName = player.Name;
         meter = gameObject.AddComponent<AudioSource>();
-        click = Tone("tap", .10f, 420, 770);
-        attack = Tone("impact", .17f, 270, 75);
-        finish = Tone("result", .47f, 450, 900);
+        meter.mute = PlayerPrefs.GetInt("Paramon.Muted", 0) != 0;
+        LoadSounds();
         Go(Page.Home);
         PrepareCapture();
     }
@@ -206,24 +208,6 @@ public sealed partial class ParamonGame : MonoBehaviour
     }
 
     private void OnDestroy() => multiplayer?.Dispose();
-
-    private static AudioClip Tone(string name, float seconds, float from, float to)
-    {
-        const int rate = 24000;
-        var samples = new float[Mathf.RoundToInt(rate * seconds)];
-        float phase = 0;
-        for (int i = 0; i < samples.Length; i++)
-        {
-            float t = i / (float)samples.Length;
-            phase += Mathf.Lerp(from, to, t) / rate;
-            float envelope = Mathf.Min(1, t * 30) * Mathf.Pow(1 - t, 2);
-            samples[i] =
-                (Mathf.Sin(phase * Mathf.PI * 2) + .2f * Mathf.Sin(phase * Mathf.PI * 4)) * envelope * .25f;
-        }
-        var clip = AudioClip.Create(name, samples.Length, 1, rate, false);
-        clip.SetData(samples, 0);
-        return clip;
-    }
 
     private void Go(Page destination)
     {
@@ -477,6 +461,6 @@ public sealed partial class ParamonGame : MonoBehaviour
                                                   : outcome == 0 ? "［引{ひ}］き［分{わ}］け"
                                                                  : "［敗北{はいぼく}］";
 
-    private Color OutcomeColor(int outcome) => outcome == 1 ? mint : outcome == 0 ? gold : pink;
+    private Color OutcomeColor(int outcome) => outcome == 1 ? orange : outcome == 0 ? gold : coral;
 }
 }

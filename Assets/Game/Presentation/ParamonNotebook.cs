@@ -82,7 +82,7 @@ public sealed partial class ParamonGame
         var records = notebook.Entries;
         if (records.Count == 0)
         {
-            Text(R(54, 165, 375, 137), "まだ［保存{ほぞん}］したバトルがないよ。", 29, mint, true);
+            Text(R(54, 165, 375, 137), "まだ［保存{ほぞん}］したバトルがないよ。", 29, orange, true);
             Text(
                 R(507, 252, 623, 210),
                 "バトルの［結果{けっか}］を［保存{ほぞん}］して、\n［設定{せってい}］や［残{のこ}］りHPを［比{くら}］べよう。",
@@ -90,7 +90,7 @@ public sealed partial class ParamonGame
             return;
         }
 
-        Text(R(55, 143, 371, 53), "［保存{ほぞん}］したバトル " + records.Count + "［件{けん}］", 25, mint,
+        Text(R(55, 143, 371, 53), "［保存{ほぞん}］したバトル " + records.Count + "［件{けん}］", 25, orange,
              false, true);
         for (int i = historyOffset; i < Mathf.Min(records.Count, historyOffset + 5); i++)
         {
@@ -99,13 +99,13 @@ public sealed partial class ParamonGame
             Fill(R(54, y, 375, 95), ink);
             Text(R(68, y + 3, 164, 34), record.Date, 18, muted);
             Text(R(68, y + 36, 206, 53), record.Opponent, 16, OutcomeColor(record.Outcome), false, true);
-            if (Button(R(281, y + 19, 61, 55), "A", i == firstRecord ? mint : null, 24))
+            if (Button(R(281, y + 19, 61, 55), "A", i == firstRecord ? orange : null, 24))
             {
                 if (secondRecord == i)
                     secondRecord = firstRecord;
                 firstRecord = i;
             }
-            if (Button(R(353, y + 19, 61, 55), "B", i == secondRecord ? pink : null, 24, records.Count > 1))
+            if (Button(R(353, y + 19, 61, 55), "B", i == secondRecord ? coral : null, 24, records.Count > 1))
             {
                 if (firstRecord == i)
                     firstRecord = secondRecord;
@@ -121,10 +121,10 @@ public sealed partial class ParamonGame
         var second = records.Count > 1 ? records[secondRecord] : null;
         Text(R(497, 143, 633, 55), second != null ? "バトルの［比較{ひかく}］" : "バトルの［記録{きろく}］",
              32, white, false, true);
-        Text(R(510, 203, 278, 81), "A　" + first.Opponent + "\n" + Outcome(first.Outcome), 25, mint, false,
+        Text(R(510, 203, 278, 81), "A　" + first.Opponent + "\n" + Outcome(first.Outcome), 25, orange, false,
              true);
         if (second != null)
-            Text(R(809, 203, 300, 81), "B　" + second.Opponent + "\n" + Outcome(second.Outcome), 25, pink,
+            Text(R(809, 203, 300, 81), "B　" + second.Opponent + "\n" + Outcome(second.Outcome), 25, coral,
                  false, true);
         Text(R(503, 300, 252, 36), "じぶんの［残{のこ}］りHP", 18, muted);
         Text(R(503, 336, 252, 36), "［相手{あいて}］の［残{のこ}］りHP", 18, muted);
@@ -169,7 +169,7 @@ public sealed partial class ParamonGame
                               first.Seed != second.Seed
                           ? "［相手{あいて}］やバトルのはじまりが［違{ちが}］うよ。"
                           : "［違{ちが}］う［設定{せってい}］は " + changed + "［個{こ}］。";
-        Text(R(501, 772, 623, 36), historyMetric == 5 ? GameCopy.DodgeRateHelp : note, 17, mint, false, true);
+        Text(R(501, 772, 623, 36), historyMetric == 5 ? GameCopy.DodgeRateHelp : note, 17, orange, false, true);
     }
 
     private static string HistoryMetric(Record record, int metric)
@@ -191,11 +191,11 @@ public sealed partial class ParamonGame
         CompareValue(area, first.ToString(format) + unit,
                      second.HasValue ? second.Value.ToString(format) + unit : "");
         Fill(R(area.x + 68, area.y + 15, 88, 8), ink);
-        Fill(R(area.x + 68, area.y + 15, 88 * Mathf.Clamp01(first / max), 8), mint);
+        Fill(R(area.x + 68, area.y + 15, 88 * Mathf.Clamp01(first / max), 8), orange);
         if (second.HasValue)
         {
             Fill(R(area.center.x + 68, area.y + 15, 88, 8), ink);
-            Fill(R(area.center.x + 68, area.y + 15, 88 * Mathf.Clamp01(second.Value / max), 8), pink);
+            Fill(R(area.center.x + 68, area.y + 15, 88 * Mathf.Clamp01(second.Value / max), 8), coral);
         }
     }
 

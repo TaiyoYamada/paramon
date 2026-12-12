@@ -9,81 +9,108 @@ public sealed partial class ParamonGame
         Style,
         Notebook,
         Settings,
-        Players,
-        Battle
+        Players
     }
 
-    private Texture2D circle;
+    private readonly Texture2D[,] wardrobe = new Texture2D[6, 3];
+    private Texture2D moves;
 
-    private void Wordmark()
+    private void WearPreview(Rect rect, int slot, int option)
     {
         if (Event.current.type != EventType.Repaint)
             return;
-
-        Chamfer(R(28, 25, 498, 111), ink, 17);
-        Beam(new Vector2(39, 109), new Vector2(54, 53), 8, mint);
-        Text(R(70, 27, 440, 101), "PARAMON", 66, white, false, true);
-        Beam(new Vector2(471, 108), new Vector2(498, 53), 8, mint);
+        var texture = wardrobe[slot, option] ??= Resources.Load<Texture2D>($"Portraits/Wear{slot}{option}");
+        if (texture)
+            GUI.DrawTexture(rect, texture, ScaleMode.ScaleToFit);
     }
 
-    private static void Chamfer(Rect rect, Color color, int corner)
-    {
-        Fill(R(rect.x, rect.y + corner, rect.width, rect.height - corner * 2), color);
-        for (int row = 0; row < corner; row++)
-        {
-            int offset = corner - row;
-            Fill(R(rect.x + offset, rect.y + row, rect.width - offset, 1), color);
-            Fill(R(rect.x, rect.yMax - 1 - row, rect.width - offset, 1), color);
-        }
-    }
-
-    private void DrawIcon(Rect rect, HomeIcon icon, Color color)
+    private void MoveIcon(Rect rect, int tile)
     {
         if (Event.current.type != EventType.Repaint)
             return;
+        moves ??= Resources.Load<Texture2D>("Moves");
+        GUI.DrawTextureWithTexCoords(rect, moves, R(tile % 3 / 3f, (2 - tile / 3) / 3f, 1f / 3, 1f / 3));
+    }
 
-        Vector2 uv(float x, float y) => new Vector2(rect.x + x * rect.width, rect.y + y * rect.height);
-        void stroke(float x, float y, float endX, float endY, float thickness = .10f) =>
-            Beam(uv(x, y), uv(endX, endY), thickness * rect.width, color);
-        void dot(float x, float y, float radius) => Dot(uv(x, y), radius * rect.width, color);
+    private void Home()
+    {
+        if (Event.current.type == EventType.Repaint)
+            GUI.DrawTexture(R(28, 1, 423, 141), wordmark, ScaleMode.ScaleToFit);
+        if (Press(R(412, 125, 370, 556)))
+            Stage.React();
 
-        switch (icon)
+        if (HomeTool(R(48, 244, 161, 145), HomeIcon.Style, "きせかえ"))
+            Go(Page.Dress);
+        if (HomeTool(R(48, 431, 161, 145), HomeIcon.Notebook, "［対戦成績{たいせんせいせき}］"))
+            Go(Page.History);
+
+        Rect sound = R(1086, 28, 84, 76);
+        if (Press(sound))
         {
-        case HomeIcon.Style:
-            stroke(.16f, .78f, .71f, .27f, .17f);
-            stroke(.28f, .88f, .20f, .45f);
-            stroke(.63f, .10f, .63f, .36f);
-            stroke(.50f, .23f, .76f, .23f);
-            dot(.87f, .54f, .075f);
-            dot(.33f, .25f, .075f);
-            break;
-        case HomeIcon.Notebook:
-            stroke(.15f, .16f, .15f, .87f);
-            stroke(.15f, .84f, .90f, .84f);
-            stroke(.36f, .69f, .36f, .49f, .12f);
-            stroke(.57f, .69f, .57f, .32f, .12f);
-            stroke(.78f, .69f, .78f, .16f, .12f);
-            break;
-        case HomeIcon.Settings:
-            stroke(.08f, .23f, .92f, .23f);
-            stroke(.08f, .50f, .92f, .50f);
-            stroke(.08f, .77f, .92f, .77f);
-            dot(.37f, .23f, .12f);
-            dot(.69f, .50f, .12f);
-            dot(.27f, .77f, .12f);
-            break;
-        case HomeIcon.Players:
-            dot(.32f, .30f, .18f);
-            dot(.75f, .37f, .14f);
-            dot(.32f, .74f, .25f);
-            dot(.76f, .75f, .19f);
-            break;
-        case HomeIcon.Battle:
-            stroke(.58f, .07f, .28f, .53f, .20f);
-            stroke(.31f, .51f, .69f, .47f, .16f);
-            stroke(.67f, .48f, .38f, .93f, .20f);
-            break;
+            meter.mute = !meter.mute;
+            if (!capture)
+                PlayerPrefs.SetInt("Paramon.Muted", meter.mute ? 1 : 0);
         }
+        var speaker = Key(sound, slate, Down(sound), false).center;
+        Plate(R(speaker.x - 20, speaker.y - 8, 12, 16), white, 3);
+        for (int i = 0; i < 6; i++)
+            Plate(R(speaker.x - 12 + i * 2, speaker.y - 8 - i * 1.8f, 4, 16 + i * 3.6f), white, 1);
+        if (meter.mute)
+        {
+            Beam(speaker + new Vector2(7, 7), speaker + new Vector2(21, -7), 5, coral);
+            Beam(speaker + new Vector2(7, -7), speaker + new Vector2(21, 7), 5, coral);
+        }
+        else
+        {
+            for (int n = 0; n < 2; n++)
+                for (int k = -4; k < 4; k++)
+                {
+                    Vector2 Arc(int step) =>
+                        speaker + new Vector2(Mathf.Cos(step * .18f), Mathf.Sin(step * .18f)) * (10 + n * 9);
+                    Beam(Arc(k), Arc(k + 1), 4, white);
+                }
+        }
+
+        if (Button(R(28, 714, 329, 102), "みんなでバトル", null, 25, symbol: HomeIcon.Players))
+            OpenMultiplayer();
+        if (Button(R(372, 714, 338, 102), "パラメータ［調整{ちょうせい}］", white, 26,
+                   symbol: HomeIcon.Settings))
+            Go(Page.Settings);
+        var start = R(725, 690, 447, 126);
+        bool clicked = Press(start, true);
+        var inside = Key(start, new Color32(255, 184, 45, 255), Down(start), true);
+        float shine = Mathf.Repeat(Time.unscaledTime, 4.4f);
+        if (shine < 1 && !Down(start))
+        {
+            var streak = new Color(1, 1, .91f, .23f * Mathf.Sin(Mathf.PI * shine));
+            var x = inside.x + 34 + shine * (inside.width - 128);
+            Beam(new Vector2(x, inside.yMax - 5), new Vector2(x + 56, inside.y + 5), 25, streak);
+            Beam(new Vector2(x + 22, inside.yMax - 5), new Vector2(x + 78, inside.y + 5), 7, streak);
+        }
+        var pivot = inside.center;
+        float pulse = Mathf.Sin(Time.unscaledTime * 3f) * 3;
+        Text(R(inside.x + 4, pivot.y - 36, 355, 72), "ひとりでバトル", 40, ink, true, true);
+        for (int k = 0; k < 2; k++)
+        {
+            var v = new Vector2(inside.xMax - 62 + k * 23 + pulse, pivot.y);
+            Beam(v + new Vector2(-8, -19), v + new Vector2(7, 3), 11, ink);
+            Beam(v + new Vector2(-8, 19), v + new Vector2(7, -3), 11, ink);
+        }
+        if (clicked)
+            Go(Page.Enemies);
+    }
+
+    private bool HomeTool(Rect rect, HomeIcon icon, string label)
+    {
+        bool click = Press(rect);
+        float drop = Down(rect) ? 6 : 0;
+        var backing = R(rect.x + 20, rect.y + 13, rect.width - 40, 108);
+        Key(backing, slate, Down(rect), false);
+        Badge(R(rect.x + 20, rect.y - 14 + drop, 121, 121), icon);
+        var tab = R(rect.x, rect.y + 92 + drop, rect.width, 57);
+        Plate(tab, ink, 17);
+        Text(tab, label, 24, white, true, true);
+        return click;
     }
 
     private static void Beam(Vector2 from, Vector2 to, float thickness, Color color)
@@ -96,31 +123,6 @@ public sealed partial class ParamonGame
                           Vector3.one);
         Fill(R(0, -thickness / 2, direction.magnitude, thickness), color);
         GUI.matrix = previous;
-    }
-
-    private void Dot(Vector2 center, float radius, Color color)
-    {
-        if (!circle)
-        {
-            const int size = 32;
-            var pixels = new Color32[size * size];
-            var origin = Vector2.one * (size - 1) / 2f;
-            for (int y = 0; y < size; y++)
-                for (int x = 0; x < size; x++)
-                {
-                    float distance = Vector2.Distance(origin, new Vector2(x, y));
-                    byte alpha = (byte)Mathf.RoundToInt(255 * Mathf.Clamp01(size / 2f - distance));
-                    pixels[y * size + x] = new Color32(255, 255, 255, alpha);
-                }
-            circle = new Texture2D(size, size, TextureFormat.RGBA32, false);
-            circle.SetPixels32(pixels);
-            circle.Apply(false, true);
-        }
-
-        Color previous = GUI.color;
-        GUI.color = color;
-        GUI.DrawTexture(R(center.x - radius, center.y - radius, radius * 2, radius * 2), circle);
-        GUI.color = previous;
     }
 }
 }

@@ -8,7 +8,6 @@ public sealed partial class ParamonGame
 {
     private const float Width = 1200;
     private const float Height = 850;
-    private GUIStyle buttonFeedback;
 
     private void OnGUI()
     {
@@ -20,11 +19,27 @@ public sealed partial class ParamonGame
                                       Screen.height - safe.yMax + (safe.height - Height * scale) / 2, 0),
                           Quaternion.identity, new Vector3(scale, scale, 1));
 
+        var full = R(-safe.x / scale - (safe.width / scale - Width) * .5f,
+                     -(Screen.height - safe.yMax) / scale - (safe.height / scale - Height) * .5f,
+                     Screen.width / scale, Screen.height / scale);
+        bool garage = page == Page.Presets || page == Page.History || page == Page.Multiplayer ||
+                      page == Page.Batch || page == Page.BatchResult;
+        if (Event.current.type == EventType.Repaint)
+        {
+            if (garage)
+                GUI.DrawTexture(full, hangar, ScaleMode.ScaleAndCrop);
+            GUI.DrawTexture(full, shade);
+        }
+        float t = Mathf.Clamp01((Time.unscaledTime - entered) / .24f);
+        float slide = (1 - t) * (1 - t) * (1 - t);
+        var resting = GUI.matrix;
+        GUI.matrix *= Matrix4x4.Translate(Vector3.down * (-slide * 28));
         if (page == Page.Home)
             Home();
         else
         {
-            Header();
+            if (page != Page.Battle)
+                Header();
             switch (page)
             {
             case Page.Dress:
@@ -60,9 +75,22 @@ public sealed partial class ParamonGame
             }
         }
 
-        float fade = 1 - Mathf.Clamp01((Time.unscaledTime - entered) / .19f);
+        GUI.matrix = resting;
+        float touch = (Time.unscaledTime - tapTime) / .24f;
+        if (touch < 1 && Event.current.type == EventType.Repaint)
+        {
+            Color spark = new Color(1, .90f, .58f, 1 - touch);
+            for (int i = 0; i < 8; i++)
+            {
+                float angle = i * Mathf.PI / 4;
+                var dir = new Vector2(Mathf.Sin(angle), Mathf.Cos(angle));
+                var point = tapPoint + dir * (13 + 31 * touch);
+                Beam(point, point + dir * (12 - 9 * touch), 4 - 3 * touch, spark);
+            }
+        }
+        float fade = slide;
         if (fade > 0)
-            Fill(new Rect(0, 0, Width, Height), new Color(ink.r, ink.g, ink.b, .60f * fade));
+            Fill(full, new Color(ink.r, ink.g, ink.b, .60f * fade));
         GUI.matrix = previous;
     }
 
@@ -81,50 +109,6 @@ public sealed partial class ParamonGame
     private void Text(Rect rect, string value, int size = 28, Color? color = null, bool center = false,
                       bool bold = false) => RubyText.Draw(rect, value, size, color ?? white, center, bold);
 
-    private void Panel(Rect rect)
-    {
-        Fill(rect, new Color32(24, 25, 26, 246));
-        Fill(R(rect.x, rect.y, 3, rect.height), mint);
-    }
-
-    private bool Button(Rect rect, string label, Color? color = null, int size = 26, bool enabled = true,
-                        HomeIcon? symbol = null)
-    {
-        Color face = enabled ? color ?? blue : new Color32(53, 53, 54, 255);
-        Rect inside = R(rect.x + 2, rect.y + 2, rect.width - 4, rect.height - 5);
-        if (symbol.HasValue)
-        {
-            Chamfer(R(rect.x, rect.y + 5, rect.width, rect.height), new Color(0, 0, 0, .45f), 11);
-            Chamfer(rect, new Color32(108, 106, 101, 255), 11);
-            Chamfer(inside, face, 9);
-        }
-        else
-        {
-            Fill(rect, new Color32(108, 106, 101, 255));
-            Fill(inside, face);
-        }
-        buttonFeedback ??= new GUIStyle(
-            GUIStyle.none) { active = new GUIStyleState { background = Texture2D.whiteTexture } };
-        Color previous = GUI.backgroundColor;
-        GUI.backgroundColor = new Color(1f, 1f, 1f, .2f);
-        bool clicked = enabled && GUI.Button(rect, GUIContent.none, buttonFeedback);
-        GUI.backgroundColor = previous;
-
-        Color foreground = !enabled ? muted : color.HasValue ? ink : white;
-        if (symbol.HasValue)
-        {
-            const float iconSize = 26;
-            var icon = R(inside.center.x - iconSize / 2, inside.y + 11, iconSize, iconSize);
-            DrawIcon(icon, symbol.Value, color.HasValue ? foreground : mint);
-            inside.yMin = icon.yMax + 2;
-        }
-        Text(inside, label, size, foreground, true, true);
-        if (!clicked)
-            return false;
-        meter.PlayOneShot(click);
-        return true;
-    }
-
     private void Header()
     {
         string title;
@@ -139,12 +123,7 @@ public sealed partial class ParamonGame
         case Page.Enemies:
             title = "［相手{あいて}］を［選{えら}］ぶ";
             break;
-        case Page.Battle:
-            title = networkBattle ? "みんなでバトル" : "ひとりでバトル";
-            break;
-        case Page.Result:
-            title = "バトルの［結果{けっか}］";
-            break;
+
         case Page.History:
             title = "［対戦成績{たいせんせいせき}］";
             break;
@@ -162,15 +141,19 @@ public sealed partial class ParamonGame
             break;
         }
 
-        Fill(R(28, 24, 1144, 80), ink);
-        Fill(R(218, 39, 6, 45), mint);
-        Text(R(242, 26, 760, 70), title, 40, white, false, true);
-        if (page != Page.Battle && Button(R(42, 34, 148, 59), "〈 もどる", null, 23))
+        float width = 202 + RubyText.TitleWidth(title, 35);
+        Plate(R(27, 34, width, 70), new Color32(4, 8, 16, 165), 22);
+        Plate(R(27, 30, width, 69), new Color32(12, 18, 28, 248), 22, graphite);
+        for (int i = 0; i < 2; i++)
+        {
+            float x = 135 + i * 12;
+            Beam(new Vector2(x, 84), new Vector2(x + 13, 44), 8, i == 0 ? orange : gold);
+        }
+        Text(R(181, 26, width - 184, 71), title, 35, white, false, true);
+        if (Button(R(25, 24, 99, 78), "", null, 24))
         {
             if (page == Page.Multiplayer)
                 LeaveMultiplayer();
-            else if (page == Page.Result)
-                Go(networkBattle ? Page.Multiplayer : Page.Enemies);
             else if (page == Page.History)
                 Go(returnFromHistory);
             else if (page == Page.Presets)
@@ -182,47 +165,31 @@ public sealed partial class ParamonGame
             else
                 Go(Page.Home);
         }
+        Beam(new Vector2(56, 60), new Vector2(93, 60), 7, white);
+        Beam(new Vector2(55, 62), new Vector2(72, 45), 7, white);
+        Beam(new Vector2(55, 58), new Vector2(72, 75), 7, white);
     }
-
-    private void Home()
-    {
-        Wordmark();
-        Chamfer(R(28, 696, 1144, 131), new Color32(17, 18, 19, 238), 17);
-        if (Button(R(45, 711, 188, 95), "きせかえ", null, 23, symbol: HomeIcon.Style))
-            Go(Page.Dress);
-        if (Button(R(247, 711, 199, 95), "［対戦成績{たいせんせいせき}］", null, 23,
-                   symbol: HomeIcon.Notebook))
-            Go(Page.History);
-        if (Button(R(460, 711, 237, 95), "パラメータ［調整{ちょうせい}］", null, 23,
-                   symbol: HomeIcon.Settings))
-            Go(Page.Settings);
-        if (Button(R(711, 711, 210, 95), "みんなでバトル", null, 23, symbol: HomeIcon.Players))
-            OpenMultiplayer();
-        if (Button(R(935, 711, 219, 95), "ひとりでバトル", mint, 24, symbol: HomeIcon.Battle))
-            Go(Page.Enemies);
-    }
-
     private void Dress()
     {
         if (Button(R(472, 715, 256, 61), "くるっとまわす", null, 24))
             Stage.Turn(90);
         Panel(R(32, 153, 288, 645));
-        Text(R(53, 174, 235, 48), "きせかえるところ", 25, mint, false, true);
+        Text(R(53, 174, 235, 48), "きせかえるところ", 25, orange, false, true);
         for (int slot = 0; slot < GameCopy.Slots.Length; slot++)
         {
             float y = 239 + slot * 86;
             if (Button(R(53, y, 246, 57),
                        GameCopy.Slots[slot] + " / " + GameCopy.Clothes[slot, player.Outfit[slot]],
-                       dressSlot == slot ? mint : null, 23))
+                       dressSlot == slot ? orange : null, 23))
                 dressSlot = slot;
         }
 
         Panel(R(879, 497, 289, 301));
-        Text(R(900, 513, 247, 44), GameCopy.Slots[dressSlot], 29, mint, false, true);
+        Text(R(900, 513, 247, 44), GameCopy.Slots[dressSlot], 29, orange, false, true);
         for (int piece = 0; piece < 3; piece++)
         {
             if (Button(R(900, 569 + 67 * piece, 247, 54), GameCopy.Clothes[dressSlot, piece],
-                       player.Outfit[dressSlot] == piece ? mint : null, 22))
+                       player.Outfit[dressSlot] == piece ? orange : null, 22))
             {
                 player.Outfit[dressSlot] = piece;
                 PersistPlayer();
@@ -240,7 +207,7 @@ public sealed partial class ParamonGame
             float y = 140 + index * 64;
             bool selected = setting == index;
             if (Button(R(46, y, 358, 55), item.Name + "  " + item.Format(player.Settings.GetValue(index)),
-                       selected ? mint : null, 18))
+                       selected ? orange : null, 18))
             {
                 setting = index;
                 Stage.Preview(setting, player.Settings);
@@ -248,7 +215,7 @@ public sealed partial class ParamonGame
         }
         if (Button(R(662, 34, 200, 58), "［対戦成績{たいせんせいせき}］", null, 23))
             Go(Page.History);
-        if (Button(R(880, 34, 274, 58), "［設定{せってい}］を［保存{ほぞん}］", mint, 24))
+        if (Button(R(880, 34, 274, 58), "［設定{せってい}］を［保存{ほぞん}］", orange, 24))
             Go(Page.Presets);
 
         Panel(R(442, 450, 730, 374));
@@ -282,7 +249,7 @@ public sealed partial class ParamonGame
             float x = track.x + index * track.width / lastStep;
             Fill(R(x - 2, track.center.y - 9, 4, 18), white);
         }
-        Fill(R(track.x + before * track.width / lastStep - 9, track.center.y - 16, 18, 32), mint);
+        Fill(R(track.x + before * track.width / lastStep - 9, track.center.y - 16, 18, 32), orange);
         int after =
             Mathf.RoundToInt(GUI.HorizontalSlider(track, before, 0, lastStep, GUIStyle.none, GUIStyle.none));
         if (Button(R(459, 540, 38, 39), "−", null, 26, before > 0))
@@ -306,7 +273,7 @@ public sealed partial class ParamonGame
     private void Effects(float x, string label, string gain, string cost)
     {
         Fill(R(x, 598, 337, 203), ink);
-        Text(R(x + 13, 603, 309, 43), label, 25, mint, false, true);
+        Text(R(x + 13, 603, 309, 43), label, 25, orange, false, true);
         Text(R(x + 13, 651, 309, 64), "＋ " + gain, 21);
         Text(R(x + 13, 722, 309, 64), "− " + cost, 21, muted);
     }
@@ -318,7 +285,7 @@ public sealed partial class ParamonGame
         for (int model = 0; model < GameCopy.Models.Length; model++)
         {
             if (Button(R(48, 193 + model * 59, 257, 50), GameCopy.Models[model],
-                       enemy / 5 == model ? mint : null, 22))
+                       enemy / 5 == model ? orange : null, 22))
             {
                 enemy = model * 5 + enemy % 5;
                 ShowEnemy();
@@ -330,13 +297,13 @@ public sealed partial class ParamonGame
         for (int style = 0; style < GameCopy.Styles.Length; style++)
         {
             if (Button(R(366 + style * 156, 518, 146, 51), GameCopy.Styles[style],
-                       enemy % 5 == style ? mint : null, 21))
+                       enemy % 5 == style ? orange : null, 21))
             {
                 enemy = enemy / 5 * 5 + style;
                 ShowEnemy();
             }
         }
-        Text(R(369, 580, 773, 42), GameCopy.EnemyName(enemy), 28, mint, false, true);
+        Text(R(369, 580, 773, 42), GameCopy.EnemyName(enemy), 28, orange, false, true);
         Text(R(369, 622, 773, 41), GameCopy.Traits[enemy % 5], 22);
         Text(R(369, 664, 773, 42), GameCopy.Abilities[enemy / 5], 20, muted);
         if (Button(R(369, 730, 245, 61), "まとめて［対戦{たいせん}］", null, 23))
@@ -347,7 +314,7 @@ public sealed partial class ParamonGame
         }
         if (Button(R(630, 730, 235, 61), randomSeed ? "ばらばら" : "［同{おな}］じはじまり", null, 23))
             randomSeed = !randomSeed;
-        if (Button(R(881, 730, 267, 61), "バトル［開始{かいし}］", mint, 26))
+        if (Button(R(881, 730, 267, 61), "バトル［開始{かいし}］", orange, 26))
             StartSolo(SoloSeed(enemy));
     }
 
@@ -358,7 +325,7 @@ public sealed partial class ParamonGame
         for (int index = 0; index < GameCopy.Arenas.Length; index++)
         {
             if (Button(R(912, 187 + index * 59, 240, 50), GameCopy.Arenas[index],
-                       arena == index ? mint : null, 19))
+                       arena == index ? orange : null, 19))
             {
                 arena = index;
                 if (page == Page.Enemies)
@@ -388,15 +355,15 @@ public sealed partial class ParamonGame
         Rect right = R(760, 122, 407, 110);
         Panel(left);
         Panel(right);
-        Meter(left, "じぶん", leftHp, localSecond ? result.EnemyMaxHp : result.PlayerMaxHp, mint);
-        Meter(right, latest.Opponent, rightHp, localSecond ? result.PlayerMaxHp : result.EnemyMaxHp, pink);
+        Meter(left, "じぶん", leftHp, localSecond ? result.EnemyMaxHp : result.PlayerMaxHp, orange);
+        Meter(right, latest.Opponent, rightHp, localSecond ? result.PlayerMaxHp : result.EnemyMaxHp, coral);
         Fill(R(499, 142, 202, 68), ink);
         Text(R(499, 139, 202, 68), $"{elapsed:0.0}" + "［秒{びょう}］", 33, gold, true, true);
 
         Panel(R(33, 668, 407, 151));
         Panel(R(760, 668, 407, 151));
-        Text(R(53, 681, 367, 68), GameCopy.Action(leftAction), 36, mint, true, true);
-        Text(R(780, 681, 367, 68), GameCopy.Action(rightAction), 36, pink, true, true);
+        Text(R(53, 681, 367, 68), GameCopy.Action(leftAction), 36, orange, true, true);
+        Text(R(780, 681, 367, 68), GameCopy.Action(rightAction), 36, coral, true, true);
         Text(R(53, 757, 367, 46), Energy(localSecond ? frame.EnemyAmmo : frame.Ammo), 22, muted, true);
         Text(R(780, 757, 367, 46), Energy(localSecond ? frame.Ammo : frame.EnemyAmmo), 22, muted, true);
         if (Button(R(494, 685, 212, 57), $"×{speed} スピード", null, 21))
@@ -428,7 +395,7 @@ public sealed partial class ParamonGame
              24, white, true, true);
         if (Button(R(35, 698, 352, 99), "［対戦成績{たいせんせいせき}］", null, 29))
             Go(Page.History);
-        if (Button(R(424, 698, 352, 99), networkBattle ? "ホーム" : "パラメータ［調整{ちょうせい}］", mint,
+        if (Button(R(424, 698, 352, 99), networkBattle ? "ホーム" : "パラメータ［調整{ちょうせい}］", orange,
                    29))
         {
             if (networkBattle)
@@ -449,9 +416,9 @@ public sealed partial class ParamonGame
     {
         float cell = area.width / 3;
         Metric(R(area.x, area.y, cell - 6, area.height), "じぶんの［残{のこ}］りHP", $"{record.PlayerHp:0}",
-               mint);
+               orange);
         Metric(R(area.x + cell, area.y, cell - 6, area.height), "［相手{あいて}］の［残{のこ}］りHP",
-               $"{record.OpponentHp:0}", pink);
+               $"{record.OpponentHp:0}", coral);
         Metric(R(area.x + 2 * cell, area.y, cell - 6, area.height), "バトル［時間{じかん}］",
                $"{record.Time:0.0}" + "［秒{びょう}］", gold);
     }
