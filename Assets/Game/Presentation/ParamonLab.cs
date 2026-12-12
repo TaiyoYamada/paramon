@@ -295,7 +295,8 @@ public sealed partial class ParamonGame
         if (Button(R(951, 34, 221, 57), "［設定{せってい}］を［保存{ほぞん}］", null, 22))
             Go(Page.Presets);
         Plate(R(448, 117, 518, 50), ink, 13);
-        Text(R(456, 118, 103, 48), "［動{うご}］きの［例{れい}］", 17, gold, true, true);
+        string example = setting == 5 ? "［移動{いどう}］の［例{れい}］" : "［動{うご}］きの［例{れい}］";
+        Text(R(456, 118, 103, 48), example, 17, gold, true, true);
         Text(R(569, 118, 385, 48), Stage.PreviewReadout, 20, white);
         if (Button(R(982, 117, 190, 50), "もう［一度{いちど}］［実演{じつえん}］", null, 20))
             Stage.Preview(setting, shown, replay: true);

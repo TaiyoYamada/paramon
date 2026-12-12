@@ -106,7 +106,11 @@ internal static class GameCopy
             return "ガードやよける［判断{はんだん}］に［使{つか}］う［予想{よそう}］ダメージ。ためや［連射中{れんしゃちゅう}］は " + At(3) +
                    " にも［届{とど}］く［必要{ひつよう}］がある。";
         case 5:
-            return "1.8 m［以上{いじょう}］なら、ガードできるときでも［先{さき}］によけることがある。";
+            int cost = BattleSimulation.DodgeCost(settings);
+            var first = BattleSimulation.Defense(settings, BattleAction.Wait, settings.GuardThreshold,
+                                                 0, BattleSimulation.MaxAmmo, 0, 0);
+            string action = first == BattleAction.Dodge ? "よけるのが［先{さき}］" : "ガードが［先{さき}］";
+            return $"よけるとエネルギーを {cost} ［使{{つか}}］う。［両方{{りょうほう}}］できるときは {action}。";
         case 6:
             return "ガードしている［間{あいだ}］は［動{うご}］けない。［当{あ}］たったときのダメージが［減{へ}］る。";
         case 7:

@@ -70,6 +70,8 @@ public sealed partial class Stage : MonoBehaviour
         if (instance.ribbons)
             instance.ribbons.SetActive(false);
         instance.preview = -1;
+        instance.drawnPreview = -1;
+        instance.previewReadout = "";
         instance.frame = null;
         instance.finished = false;
         instance.started = Time.time;
@@ -171,6 +173,8 @@ public sealed partial class Stage : MonoBehaviour
         float value = settings.GetValue(index);
         if (!replay && instance.preview == index && instance.setting == value)
             return;
+        if (instance.preview < 0)
+            instance.cameraReady = false;
         instance.preview = index;
         instance.setting = value;
         instance.started = Time.time;

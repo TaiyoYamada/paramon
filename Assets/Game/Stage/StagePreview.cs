@@ -153,13 +153,7 @@ public sealed partial class Stage
             value = moved;
             distance = 12.5f;
             viewMidpoint = -.84f;
-            if (dodgeTime < 1.12f)
-            {
-                Vector3 start = new Vector3(enemyX - .26f, 1, enemyZ - .28f);
-                Vector3 end = new Vector3(-1.1f, 1, 0);
-                Glow(Vector3.Lerp(start, end, dodgeTime / 1.12f), Vector3.one * .35f, 1, Quaternion.identity);
-            }
-            readout = $"［横{{よこ}}］に {moved:0.0} / {setting:0.0} m よける";
+            readout = $"よけると［決{{き}}］めた［後{{あと}}］　{moved:0.0} / {setting:0.0} m";
             break;
         case 6:
             float guardTime = age % (setting + 1.65f) - .55f;
