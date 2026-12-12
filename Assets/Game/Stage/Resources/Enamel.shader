@@ -3,11 +3,18 @@ Shader "PARAMON/Ground"
     Properties {
         _Color("Loam", Color) = (1,1,1,1)
         _Grass("Grass", Color) = (1,1,1,1)
+        _Base("Field", 2D) = "white" {}
+        [Normal] _Detail("Relief", 2D) = "bump" {}
         _Noise("Detail", 2D) = "white" {}
         _Portrait("Portrait atmosphere", Range(0,1)) = 0
+        _Habitat("Habitat", Float) = 0
     }
     SubShader
     {
+        // 空の描画後、弾より先に地面の端だけを遠景に溶かす。
+        Tags { "Queue"="Transparent-480" "RenderType"="Transparent" }
+        ZWrite On
+        Blend SrcAlpha OneMinusSrcAlpha
         Pass
         {
             Tags { "LightMode"="ForwardBase" }
@@ -20,11 +27,11 @@ Shader "PARAMON/Ground"
             #include "LaunchBay.cginc"
             sampler2D _LaunchBay;
             float _Indoor;
-            sampler2D _Noise;
+            sampler2D _Noise, _Base, _Detail;
             float4 _Color, _Grass;
             float4 _Left, _Right;
             float4 _FootA, _FootB, _FootC, _FootD;
-            float _Portrait;
+            float _Portrait, _Habitat;
             struct Output { float4 pos:SV_POSITION; float3 world:TEXCOORD0; SHADOW_COORDS(1) };
             Output vert(appdata_base v)
             {
@@ -60,20 +67,41 @@ Shader "PARAMON/Ground"
                     floorColor *= 1 - float3(1.,.96,.89) * min(.94, occlusion*.82 + cast);
                     return fixed4(floorColor * (1 - shoes*.89), 1);
                 }
-                float detail = tex2D(_Noise,p*.16).r;
-                float grit = tex2D(_Noise,p*.9).r;
-                float patch = tex2D(_Noise,p*.025).r;
-                float trail = abs(p.y + sin(p.x*.73)*.6 + (patch-.5)*4);
-                float growth = smoothstep(.31,.61,patch*.6+detail*.35+grit*.16+trail*.077-.16);
-                float3 ground = lerp(_Color.rgb,_Grass.rgb,growth);
-                ground *= .46 + detail*.52 + grit*.17 + patch*.37;
+                float2 patches = tex2D(_Noise,p*.038 + .37).rg;
+                float2 grainUV = float2(dot(p,float2(.91,.42)),dot(p,float2(-.42,.91)));
+                float2 grains = tex2D(_Noise,grainUV*float2(.23,.32)).gb;
+                float fibers = smoothstep(.37,.69,grains.x);
+                float path = 1 - smoothstep(1.85,5.6,length(p) + (patches.r-.5)*5.0);
+                float colonies = patches.r + (patches.g-.5)*.24 + (fibers-.5)*.14;
+                float growth = smoothstep(.36,.62,colonies - path*.18);
+                float brokenEdge = smoothstep(.43,.64,patches.g + fibers*.13 - path*.09);
+                growth = max(growth,brokenEdge * lerp(.51,.20,path));
+                float3 turf = _Grass.rgb * lerp(.86,1.14,fibers);
+                float3 loam = _Color.rgb * (.86 + grains.y*.15 + patches.g*.13);
+                // 大きな斑と細い踏み跡は会場をまたいで共有し、表面だけを各地の土に替える。
+                float2 detailUV = grainUV * .275 + (patches - .5) * .053;
+                half3 surface = tex2D(_Base,detailUV).rgb;
+                half3 normal = UnpackNormal(tex2D(_Detail,detailUV));
+                half grain = dot(surface, half3(.27,.65,.08));
+                half contrast = saturate(.46 + .12 * _Habitat);
+                float3 ground = lerp(loam,turf,growth);
+                ground *= 1 + (grain - (.40 + .058 * _Habitat)) * (1.03 - .43 * growth);
+                ground += (surface - grain) * contrast * (1 - .52 * growth);
+                ground *= clamp(.73 + dot(normal,half3(-.38,-.22,.27)),.65,1.29);
+                float carrier = sin(p.x*.35 + p.y*.51 + .06*_Time.y);
+                float breaks = sin(p.x*.83 - p.y*.46 + carrier);
+                float shade = smoothstep(-.73,.87,carrier*.60 + breaks*.44);
+                float canopy = 1 - saturate(abs(_Habitat-1));
+                float sun = lerp(.92,.78,canopy) + shade*lerp(.14,.26,canopy);
+                ground *= sun * lerp(float3(.95,.98,1.02),float3(1.04,1.02,.95),shade);
                 ground *= 1 - float3(1.,.94,.83) * occlusion;
                 ground *= 1 - shoes * .84;
                 ground *= lerp(.59,1.,SHADOW_ATTENUATION(i));
                 float haze = smoothstep(7 - 1.5 * _Portrait,22,distance(_WorldSpaceCameraPos,i.world));
-                float sun = smoothstep(.1,.72,patch + .085 * sin(p.x*.75 + p.y*.42));
-                ground *= lerp(1,float3(1.15,1.08,.87),sun * _Portrait);
-                return fixed4(lerp(ground,float3(.71,.68,.55),(.45 + .15 * _Portrait)*haze),1);
+                float falls = saturate(_Habitat-1);
+                float3 horizon = lerp(float3(.69,.67,.51),float3(.65,.68,.51),falls);
+                float edge = 1 - smoothstep(11.8,17.3,length(p)+(patches.r-.5)*1.4);
+                return fixed4(lerp(ground,horizon,(.29 + .12 * _Portrait)*haze),edge);
             }
             ENDCG
         }

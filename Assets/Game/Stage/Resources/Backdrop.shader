@@ -4,7 +4,6 @@ Shader "PARAMON/Horizon"
     {
         _MainTex ("Valley", 2D) = "white" {}
         _Portrait ("Portrait atmosphere", Range(0,1)) = 0
-        _HorizonCenter ("Horizon center", Range(0,1)) = .5
     }
     SubShader
     {
@@ -13,6 +12,7 @@ Shader "PARAMON/Horizon"
         Pass
         {
             CGPROGRAM
+            #pragma target 3.0
             #pragma vertex vert
             #pragma fragment frag
             #include "UnityCG.cginc"
@@ -20,7 +20,6 @@ Shader "PARAMON/Horizon"
             float _Indoor;
             sampler2D _MainTex;
             float _Portrait;
-            float _HorizonCenter;
             struct Output { float4 clip:SV_POSITION; float3 direction:TEXCOORD0; };
             Output vert(appdata_base v)
             {
@@ -34,13 +33,19 @@ Shader "PARAMON/Horizon"
                 float3 ray = normalize(i.direction);
                 if (_Indoor > .5)
                     return tex2D(_MainTex,LaunchBayUV(ray));
-                float lateral = ray.x * 2.7;
-                float horizontal = .57 * lateral / (1 + abs(lateral));
-                float center = lerp(.52, _HorizonCenter, smoothstep(-.35,.75,ray.z));
-                float u = clamp(center + horizontal,.008,.992);
-                float v = clamp(.405 + asin(ray.y) * 1.29,.003,.997);
-                float2 uv = float2(u,v);
-                float3 valley = tex2Dbias(_MainTex,float4(uv,0,1.55 * _Portrait)).rgb;
+                // 焼き込みの基準は地上2.1 m。遠景の手前を半径52 mに置き、カメラの移動に合わせる。
+                float3 eye = _WorldSpaceCameraPos - float3(0,2.1,0);
+                float along = dot(eye,ray);
+                float radius = 52.;
+                float3 view = normalize(eye + ray * (sqrt(along * along + radius * radius - dot(eye,eye)) - along));
+                float2 uv = float2(.5 + atan2(view.x,view.z) / (2. * UNITY_PI),
+                                  saturate(1./3. + asin(clamp(view.y,-1,1)) * (4. / UNITY_PI)));
+                // 経度の境界で1周分の差が出ると最小のミップに飛び、縦線になる。
+                float2 dx = ddx(uv), dy = ddy(uv);
+                dx.x -= round(dx.x);
+                dy.x -= round(dy.x);
+                float footprint = exp2(1.55 * _Portrait);
+                float3 valley = tex2Dgrad(_MainTex,uv,dx * footprint,dy * footprint).rgb;
                 float light = pow(saturate(dot(ray,normalize(float3(.36,.20,.91)))),8);
                 valley = lerp(valley, float3(.83,.78,.61), _Portrait * (.025 + light * .04));
                 return fixed4(valley,1);
