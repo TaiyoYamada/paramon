@@ -33,14 +33,15 @@ public sealed partial class ParamonGame
                 GUI.DrawTexture(full, hangar, ScaleMode.ScaleAndCrop);
             GUI.DrawTexture(full, shade);
         }
-        float t = Mathf.Clamp01((Time.unscaledTime - entered) / .24f);
-        float slide = (1 - t) * (1 - t) * (1 - t);
         var resting = GUI.matrix;
-        GUI.matrix *= Matrix4x4.Translate(Vector3.down * (-slide * 28));
+        float slide = 0;
         if (page == Page.Home)
             Home();
         else
         {
+            float t = Mathf.Clamp01((Time.unscaledTime - entered) / .24f);
+            slide = (1 - t) * (1 - t) * (1 - t);
+            GUI.matrix *= Matrix4x4.Translate(Vector3.down * (-slide * 28));
             if (page != Page.Battle && page != Page.Result && page != Page.Replay)
                 Header();
             switch (page)

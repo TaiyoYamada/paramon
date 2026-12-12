@@ -254,6 +254,12 @@ public sealed partial class ParamonGame
         Color face = enabled ? color ?? slate : new Color32(46, 54, 68, 255);
         Rect content = Key(rect, face, enabled && Down(rect), enabled);
         Color foreground = !enabled ? new Color32(145, 154, 165, 255) : color.HasValue ? ink : white;
+        ButtonTitle(content, label, size, foreground, symbol);
+        return clicked;
+    }
+
+    private void ButtonTitle(Rect content, string label, int size, Color foreground, HomeIcon? symbol)
+    {
         if (symbol.HasValue)
         {
             float side = content.height * .97f;
@@ -264,7 +270,6 @@ public sealed partial class ParamonGame
         content.xMax -= 4;
         if (label.Length > 0)
             Text(content, label, size, foreground, true, true);
-        return clicked;
     }
 
     private void NavigationIcon(Rect area, int tile)

@@ -40,19 +40,34 @@ public sealed partial class ParamonGame
 
     private void Home()
     {
+        float age = Capture.MotionTime >= 0 ? Capture.MotionTime : Time.unscaledTime - entered;
+        float intro = capture && Capture.MotionTime < 0 ? .4f : age;
+        float motionScale = Mathf.Min(1, 1 / GUI.matrix.m00);
         if (Event.current.type == EventType.Repaint)
-            GUI.DrawTexture(R(28, 1, 423, 141), wordmark, ScaleMode.ScaleToFit);
+        {
+            float x = 28 - 14 * motionScale * HomeSettle(intro, 0, .20f);
+            GUI.DrawTexture(R(x, 1, 423, 141), wordmark, ScaleMode.ScaleToFit);
+        }
         if (Press(R(393, 102, 312, 579)))
             Stage.React();
 
         Rect prompt = R(705, 127, 360, 120);
-        if (Press(prompt))
-            Go(Page.Settings);
+        bool openSettings = Press(prompt);
         if (Event.current.type == EventType.Repaint)
         {
             balloon ??= Resources.Load<Texture2D>("Balloon");
             bool editing = Down(prompt);
             float press = editing ? 5 : 0;
+            var resting = GUI.matrix;
+            float spring = motionScale * HomeSettle(intro, .20f, .18f, spring: true);
+            if (spring != 0)
+            {
+                // 横幅を保つと、弾む間もルビの文字サイズが変わらない。
+                var tip = new Vector3(prompt.x + 5, prompt.y + 79 + press, 0);
+                var scale = new Vector3(1, 1 - .095f * spring, 1);
+                GUI.matrix = resting * Matrix4x4.TRS(tip, Quaternion.identity, scale) *
+                             Matrix4x4.Translate(-tip);
+            }
             prompt.y += press;
             GUI.DrawTexture(prompt, balloon);
             Text(R(754, 137 + press, 291, 43), GameCopy.Questions[setting], 22, ink, true, true);
@@ -63,11 +78,16 @@ public sealed partial class ParamonGame
             Text(R(816, 177 + press, 99, 53), value, 27, ink, true, true);
             Rect edit = Key(R(924, 181 + press, 107, 48), gold, editing);
             Text(edit, "かえる", 20, ink, true, true);
+            GUI.matrix = resting;
         }
+        if (openSettings)
+            Go(Page.Settings);
 
-        if (HomeTool(R(38, 184, 186, 190), HomeIcon.Style, "きせかえ"))
+        if (HomeTool(R(38, 184, 186, 190), HomeIcon.Style, "きせかえ",
+                     -12 * motionScale * HomeSettle(intro, .055f, .20f)))
             Go(Page.Dress);
-        if (HomeTool(R(38, 394, 186, 190), HomeIcon.Notebook, "［対戦成績{たいせんせいせき}］"))
+        if (HomeTool(R(38, 394, 186, 190), HomeIcon.Notebook, "［対戦成績{たいせんせいせき}］",
+                     -12 * motionScale * HomeSettle(intro, .10f, .20f)))
             Go(Page.History);
 
         Rect sound = R(1086, 28, 84, 76);
@@ -82,41 +102,70 @@ public sealed partial class ParamonGame
         var speaker = Key(sound, slate, Down(sound)).center;
         NavigationIcon(R(speaker.x - 26, speaker.y - 26, 52, 52), meter.mute ? 1 : 0);
 
-        if (Button(R(28, 714, 329, 102), "みんなでバトル", null, 25, symbol: HomeIcon.Players))
+        float rise = 14 * motionScale;
+        if (HomeAction(R(28, 714, 329, 102), "みんなでバトル", slate, 25, HomeIcon.Players,
+                       rise * HomeSettle(intro, .12f, .18f, spring: true), age))
             OpenMultiplayer();
-        if (Button(R(372, 714, 338, 102), "パラメータ［調整{ちょうせい}］", white, 26,
-                   symbol: HomeIcon.Settings))
+        if (HomeAction(R(372, 714, 338, 102), "パラメータ［調整{ちょうせい}］", white, 26, HomeIcon.Settings,
+                       rise * HomeSettle(intro, .145f, .18f, spring: true), age))
             Go(Page.Settings);
-        var start = R(725, 690, 447, 126);
-        bool clicked = Press(start, true);
-        bool pushed = Down(start);
-        var inside = Key(start, orange, pushed);
-        float age = Capture.MotionTime >= 0 ? Capture.MotionTime : Time.unscaledTime - entered;
-        float shine = Mathf.Repeat(age - .48f, 4.4f);
-        if (Event.current.type == EventType.Repaint && shine < 1 && !pushed)
-        {
-            var tint = GUI.color;
-            GUI.color = new Color(1, 1, 1, Mathf.Sin(Mathf.PI * shine));
-            GUI.DrawTextureWithTexCoords(Inset(inside, 9), reflection, R(.75f - 2.5f * shine, 0, 2, 1));
-            GUI.color = tint;
-        }
-        var pivot = inside.center;
-        float pulse = pushed ? 3 : Mathf.Sin(age * 3f) * 3;
-        Text(R(inside.x + 4, pivot.y - 36, 355, 72), "ひとりでバトル", 40, ink, true, true);
-        NavigationIcon(R(inside.xMax - 82 + pulse, pivot.y - 30, 60, 60), 3);
-        if (clicked)
+        if (HomeAction(R(725, 690, 447, 126), "ひとりでバトル", orange, 40, null,
+                       rise * HomeSettle(intro, .17f, .18f, spring: true), age))
             Go(Page.Enemies);
     }
 
-    private bool HomeTool(Rect rect, HomeIcon icon, string label)
+    private static float HomeSettle(float age, float delay, float duration, bool spring = false)
     {
-        bool click = Press(rect);
+        float phase = Mathf.Clamp01((age - delay) / duration);
+        float remaining = 1 - phase;
+        float bounce = spring ? 1.25f * Mathf.Sin(phase * Mathf.PI) : 0;
+        return remaining * remaining * (remaining - bounce);
+    }
+
+    private bool HomeAction(Rect rect, string label, Color face, int size, HomeIcon? symbol, float offset, float age)
+    {
+        // 表示位置から押し始めても、止まるまで同じ範囲で指を離せるようにする。
+        var hit = R(rect.x, rect.y - 4, rect.width, rect.height + 18);
+        bool clicked = Press(hit, face != slate);
+        if (Event.current.type != EventType.Repaint)
+            return clicked;
+
+        // 入力と火花の座標を固定したまま、見た目だけを動かす。
+        bool pushed = Down(hit);
+        var resting = GUI.matrix;
+        GUI.matrix *= Matrix4x4.Translate(Vector3.up * offset);
+        Rect content = Key(rect, face, pushed);
+        if (symbol.HasValue)
+            ButtonTitle(content, label, size, face == slate ? white : ink, symbol);
+        else
+        {
+            float shine = Mathf.Repeat(age - .48f, 4.4f);
+            if (shine < 1 && !pushed)
+            {
+                var tint = GUI.color;
+                GUI.color = new Color(1, 1, 1, Mathf.Sin(Mathf.PI * shine));
+                GUI.DrawTextureWithTexCoords(Inset(content, 9), reflection, R(.75f - 2.5f * shine, 0, 2, 1));
+                GUI.color = tint;
+            }
+            var pivot = content.center;
+            float pulse = pushed ? 3 : Mathf.Sin(age * 3f) * 3;
+            Text(R(content.x + 4, pivot.y - 36, 355, 72), label, size, ink, true, true);
+            NavigationIcon(R(content.xMax - 82 + pulse, pivot.y - 30, 60, 60), 3);
+        }
+        GUI.matrix = resting;
+        return clicked;
+    }
+
+    private bool HomeTool(Rect rect, HomeIcon icon, string label, float offset)
+    {
+        var hit = R(rect.x - 13, rect.y, rect.width + 14, rect.height);
+        bool click = Press(hit);
         if (Event.current.type != EventType.Repaint)
             return click;
         dock ??= Resources.Load<Texture2D>("Dock");
-        bool down = Down(rect);
+        bool down = Down(hit);
         bool style = icon == HomeIcon.Style;
-        var tile = R(rect.center.x - 108, rect.y - 11, 216, 216);
+        var tile = R(rect.center.x - 108 + offset, rect.y - 11, 216, 216);
         GUI.DrawTextureWithTexCoords(tile, dock, R(style ? 0 : .5f, down ? 0 : .5f, .5f, .5f));
         float y = tile.y + (down ? 7 : 0);
         float side = style ? 126 : 106;
