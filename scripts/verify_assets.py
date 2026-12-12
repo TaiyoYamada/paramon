@@ -59,6 +59,7 @@ atlas_sizes = {
     "Balloon.png": (1728, 768),
     "Conditions.png": (1024, 512),
     "Cartridges.png": (640, 1200),
+    "Records.png": (1228, 1152),
     "Crest.png": (1536, 768),
     "Cup.png": (1792, 1792),
     "Dock.png": (1296, 1296),
