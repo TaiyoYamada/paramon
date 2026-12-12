@@ -14,13 +14,36 @@ public sealed partial class ParamonGame
     private string pressedLobbyRoomId;
     private int pressedLobbyRoomRow;
     private bool lobbyRoomChanged;
+    private bool inRoom;
+    private MatchProfile visiblePeer;
+    private float partnerArrived;
+
+    private void UpdateRoomModels(SessionState state)
+    {
+        bool pair = state is SessionState.Hosting or SessionState.Connecting or SessionState.Connected;
+        var partner = state == SessionState.Connected ? peer : null;
+        if (pair == inRoom && partner == visiblePeer)
+            return;
+        if (partner != null && visiblePeer == null)
+        {
+            partnerArrived = Time.unscaledTime;
+            if (!capture && !meter.mute)
+                meter.PlayOneShot(paired, .54f);
+        }
+        inRoom = pair;
+        visiblePeer = partner;
+        if (pair)
+            Stage.Meet(player.Outfit, partner?.Outfit);
+        else
+            Stage.Hide();
+    }
 
     private void Multiplayer()
     {
         if (!multiplayer.IsSupported && !capture)
         {
             Panel(R(238, 172, 724, 565));
-            Badge(R(503, 198, 194, 194), HomeIcon.Players);
+            Badge(R(503, 198, 194, 194), ButtonIcon.Players);
             Text(R(270, 403, 660, 105), L.T("lobby.rooms_are_unavailable_on_this"), 32, white, true, true);
             Text(R(295, 521, 610, 106), L.T("lobby.connect_both_ipads_to_the"), 26, muted, true);
             return;
@@ -66,7 +89,7 @@ public sealed partial class ParamonGame
         Panel(R(28, 126, 1144, 198));
         if (state == SessionState.Idle)
         {
-            Badge(R(47, 139, 149, 163), HomeIcon.Players);
+            Badge(R(47, 139, 149, 163), ButtonIcon.Players);
             Text(R(217, 151, 449, 62), L.T("lobby.play_with_a_friend"), 34, white, false, true);
             Text(R(217, 217, 449, 72), L.T("lobby.join_the_same_wi_fi"), 22, muted);
         }
@@ -192,7 +215,8 @@ public sealed partial class ParamonGame
             WorkshopIcon(R(content.x + 15, content.center.y - 28, 56, 56), 0);
             Text(R(content.x + 83, content.y, content.width - 222, content.height),
                  RubyText.ExternalName(room.Name), 28, white, false, true);
-            Text(R(content.xMax - 133, content.y, 115, content.height), L.T("lobby.join_arrow"), 23, aqua,
+            NavigationIcon(R(content.xMax - 46, content.center.y - 14, 28, 28), 4);
+            Text(R(content.xMax - 133, content.y, 84, content.height), L.T("lobby.join_room"), 23, aqua,
                  true, true);
         }
         if (released)
@@ -201,10 +225,10 @@ public sealed partial class ParamonGame
             Text(R(444, 642, 688, 58), L.T("lobby.the_room_list_changed_pick"), 23, coral, true, true);
         if (rooms.Count > 5)
         {
-            if (Button(R(434, 713, 202, 59), L.T("lobby.back"), null, 22, roomOffset > 0))
+            if (Button(R(434, 713, 202, 59), L.T("lobby.back"), null, 22, roomOffset > 0, ButtonIcon.PreviousPage))
                 roomOffset -= 5;
             Text(R(643, 713, 290, 59), $"{roomOffset / 5 + 1} / {(rooms.Count + 4) / 5}", 22, muted, true);
-            if (Button(R(940, 713, 202, 59), L.T("lobby.next"), null, 22, roomOffset + 5 < rooms.Count))
+            if (Button(R(940, 713, 202, 59), L.T("lobby.next"), null, 22, roomOffset + 5 < rooms.Count, ButtonIcon.NextPage))
                 roomOffset += 5;
         }
     }
@@ -216,22 +240,32 @@ public sealed partial class ParamonGame
         bool rematch =
             connected && saved && latest != null && latest.Multiplayer && latest != lobbyRecordAtEntry;
         Color roleColor = host ? orange : aqua;
-        Panel(R(28, 126, 1144, 122));
-        Plate(R(53, 143, 692, 88), white, 12, graphite);
-        Text(R(72, 148, 653, 34), L.T("lobby.room_name"), 19, slate, false, true);
-        Text(R(72, 176, 653, 50), activeRoomName, 34, ink, false, true);
-        Plate(R(769, 143, 376, 88), Color.Lerp(ink, roleColor, .18f), 14, graphite);
-        WorkshopIcon(R(776, 144, 86, 86), host ? 0 : 1);
-        Text(R(874, 145, 254, 84), host ? L.T("lobby.host") : L.T("lobby.join"), 25, roleColor, false, true);
+        Panel(R(77, 118, 1046, 100));
+        Plate(R(94, 133, 636, 68), white, 12, graphite);
+        Text(R(109, 134, 150, 64), L.T("lobby.room_name"), 19, slate, true, true);
+        Text(R(274, 133, 436, 66), activeRoomName, 32, ink, false, true);
+        WorkshopIcon(R(757, 127, 79, 79), host ? 0 : 1);
+        Text(R(852, 130, 248, 70), host ? L.T("lobby.role_host") : L.T("lobby.role_guest"), 25, roleColor, false, true);
 
-        LobbySeat(R(28, 269, 556, 319), L.T("lobby.you"), player.Name, orange, player.Outfit);
+        LobbySeat(315, L.T("lobby.you"), player.Name, orange);
         string partnerName = connected ? RubyText.ExternalName(peerName)
                              : host    ? L.T("lobby.waiting_for_a_player")
                                        : L.T("lobby.connecting");
-        LobbySeat(R(616, 269, 556, 319), L.T("batch.opponent"), partnerName, aqua,
-                  connected ? peer?.Outfit : null);
+        LobbySeat(885, L.T("batch.opponent"), partnerName, aqua);
+        if (visiblePeer != null)
+        {
+            if (Event.current.type == EventType.Repaint)
+            {
+                float arrival = Mathf.Clamp01((Time.unscaledTime - partnerArrived) / .34f);
+                float width = 224 * Mathf.SmoothStep(.15f, 1, arrival * 1.7f) +
+                              19 * Mathf.Sin(arrival * Mathf.PI);
+                GUI.DrawTexture(R(600 - width * .5f, 376 - width / 3, width, width * 2 / 3), versus);
+            }
+        }
+        else
+            WorkshopIcon(R(773, 267 + 5 * Mathf.Sin(Time.unscaledTime * 3), 224, 224), 1);
 
-        Panel(R(28, 608, 1144, 193));
+        Panel(R(28, 632, 1144, 177));
         string status;
         string instruction;
         if (state == SessionState.Hosting)
@@ -261,32 +295,25 @@ public sealed partial class ParamonGame
             instruction = L.T("lobby.the_host_starts_the_battle");
         }
 
-        LobbySignal(R(53, 626, 750, 53), status, roleColor, !connected || host && !peerReady);
-        Text(R(77, 682, 705, 78), instruction, 23, muted);
+        LobbySignal(R(53, 650, 750, 53), status, roleColor, !connected || host && !peerReady);
+        Text(R(77, 706, 705, 78), instruction, 23, muted);
         if (rematch)
         {
-            Plate(R(809, 627, 333, 47), ink, 12);
-            Text(R(822, 629, 164, 43), L.T("lobby.last_result"), 20, muted);
-            Text(R(979, 629, 150, 43), Outcome(latest.Outcome), 23, OutcomeColor(latest.Outcome), true, true);
+            Plate(R(809, 649, 333, 47), ink, 12);
+            Text(R(822, 651, 164, 43), L.T("lobby.last_result"), 20, muted);
+            Text(R(979, 651, 150, 43), Outcome(latest.Outcome), 23, OutcomeColor(latest.Outcome), true, true);
         }
-        if (host && Button(R(809, 687, 333, 83), rematch ? L.T("lobby.rematch") : L.T("lobby.start_battle"),
+        if (host && Button(R(809, rematch ? 705 : 678, 333, 83), rematch ? L.T("lobby.rematch") : L.T("lobby.start_battle"),
                            orange, 27, canStart))
             multiplayer.StartMatch(Random.Range(1, 999999999), MatchProfileJson());
     }
 
-    private void LobbySeat(Rect area, string label, string name, Color color, int[] outfit)
+    private void LobbySeat(float center, string label, string name, Color color)
     {
-        Panel(area);
-        Plate(R(area.x + 25, area.y + 76, area.width - 50, 149), Color.Lerp(ink, color, .21f), 20, graphite);
-        Rect portrait = R(area.center.x - 110, area.y + 37, 220, 213);
-        if (outfit != null)
-            Head(portrait, outfit);
-        else
-            Badge(Inset(portrait, 28), HomeIcon.Players);
-        Plate(R(area.x + 25, area.y + 27, 5, 37), color, 3);
-        Text(R(area.x + 43, area.y + 22, area.width - 68, 46), label, 25, color, false, true);
-        Text(R(area.x + 25, area.y + 246, area.width - 50, 56), name, 28, outfit != null ? white : muted,
-             true, true);
+        Panel(R(center - 256, 550, 512, 71));
+        Plate(R(center - 241, 559, 134, 52), color, 9, enamel);
+        Text(R(center - 235, 558, 122, 52), label, 20, ink, true, true);
+        Text(R(center - 96, 556, 325, 55), name, 27, white, true, true);
     }
 
     private void LobbySignal(Rect area, string status, Color color, bool waiting)

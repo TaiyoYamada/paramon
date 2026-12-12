@@ -34,7 +34,8 @@ public sealed partial class Stage
         Vector3 up = angle * Vector3.up;
         Vector3 forward = angle * Vector3.forward;
         Vector3 gap = right - left;
-        float top = 2.65f + actors[enemySide].transform.position.y;
+        float jump = actors[enemySide].transform.position.y;
+        float top = 2.65f + jump - Mathf.SmoothStep(0, .56f, jump / 1.8f);
         float widthOnPlane = Mathf.Abs(Vector3.Dot(gap, side)) + 2.9f;
         float heightOnPlane = Mathf.Abs(Vector3.Dot(gap, up)) + top + .35f;
         float angleScale = 2 * Mathf.Tan(fieldOfView * .5f * Mathf.Deg2Rad);

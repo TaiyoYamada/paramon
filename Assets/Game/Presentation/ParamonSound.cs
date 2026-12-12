@@ -8,8 +8,10 @@ public sealed partial class ParamonGame
 {
     private const int SoundRate = 44100;
     private readonly List<AudioClip> generatedSounds = new();
+    private AudioClip depression;
     private AudioClip tap;
     private AudioClip confirm;
+    private AudioClip paired;
     private AudioClip[] stepTaps;
     private AudioClip opening;
     private AudioClip victory;
@@ -45,6 +47,13 @@ public sealed partial class ParamonGame
 
     private void LoadSounds()
     {
+        var spring = SoundBuffer(.056f);
+        AddNoise(spring, 0, .011f, .31f, .49f, .088f);
+        AddResonance(spring, 0, .025f, 830, .097f);
+        AddResonance(spring, .005f, .047f, 203, .23f);
+        AddResonance(spring, .011f, .030f, 358, .09f);
+        depression = CreateSound("Switch down", spring);
+
         var pressed = SoundBuffer(.064f);
         AddNoise(pressed, 0, .019f, .30f, .38f, .093f);
         AddResonance(pressed, 0, .044f, 463, .19f);
@@ -59,6 +68,13 @@ public sealed partial class ParamonGame
         AddVoice(accepted, .036f, .126f, 655, 659, .14f, .09f, .41f);
         AddResonance(accepted, .036f, .068f, 1287, .062f);
         confirm = CreateSound("Confirm", accepted);
+
+        var greeting = SoundBuffer(.53f);
+        AddResonance(greeting, 0, .16f, 523.25f, .25f);
+        AddVoice(greeting, .013f, .26f, 654, 659, .11f, .08f, .36f);
+        AddResonance(greeting, .115f, .31f, 784, .25f);
+        AddVoice(greeting, .123f, .38f, 1039, 1046, .103f, .11f, .45f);
+        paired = CreateSpatialSound("Pair ready", greeting, .17f, .12f);
 
         stepTaps = new AudioClip[BattleSettings.StepCount];
         for (int step = 0; step < stepTaps.Length; step++)

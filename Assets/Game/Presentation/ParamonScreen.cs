@@ -26,7 +26,7 @@ public sealed partial class ParamonGame
                      -(Screen.height - safe.yMax) / scale - (safe.height / scale - Height) * .5f,
                      Screen.width / scale, Screen.height / scale);
         bool garage = page is Page.Options or Page.Terms or Page.Privacy || page == Page.Presets ||
-                      page == Page.History || page == Page.Multiplayer || page == Page.Batch ||
+                      page == Page.History || (page == Page.Multiplayer && !inRoom) || page == Page.Batch ||
                       page == Page.BatchResult || page == Page.Conditions;
         if (Event.current.type == EventType.Repaint)
         {
@@ -40,9 +40,18 @@ public sealed partial class ParamonGame
             Home();
         else
         {
-            float t = Mathf.Clamp01((Time.unscaledTime - entered) / .24f);
+            float t = capture ? 1 : Mathf.Clamp01((Time.unscaledTime - entered) / .23f);
             slide = (1 - t) * (1 - t) * (1 - t);
-            GUI.matrix *= Matrix4x4.Translate(Vector3.down * (-slide * 28));
+            if (slide > 0)
+            {
+                Vector3 origin = page switch {
+                    Page.Presets => Vector3.right * 32,
+                    Page.History or Page.Dress => Vector3.left * 30,
+                    Page.Battle or Page.Replay or Page.Settings => Vector3.zero,
+                    _ => Vector3.down * 24
+                };
+                GUI.matrix *= Matrix4x4.Translate(origin * slide);
+            }
             if (page != Page.Battle && page != Page.Result && page != Page.Replay)
                 Header();
             switch (page)
@@ -94,24 +103,20 @@ public sealed partial class ParamonGame
         }
 
         GUI.matrix = resting;
-        float touch = (Time.unscaledTime - tapTime) / .24f;
-        if (touch < 1 && Event.current.type == EventType.Repaint)
+        float touch = (Time.unscaledTime - tapTime) / .21f;
+        if (primaryTap && releasedOn == page && touch < 1 && Event.current.type == EventType.Repaint)
         {
-            float reach = touch * (2 - touch);
-            for (int i = 0; i < 8; i++)
-            {
-                float angle = i * Mathf.PI / 4 + .2f;
-                var dir = new Vector2(Mathf.Sin(angle), Mathf.Cos(angle));
-                bool longRay = i % 2 == 0;
-                var point = tapPoint + dir * (11 + (longRay ? 36 : 25) * reach);
-                Color spark = longRay ? gold : white;
-                spark.a = 1 - touch;
-                Beam(point, point + dir * ((longRay ? 14 : 8) * (1 - touch)), 4 - 3 * touch, spark);
-            }
+            // 指を離したときの反射は押したキーの縁だけに残す。
+            var glint = R(released.x + .17f * released.width, released.y + .08f * released.height,
+                          released.width * .66f, released.height * .24f);
+            var tint = GUI.color;
+            GUI.color = new Color(1, 1, 1, 1 - touch);
+            GUI.DrawTextureWithTexCoords(glint, reflection, R(.5f - touch, 0, 1, 1));
+            GUI.color = tint;
         }
-        float fade = slide;
+        float fade = page == Page.Battle || page == Page.Replay ? 0 : slide;
         if (fade > 0)
-            Fill(full, new Color(ink.r, ink.g, ink.b, .60f * fade));
+            Fill(full, new Color(ink.r, ink.g, ink.b, .39f * fade));
         GUI.matrix = previous;
     }
 
@@ -174,9 +179,10 @@ public sealed partial class ParamonGame
             break;
         }
 
-        float width = 202 + RubyText.TitleWidth(title, 35);
+        float available = page == Page.History ? 353 : page == Page.Enemies ? 382 : 486;
+        float width = Mathf.Min(available, 212 + RubyText.TitleWidth(title, 35));
         Strip(R(23, 18, width, 88), header, R(0, 0, 1, 1), .30f, .10f);
-        Text(R(181, 26, width - 184, 71), title, 35, white, false, true);
+        Text(R(175, 26, width - 177, 61), title, 35, white, false, true);
         var back = R(25, 26, 102, 81);
         if (Button(back, "", null, 24))
         {

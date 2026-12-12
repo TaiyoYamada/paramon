@@ -324,12 +324,18 @@ public sealed partial class Stage
             break;
         case 5:
             source = actors[enemySide].AbilityOrigin;
-            Lance(source, end + up * ProjectileHeight, .24f + .053f * Mathf.Sin(clock * 38), tint);
+            Vector3 beamEnd = frame.PlayerHit ? ImpactSurface(1 - enemySide, out _) : end + up * ProjectileHeight;
+            Lance(source, beamEnd, .24f + .053f * Mathf.Sin(clock * 38), tint);
             DrawOrb(source, forward, .27f, tint, null);
             break;
         case 6:
-            Lance(suspended - forward * .57f, suspended + forward * .19f, .068f, tint);
-            Petal(suspended - forward * .37f, suspended + forward * .19f, side, .088f, tint);
+            Vector3 stingerTip = suspended + forward * .20f;
+            Vector3 rootNeedle = suspended - forward * .46f;
+            Streak(rootNeedle, rootNeedle - forward * .38f, .063f, .005f, hot, Opacity(Amber, 0), true);
+            Petal(rootNeedle, stingerTip, up, .104f, tint);
+            Petal(rootNeedle, stingerTip, side, .104f, tint);
+            Lance(rootNeedle, stingerTip, .083f, Amber);
+            GlowDisc(stingerTip, lens.transform.right * .13f, lens.transform.up * .13f, hot);
             break;
         case 7:
             GroundBand(new Vector3(center.x, AttackFloor, center.z), radius * .68f, radius,
@@ -497,8 +503,15 @@ public sealed partial class Stage
             DrawVortex(center, radius, clock, tint);
             break;
         case 30:
-            Lance(start + up * .58f, end + up * .58f, radius * .69f, tint);
-            Petal(Vector3.Lerp(start, end, .81f) + up * .58f, end + up * .58f, side, radius * .8f, tint);
+            source = actors[enemySide].AbilityOrigin;
+            Vector3 needle = frame.PlayerHit ? ImpactSurface(1 - enemySide, out _) : end + up * .89f;
+            Vector3 taper = Vector3.Lerp(source, needle, .66f);
+            float thickness = radius * .42f;
+            Lance(source, needle, thickness, tint, .72f);
+            Petal(taper, needle, up, thickness, tint);
+            Petal(taper, needle, side, thickness, tint);
+            DrawOrb(source, forward, .175f, Amber, null);
+            FieldRing(source, side, up, .30f + tick * .16f, .064f, clock * .76f, 12, hot);
             FieldRing(start + up * .02f, Vector3.right, Vector3.forward, .81f, .09f, clock * .76f, 6, hot);
             break;
         }

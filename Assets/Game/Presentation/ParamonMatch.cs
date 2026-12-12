@@ -7,6 +7,7 @@ public sealed partial class ParamonGame
 {
     private Texture2D[] arenaThumbnails;
     private Texture2D elements;
+    private Texture2D abilities;
     private Texture2D gauges;
     private Texture2D venues;
     private Texture2D tags;
@@ -25,13 +26,32 @@ public sealed partial class ParamonGame
             enemyRosterPage = enemy / EnemiesPerPage;
         }
 
-        Panel(R(28, 119, 302, 609));
-        Text(R(47, 129, 264, 42), L.T("match.pick_your_opponent"), 26, white, false, true);
+        // 会場と相手を入れ替えた時も、同じ場所で構えと技を見比べられる。
+        arenaThumbnails ??= new[] { Resources.Load<Texture2D>("Grassland"),
+                                    Resources.Load<Texture2D>("Ruins"), Resources.Load<Texture2D>("Falls") };
+        for (int i = 0; i < arenaThumbnails.Length; i++)
+        {
+            Rect stage = R(416 + 113 * i, 18, 109, 88);
+            if (PictureKey(stage, arenaThumbnails[i], 0, white, GameCopy.Arenas[i], arena == i, 17))
+            {
+                arena = i;
+                ShowEnemy();
+            }
+        }
+
+        Panel(R(28, 471, 1144, 260));
+        for (int index = 0; index < GameCopy.Models.Length / EnemiesPerPage; index++)
+        {
+            int firstOnPage = index * EnemiesPerPage;
+            if (Button(R(44, 487 + index * 77, 132, 72), $"{firstOnPage + 1} – {firstOnPage + EnemiesPerPage}",
+                       enemyRosterPage == index ? gold : slate, 22))
+                enemyRosterPage = index;
+        }
         int first = enemyRosterPage * EnemiesPerPage;
         for (int slot = 0; slot < EnemiesPerPage; slot++)
         {
             int opponent = first + slot;
-            Rect tile = R(44 + slot % 2 * 137, 175 + slot / 2 * 101, 129, 95);
+            Rect tile = R(188 + slot % 5 * 194, 482 + slot / 5 * 117, 190, 116);
             if (EnemyCard(tile, opponent, enemy == opponent))
             {
                 enemy = opponent;
@@ -39,26 +59,31 @@ public sealed partial class ParamonGame
                 ShowEnemy();
             }
         }
-        RosterPages(R(44, 681, 266, 35), ref enemyRosterPage);
 
-        ArenaPicker();
-        Panel(R(348, 474, 824, 254));
-        Text(R(371, 488, 776, 54), GameCopy.EnemyName(enemy), 37, white, false, true);
-        Plate(R(370, 551, 780, 155), ink, 12);
+        Panel(R(722, 117, 450, 345));
+        Text(R(745, 127, 405, 58), GameCopy.EnemyName(enemy), 35, white, false, true);
         var move = GameCopy.EnemyMoves[enemy];
-        MoveIcon(R(383, 560, 45, 45), 9);
-        Text(R(437, 556, 702, 53), move.Name, 29, gold, false, true);
-        Text(R(391, 609, 738, 40), move.Attack, 23);
-        Text(R(391, 655, 145, 39), L.T("batch.dodge_tip"), 19, aqua, false, true);
-        Text(R(542, 655, 587, 39), move.Hint, 22, white, false, true);
+        EnemyMoveIcon(R(737, 190, 85, 85), enemy);
+        Text(R(828, 178, 321, 51), move.Name, 26, gold, false, true);
+        Text(R(828, 225, 321, 62), move.Attack, 21);
+        MoveHint(R(740, 291, 414, 74), move.Hint);
+        if (Button(R(741, 375, 412, 70),
+                   PlayingMovePreview ? L.T("match.stop_move") : L.T("match.watch_move"),
+                   PlayingMovePreview ? gold : aqua, 25))
+        {
+            if (PlayingMovePreview)
+                StopMovePreview();
+            else
+                PlayMovePreview();
+        }
 
-        if (Event.current.type == EventType.Repaint)
+        if (!PlayingMovePreview && Event.current.type == EventType.Repaint)
         {
             tags ??= Resources.Load<Texture2D>("Tags");
-            GUI.DrawTextureWithTexCoords(R(411, 22, 120, 80), tags, R(0, 0, .375f, 1));
-            GUI.DrawTextureWithTexCoords(R(555, 22, 200, 80), tags, R(.375f, 0, .625f, 1));
-            Text(R(419, 29, 104, 38), L.T("lobby.you"), 19, ink, true, true);
-            Text(R(565, 29, 180, 38), L.T("batch.opponent"), 19, ink, true, true);
+            GUI.DrawTextureWithTexCoords(R(119, 113, 108, 70), tags, R(0, 0, .375f, 1));
+            GUI.DrawTextureWithTexCoords(R(376, 113, 170, 68), tags, R(.375f, 0, .625f, 1));
+            Text(R(121, 117, 104, 38), L.T("lobby.you"), 19, ink, true, true);
+            Text(R(377, 117, 168, 38), L.T("batch.opponent"), 19, ink, true, true);
         }
         Record source = ReferenceRecord;
         if (source?.Multiplayer == true)
@@ -94,6 +119,13 @@ public sealed partial class ParamonGame
             }
         }
 
+        else
+        {
+            Plate(R(766, 23, 398, 74), new Color32(16, 21, 31, 213), 15);
+            Text(R(780, 27, 371, 32), L.T("match.pick_an_arena"), 22, white, true, true);
+            Text(R(780, 59, 371, 33), L.T("match.arena_choice_won_t_affect"), 17, muted, true);
+        }
+
         if (Button(R(28, 746, 302, 72), L.T("match.batch"), null, 24))
         {
             batchPreviewEnemy = enemy;
@@ -101,7 +133,7 @@ public sealed partial class ParamonGame
             batchEnemies[enemy] = true;
             Go(Page.Batch);
         }
-        if (Button(R(348, 746, 229, 72), L.T("batch.tune"), white, 19, symbol: HomeIcon.Settings))
+        if (Button(R(348, 746, 229, 72), L.T("batch.tune"), white, 19, symbol: ButtonIcon.Settings))
             Go(Page.Settings);
         SeedKey(R(589, 746, 238, 72));
         Rect start = R(840, 742, 332, 76);
@@ -112,26 +144,40 @@ public sealed partial class ParamonGame
 
     private bool EnemyCard(Rect area, int opponent, bool selected)
     {
-        bool pressed = Press(area);
-        Rect face = Key(area, selected ? gold : slate, Down(area));
-        face.height = area.height * .79f;
-        Plate(R(face.x, face.y, face.width, face.height - 24), Color.Lerp(ink, selected ? gold : aqua, .22f),
-              9, graphite);
-        Rect picture = R(face.center.x - 48, face.y + 1, 96, face.height - 26);
-        Portrait(picture, opponent + 1, crop: true);
-        Text(R(face.x + 3, face.yMax - 25, face.width - 6, 26), GameCopy.EnemyName(opponent), 17,
-             selected ? ink : white, true, true);
-        if (selected)
-            SelectionTick(new Vector2(face.xMax - 14, face.y + 15));
-        return pressed;
+        Color backdrop = (opponent + 1) switch
+        {
+            1 or 5 or 8 or 15 or 24 or 29 => new Color32(100, 179, 198, 255),
+            2 or 7 or 12 or 16 or 18 or 20 or 27 => new Color32(246, 149, 86, 255),
+            3 or 10 or 11 or 14 or 21 or 23 or 26 => new Color32(82, 191, 160, 255),
+            4 or 9 or 17 or 25 or 28 => new Color32(177, 135, 206, 255),
+            _ => new Color32(126, 140, 205, 255),
+        };
+        return PictureKey(area, null, opponent + 1, backdrop, GameCopy.EnemyName(opponent), selected,
+                          area.height > 105 ? 20 : 17);
+    }
+
+    private void EnemyMoveIcon(Rect area, int opponent)
+    {
+        if (Event.current.type != EventType.Repaint)
+            return;
+        abilities ??= Resources.Load<Texture2D>("Abilities");
+        GUI.DrawTextureWithTexCoords(area, abilities,
+                                     R(opponent % 5 / 5f, (5 - opponent / 5) / 6f, 1f / 5, 1f / 6));
+    }
+
+    private void MoveHint(Rect area, string hint)
+    {
+        Plate(area, ink, 12);
+        Text(R(area.x + 12, area.y + 6, 71, area.height - 12), L.T("batch.dodge_tip"), 19, aqua, true, true);
+        Text(R(area.x + 88, area.y + 4, area.width - 102, area.height - 8), hint, 20, white, false, true);
     }
 
     private void RosterPages(Rect area, ref int index)
     {
         int pageCount = GameCopy.Models.Length / EnemiesPerPage;
-        if (Button(R(area.x, area.y, 57, area.height), "〈", null, 20, index > 0))
+        if (Button(R(area.x, area.y, 57, area.height), "", enabled: index > 0, symbol: ButtonIcon.PreviousPage))
             index--;
-        if (Button(R(area.xMax - 57, area.y, 57, area.height), "〉", null, 20, index + 1 < pageCount))
+        if (Button(R(area.xMax - 57, area.y, 57, area.height), "", enabled: index + 1 < pageCount, symbol: ButtonIcon.NextPage))
             index++;
         Text(R(area.x + 65, area.y, area.width - 130, area.height), $"{index + 1} / {pageCount}", 19, white,
              true, true);
@@ -208,9 +254,11 @@ public sealed partial class ParamonGame
         }
         else
         {
-            if (Button(R(28, 764, 216, 54), L.F("match.x_speed", speed), null, 20))
+            if (Button(R(28, 752, 237, 70), L.F("match.x_speed", speed), speed == 2 ? gold : slate, 23,
+                       symbol: speed == 1 ? ButtonIcon.NormalSpeed : ButtonIcon.DoubleSpeed))
                 speed = speed == 1 ? 2 : 1;
-            if (Button(R(916, 764, 256, 54), L.T("match.skip_to_results"), null, 20))
+            if (Button(R(892, 752, 280, 70), L.T("match.skip_to_results"), null, 22,
+                       symbol: ButtonIcon.Skip))
                 FinishBattle();
         }
     }
@@ -337,7 +385,7 @@ public sealed partial class ParamonGame
             (action == BattleAction.Ability || action == BattleAction.Wait && frame.EnemyAttacks.Count > 0);
         if (enemyMove)
         {
-            ActionMark(textX + 20, area.y + 91, BattleAction.Ability);
+            EnemyMoveIcon(R(textX - 5, area.y + 66, 50, 50), latest.Enemy);
             actionName = GameCopy.EnemyMoves[latest.Enemy].Name;
         }
         else if (action == BattleAction.Attack)
@@ -447,7 +495,12 @@ public sealed partial class ParamonGame
         if (won)
         {
             if (Event.current.type == EventType.Repaint)
-                GUI.DrawTexture(R(892, 35 - pop, 209, 180), cup, ScaleMode.ScaleToFit);
+            {
+                int pose = Mathf.Min(15, Mathf.FloorToInt(age * 24f));
+                float size = 223 * Mathf.SmoothStep(.48f, 1, age / .21f) + 1.75f * pop;
+                var frame = R(pose % 4 * .25f, (3 - pose / 4) * .25f, .25f, .25f);
+                GUI.DrawTextureWithTexCoords(R(996 - size / 2, 122 - pop - size / 2, size, size), cup, frame);
+            }
         }
         else
         {
@@ -481,7 +534,8 @@ public sealed partial class ParamonGame
         string fact = resultMetric switch {
             3 => L.T("match.all_shots_and_melee_attacks"),
             4 => L.F("match.hits_attacks_blocks_count_as", stats.Hits, stats.Attacks),
-            5 => GameCopy.DodgeRateHelp,
+            5 => stats.IncomingAttacks > 0 ? L.F("match.dodges", stats.IncomingAttacks, stats.Dodges)
+                                          : L.T("match.no_attacks"),
             6 => L.T("match.hp_you_got_back_by"),
             7 => L.T("match.times_you_ran_out_of"),
             _ when!latest.Multiplayer &&latest.Outcome <
@@ -491,13 +545,13 @@ public sealed partial class ParamonGame
             _ => L.T("match.tap_a_stat_to_see")
         };
         Text(R(539, 550, 606, 49), fact, 20, muted, true);
-        if (Button(R(534, 601, 616, 73), L.T("match.replay"), white, 26))
+        if (Button(R(534, 601, 616, 73), L.T("match.replay"), white, 26, symbol: ButtonIcon.Play))
             Go(Page.Replay);
 
         if (ShowResultComparison)
             ResultComparison(notebook.Entries[ComparisonIndex]);
 
-        if (Button(R(28, 26, 150, 60), L.T("match.back"), null, 22))
+        if (Button(R(28, 26, 150, 60), L.T("match.back"), null, 22, symbol: ButtonIcon.Back))
         {
             Go(networkBattle ? Page.Multiplayer : Page.Enemies);
             return;
@@ -506,7 +560,7 @@ public sealed partial class ParamonGame
         string compareLabel = resultReferenceNumber > 0 ? L.F("match.compare_with_log", resultReferenceNumber)
                               : compare                 ? L.T("match.compare_with_last_log")
                                                         : L.T("batch.battle_log");
-        if (Button(R(28, 723, 350, 94), compareLabel, null, 25, symbol: HomeIcon.Notebook))
+        if (Button(R(28, 723, 350, 94), compareLabel, null, 25, symbol: ButtonIcon.Notebook))
         {
             firstRecord = 0;
             secondRecord = ComparisonIndex;
@@ -518,7 +572,7 @@ public sealed partial class ParamonGame
             Go(Page.History);
         }
         if (Button(R(396, 723, 350, 94), networkBattle ? L.T("match.home") : L.T("batch.tune"),
-                   networkBattle ? null : orange, 25, symbol: networkBattle ? null : HomeIcon.Settings))
+                   networkBattle ? null : orange, 25, symbol: networkBattle ? null : ButtonIcon.Settings))
         {
             if (networkBattle)
                 LeaveMultiplayer();
@@ -532,7 +586,7 @@ public sealed partial class ParamonGame
             if (networkBattle)
                 Go(Page.Multiplayer);
             else
-                StartSolo(SoloSeed(enemy));
+                StartSolo(randomSeed ? SoloSeed(enemy) : latest.Seed);
         }
     }
 
@@ -560,23 +614,7 @@ public sealed partial class ParamonGame
         Text(currentTag, L.T("match.a_now"), 18, ink, true, true);
         ResultComparisonArrow(556);
 
-        int changed = 0;
-        string changedName = "";
-        string previousValue = "";
-        string currentValue = "";
-        for (int index = 0; index < GameCopy.Settings.Length; index++)
-        {
-            if (previous.Settings.GetStep(index) == latest.Settings.GetStep(index))
-                continue;
-            changed++;
-            if (changed == 1)
-            {
-                var item = GameCopy.Settings[index];
-                changedName = item.Name;
-                previousValue = item.Format(previous.Settings.GetValue(index));
-                currentValue = item.Format(latest.Settings.GetValue(index));
-            }
-        }
+        var (changed, changedName, previousValue, currentValue) = GameCopy.FirstChange(previous.Settings, latest.Settings);
 
         Plate(R(42, 583, 432, 46), ink, 8);
         if (changed == 0)
@@ -645,10 +683,13 @@ public sealed partial class ParamonGame
         bool selected = metric == resultMetric;
         Rect content = Key(area, selected ? gold : slate, Down(area));
         Color text = selected ? ink : white;
-        Text(R(content.x + 10, content.y, content.width - 93, content.height), GameCopy.Metrics[metric], 20,
-             text, false, true);
-        Text(R(content.xMax - 85, content.y, 77, content.height),
-             GameCopy.MetricValue(metric, latest.Metrics[metric]), 26, text, true, true);
+        string number = HistoryMetric(latest, metric);
+        const int valueWidth = 63;
+        StatIcon(R(content.x + 4, content.center.y - 16, 32, 32), metric);
+        Text(R(content.x + 38, content.center.y - 17, content.width - valueWidth - 45, 34),
+             GameCopy.Metrics[metric], L.English ? 18 : 20, text, false, true);
+        Text(R(content.xMax - valueWidth - 5, content.y, valueWidth, content.height), number, 25, text, true,
+             true);
     }
 
     private void ResultHealth(Rect area, bool left, float hp, float max)

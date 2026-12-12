@@ -63,7 +63,13 @@ public sealed partial class ParamonGame : MonoBehaviour
         public BattleSettings Settings;
         public int Arena;
         public float[] Metrics;
+        public bool NoIncomingAttacks;
         public LegacySettings Legacy;
+
+        // 旧記録には回避の母数がないので、保存されていた率をそのまま残す。
+        public bool HasSample(int metric) =>
+            Metrics?.Length == GameCopy.Metrics.Length && (metric != 4 || Metrics[3] > 0)
+            && (metric != 5 || !NoIncomingAttacks);
         public string Batch;
     }
 
@@ -261,6 +267,10 @@ public sealed partial class ParamonGame : MonoBehaviour
 
     private void Go(Page destination)
     {
+        StopMovePreview();
+        inRoom = false;
+        visiblePeer = null;
+        previousPreview = null;
         dragSettings = null;
         previewShotsPlayed = -1;
         if (destination == Page.Enemies && (page == Page.Settings || page == Page.Home))
@@ -273,10 +283,19 @@ public sealed partial class ParamonGame : MonoBehaviour
             returnFromHistory = page;
         if (destination == Page.Result)
             SaveResult();
-        if (destination == Page.Settings && (page == Page.Result || page == Page.BatchResult))
+        if (destination == Page.Settings && page == Page.BatchResult)
+        {
+            // 一括対戦の先頭の相手を、参加者が選んだ再戦相手とみなさない。
+            referenceNumber = 0;
+            resultMetric = -1;
+            undoReference = null;
+        }
+        if (destination == Page.Settings && page == Page.Result)
         {
             referenceNumber = notebook.Entries.Count;
             undoReference = null;
+            // 選んだ成績に関係する項目を開く。値は参加者が決める。
+            setting = resultMetric switch { 3 => 2, 4 => 0, 5 => 5, 6 => 7, 7 => 9, _ => setting };
         }
         if (destination == Page.Home || destination == Page.Battle)
         {
@@ -322,10 +341,15 @@ public sealed partial class ParamonGame : MonoBehaviour
         }
     }
 
-    private void ShowEnemy() => Stage.Show(0, enemy + 1, player.Outfit, arena: arena, selection: true);
+    private void ShowEnemy()
+    {
+        StopMovePreview();
+        Stage.Show(0, enemy + 1, player.Outfit, arena: arena, selection: true);
+    }
 
     private void Update()
     {
+        UpdateMovePreview();
         UpdateEnemyMoveSound();
         if (!capture && multiplayer != null)
         {
@@ -341,6 +365,8 @@ public sealed partial class ParamonGame : MonoBehaviour
                 peerReady = false;
             }
             previousSessionState = state;
+            if (page == Page.Multiplayer)
+                UpdateRoomModels(state);
         }
 
         MixMusic();
@@ -349,6 +375,12 @@ public sealed partial class ParamonGame : MonoBehaviour
             ignitionPending = false;
             if (!meter.mute)
                 meter.PlayOneShot(ignition, .64f);
+        }
+        if (capture && page == Page.Home && Capture.MotionTime >= 0)
+        {
+            int tick = Mathf.RoundToInt(Capture.MotionTime * 60);
+            if ((tick == 57 || tick == 199) && Stage.React())
+                PlayGear(visorReply);
         }
         if (capture && Capture.MotionTime == 0 && page == Page.Dress)
         {
@@ -482,7 +514,9 @@ public sealed partial class ParamonGame : MonoBehaviour
         latest = MakeRecord(battle, opponent, enemy, seed);
         resultReferenceNumber = networkBattle ? 0 : referenceNumber;
         saved = false;
-        resultMetric = -1;
+        Record source = ReferenceRecord;
+        if (networkBattle || !CurrentEnemy(source) || source.Enemy != enemy || source.Seed != seed)
+            resultMetric = -1;
         finishing = false;
         frameIndex = 0;
         elapsed = 0;
@@ -516,6 +550,7 @@ public sealed partial class ParamonGame : MonoBehaviour
                             OpponentHp = localSecond ? battle.PlayerHp : battle.EnemyHp,
                             Settings = player.Settings.Clone(),
                             Arena = networkBattle ? 0 : arena,
+                            NoIncomingAttacks = stats.IncomingAttacks == 0,
                             Metrics =
                                 new[] { won ? 1f : 0f, hp, battle.Duration, stats.Attacks, stats.HitRate,
                                         stats.DodgeRate, stats.Healing, stats.EnergyDepletions } };

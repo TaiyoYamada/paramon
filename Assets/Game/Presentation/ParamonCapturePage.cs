@@ -48,6 +48,14 @@ public sealed partial class ParamonGame
             CaptureBattle("Attack");
             return;
         }
+        if (requestedPage.StartsWith("Move") && int.TryParse(requestedPage.Substring(4), out int move) &&
+            move >= 1 && move <= GameCopy.Models.Length)
+        {
+            enemy = move - 1;
+            Go(Page.Enemies);
+            PlayMovePreview();
+            return;
+        }
         if (requestedPage.StartsWith("Model") && int.TryParse(requestedPage.Substring(5), out int model) &&
             model >= 1 && model <= GameCopy.Models.Length)
         {
@@ -282,6 +290,18 @@ public sealed partial class ParamonGame
             else
                 Go(Page.Enemies);
             break;
+        case "BeforeMove":
+        case "AfterMove":
+            StartSolo(FixedSeed(enemy));
+            Go(Page.Result);
+            resultMetric = 5;
+            Go(Page.Settings);
+            RememberAdjustment();
+            player.Settings.SetStep(setting, 8);
+            if (requestedPage == "BeforeMove")
+                previousPreview = beforeAdjustment;
+            Stage.Preview(setting, previousPreview ?? player.Settings);
+            break;
         case "RecordDiff":
             StartSolo(23088);
             SaveResult();
@@ -396,7 +416,10 @@ public sealed partial class ParamonGame
             break;
         case "Batch":
         case "BatchResult":
+        case "BatchSeveral":
         case "BatchAll":
+        case "BatchChanged":
+        case "BatchUnchanged":
         case "CompareSeeds":
         case "BatchHistory":
         case "BatchHealth":
@@ -408,11 +431,15 @@ public sealed partial class ParamonGame
                 Go(Page.Batch);
             else
             {
-                if (requestedPage == "BatchAll" || requestedPage == "BatchHealth")
+                if (requestedPage is "BatchAll" or "BatchHealth" or "BatchChanged" or "BatchUnchanged")
                     Array.Fill(batchEnemies, true);
                 RunBatch();
-                player.Settings.SetStep(1, 2);
+                if (requestedPage != "BatchUnchanged")
+                    player.Settings.SetStep(1, 2);
+                if (requestedPage == "BatchSeveral")
+                    player.Settings.SetStep(0, 1);
                 RunBatch();
+                batchChangedOnly = requestedPage is "BatchChanged" or "BatchUnchanged";
                 if (requestedPage == "BatchHistory" || requestedPage == "CompareSeeds")
                     Go(Page.History);
                 if (requestedPage == "CompareSeeds")
@@ -446,6 +473,7 @@ public sealed partial class ParamonGame
             player.Name = playerName;
             peer = new MatchProfile { Outfit = new[] { 2, 1, 2, 2, 2, 1 } };
             peerReady = requestedPage != "RoomWaiting";
+            UpdateRoomModels(peerReady ? SessionState.Connected : SessionState.Hosting);
             roomPicture = () =>
             {
                 LobbyPair(peerReady ? SessionState.Connected : SessionState.Hosting,

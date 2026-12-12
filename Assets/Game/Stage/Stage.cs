@@ -19,6 +19,7 @@ public sealed partial class Stage : MonoBehaviour
     readonly int[] elements = { 0, 1 };
     readonly HashSet<int> matchedProjectiles = new HashSet<int>();
     bool selection;
+    bool meeting;
     bool dress;
     bool replay;
     float? battleClock;
@@ -47,6 +48,7 @@ public sealed partial class Stage : MonoBehaviour
     readonly Quaternion[] nextDirections = new Quaternion[2];
     float motionDuration;
     float orbitStart, orbitEnd;
+    Vector2 marginsStart, marginsEnd;
     readonly Vector3[] bodyOffset = new Vector3[2];
     float lineUp;
     float reacted = -10;
@@ -69,6 +71,7 @@ public sealed partial class Stage : MonoBehaviour
         if (home || dress)
             instance.cameraReady = false;
         instance.selection = selection;
+        instance.meeting = false;
         instance.dress = dress;
         instance.replay = replay;
         instance.battleClock = null;
@@ -95,6 +98,12 @@ public sealed partial class Stage : MonoBehaviour
         instance.Spawn(0, leftModel, outfit);
         instance.Spawn(1, rightModel, otherOutfit ?? new int[6]);
         instance.lens.rect = new Rect(0, 0, 1, 1);
+    }
+
+    public static void Meet(int[] mine, int[] other)
+    {
+        Show(0, other == null ? -1 : 0, mine, other, home: true);
+        instance.meeting = true;
     }
 
     public static void Celebrate(int[] outfit, int outcome, int arena, bool compare)
@@ -272,6 +281,8 @@ public sealed partial class Stage : MonoBehaviour
         stage.motionDuration = nextIndex == index ? stage.frameDuration : next.Time - current.Time;
         stage.orbitStart = ViewHeading(frames, index, localSecond);
         stage.orbitEnd = ViewHeading(frames, nextIndex, localSecond);
+        stage.marginsStart = LandingMargins(frames, index, stage.orbitStart);
+        stage.marginsEnd = LandingMargins(frames, nextIndex, stage.orbitEnd);
         stage.battleClock = clock;
     }
 
@@ -291,6 +302,37 @@ public sealed partial class Stage : MonoBehaviour
         }
         return heading / ((span + 1) * (span + 1)) + (localSecond ? 180 : 0) +
                Mathf.Sin(frames[index].Time * .75f) * 19;
+    }
+
+    // サソリの着弾点は回避後も動かない。飛び退いた側の画面に円の端まで残す。
+    static Vector2 LandingMargins(IReadOnlyList<BattleFrame> frames, int index, float orbit)
+    {
+        var current = frames[index];
+        var across = Quaternion.Euler(0, orbit, 0) * Vector3.right;
+        var a = FieldPoint(current.PlayerX, current.PlayerZ);
+        var b = FieldPoint(current.EnemyX, current.EnemyZ);
+        float limit = Mathf.Abs(Vector3.Dot(a - b, across)) * .5f + 1.33f;
+        Vector2 extra = Vector2.zero;
+        for (int i = Mathf.Max(0, index - 3); i <= Mathf.Min(frames.Count - 1, index + 3); i++)
+        {
+            var attacks = frames[i].EnemyAttacks;
+            for (int j = 0; j < (attacks?.Count ?? 0); j++)
+            {
+                var attack = attacks[j];
+                if (attack.ModelIndex != 14)
+                    continue;
+                Vector3 point = FieldPoint(attack.X, attack.Z) - (a + b) * .5f;
+                float offset = Vector3.Dot(point, across);
+                float near = Mathf.Max(0, Vector3.Dot(point, Vector3.Cross(Vector3.up, across)));
+                float edge = Mathf.Abs(offset) + attack.Radius + .38f + near * .54f;
+                float excess = (edge - limit) * Mathf.SmoothStep(1, 0, Mathf.Abs(index - i) * .25f);
+                if (offset < 0)
+                    extra.x = Mathf.Max(extra.x, excess);
+                else
+                    extra.y = Mathf.Max(extra.y, excess);
+            }
+        }
+        return extra;
     }
 
     static float ActionStarted(IReadOnlyList<BattleFrame> frames, int index, bool playerOwned)
@@ -489,19 +531,30 @@ public sealed partial class Stage : MonoBehaviour
         effectProfiles.Clear();
         effectTriangles.Clear();
         float age = Time.time - started;
-        bool home = !actors[1] && !dress && !celebration;
+        bool home = !actors[1] && !dress && !celebration && !meeting;
         if (home && Capture.MotionTime >= 0)
             age = Capture.MotionTime;
         if (Capture.Still && (home || celebration))
             age = home ? 1.18f : 1.1f;
         Shader.SetGlobalFloat("_ParamonIgnition", home ? Mathf.Clamp01(1 - age / .8f) : 0);
-        atmosphere = Mathf.MoveTowards(atmosphere, home || celebration ? 1 : 0, Time.deltaTime * 3);
+        atmosphere = Mathf.MoveTowards(atmosphere, home || celebration || meeting ? 1 : 0, Time.deltaTime * 3);
         float sceneTime = selection && Capture.MotionTime >= 0 ? Capture.MotionTime : ActionTime;
         Shader.SetGlobalFloat("_ParamonClothTime", home ? ActorModel.HomeClothTime(age) : sceneTime);
         landscape.Atmosphere(frame == null ? atmosphere : 0, sceneTime);
         float motion = 0;
         if (celebration)
             PresentResult(age);
+        else if (meeting)
+        {
+            // 足元の名札と機体が同じ中心になるように、端末の縦横比を吸収する。
+            Rect safe = Screen.safeArea;
+            float scale = Mathf.Min(safe.width / 1200, safe.height / 850);
+            float distance = Screen.height / (2 * 153 * scale * Mathf.Tan(16 * Mathf.Deg2Rad));
+            actors[0].transform.SetPositionAndRotation(Vector3.left * (285f / 153), Quaternion.Euler(0, 138, 0));
+            if (actors[1])
+                actors[1].transform.SetPositionAndRotation(Vector3.right * (285f / 153), Quaternion.Euler(0, 222, 0));
+            Aim(new Vector3(0, 1.18f, -distance), new Vector3(0, .76f, 0), 32);
+        }
         else if (preview >= 0)
             Demonstrate(age);
         else if (frame != null)
@@ -548,6 +601,8 @@ public sealed partial class Stage : MonoBehaviour
                     phase = Capture.MotionTime < 0 ? 1.25f : Capture.MotionTime;
                 if (celebration)
                     actor.Pose(outcome > 0 ? "award" : outcome < 0 ? "tryAgain" : "draw", age);
+                else if (meeting)
+                    actor.Pose("ready", age, sideSign: side == 0 ? 1 : -1);
                 else if (home)
                 {
                     homePromptFocus = Mathf.MoveTowards(homePromptFocus, promptHeld ? 1 : 0,
@@ -634,10 +689,15 @@ public sealed partial class Stage : MonoBehaviour
         SeparateSilhouettes(orbit);
         Vector3 a = actors[0].transform.position, b = actors[1].transform.position;
         a.y = b.y = 0;
+        var margins = Vector2.Lerp(marginsStart, marginsEnd, progress);
+        var across = Quaternion.Euler(0, orbit, 0) * Vector3.right;
+        a -= across * margins.x;
+        b += across * margins.y;
         var focus = (a + b) * .5f + Vector3.up;
+        focus.y -= Mathf.Min(.28f, (margins.x + margins.y) * .18f);
         if (!finished)
             focus.y += actors[enemySide].transform.position.y * .32f;
-        float distance = Mathf.Max(7.8f, Vector3.Distance(a, b) * 1.08f + 3.30f);
+        float distance = Mathf.Max(7.8f + margins.x + margins.y, Vector3.Distance(a, b) * 1.08f + 3.30f);
         if (!replay && finished && winner >= 0)
         {
             float zoom = Mathf.SmoothStep(0, 1, (age - .16f) / 1.03f);

@@ -64,8 +64,8 @@ public sealed class ActorModel : MonoBehaviour
     };
     internal float DisplayYaw => species == 8 ? 235 : 227;
     internal float ContactSpace => species switch {
-        2 => 1.87f,
-        3 or 7 or 9 or 17 or 20 or 26 => 1.65f,
+        2 or 20 => 1.87f,
+        3 or 7 or 9 or 17 or 26 => 1.65f,
         0 or 4 or 5 or 15 or 27 or 28 => 1.14f,
         _ => 1.41f
     };
@@ -360,6 +360,7 @@ public sealed class ActorModel : MonoBehaviour
         18 => (joints["Head"].TransformPoint(0, -.09f, .31f) +
                joints["Jaw"].TransformPoint(0, .028f, .21f)) * .5f,
         26 => joints["Head"].TransformPoint(0, .64f, .42f),
+        30 => joints["Body"].TransformPoint(0, .98f, .52f),
         _ => throw new System.InvalidOperationException()
     };
 
@@ -502,7 +503,7 @@ public sealed class ActorModel : MonoBehaviour
     internal static float HomeClothTime(float phase) =>
         phase * .79f + .15f * Mathf.Sin(phase * 1.17f) + .18f * Mathf.Sin(phase * .49f);
 
-    public void Pose(string action, float phase, float jolt = 0, float dodgeSide = 1,
+    public void Pose(string action, float phase, float jolt = 0, float sideSign = 1,
                      float reactionAge = float.PositiveInfinity, float promptFocus = 0, bool encourage = false)
     {
         bool running = action == "run" || action == "approach" || action == "retreat" || action == "dodge";
@@ -590,6 +591,20 @@ public sealed class ActorModel : MonoBehaviour
             shoulder = 8 * adjust * idle;
             hip = wake * (1 - wave) * (1 - encouragement) * (1 - .72f * listen * idle);
             break;
+        case "ready":
+            float glance = HomeGesture(Mathf.Repeat(phase, 6.3f), sideSign > 0 ? 3.2f : 2.5f,
+                                       .52f, .89f, .44f);
+            float greet = HomeGesture(phase, sideSign > 0 ? .57f : .15f, .2f, .065f, .34f);
+            headYaw = sideSign * Mathf.Lerp(-19, 29, glance);
+            look = 1 + 12 * greet;
+            tilt = 2 + 9 * greet;
+            sink = .019f * greet;
+            twist = -7 * sideSign;
+            arms = -8 + 2 * breath;
+            spread = 9;
+            guard = -25 - 4 * breath;
+            hip = sideSign > 0 ? 1 - greet : 0;
+            break;
         case "dress":
             float inspect = Mathf.SmoothStep(0, 1, reactionAge / .14f) *
                             (1 - Mathf.SmoothStep(0, 1, (reactionAge - .24f) / .31f));
@@ -659,18 +674,18 @@ public sealed class ActorModel : MonoBehaviour
                 Mathf.SmoothStep(0, 1, phase / .04f) * (1 - Mathf.SmoothStep(0, 1, (phase - .04f) / .085f));
             float lunge = Mathf.SmoothStep(0, 1, (phase - .025f) / .10f) *
                           (1 - Mathf.SmoothStep(0, 1, (phase - .14f) / .19f));
-            twist = (23 * lunge - 7 * coil) * dodgeSide;
+            twist = (23 * lunge - 7 * coil) * sideSign;
             tilt = 16 * lunge + 8 * coil;
             arms = 24 * lunge;
             guard = -15 - 37 * lunge;
             spread = 10 + 15 * lunge;
-            lean = (-21 * lunge + 6 * coil) * dodgeSide;
+            lean = (-21 * lunge + 6 * coil) * sideSign;
             sink = .091f * lunge + .072f * coil;
-            weightX = (.103f * lunge - .033f * coil) * dodgeSide;
-            headRoll = 5 * lunge * dodgeSide;
-            followThrough = 9 * lunge * dodgeSide;
+            weightX = (.103f * lunge - .033f * coil) * sideSign;
+            headRoll = 5 * lunge * sideSign;
+            followThrough = 9 * lunge * sideSign;
             stride *= lunge;
-            sidestep = .042f * lunge * dodgeSide;
+            sidestep = .042f * lunge * sideSign;
             pace = -.035f * lunge;
             break;
         case "charge":
