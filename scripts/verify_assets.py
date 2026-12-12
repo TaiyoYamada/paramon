@@ -73,6 +73,7 @@ atlas_sizes = {
     "Lineup.png": (1800, 800),
     "Mark.png": (2016, 672),
     "Moves.png": (1792, 1344),
+    "Options.png": (1024, 1024),
     "Navigation.png": (1920, 384),
     "Panel.png": (1024, 1024),
     "Playback.png": (1536, 768),

@@ -1,4 +1,4 @@
-"""まとめて対戦した成績の指標を、4列2行の透過PNGに焼く。"""
+"""成績の指標8点または設定の機材4点を2行の透過PNGに焼く。"""
 
 import argparse
 import math
@@ -190,6 +190,7 @@ STATS = (
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--options", action="store_true", help="設定画面の機材を描く")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--size", type=int, default=384)
     parser.add_argument("--samples", type=int, default=160)
@@ -197,15 +198,23 @@ def main():
     if args.size < 1 or args.samples < 1:
         parser.error("--size と --samples は1以上で指定してください")
 
+    if args.options:
+        from icon_audio import headphones, speaker
+        from icon_guide import globe, manual
+
+        models = globe, speaker, headphones, manual
+    else:
+        models = STATS
+    columns = len(models) // 2
     output = args.output.resolve()
     output.parent.mkdir(parents=True, exist_ok=True)
     scene = studio((0.95, -9, 2.45), (0, 0, 0), 3.8)
     studio_objects = set(scene.objects)
     size = args.size
-    atlas = np.zeros((2 * size, 4 * size, 4), np.float32)
+    atlas = np.zeros((2 * size, columns * size, 4), np.float32)
 
     with TemporaryDirectory(dir=output.parent) as directory:
-        for index, build in enumerate(STATS):
+        for index, build in enumerate(models):
             build()
             icon_objects = set(scene.objects) - studio_objects
             frame_icon(scene, icon_objects)
@@ -214,8 +223,8 @@ def main():
             image = bpy.data.images.load(str(tile))
             pixels = np.empty(size * size * 4, np.float32)
             image.pixels.foreach_get(pixels)
-            x = index % 4 * size
-            y = (1 - index // 4) * size
+            x = index % columns * size
+            y = (1 - index // columns) * size
             atlas[y : y + size, x : x + size] = pixels.reshape(size, size, 4)
             bpy.data.images.remove(image)
             for obj in icon_objects:
@@ -226,7 +235,7 @@ def main():
                 if material.users == 0:
                     bpy.data.materials.remove(material)
 
-    result = bpy.data.images.new("Stats atlas", width=4 * size, height=2 * size, alpha=True)
+    result = bpy.data.images.new(output.stem, width=columns * size, height=2 * size, alpha=True)
     result.pixels.foreach_set(atlas.ravel())
     result.filepath_raw = str(output)
     result.file_format = "PNG"
