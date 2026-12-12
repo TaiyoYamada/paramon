@@ -115,13 +115,17 @@ internal static class BattleChecks
                 {
                     var original = frame.Projectiles[shot];
                     var repeated = copy.Projectiles[shot];
-                    if (original.X != repeated.X || original.Z != repeated.Z ||
+                    if (original.X == original.FromX && original.Z == original.FromZ)
+                        throw new InvalidOperationException($"seed={seed} tick={tick} 弾が静止しています。");
+                    if (original.FromX != repeated.FromX || original.FromZ != repeated.FromZ ||
+                        original.X != repeated.X || original.Z != repeated.Z ||
                         original.Element != repeated.Element || original.PlayerOwned != repeated.PlayerOwned)
                         throw new InvalidOperationException(
                             $"seed={seed} tick={tick} 弾の経過が一致しません。");
                     var swapped =
                         mirror.Projectiles[original.PlayerOwned ? nextPlayerShot++ : nextEnemyShot++];
-                    if (original.X != -swapped.X || original.Z != -swapped.Z ||
+                    if (original.FromX != -swapped.FromX || original.FromZ != -swapped.FromZ ||
+                        original.X != -swapped.X || original.Z != -swapped.Z ||
                         original.Element != swapped.Element || original.PlayerOwned == swapped.PlayerOwned)
                         throw new InvalidOperationException(
                             $"seed={seed} tick={tick} 先後で弾の経過が一致しません。");

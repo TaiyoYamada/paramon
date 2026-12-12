@@ -26,13 +26,18 @@ public enum BattleElement
 
 public readonly struct BattleProjectile
 {
+    public float FromX { get; }
+    public float FromZ { get; }
     public float X { get; }
     public float Z { get; }
     public bool PlayerOwned { get; }
     public BattleElement Element { get; }
 
-    internal BattleProjectile(float x, float z, bool playerOwned, BattleElement element)
+    internal BattleProjectile(float fromX, float fromZ, float x, float z, bool playerOwned,
+                              BattleElement element)
     {
+        FromX = fromX;
+        FromZ = fromZ;
         X = x;
         Z = z;
         PlayerOwned = playerOwned;
@@ -269,9 +274,9 @@ public static class BattleSimulation
         {
             var active = new List<BattleProjectile>(player.Shots.Count + enemy.Shots.Count);
             foreach (Shot shot in player.Shots)
-                active.Add(new BattleProjectile(shot.Position.X, shot.Position.Z, true, shot.Element));
+                active.Add(shot.Snapshot(true));
             foreach (Shot shot in enemy.Shots)
-                active.Add(new BattleProjectile(shot.Position.X, shot.Position.Z, false, shot.Element));
+                active.Add(shot.Snapshot(false));
             projectiles = active.AsReadOnly();
         }
         string message = string.Empty;
@@ -329,6 +334,7 @@ public static class BattleSimulation
 
     private sealed class Shot
     {
+        public Point Previous;
         public Point Position;
         public Point Direction;
         public float Speed;
@@ -337,6 +343,10 @@ public static class BattleSimulation
         public int Life = 16;
         public BattleElement Element;
         public bool Evaded;
+
+        public BattleProjectile Snapshot(bool playerOwned) => new BattleProjectile(Previous.X, Previous.Z,
+                                                                                   Position.X, Position.Z,
+                                                                                   playerOwned, Element);
     }
 
     private sealed class Fighter
@@ -578,6 +588,7 @@ public static class BattleSimulation
                 if (target.Action == BattleAction.Dodge &&
                     Intersects(shot, target.dodgeOrigin - shot.Position))
                     shot.Evaded = true;
+                shot.Previous = shot.Position;
                 shot.Position += shot.Direction * shot.Speed;
                 if (hit || --shot.Life == 0 || shot.Position.LengthSquared > 64)
                 {
