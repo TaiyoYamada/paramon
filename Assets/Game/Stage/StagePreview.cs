@@ -43,7 +43,7 @@ public sealed partial class Stage
             float duration = BattleSimulation.DodgeTicks(demonstration.DodgeDistance) * .1f;
             float shift = demonstration.DodgeDistance * Mathf.SmoothStep(0, 1, elapsed / duration);
             // 斜めから見ることで、相手を向いたまま真横へ動いた距離を見せる。
-            var side = new Vector2(-enemyZ, enemyX - x).normalized * shift;
+            var side = new Vector2(-enemyZ, enemyX - x).normalized *shift;
             x += side.x;
             z += side.y;
             pose = elapsed >= 0 && elapsed < duration ? "dodge" : "idle";
@@ -63,8 +63,8 @@ public sealed partial class Stage
             bool moving = Mathf.Abs(gap - setting) > .05f && age % 3.4f > .25f;
             pose = moving ? (setting < initialDistance ? "approach" : "retreat") : "idle";
             readout = Mathf.Abs(gap - setting) <= .05f
-                ? $"［相手{{あいて}}］と {setting:0.0} m はなれて とまる"
-                : $"［距離{{きょり}}］ {gap:0.0} m  →  ［目安{{めやす}}］ {setting:0.0} m";
+                          ? $"［相手{{あいて}}］と {setting:0.0} m はなれて とまる"
+                          : $"［距離{{きょり}}］ {gap:0.0} m  →  ［目安{{めやす}}］ {setting:0.0} m";
             break;
         case 1:
         case 2:
@@ -90,7 +90,8 @@ public sealed partial class Stage
                     fired++;
                 }
                 const float muzzle = .48f;
-                float flight = (time - latest) * BattleSimulation.BoltStep(delay) / ((enemyX - x - muzzle) * .1f);
+                float flight =
+                    (time - latest) * BattleSimulation.BoltStep(delay) / ((enemyX - x - muzzle) * .1f);
                 if (time - latest < .35f)
                     pose = "attack";
                 if (flight < 1)
@@ -107,8 +108,9 @@ public sealed partial class Stage
                 readout = fired == 0 ? $"ためている  {time:0.0} / {delay:0.0}［秒{{びょう}}］"
                                      : $"{delay:0.0}［秒{{びょう}}］ためて［発射{{はっしゃ}}］";
             else
-                readout = fired == 0 ? $"ためている  {time:0.0} / {delay:0.0}［秒{{びょう}}］"
-                                     : $"{fired} / {count}［回{{かい}}］ ［発射{{はっしゃ}}］　エネルギー {energy}";
+                readout = fired == 0
+                              ? $"ためている  {time:0.0} / {delay:0.0}［秒{{びょう}}］"
+                              : $"{fired} / {count}［回{{かい}}］ ［発射{{はっしゃ}}］　エネルギー {energy}";
             break;
         case 3:
         case 4:
@@ -122,7 +124,8 @@ public sealed partial class Stage
             limit = preview == 3 ? Mathf.Max(demonstration.InterruptThreshold, demonstration.GuardThreshold)
                                  : demonstration.GuardThreshold;
             BattleAction current = preview == 3 ? BattleAction.Charge : BattleAction.Wait;
-            var reaction = BattleSimulation.Defense(demonstration, current, damage, 0, BattleSimulation.MaxAmmo, 0, 0);
+            var reaction =
+                BattleSimulation.Defense(demonstration, current, damage, 0, BattleSimulation.MaxAmmo, 0, 0);
             float elapsed = step - .68f;
             pose = preview == 3 ? "charge" : "idle";
             string response = "［弾{たま}］が［来{く}］る";
@@ -149,7 +152,8 @@ public sealed partial class Stage
                 }
                 else
                     response = preview == 3 ? "ため［続{つづ}］ける" : "ガードしない";
-                if (preview == 3 && damage >= demonstration.InterruptThreshold && damage < demonstration.GuardThreshold)
+                if (preview == 3 && damage >= demonstration.InterruptThreshold &&
+                    damage < demonstration.GuardThreshold)
                     response = "ガードの［目安{めやす}］にとどかない";
             }
             readout = $"［予想{{よそう}}］ダメージ {damage:0}  →  {response}";

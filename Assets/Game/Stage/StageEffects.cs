@@ -146,8 +146,7 @@ public sealed partial class Stage
         effectTriangles.Add(c);
     }
 
-    void EffectQuad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color head, Color tail,
-                    bool soft = false)
+    void EffectQuad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color head, Color tail, bool soft = false)
     {
         int start = effectVertices.Count;
         EffectVertex(a, head, soft ? Vector2.left : Vector2.zero);
@@ -194,9 +193,8 @@ public sealed partial class Stage
                 var to = horizontal * Mathf.Cos(a + step) + vertical * Mathf.Sin(a + step);
                 float fromWidth = i == 0 ? 0 : width;
                 float toWidth = i == segments - 1 ? 0 : width;
-                EffectQuad(center + from * radius, center + to * radius,
-                           center + to * (radius - toWidth), center + from * (radius - fromWidth),
-                           tint, transparent);
+                EffectQuad(center + from * radius, center + to * radius, center + to * (radius - toWidth),
+                           center + from * (radius - fromWidth), tint, transparent);
             }
         }
     }
@@ -205,8 +203,8 @@ public sealed partial class Stage
                 bool soft = false)
     {
         var across = Vector3.Cross(to - from, lens.transform.forward).normalized;
-        EffectQuad(from - across * startWidth, from + across * startWidth,
-                   to + across * endWidth, to - across * endWidth, start, end, soft);
+        EffectQuad(from - across * startWidth, from + across * startWidth, to + across * endWidth,
+                   to - across * endWidth, start, end, soft);
     }
 
     void DrawCrystal(Vector3 point, Vector3 forward, float radius, float opacity)
@@ -231,12 +229,13 @@ public sealed partial class Stage
             float facing = Vector3.Dot(normalA + normalB, towardCamera);
             Vector3 from = normalA * (radius * .76f);
             Vector3 to = normalB * (radius * .76f);
-            Color facet = Opacity(Color.Lerp(Ice, new Color(.08f, .28f, .46f), (i % 3) * .39f),
-                                  opacity * .42f);
+            Color facet =
+                Opacity(Color.Lerp(Ice, new Color(.08f, .28f, .46f), (i % 3) * .39f), opacity * .42f);
             var highlight = facing > .7f ? edge : end;
             if (facing > 0)
             {
-                EffectQuad(near + from, near + to, far + to, far + from, facet, Opacity(facet, facet.a * .74f));
+                EffectQuad(near + from, near + to, far + to, far + from, facet,
+                           Opacity(facet, facet.a * .74f));
                 Streak(far + from, near + from, .012f, .013f, end, highlight);
                 if (Vector3.Dot(normalB, towardCamera) < .48f)
                     Streak(far + to, near + to, .012f, .013f, end, edge);
@@ -263,8 +262,8 @@ public sealed partial class Stage
         var cold = Opacity(Color.Lerp(Lightning, Ivory, .51f), opacity * .79f);
         GlowDisc(knee, across * radius * .81f, up * radius * .83f, Opacity(Lightning, opacity * .64f));
         Streak(root, knee, radius * .065f, radius * .125f, cold, hot);
-        Streak(knee + up * (radius * .09f), split - up * (radius * .09f),
-               radius * .104f, radius * .094f, hot, hot);
+        Streak(knee + up * (radius * .09f), split - up * (radius * .09f), radius * .104f, radius * .094f, hot,
+               hot);
         for (int branch = 0; branch < 2; branch++)
         {
             float sign = branch == 0 ? 1 : -1;
@@ -351,8 +350,8 @@ public sealed partial class Stage
                 Vector3 next = point - forward * (length * t) + axis * (sway * visibility);
                 Vector3 across = axis * width;
                 var color = Opacity(Color.Lerp(tint, Ivory, (1 - t) * .53f), (1 - t) * .76f * visibility);
-                EffectQuad(previous - previousWidth, previous + previousWidth,
-                           next + across, next - across, previousColor, color, soft: true);
+                EffectQuad(previous - previousWidth, previous + previousWidth, next + across, next - across,
+                           previousColor, color, soft: true);
                 if (element == BattleElement.Fire && i > 1 && i < segments && (i + strip) % 3 == 0)
                 {
                     Vector3 ember = next + axis * (.095f + .08f * t);
@@ -488,9 +487,7 @@ public sealed partial class Stage
         float arrive = Mathf.SmoothStep(.53f, 1, phase / .11f);
         float flare = guarded && impact >= 0 ? Mathf.Clamp01(1 - impact / .20f) : 0;
         // 着弾の反射が消えてから球面の反射を戻す。
-        float light = guarded && impact >= 0
-            ? Mathf.Clamp01((impact - ImpactLightDuration) / .06f)
-            : 1;
+        float light = guarded && impact >= 0 ? Mathf.Clamp01((impact - ImpactLightDuration) / .06f) : 1;
         AddPulseLight(center + forward * .65f, GuardLight, .23f * arrive * light);
         Vector3 right = Vector3.Cross(Vector3.up, forward);
         int start = effectVertices.Count;
@@ -517,8 +514,8 @@ public sealed partial class Stage
             }
         }
 
-        FieldRing(center + forward * .71f, right * .91f, Vector3.up * 1.10f, .51f, .035f,
-                  .30f, 3, Opacity(GuardLight, arrive * (.61f + flare * .24f)));
+        FieldRing(center + forward * .71f, right * .91f, Vector3.up * 1.10f, .51f, .035f, .30f, 3,
+                  Opacity(GuardLight, arrive * (.61f + flare * .24f)));
     }
 
     void DrawRestore(Vector3 ground, float phase, bool heal)
@@ -547,7 +544,8 @@ public sealed partial class Stage
             {
                 var stem = across * .29f;
                 var bar = up * .29f;
-                EffectQuad(point - stem - up, point + stem - up, point + stem + up, point - stem + up, solid, solid);
+                EffectQuad(point - stem - up, point + stem - up, point + stem + up, point - stem + up, solid,
+                           solid);
                 EffectQuad(point - across - bar, point - stem - bar, point - stem + bar, point - across + bar,
                            solid, solid);
                 EffectQuad(point + stem - bar, point + across - bar, point + across + bar, point + stem + bar,
@@ -592,8 +590,8 @@ public sealed partial class Stage
             float angle = t * (1.18f + .43f * (1 - fade));
             Vector3 next = shoulder + (arm * Mathf.Cos(angle) + swing * Mathf.Sin(angle)) * (reach + .055f);
             Color nextColor = Opacity(Color.Lerp(Amber, Ivory, .7f * (1 - t)), fade * (1 - t));
-            Streak(previous, next, .078f * (1 - (i - 1) / 6f), .078f * (1 - t),
-                   previousColor, nextColor, soft: true);
+            Streak(previous, next, .078f * (1 - (i - 1) / 6f), .078f * (1 - t), previousColor, nextColor,
+                   soft: true);
             previous = next;
             previousColor = nextColor;
         }
@@ -616,8 +614,8 @@ public sealed partial class Stage
         for (int i = 0; i < 4; i++)
         {
             float flank = i % 2 == 0 ? -.49f : .49f;
-            var head = root + along * flank + Vector3.up * (.43f + i * .21f) -
-                       direction * (.42f + (i % 3) * .12f);
+            var head =
+                root + along * flank + Vector3.up * (.43f + i * .21f) - direction * (.42f + (i % 3) * .12f);
             var tail = head - direction * (.30f + (i % 3) * .14f);
             Streak(tail, head, .015f, .042f, Opacity(streak, 0), streak, soft: true);
         }
@@ -665,8 +663,8 @@ public sealed partial class Stage
             if (actors[side].TryMeleeLimb(out _, out var tip))
                 point = Vector3.Lerp(point, tip, charging ? .77f : .48f);
             float energy = charging ? Mathf.SmoothStep(0, 1, phase / .46f) : Mathf.Clamp01(phase / .95f);
-            float radius = charging ? .085f + energy * .135f
-                                    : .105f + energy * .105f + .012f * Mathf.Sin(phase * 14);
+            float radius =
+                charging ? .085f + energy * .135f : .105f + energy * .105f + .012f * Mathf.Sin(phase * 14);
             // ためた弾の芯が手に埋まると、拳の外側まで光が届かない。
             if (charging)
                 point += forward * (.66f * radius);
@@ -692,7 +690,7 @@ public sealed partial class Stage
                 {
                     float turn = -phase * 8 + arm * Mathf.PI;
                     Vector3 outer = point + (horizontal * Mathf.Cos(turn) + vertical * Mathf.Sin(turn)) *
-                                            (radius * 1.98f);
+                                                (radius * 1.98f);
                     Vector3 inner = outer;
                     Color previous = Opacity(violet, 0);
                     for (int segment = 1; segment <= segments; segment++)
@@ -704,8 +702,9 @@ public sealed partial class Stage
                         float width = radius * .48f * Mathf.Sin(along * Mathf.PI);
                         Vector3 nextOuter = point + ray * (reach + width * .5f);
                         Vector3 nextInner = point + ray * (reach - width * .5f);
-                        Color ribbon = Opacity(Color.Lerp(violet, lavender, arm == 0 ? along : .47f + along * .53f),
-                                               strength * Mathf.Clamp01(along * 6) * (1 - along * .34f));
+                        Color ribbon =
+                            Opacity(Color.Lerp(violet, lavender, arm == 0 ? along : .47f + along * .53f),
+                                    strength * Mathf.Clamp01(along * 6) * (1 - along * .34f));
                         EffectQuad(inner, outer, nextOuter, nextInner, previous, ribbon);
                         inner = nextInner;
                         outer = nextOuter;

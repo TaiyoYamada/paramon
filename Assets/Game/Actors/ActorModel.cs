@@ -51,13 +51,17 @@ public sealed class ActorModel : MonoBehaviour
     Vector3 pelvis;
     int species;
     static readonly string[] sides = { "Left", "Right" };
-    static readonly (string Root, string Upper, string Lower)[] lids =
-    {
+    static readonly(string Root, string Upper, string Lower)[] lids = {
         ("LeftLid", "LeftLidUpper", "LeftLidLower"),
         ("RightLid", "RightLidUpper", "RightLidLower"),
     };
     // 相手選択の会場カードに翼端が重ならない位置に立たせる。
-    internal float DisplayOffset => species switch { 3 => .23f, 7 => .36f, 8 => -.14f, _ => .58f };
+    internal float DisplayOffset => species switch {
+        3 => .23f,
+        7 => .36f,
+        8 => -.14f,
+        _ => .58f
+    };
     internal float DisplayYaw => species == 8 ? 235 : 227;
     internal bool Airborne => species == 7 || species == 8 || species == 10;
     bool FourLegged => species == 2 || species == 6 || species == 7;
@@ -179,7 +183,8 @@ public sealed class ActorModel : MonoBehaviour
                     (name.StartsWith("Wear32Knee") && material == carbon))
                     finish = 255;
                 else if (((name.StartsWith("Wear01") || name.StartsWith("Wear21") ||
-                           name.StartsWith("Wear32")) && (material == carbon || material == orange)) ||
+                           name.StartsWith("Wear32")) &&
+                          (material == carbon || material == orange)) ||
                          (name.StartsWith("Wear31") && material == orange) ||
                          (name.StartsWith("Wear41") && material == porcelain))
                     finish = 128;
@@ -587,7 +592,9 @@ public sealed class ActorModel : MonoBehaviour
         // 同時に当たった場合も、振り出した腕やガードの構えを残して反動を重ねる。
         if (jolt > 0)
         {
-            float kick = jolt * (action == "guard" ? .34f : action == "melee" || action == "attack" ? .48f : 1);
+            float kick = jolt * (action == "guard"                         ? .34f
+                                 : action == "melee" || action == "attack" ? .48f
+                                                                           : 1);
             tilt -= 20 * kick;
             twist -= 12 * kick;
             spread += 20 * kick;
@@ -631,7 +638,7 @@ public sealed class ActorModel : MonoBehaviour
         }
         else if (species == 4 || species == 5 || species == 10)
         {
-            bool blinkAction = species == 4 ? action == "guard"
+            bool blinkAction = species == 4   ? action == "guard"
                                : species == 5 ? action == "refill" || action == "recharge"
                                               : action == "dodge";
             float center = species == 4 ? .16f : species == 5 ? .19f : .10f;
@@ -675,8 +682,8 @@ public sealed class ActorModel : MonoBehaviour
                     if (!showing)
                         continue;
                     // 書き出した球面を拡大し、まぶただけを眼球の周りで回す。
-                    lid.localScale = species == 4 ? new Vector3(13.4f, 14.8f, 12.6f)
-                                                  : new Vector3(25.8f, 24.2f, 23.4f);
+                    lid.localScale =
+                        species == 4 ? new Vector3(13.4f, 14.8f, 12.6f) : new Vector3(25.8f, 24.2f, 23.4f);
                     float opening = 1 - closed;
                     upper.localRotation = Quaternion.Euler(-84 * opening, 0, 0);
                     lower.localRotation = Quaternion.Euler((species == 4 ? 88 : 99) * opening, 0, 0);
@@ -712,8 +719,8 @@ public sealed class ActorModel : MonoBehaviour
             Turn(side + "Arm", mass * (-step * 32 + arms - strike) - 81 * salute - handOnHip * 7 - fist * 111,
                  i == 1 ? handYaw : 0, mirror * (spread + 11 * salute + handOnHip * 20 + fist * 9));
             Turn(side + "Forearm",
-                 mass * (-Mathf.Abs(step) * 28 + guard - (i == 1 ? handCurl : 0)) -
-                     waveBend * salute - handOnHip * 9 - fist * 36,
+                 mass * (-Mathf.Abs(step) * 28 + guard - (i == 1 ? handCurl : 0)) - waveBend * salute -
+                     handOnHip * 9 - fist * 36,
                  mirror * guard * .34f, -mirror * handOnHip * 65);
             float wing = running ? gait * 28 : breath * (species == 6 ? 19 : 12);
             if (action == "ability")

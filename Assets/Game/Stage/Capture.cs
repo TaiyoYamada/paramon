@@ -95,7 +95,8 @@ public sealed class Capture : MonoBehaviour
                         int length = AudioRenderer.GetSampleCountForCaptureFrame() * channels;
                         using var samples = new NativeArray<float>(length, Allocator.Temp);
                         if (!AudioRenderer.Render(samples))
-                            throw new InvalidOperationException($"AudioRenderer.Render failed at frame {index}.");
+                            throw new InvalidOperationException(
+                                $"AudioRenderer.Render failed at frame {index}.");
                         foreach (float sample in samples)
                         {
                             float clamped = Mathf.Clamp(sample, -1f, 1f);
@@ -182,10 +183,11 @@ public sealed class Capture : MonoBehaviour
         }
         collections = GC.CollectionCount(0) - collections;
         Array.Sort(times);
-        Debug.Log($"Rendering {samples} frames at {Screen.width}x{Screen.height}, {SystemInfo.graphicsDeviceName} " +
-                  $"fps={samples/(last-started):F2} p50_ms={times[599]:F2} p95_ms={times[1139]:F2} p99_ms={times[1187]:F2} " +
-                  $"max_draws={(draws.Valid ? peakDraws : -1)} max_triangles={(triangles.Valid ? peakTriangles : -1)} " +
-                  $"max_gc_bytes={(heap.Valid ? peakBytes : -1)} gc_count={collections}");
+        Debug.Log(
+            $"Rendering {samples} frames at {Screen.width}x{Screen.height}, {SystemInfo.graphicsDeviceName} " +
+            $"fps={samples/(last-started):F2} p50_ms={times[599]:F2} p95_ms={times[1139]:F2} p99_ms={times[1187]:F2} " +
+            $"max_draws={(draws.Valid ? peakDraws : -1)} max_triangles={(triangles.Valid ? peakTriangles : -1)} " +
+            $"max_gc_bytes={(heap.Valid ? peakBytes : -1)} gc_count={collections}");
     }
 }
 }

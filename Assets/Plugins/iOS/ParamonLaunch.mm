@@ -1,5 +1,5 @@
-#import <UIKit/UIKit.h>
 #import "UI/UnityAppController+ViewHandling.h"
+#import <UIKit/UIKit.h>
 
 static UIImageView *launchImage;
 
@@ -25,13 +25,13 @@ IMPL_APP_CONTROLLER_SUBCLASS(ParamonLaunchController)
 extern "C" void ParamonFirstFrame()
 {
     dispatch_async(dispatch_get_main_queue(), ^{
-        [UIView animateWithDuration:0.12
-            animations:^{
-                launchImage.alpha = 0;
-            }
-            completion:^(BOOL finished) {
-                [launchImage removeFromSuperview];
-                launchImage = nil;
-            }];
+      [UIView animateWithDuration:0.12
+          animations:^{
+            launchImage.alpha = 0;
+          }
+          completion:^(BOOL finished) {
+            [launchImage removeFromSuperview];
+            launchImage = nil;
+          }];
     });
 }

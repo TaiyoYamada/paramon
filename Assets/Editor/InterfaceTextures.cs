@@ -58,7 +58,8 @@ public sealed class InterfaceTextures : AssetPostprocessor
             return;
         }
         bool flow = assetPath == "Assets/Game/Stage/Resources/RiverFlow.png";
-        bool panorama = flow || (assetPath.StartsWith("Assets/Game/Stage/Resources/") && assetPath.EndsWith("Sky.png"));
+        bool panorama =
+            flow || (assetPath.StartsWith("Assets/Game/Stage/Resources/") && assetPath.EndsWith("Sky.png"));
         if (panorama || assetPath == "Assets/Game/Stage/Resources/LaunchBay.png")
         {
             var scene = (TextureImporter)assetImporter;
@@ -80,11 +81,14 @@ public sealed class InterfaceTextures : AssetPostprocessor
         texture.wrapMode = TextureWrapMode.Clamp;
         texture.alphaIsTransparency = !assetPath.EndsWith("/Hangar.png");
         texture.filterMode = FilterMode.Trilinear;
-        texture.maxTextureSize = assetPath.Contains("/Portraits/") ? 256 :
-                                 assetPath.EndsWith("/ReplayDesk.png") ? 4096 : 2048;
+        texture.maxTextureSize = assetPath.Contains("/Portraits/")       ? 256
+                                 : assetPath.EndsWith("/ReplayDesk.png") ? 4096
+                                                                         : 2048;
         texture.textureCompression = assetPath.EndsWith("/Keys.png") || assetPath.EndsWith("/Navigation.png")
-            ? TextureImporterCompression.Uncompressed : TextureImporterCompression.CompressedHQ;
-        if (assetPath.Contains("/Portraits/") || texture.textureCompression == TextureImporterCompression.Uncompressed)
+                                         ? TextureImporterCompression.Uncompressed
+                                         : TextureImporterCompression.CompressedHQ;
+        if (assetPath.Contains("/Portraits/") ||
+            texture.textureCompression == TextureImporterCompression.Uncompressed)
             return;
         // 3分割の端幅やロゴの表示範囲を画像の縦横比から決めるものは変形しない。
         texture.mipmapEnabled = !assetPath.EndsWith("/Hangar.png");
@@ -98,7 +102,8 @@ public sealed class InterfaceTextures : AssetPostprocessor
         // 縦か横がiPadの表示幅より小さくなる二枚は、一段上の解像度を使う。
         if (texture.mipmapEnabled)
             texture.npotScale = assetPath.EndsWith("/ReplayDesk.png") || assetPath.EndsWith("/Wardrobe.png")
-                ? TextureImporterNPOTScale.ToLarger : TextureImporterNPOTScale.ToNearest;
+                                    ? TextureImporterNPOTScale.ToLarger
+                                    : TextureImporterNPOTScale.ToNearest;
         CompressTexture(texture);
     }
 }

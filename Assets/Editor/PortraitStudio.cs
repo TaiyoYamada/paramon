@@ -69,7 +69,8 @@ public static class PortraitStudio
                         actor.GetComponentsInChildren<MeshFilter>(),
                         part => part.transform.parent.name.StartsWith(piece, StringComparison.Ordinal));
                     foreach (var renderer in actor.GetComponentsInChildren<MeshRenderer>())
-                        renderer.enabled = renderer.transform.parent.name.StartsWith(piece, StringComparison.Ordinal);
+                        renderer.enabled =
+                            renderer.transform.parent.name.StartsWith(piece, StringComparison.Ordinal);
 
                     if (piece == "Wear21" || slot == 3 || slot == 4)
                     {
@@ -89,28 +90,26 @@ public static class PortraitStudio
                             else if (slot == 3)
                             {
                                 // 素体の股関節と膝の間隔を詰め、左右の布を一着に見せる。
-                                float lift = joint.name.StartsWith("Wear32Knee", StringComparison.Ordinal) ? .139f : 0;
-                                joint.localPosition += new Vector3(-side * (option == 1 ? .039f : .052f), lift, 0);
+                                float lift =
+                                    joint.name.StartsWith("Wear32Knee", StringComparison.Ordinal) ? .139f : 0;
+                                joint.localPosition +=
+                                    new Vector3(-side * (option == 1 ? .039f : .052f), lift, 0);
                             }
                             else
                             {
                                 // 片足を少し手前に出し、甲と側面の両方が読めるように並べる。
-                                float lower = joint.name.StartsWith("Wear42Top", StringComparison.Ordinal) ? -.022f : 0;
+                                float lower =
+                                    joint.name.StartsWith("Wear42Top", StringComparison.Ordinal) ? -.022f : 0;
                                 joint.localPosition += new Vector3(side * .025f, lower, side * .058f);
                             }
                         }
                     }
 
-                    var view = (slot, option) switch
-                    {
-                        (0, 1) => new Vector3(.72f, .47f, 1),
-                        (0, 2) => new Vector3(.38f, .25f, 1),
-                        (1, 1) => new Vector3(.18f, .14f, 1),
-                        (1, 2) => new Vector3(.25f, .20f, 1),
-                        (2, 1) => new Vector3(.16f, .14f, 1),
-                        (2, 2) => new Vector3(1.6f, .14f, 1),
-                        (3, _) => new Vector3(.14f, .13f, 1),
-                        (4, _) => new Vector3(.62f, .42f, 1),
+                    var view = (slot, option) switch {
+                        (0, 1) => new Vector3(.72f, .47f, 1),  (0, 2) => new Vector3(.38f, .25f, 1),
+                        (1, 1) => new Vector3(.18f, .14f, 1),  (1, 2) => new Vector3(.25f, .20f, 1),
+                        (2, 1) => new Vector3(.16f, .14f, 1),  (2, 2) => new Vector3(1.6f, .14f, 1),
+                        (3, _) => new Vector3(.14f, .13f, 1),  (4, _) => new Vector3(.62f, .42f, 1),
                         (5, 1) => new Vector3(.16f, .14f, -1),
                         _ => new Vector3(.24f, .17f, -1),
                     };
@@ -135,7 +134,8 @@ public static class PortraitStudio
                     var head = actor.transform.Find("Body/Head");
                     var view = new Vector3(species == 6 ? .14f : .30f, species == 9 ? .04f : .14f, 1);
                     Frame(camera, head.GetComponentsInChildren<MeshFilter>(), view, true, zoom[species]);
-                    Write(camera, target, readback, image, style == 0 ? species.ToString() : $"{species}-{style}");
+                    Write(camera, target, readback, image,
+                          style == 0 ? species.ToString() : $"{species}-{style}");
                     Object.DestroyImmediate(actor.gameObject);
                 }
             }

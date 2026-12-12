@@ -81,7 +81,8 @@ internal sealed class Landscape
             indoor = inBay;
             edge.SetActive(!indoor);
             RenderSettings.customReflectionTexture = indoor ? Resources.Load<Cubemap>("HangarLight") : null;
-            RenderSettings.defaultReflectionMode = indoor ? DefaultReflectionMode.Custom : DefaultReflectionMode.Skybox;
+            RenderSettings.defaultReflectionMode =
+                indoor ? DefaultReflectionMode.Custom : DefaultReflectionMode.Skybox;
             RenderSettings.reflectionIntensity = indoor ? .98f : 1;
             sky.SetFloat("_Indoor", indoor ? 1 : 0);
             ground.SetFloat("_Indoor", indoor ? 1 : 0);
@@ -206,7 +207,7 @@ internal sealed class Landscape
                         float leaflet = length * (.5f - t * .32f);
                         for (int side = -1; side <= 1; side += 2)
                             Blade(stem, (forward * .6f + across * side) * leaflet, .028f, leaflet * .19f,
-                                  grass, tipColor, flex+.12f, flex);
+                                  grass, tipColor, flex + .12f, flex);
                     }
                 }
             }

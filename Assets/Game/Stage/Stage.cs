@@ -22,7 +22,8 @@ public sealed partial class Stage : MonoBehaviour
     bool dress;
     bool replay;
     float? battleClock;
-    float ActionTime => battleClock.HasValue ? battleClock.Value + (finished ? Time.time - started : 0) : Time.time;
+    float ActionTime =>
+        battleClock.HasValue ? battleClock.Value + (finished ? Time.time - started : 0) : Time.time;
     bool celebration;
     bool compareResults;
     int outcome;
@@ -51,7 +52,8 @@ public sealed partial class Stage : MonoBehaviour
     float atmosphere;
 
     public static void Show(int leftModel, int rightModel, int[] outfit, int[] otherOutfit = null,
-                            int arena = 0, bool selection = false, bool dress = false, bool replay = false, bool home = false)
+                            int arena = 0, bool selection = false, bool dress = false, bool replay = false,
+                            bool home = false)
     {
         if (!instance)
             instance = new GameObject("Field").AddComponent<Stage>();
@@ -125,8 +127,10 @@ public sealed partial class Stage : MonoBehaviour
     void LightStage(bool indoor)
     {
         RenderSettings.ambientSkyColor = indoor ? new Color(.77f, .80f, .84f) : new Color(.86f, .87f, .91f);
-        RenderSettings.ambientEquatorColor = indoor ? new Color(.59f, .58f, .57f) : new Color(.68f, .63f, .57f);
-        RenderSettings.ambientGroundColor = indoor ? new Color(.37f, .32f, .27f) : new Color(.39f, .35f, .30f);
+        RenderSettings.ambientEquatorColor =
+            indoor ? new Color(.59f, .58f, .57f) : new Color(.68f, .63f, .57f);
+        RenderSettings.ambientGroundColor =
+            indoor ? new Color(.37f, .32f, .27f) : new Color(.39f, .35f, .30f);
         sun.color = indoor ? new Color(1, .94f, .87f) : new Color(1, .91f, .79f);
         sun.intensity = indoor ? .84f : 1.10f;
         sun.transform.rotation = indoor ? Quaternion.Euler(34, 41, 0) : Quaternion.Euler(43, 26, 0);
@@ -182,7 +186,7 @@ public sealed partial class Stage : MonoBehaviour
     }
 
     public static void Display(IReadOnlyList<BattleFrame> frames, int index, bool localSecond, float clock,
-                              bool seek)
+                               bool seek)
     {
         var stage = instance;
         var current = frames[index];
@@ -238,8 +242,9 @@ public sealed partial class Stage : MonoBehaviour
         for (int i = start; i <= index; i++)
         {
             var moment = frames[i];
-            float target = Mathf.Atan2(moment.PlayerZ - moment.EnemyZ, moment.EnemyX - moment.PlayerX) *
-                           Mathf.Rad2Deg + (localSecond ? 180 : 0);
+            float target =
+                Mathf.Atan2(moment.PlayerZ - moment.EnemyZ, moment.EnemyX - moment.PlayerX) * Mathf.Rad2Deg +
+                (localSecond ? 180 : 0);
             heading = i == start ? target : Mathf.LerpAngle(heading, target, .43f);
         }
         return heading + Mathf.Sin(frames[index].Time * .75f) * 19;
@@ -308,8 +313,9 @@ public sealed partial class Stage : MonoBehaviour
         targets[side] = new Vector3(x, 0, z);
         directions[side] = Quaternion.Euler(0, bearing, 0);
         elements[side] = (int)element;
-        var previousPosition = first ? targets[side] : playerOwned
-            ? new Vector3(frame.PlayerX, 0, frame.PlayerZ) : new Vector3(frame.EnemyX, 0, frame.EnemyZ);
+        var previousPosition = first         ? targets[side]
+                               : playerOwned ? new Vector3(frame.PlayerX, 0, frame.PlayerZ)
+                                             : new Vector3(frame.EnemyX, 0, frame.EnemyZ);
         dodgeMotion[side] = targets[side] - previousPosition;
         if (hit)
             RecordImpact(side, action == BattleAction.Guard, playerOwned);
@@ -434,7 +440,8 @@ public sealed partial class Stage : MonoBehaviour
         {
             actors[0].transform.SetPositionAndRotation(Vector3.left * 1.29f, Quaternion.Euler(0, 133, 0));
             float enemyOffset = selection ? actors[1].DisplayOffset : .58f;
-            actors[1].transform.SetPositionAndRotation(Vector3.right * enemyOffset, Quaternion.Euler(0, selection ? actors[1].DisplayYaw : 227, 0));
+            actors[1].transform.SetPositionAndRotation(
+                Vector3.right * enemyOffset, Quaternion.Euler(0, selection ? actors[1].DisplayYaw : 227, 0));
             Aim(new Vector3(0, 1.70f, -7.0f), new Vector3(0, selection ? .14f : 1.02f, 0),
                 selection ? 46 : 34);
         }
@@ -472,9 +479,13 @@ public sealed partial class Stage : MonoBehaviour
                 }
                 else
                 {
-                    float jolt = finished ? 0 : (1 - Mathf.Clamp01(impact / ImpactDuration)) * Mathf.Clamp01(impact / .043f);
-                    float dodgeSide = frame == null ? -1 :
-                        Mathf.Sign(Vector3.Dot(directions[side] * Vector3.right, dodgeMotion[side]));
+                    float jolt = finished ? 0
+                                          : (1 - Mathf.Clamp01(impact / ImpactDuration)) *
+                                                Mathf.Clamp01(impact / .043f);
+                    float dodgeSide =
+                        frame == null
+                            ? -1
+                            : Mathf.Sign(Vector3.Dot(directions[side] * Vector3.right, dodgeMotion[side]));
                     actor.Pose(pose, phase, jolt, dodgeSide);
                 }
                 DrawActionEffect(side, actor.transform, pose, phase, impact);
