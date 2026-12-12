@@ -104,7 +104,7 @@ def outside(bench):
         size=2, location=(0, 30, 4.5), rotation=(math.pi / 2, 0, 0)
     )
     view = bpy.context.object
-    view.scale = (23.5, 11.75, 1)
+    view.scale = (19.65, 9.825, 1)
     view.visible_shadow = False
     mat = bpy.data.materials.new("Outside")
     nodes, links = mat.node_tree.nodes, mat.node_tree.links
@@ -115,46 +115,147 @@ def outside(bench):
     links.new(sample.outputs["Color"], emission.inputs["Color"])
     links.new(emission.outputs[0], nodes.get("Material Output").inputs["Surface"])
     view.data.materials.append(mat)
-    # 両端のポールは、遠景と手前の距離を読める大きさに揃える。
-    part("Concrete", runway, (0, 12, -0.13), (30, 11, 0.20))
-    for x in (-2.8, 2.8):
-        for i in range(6):
-            part("Markers", yellow, (x, 7 + i * 1.8, -0.026), (0.14, 1.28, 0.01), 0)
-    for x in (-1.8, 4.2, 6.6):
-        part("Bollard", black, (x, 10.9, 0.3), (0.19, 0.19, 0.68))
-        part("Bollard", yellow, (x, 10.9, 0.5), (0.20, 0.2, 0.12))
-        part("Bollard", white, (x, 10.9, 0.68), (0.2, 0.2, 0.065))
+    # 近景の通路から雲海に向かって、発着用のレールと磁気コイルを並べる。
+    part("Transfer bridge", deck, (0, 11.75, -0.16), (5.9, 11, 0.24))
+    for sign in (-1, 1):
+        for i in range(8):
+            y = 6.98 + i * 1.31
+            part("Rail case", charcoal, (sign * 2.87, y, 0.083), (0.42, 1.29, 0.30))
+            part("Apron", pale, (sign * 2.87, y, 0.244), (0.37, 1.27, 0.046))
+            part("Running light", cool, (sign * 2.638, y, 0.16), (0.049, 1.027, 0.053))
+            part(
+                "Inlaid guide",
+                white,
+                (sign * 1.50, y, -0.033),
+                (0.058, 1.23, 0.01),
+                0.003,
+            )
+            part("Cable", metal, (sign * 2.75, y, 0.48), (0.057, 1.31, 0.073))
+            part(
+                "Cable stay",
+                metal,
+                (sign * 2.77, y, 0.36),
+                (0.093, 0.085, 0.415),
+                0.01,
+                (0, -12 * sign, 0),
+            )
+    # 外側は環の両端を通路より下まで回す。継ぎ目をずらして奥の発光帯を覗かせる。
+    for y, radius, count in ((10.3, 3.84, 44), (16.85, 4.65, 52)):
+        for n in range(count):
+            a = 2 * math.pi * n / count
+            length = 2 * radius * math.tan(math.pi / count)
 
-    for x in (1.82, 4.61, 7.4):
-        for k in (0, 1, 2):
-            part(
-                "Fence rail",
-                pale,
-                (x + 1.36, 15, 0.18 + k * 0.26),
-                (2.74, 0.075, 0.053),
+            def segment(mat, inset, depth, thick, span, shift=0):
+                r = radius + inset
+                part(
+                    "Flux ring",
+                    mat,
+                    (r * math.sin(a), y + shift, 0.53 + r * math.cos(a)),
+                    (length * span, depth, thick),
+                    0.016,
+                    (0, math.degrees(a), 0),
+                )
+
+            segment(metal, 0, 0.24, 0.20, 1.02)
+            segment(pale if n % 7 else orange, 0.155, 0.37, 0.14, 0.965)
+            segment(black, -0.12, 0.19, 0.092, 0.948, -0.055)
+            segment(cool if n % 7 else warm, -0.155, 0.073, 0.055, 0.804, -0.15)
+            if n % 4 == 2:
+                segment(charcoal, 0.264, 0.43, 0.22, 0.35)
+                segment(cream, 0.369, 0.48, 0.089, 0.49)
+                segment(warm, 0.369, 0.03, 0.045, 0.27, -0.249)
+
+
+def docking_arm(side):
+    # 肩・肘のモーターケースと、ケースを挟んで走るケーブル。
+    def pivot(x, z, radius):
+        for offset, scale, coat in (
+            (0, 1, black),
+            (-0.11, 0.83, metal),
+            (-0.14, 0.66, charcoal),
+            (-0.16, 0.36, cool),
+            (-0.175, 0.28, black),
+        ):
+            bpy.ops.mesh.primitive_cylinder_add(
+                vertices=48,
+                radius=radius * scale,
+                depth=0.17,
+                location=(x * side, 3.4 + offset, z),
+                rotation=(math.pi / 2, 0, 0),
             )
-        part("Fence", metal, (x, 15, 0.36), (0.105, 0.11, 0.86))
-        part("Beacon", warm, (x, 15, 0.817), (0.11, 0.12, 0.046))
-    for i in range(3):
-        x = 3.53 + i * 1.53
-        height = 2.67 + i * 0.21
-        part("Banner post", metal, (x, 14, height / 2), (0.042, 0.042, height))
-        part("Cap", white, (x, 14, height), (0.062, 0.053, 0.12))
+            wheel = bpy.context.object
+            wheel.data.materials.append(coat)
+            edge = wheel.modifiers.new("Machined edge", "BEVEL")
+            edge.width = 0.012
+            edge.segments = 3
+
+    part("Cradle", rubber, (3.49 * side, 3.5, 0.148), (1.44, 1.21, 0.29), 0.06)
+    part("Mount", metal, (3.52 * side, 3.5, 0.36), (1.18, 1.06, 0.20), 0.035)
+    part("Signal", cool, (3.52 * side, 2.963, 0.35), (0.71, 0.02, 0.036))
+    for x, z, angle, length in ((3.615, 1.13, 24, 1.45), (3.345, 2.09, -57, 1.34)):
         part(
-            "Fabric",
-            orange if i == 1 else charcoal,
-            (x + 0.208, 14, height - 0.944),
-            (0.382, 0.019, 1.76),
+            "Drive",
+            charcoal,
+            (x * side, 3.5, z),
+            (0.42, 0.44, length),
+            0.067,
+            (0, angle * side, 0),
         )
-        for k in range(2):
+        part(
+            "Cowl",
+            pale,
+            (x * side, 3.29, z),
+            (0.32, 0.16, length * 0.67),
+            0.046,
+            (0, angle * side, 0),
+        )
+        part(
+            "Edge",
+            orange,
+            (x * side, 3.19, z),
+            (0.115, 0.04, length * 0.64),
+            0.018,
+            (0, angle * side, 0),
+        )
+        for d in (0.22, 0.28):
+            s = math.cos(math.radians(angle)) * d
+            t = -math.sin(math.radians(angle)) * d
             part(
-                "Wing",
-                cream,
-                (x + 0.214, 13.975, height - 0.48 - 0.176 * k),
-                (0.343, 0.01, 0.082),
-                0,
-                (0, -24, 0),
+                "Cable",
+                rubber,
+                ((x + s) * side, 3.39, z + t),
+                (0.044, 0.043, length * 0.89),
+                0.018,
+                (0, angle * side, 0),
             )
+    pivot(3.32, 0.49, 0.33)
+    pivot(3.91, 1.78, 0.36)
+    pivot(2.80, 2.46, 0.25)
+    part(
+        "Receiver",
+        charcoal,
+        (side * 2.50, 3.38, 2.24),
+        (0.48, 0.59, 0.463),
+        0.068,
+        (0, side * 27, 0),
+    )
+    for k in (-1, 0, 1):
+        part(
+            "Heat sink",
+            metal,
+            (side * (2.50 + 0.115 * k), 3.06, 2.24 - 0.058 * k),
+            (0.06, 0.06, 0.303),
+            0.01,
+            (0, side * 27, 0),
+        )
+    lit(
+        "Scanner",
+        (side * 2.37, 3.32, 1.95),
+        (side * 0.35, 1.4, 0.18),
+        90,
+        (0.45, 0.23),
+        (0.27, 0.83, 1),
+    )
 
 
 def floor():
@@ -403,11 +504,10 @@ def architecture():
                 (x, 4.292, 1.4 + i * 0.074),
                 (0.142, 0.052, 0.036),
             )
+    docking_arm(1)
     cabinet(-2.92, 3.65, 0)
     case(-4.1, 2, 0, charcoal)
     case(-4.2, 2.03, 0.665, orange)
-    case(3.13, 3.61, 0, orange)
-    case(3.23, 3.76, 0.665, charcoal)
     case(4.32, 3.27, 0, pale)
 
 
@@ -592,19 +692,23 @@ def render(width, samples, output, bench, reflection, preview, launch):
         camera.data.angle_y = (43 if bench else 38) * DEGREES
         camera.data.dof.use_dof = True
         camera.data.dof.focus_distance = 3.383 if bench else 5.83
-        camera.data.dof.aperture_fstop = 0.71 if bench else 0.8
+        camera.data.dof.aperture_fstop = 0.71 if bench else 1.28
         if launch:
             # 起動画面は中央に等倍表示される。縦向きからの起動にも備えて上下を描き足す。
             # 高さ900ポイントの範囲でゲームと同じ縦画角32度になるよう絞り径を保つ。
             half_field = math.tan(16 * DEGREES) * 1440 / 900
             camera.data.angle_y = 2 * math.atan(half_field)
-            camera.data.dof.aperture_fstop = 0.8 * math.tan(19 * DEGREES) / half_field
+            camera.data.dof.aperture_fstop = 1.28 * math.tan(19 * DEGREES) / half_field
     scene = bpy.context.scene
     scene.camera = camera
     scene.render.engine = "CYCLES"
     scene.cycles.samples = samples
     scene.cycles.use_denoising = True
-    scene.cycles.adaptive_threshold = 0.007
+    scene.cycles.adaptive_threshold = 0.018
+    scene.cycles.max_bounces = 5
+    scene.cycles.diffuse_bounces = 2
+    scene.cycles.glossy_bounces = 3
+    scene.cycles.sample_clamp_indirect = 5
     scene.render.resolution_x = width
     scene.render.resolution_y = width * 3 // 4 if bench else width * 9 // 16
     scene.render.resolution_percentage = 100
@@ -669,6 +773,7 @@ if __name__ == "__main__":
         "FFB55B" if args.workshop else "FFF3D9",
         glow=1.4 if args.workshop else 6,
     )
+    cool = finish("Ion strip", "66F4FF", glow=5.2)
     warm = finish("Lamp", "FFAE4A", glow=4)
     deck = finish("Deck", "545360", 0.47)
     runway = finish("Runway", "848385")
