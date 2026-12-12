@@ -95,6 +95,10 @@ public sealed partial class ParamonGame : MonoBehaviour
     private bool localSecond;
     private bool peerReady;
     private bool saved;
+    private bool ShowResultComparison =>
+        !latest.Multiplayer && notebook.Entries.Count > 1 &&
+        !notebook.Entries[1].Multiplayer && notebook.Entries[1].Version == ProfileVersion &&
+        string.IsNullOrEmpty(notebook.Entries[1].Batch);
     private int setting;
     private int enemy;
     private int arena;
@@ -265,7 +269,7 @@ public sealed partial class ParamonGame : MonoBehaviour
             ShowEnemy();
             break;
         case Page.Result:
-            Stage.Celebrate(player.Outfit, latest.Outcome, latest.Arena);
+            Stage.Celebrate(player.Outfit, latest.Outcome, latest.Arena, ShowResultComparison);
             break;
         case Page.Replay:
             BeginReplay();

@@ -444,6 +444,9 @@ public sealed partial class ParamonGame
         if (Button(R(534, 601, 616, 73), "▶   バトルをふりかえる", white, 26))
             Go(Page.Replay);
 
+        if (ShowResultComparison)
+            ResultComparison(notebook.Entries[1]);
+
         if (Button(R(28, 26, 150, 60), "〈 もどる", null, 22))
         {
             Go(networkBattle ? Page.Multiplayer : Page.Enemies);
@@ -457,13 +460,14 @@ public sealed partial class ParamonGame
             firstRecord = 0;
             secondRecord = 1;
             historyOffset = 0;
-            historyChangesOnly = false;
+            historyChangesOnly = compare;
             largeSettings = false;
             if (resultMetric >= 3)
                 historyMetric = resultMetric;
             Go(Page.History);
         }
-        if (Button(R(396, 723, 350, 94), networkBattle ? "ホーム" : "パラメータ［調整{ちょうせい}］", null,
+        if (Button(R(396, 723, 350, 94), networkBattle ? "ホーム" : "パラメータ［調整{ちょうせい}］",
+                   networkBattle ? null : orange,
                    25, symbol: networkBattle ? null : HomeIcon.Settings))
         {
             if (networkBattle)
@@ -473,13 +477,107 @@ public sealed partial class ParamonGame
         }
         string again = randomSeed ? "シードを［引{ひ}］き［直{なお}］して［再戦{さいせん}］"
                                   : "［同{おな}］じシードで［再戦{さいせん}］";
-        if (Button(R(764, 723, 408, 94), networkBattle ? "ルームへ" : again, orange, 28))
+        if (Button(R(764, 723, 408, 94), networkBattle ? "ルームへ" : again, networkBattle ? orange : null, 28))
         {
             if (networkBattle)
                 Go(Page.Multiplayer);
             else
                 StartSolo(SoloSeed(enemy));
         }
+    }
+
+    private void ResultComparison(Record previous)
+    {
+        if (Event.current.type != EventType.Repaint)
+            return;
+
+        Panel(R(28, 519, 460, 178));
+        bool sameOpponent = previous.Enemy == latest.Enemy && previous.Opponent == latest.Opponent;
+        bool sameSeed = previous.Seed == latest.Seed;
+        Text(R(46, 531, 101, 47), "［相手{あいて}］ " + (sameOpponent ? "［同{おな}］じ" : "ちがう"), 16,
+             sameOpponent ? white : gold, true, true);
+        Text(R(149, 531, 112, 47), "シード " + (sameSeed ? "［同{おな}］じ" : "ちがう"), 16,
+             sameSeed ? white : gold, true, true);
+        Rect previousTag = R(267, 541, 87, 31);
+        Rect currentTag = R(384, 541, 87, 31);
+        Plate(previousTag, aqua, 7, enamel);
+        Plate(currentTag, orange, 7, enamel);
+        Text(previousTag, "B ［前{まえ}］", 18, ink, true, true);
+        Text(currentTag, "A ［今回{こんかい}］", 18, ink, true, true);
+        ResultComparisonArrow(556);
+
+        int changed = 0;
+        string changedName = "";
+        string previousValue = "";
+        string currentValue = "";
+        for (int index = 0; index < GameCopy.Settings.Length; index++)
+        {
+            if (previous.Settings.GetStep(index) == latest.Settings.GetStep(index))
+                continue;
+            changed++;
+            if (changed == 1)
+            {
+                var item = GameCopy.Settings[index];
+                changedName = item.Name;
+                previousValue = item.Format(previous.Settings.GetValue(index));
+                currentValue = item.Format(latest.Settings.GetValue(index));
+            }
+        }
+
+        Plate(R(42, 583, 432, 46), ink, 8);
+        if (changed == 0)
+            Text(R(48, 583, 418, 46), "［設定{せってい}］はすべて［同{おな}］じ", 19, white, false, true);
+        else
+        {
+            Text(R(48, 583, 215, changed == 1 ? 46 : 27), changedName, 17, white, false, true);
+            if (changed > 1)
+                Text(R(48, 607, 215, 20), $"ほかに {changed - 1} こ", 15, muted, false, true);
+            ResultComparisonValues(583, previousValue, currentValue);
+        }
+
+        string metricName;
+        if (resultMetric >= 3)
+        {
+            metricName = GameCopy.Metrics[resultMetric];
+            string unit = resultMetric == 6 ? " HP" : resultMetric == 3 || resultMetric == 7 ? "［回{かい}］" : "";
+            previousValue = HistoryMetric(previous, resultMetric);
+            currentValue = HistoryMetric(latest, resultMetric);
+            if (previousValue != "―")
+                previousValue += unit;
+            if (currentValue != "―")
+                currentValue += unit;
+        }
+        else
+        {
+            float playerChange = Mathf.Abs(Mathf.Round(latest.PlayerHp * 10) - Mathf.Round(previous.PlayerHp * 10));
+            float opponentChange = Mathf.Abs(Mathf.Round(latest.OpponentHp * 10) - Mathf.Round(previous.OpponentHp * 10));
+            bool playerHp = playerChange >= opponentChange;
+            metricName = (playerHp ? "じぶん" : "［相手{あいて}］") + "の［残{のこ}］りHP";
+            previousValue = GameCopy.MetricValue(1, playerHp ? previous.PlayerHp : previous.OpponentHp);
+            currentValue = GameCopy.MetricValue(1, playerHp ? latest.PlayerHp : latest.OpponentHp);
+        }
+        Plate(R(42, 635, 432, 46), ink, 8);
+        Text(R(48, 635, 215, 46), metricName, 18, white, false, true);
+        ResultComparisonValues(635, previousValue, currentValue);
+    }
+
+    private void ResultComparisonValues(float y, string previousValue, string currentValue)
+    {
+        Rect previousDisplay = R(267, y + 4, 87, 38);
+        Rect currentDisplay = R(384, y + 4, 87, 38);
+        Plate(previousDisplay, Color.Lerp(ink, aqua, .18f), 6, graphite);
+        Plate(currentDisplay, Color.Lerp(ink, orange, .18f), 6, graphite);
+        Text(previousDisplay, previousValue, 21, aqua, true, true);
+        Text(currentDisplay, currentValue, 21, orange, true, true);
+        ResultComparisonArrow(y + 23);
+    }
+
+    private void ResultComparisonArrow(float y)
+    {
+        var tip = new Vector2(376, y);
+        Beam(new Vector2(362, y), tip, 2, muted);
+        Beam(tip, new Vector2(371, y - 5), 2, muted);
+        Beam(tip, new Vector2(371, y + 5), 2, muted);
     }
 
     private void ResultStat(Rect area, int metric)

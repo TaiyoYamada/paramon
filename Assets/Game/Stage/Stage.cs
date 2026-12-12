@@ -23,6 +23,7 @@ public sealed partial class Stage : MonoBehaviour
     float? battleClock;
     float ActionTime => battleClock.HasValue ? battleClock.Value + (finished ? Time.time - started : 0) : Time.time;
     bool celebration;
+    bool compareResults;
     int outcome;
     Mesh confetti;
     GameObject ribbons;
@@ -78,11 +79,12 @@ public sealed partial class Stage : MonoBehaviour
         instance.lens.rect = new Rect(0, 0, 1, 1);
     }
 
-    public static void Celebrate(int[] outfit, int outcome, int arena)
+    public static void Celebrate(int[] outfit, int outcome, int arena, bool compare)
     {
         Show(0, -1, outfit, arena: arena);
         var stage = instance;
         stage.celebration = true;
+        stage.compareResults = compare;
         stage.outcome = outcome;
         stage.cameraReady = false;
         if (outcome <= 0)
@@ -359,9 +361,11 @@ public sealed partial class Stage : MonoBehaviour
     void PresentResult(float age)
     {
         float distance = Mathf.Lerp(5.97f, 5.78f, Mathf.SmoothStep(0, 1, age / .9f));
+        if (compareResults)
+            distance += 1.94f;
         float center = .54f * distance * Mathf.Tan(16 * Mathf.Deg2Rad) * lens.aspect;
         actors[0].transform.SetPositionAndRotation(Vector3.zero, Quaternion.Euler(0, 168, 0));
-        Aim(new Vector3(center, 1.34f, -distance), new Vector3(center, .97f, 0), 32);
+        Aim(new Vector3(center, 1.34f, -distance), new Vector3(center, compareResults ? .41f : .97f, 0), 32);
         if (outcome <= 0)
             return;
         ribbons.SetActive(age < 6.2f);
