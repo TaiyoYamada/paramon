@@ -215,18 +215,22 @@ public sealed partial class Stage
     void DrawLightningCore(Vector3 point, Vector3 across, Vector3 up, float radius, float opacity)
     {
         var root = point + across * (radius * 1.07f);
-        var split = point - across * (radius * .21f) + up * (radius * .36f);
+        var knee = point + across * (radius * .17f) + up * (radius * .48f);
+        var split = point + across * (radius * .08f) - up * (radius * .15f);
         var hot = Opacity(Color.Lerp(Lightning, Ivory, .88f), opacity);
         var cold = Opacity(Color.Lerp(Lightning, Ivory, .51f), opacity * .79f);
-        Streak(root, split, radius * .21f, radius * .14f, hot, hot);
+        GlowDisc(knee, across * radius * .81f, up * radius * .83f, Opacity(Lightning, opacity * .64f));
+        Streak(root, knee, radius * .065f, radius * .125f, cold, hot);
+        Streak(knee + up * (radius * .09f), split - up * (radius * .09f),
+               radius * .104f, radius * .094f, hot, hot);
         for (int branch = 0; branch < 2; branch++)
         {
             float sign = branch == 0 ? 1 : -1;
-            var bend = point - across * (radius * .77f) + up * (radius * .34f * sign);
+            var bend = point - across * (radius * .77f) + up * (radius * .49f * sign);
             var tip = point - across * (radius * (branch == 0 ? 1.54f : 1.29f)) +
-                      up * (radius * (branch == 0 ? .97f : -.81f));
-            Streak(split, bend, radius * .14f, radius * .11f, hot, cold);
-            Streak(bend, tip, radius * .11f, radius * .03f, cold, Opacity(cold, opacity * .40f));
+                      up * (radius * (branch == 0 ? .32f : -.16f));
+            Streak(split, bend, radius * .108f, radius * .071f, hot, cold);
+            Streak(bend, tip, radius * .075f, radius * .015f, cold, Opacity(cold, opacity * .40f));
         }
     }
 
@@ -603,11 +607,25 @@ public sealed partial class Stage
             DrawDodge(side, actors[side], phase);
         else if (pose == "charge" || pose == "ability")
         {
-            var point = center + forward * .56f;
+            var point = center + forward * .52f;
+            if (actors[side].TryMeleeLimb(out _, out var tip))
+                point = Vector3.Lerp(point, tip, .48f);
             float energy = Mathf.Clamp01(phase / .95f);
-            int element = elements[side];
-            DrawOrb(point, forward, .11f + energy * .22f, ElementColors[element], (BattleElement)element,
-                    .62f + energy * .36f);
+            float radius = .105f + energy * .105f + .012f * Mathf.Sin(phase * 14);
+            Color tint = ElementColors[elements[side]];
+            DrawOrb(point, forward, radius, tint, null, .73f + energy * .25f);
+            var view = lens.transform;
+            FieldRing(point, view.right, view.up, radius * 1.36f, radius * .31f, phase * 4, 3,
+                      Opacity(tint, .89f));
+            for (int i = 0; i < 3; i++)
+            {
+                float cycle = Mathf.Repeat(phase * 1.72f + i * .37f, 1);
+                float angle = phase * 3 + i * (2 * Mathf.PI / 3);
+                var ray = view.right * Mathf.Cos(angle) + view.up * Mathf.Sin(angle);
+                var spark = point + ray * (radius * (2.1f - 1.4f * cycle));
+                GlowDisc(spark, view.right * .044f, view.up * .044f,
+                         Opacity(Color.Lerp(tint, Ivory, .58f), Mathf.Sin(Mathf.PI * cycle)));
+            }
         }
 
         DrawImpact(side, impact);
