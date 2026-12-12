@@ -22,9 +22,13 @@ Unity が読み込むデータはリポジトリに含める。遊ぶときも�
 blender=/Applications/Blender.app/Contents/MacOS/Blender
 "$blender" -b --python-exit-code 1 --python scripts/render_keys.py -- --height 288 --samples 192
 "$blender" -b --python-exit-code 1 --python scripts/render_keys.py -- --panel --height 768 --samples 192
+"$blender" -b --python-exit-code 1 --python scripts/render_mark.py -- --width 2016 --samples 128
+cp Logs/ArtDirection/Mark.png Assets/Game/Presentation/Resources/
 cp Logs/ArtDirection/Keys3D/{Keys,Panel}.png Assets/Game/Presentation/Resources/
 "$blender" -b --python-exit-code 1 --python scripts/render_hangar.py -- --width 4096 --samples 512 --output "$PWD/Logs/ArtDirection/LaunchBay.png"
 cp Logs/ArtDirection/LaunchBay.png Assets/Game/Stage/Resources/
 ```
 
 格納庫はホームときせかえで共通。格納庫の戸口から草原の原画が見える。室内をあらかじめ描くため、主人公の足元に落ちる影とキャラクターの動きだけを端末上で計算できる。レンズを変更するときは `LaunchBay.cginc` とホームのカメラ、足元の床の境界を同時に確認する。
+
+ホームのロゴは文字の輪郭を座標で描き、天面と下の層の厚みを変えて撮影する。「O」の耳と目は主人公から取り入れた。ゲーム内では横幅423の枠に縦横比を保って置く。
