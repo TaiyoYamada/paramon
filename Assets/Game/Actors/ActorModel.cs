@@ -93,7 +93,8 @@ public sealed class ActorModel : MonoBehaviour
             part.AddComponent<MeshRenderer>().sharedMaterial = material;
         }
 
-        actor.PrepareLegs();
+        if (!actor.Airborne)
+            actor.PrepareLegs();
         return actor;
     }
 
@@ -206,7 +207,7 @@ public sealed class ActorModel : MonoBehaviour
             var shin = joints[side + (rear ? "RearShin" : "Shin")];
             var foot = FourLegged ? shin : joints[side + "Foot"];
             var sole = new Vector3(0, float.PositiveInfinity, 0);
-            var pawSurfaces = FourLegged && !Airborne ? new List<Vector3[]>() : null;
+            var pawSurfaces = FourLegged ? new List<Vector3[]>() : null;
             foreach (var surface in shape.Surfaces)
             {
                 var node = joints[shape.Names[surface.Joint]];
