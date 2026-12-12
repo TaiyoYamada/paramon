@@ -50,12 +50,13 @@ if not any(
 ):
     errors.append("Dock.unity が有効なシーンとして登録されていません")
 
+atlas_sizes = {"Elements.png": (1536, 512), "Fader.png": (512, 256), "Header.png": (1920, 320)}
 for relative in (
     "Game/Presentation/Resources/ParamonJapanese.ttf",
     "Game/Presentation/Resources/ParamonHeavy.ttf",
     *(
         f"Game/Presentation/Resources/{name}.png"
-        for name in ("Badges", "Cup", "Fader", "Hangar", "Header", "Keys", "Mark", "Moves", "Navigation", "Panel")
+        for name in ("Badges", "Cup", "Elements", "Fader", "Hangar", "Header", "Keys", "Mark", "Moves", "Navigation", "Panel")
     ),
     *(
         f"Game/Presentation/Resources/Portraits/{i}{suffix}.png"
@@ -94,8 +95,8 @@ for relative in (
     resource = assets / relative
     if not resource.is_file() or not resource.stat().st_size:
         errors.append(f"{relative} が空か、見つかりません")
-    elif resource.name in ("Fader.png", "Header.png"):
-        width, height = (512, 256) if resource.name == "Fader.png" else (1920, 320)
+    elif resource.name in atlas_sizes:
+        width, height = atlas_sizes[resource.name]
         with resource.open("rb") as stream:
             header = stream.read(26)
         if header[:8] != b"\x89PNG\r\n\x1a\n" or struct.unpack(

@@ -202,7 +202,13 @@ public sealed partial class ParamonGame
         Plate(R(readout.x + 7, readout.y + 12, 3, 23), orange, 1.5f, enamel);
         Text(R(1014, 453, 128, 49), current.Format(shown.GetValue(setting)), 32,
              new Color32(255, 231, 174, 255), true, true);
-        Text(R(468, 502, 684, 38), GameCopy.SettingConnection(setting, shown), 19, white);
+        Rect connection = R(468, 502, 684, 38);
+        if (setting == 1)
+        {
+            ElementMark(R(464, 498, 43, 43), shown.PlayerElement());
+            connection.xMin += 44;
+        }
+        Text(connection, GameCopy.SettingConnection(setting, shown), 19, white);
 
         Rect track = R(554, 543, 511, 60);
         float position = track.x + before * track.width / lastStep;

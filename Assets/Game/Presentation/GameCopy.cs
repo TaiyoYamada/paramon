@@ -199,8 +199,9 @@ internal static class GameCopy
         switch (action)
         {
         case BattleAction.Attack:
+            return "［弾{たま}］";
         case BattleAction.Melee:
-            return "［攻撃{こうげき}］";
+            return "［直接攻撃{ちょくせつこうげき}］";
         case BattleAction.Charge:
             return "ためる";
         case BattleAction.Guard:

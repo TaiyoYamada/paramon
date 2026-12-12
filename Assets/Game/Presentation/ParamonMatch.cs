@@ -6,6 +6,7 @@ namespace Paramon.Presentation
 public sealed partial class ParamonGame
 {
     private Texture2D[] arenaThumbnails;
+    private Texture2D elements;
     private static readonly Color32[] EnemyTints = {
         new Color32(105, 99, 151, 255), new Color32(52, 112, 143, 255), new Color32(166, 70, 61, 255),
         new Color32(62, 116, 76, 255),  new Color32(121, 111, 66, 255), new Color32(112, 69, 130, 255),
@@ -223,8 +224,19 @@ public sealed partial class ParamonGame
 
         Color actionFace = Color.Lerp(slate, team, .28f + actionLight * .58f);
         Plate(R(textX, area.y + 71, 40, 40), actionFace, 9, graphite);
-        ActionMark(textX + 20, area.y + 91, action);
-        Text(R(textX + 48, area.y + 67, 272, 46), GameCopy.Action(action), 22, white, false, true);
+        string actionName;
+        if (action == BattleAction.Attack)
+        {
+            var element = playerFrame ? frame.PlayerElement : frame.EnemyElement;
+            ElementMark(R(textX - 5, area.y + 66, 50, 50), element);
+            actionName = GameCopy.Element(element) + "の［弾{たま}］";
+        }
+        else
+        {
+            ActionMark(textX + 20, area.y + 91, action);
+            actionName = GameCopy.Action(action);
+        }
+        Text(R(textX + 48, area.y + 67, 272, 46), actionName, 22, white, false, true);
         if (change != 0)
         {
             Rect delta = R(portrait.x - 5, portrait.yMax - 35, 98, 34);
@@ -262,6 +274,14 @@ public sealed partial class ParamonGame
         if (trail > hp)
             Plate(R(track.x, track.y, track.width * Mathf.Clamp01(trail / max), track.height), coral, 6);
         Plate(R(track.x, track.y, filled, track.height), team, 6, enamel);
+    }
+
+    private void ElementMark(Rect rect, BattleElement element)
+    {
+        if (Event.current.type != EventType.Repaint)
+            return;
+        elements ??= Resources.Load<Texture2D>("Elements");
+        GUI.DrawTextureWithTexCoords(rect, elements, R((int)element / 3f, 0, 1f / 3, 1));
     }
 
     private void ActionMark(float x, float y, BattleAction action)
