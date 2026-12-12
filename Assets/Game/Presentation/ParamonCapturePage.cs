@@ -194,20 +194,31 @@ public sealed partial class ParamonGame
             motionStart = replayTime;
             break;
         case "ReplayBoth":
+        case "ReplayMoving":
+            bool moving = requestedPage == "ReplayMoving";
             for (int seed = 23088; seed < 23138; seed++)
             {
                 var sample = BattleSimulation.Run(player.Settings, enemy, seed);
-                var both = sample.Frames.FirstOrDefault(f => f.PlayerHit && f.EnemyHit);
-                if (both == null)
-                    continue;
-                StartBattle(sample, GameCopy.EnemyName(enemy), seed);
-                Go(Page.Result);
-                Go(Page.Replay);
-                SeekReplay(Enumerable.Range(0, sample.Frames.Count).First(i => sample.Frames[i] == both));
-                motionStart = replayTime;
-                break;
+                for (int i = 1; i < sample.Frames.Count; i++)
+                {
+                    var frame = sample.Frames[i];
+                    var previous = sample.Frames[i - 1];
+                    bool visible = moving
+                        ? frame.PlayerHit && (frame.PlayerX != previous.PlayerX || frame.PlayerZ != previous.PlayerZ)
+                        : frame.PlayerHit && frame.EnemyHit;
+                    if (!visible)
+                        continue;
+                    StartBattle(sample, GameCopy.EnemyName(enemy), seed);
+                    Go(Page.Result);
+                    Go(Page.Replay);
+                    // 同じ命中を、静止画では直接、動画では0.5秒前からたどる。
+                    bool leadIn = moving && Array.IndexOf(args, "-paramonFrames") >= 0;
+                    SeekReplay(leadIn ? Mathf.Max(0, i - 5) : i);
+                    motionStart = replayTime;
+                    return;
+                }
             }
-            break;
+            throw new InvalidOperationException($"No matching frame for {requestedPage}");
         case "RandomResult":
             randomSeed = true;
             StartSolo(37526);
