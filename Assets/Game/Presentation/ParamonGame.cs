@@ -162,6 +162,7 @@ public sealed partial class ParamonGame : MonoBehaviour
         roomName = L.T("game.paramon_room");
         RubyText.Font = Resources.Load<Font>("ParamonJapanese");
         RubyText.Heavy = Resources.Load<Font>("ParamonHeavy");
+        RubyText.Display = Resources.Load<Font>("DelaGothicOne");
         LoadArt();
         player = LoadPlayer();
         notebook = LoadNotebook();

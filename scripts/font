@@ -14,10 +14,21 @@ else
 fi
 echo "c2f3b4d463500a2ddcd3849cded1fceeb9fd6d1c32e6cbecd568453ba50fc68f  $build/NotoSansJP.ttf" | shasum -a 256 -c -
 cat Assets/Game/Presentation/Resources/Localization/*.json Assets/Game/Presentation/*.cs Assets/Game/Stage/StagePreview.cs > "$build/text.txt"
-for weight in 600 900; do
+if [[ -n ${2:-} ]]; then
+    cp "$2" "$build/DelaGothicOne.ttf"
+else
+    curl -fLsS 'https://raw.githubusercontent.com/google/fonts/295d98a7a0c17c68f1341eaeea354e7960ea70d3/ofl/delagothicone/DelaGothicOne-Regular.ttf' -o "$build/DelaGothicOne.ttf"
+fi
+echo "4ff87a0965f1b0505e5a2c58424bc6ad3cff27e56a82f21c2fc9d6b0e3857ee2  $build/DelaGothicOne.ttf" | shasum -a 256 -c -
+for weight in 600 900 display; do
     font=ParamonJapanese
     if [[ $weight == 900 ]]; then font=ParamonHeavy; fi
-    "$build/venv/bin/fonttools" varLib.instancer "$build/NotoSansJP.ttf" wght=$weight --output "$build/instance.ttf"
+    if [[ $weight == display ]]; then
+        font=DelaGothicOne
+        cp "$build/DelaGothicOne.ttf" "$build/instance.ttf"
+    else
+        "$build/venv/bin/fonttools" varLib.instancer "$build/NotoSansJP.ttf" wght=$weight --output "$build/instance.ttf"
+    fi
     "$build/venv/bin/pyftsubset" "$build/instance.ttf" --text-file="$build/text.txt" \
         --unicodes='U+0020-007E,U+3000-30FF,U+FF01-FF65,U+2190,U+2192,U+2212,U+25CB,U+25CF,U+25B6' \
         --name-IDs='0,1,2,3,4,5,6,13,14,16,17' \

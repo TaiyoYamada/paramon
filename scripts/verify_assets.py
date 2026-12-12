@@ -86,6 +86,8 @@ atlas_sizes = {
 for relative in (
     "Game/Presentation/Resources/ParamonJapanese.ttf",
     "Game/Presentation/Resources/ParamonHeavy.ttf",
+    "Game/Presentation/Resources/DelaGothicOne.ttf",
+    "Game/Presentation/Resources/DelaGothicOne-LICENSE.txt",
     "Game/Presentation/Resources/Hangar.png",
     *(f"Game/Presentation/Resources/{name}" for name in atlas_sizes),
     *(f"Game/Presentation/Resources/Portraits/{i}.png" for i in range(1, 31)),

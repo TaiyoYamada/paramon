@@ -28,6 +28,22 @@ internal static class RubyText
 
     public static Font Font { get; set; }
     public static Font Heavy { get; set; }
+    public static Font Display { get; set; }
+
+    private enum Face
+    {
+        Text,
+        Heavy,
+        Display
+    }
+
+    private static Face Typeface(string text, int size, bool bold)
+    {
+        if (!bold)
+            return Face.Text;
+        bool number = char.IsDigit(text[0]) || text[0] == '+' || text[0] == '−' || text[0] == '-';
+        return size >= (number ? 32 : 26) && text.IndexOf('▶') < 0 ? Face.Display : Face.Heavy;
+    }
 
     // ［漢字{かんじ}］をひとかたまりにして、折り返しで読みと本文が離れないようにする。
     private static List<Part> Parse(string text)
@@ -91,12 +107,12 @@ internal static class RubyText
         return safe.Length == 0 && !allowEmpty ? L.T("game.player") : safe.ToString();
     }
 
-    private static GUIStyle Style(int size, bool bold)
+    private static GUIStyle Style(int size, Face face)
     {
-        int key = size * 2 + (bold ? 1 : 0);
+        int key = size * 3 + (int)face;
         if (Styles.TryGetValue(key, out var style))
             return style;
-        style = new GUIStyle { font = bold ? Heavy : Font,       fontSize = size,
+        style = new GUIStyle { font = face == Face.Display ? Display : face == Face.Heavy ? Heavy : Font,       fontSize = size,
                                fontStyle = FontStyle.Normal,     alignment = TextAnchor.MiddleCenter,
                                clipping = TextClipping.Overflow, richText = false };
         Styles.Add(key, style);
@@ -116,10 +132,10 @@ internal static class RubyText
         }
     }
 
-    private static readonly Dictionary<(string, int, int, int, bool, bool), Label[]> Layouts = new();
-    private static Label[] Layout(string text, int size, int width, int height, bool center, bool bold)
+    private static readonly Dictionary<(string, int, int, int, bool, Face), Label[]> Layouts = new();
+    private static Label[] Layout(string text, int size, int width, int height, bool center, Face face)
     {
-        var key = (text, size, width, height, center, bold);
+        var key = (text, size, width, height, center, face);
         if (Layouts.TryGetValue(key, out var existing))
             return existing;
         var parts = Parse(text);
@@ -133,15 +149,12 @@ internal static class RubyText
         bool split = false;
         while (true)
         {
-            body = Style(size, bold);
+            body = Style(size, face);
             readingSize = Mathf.Max(9, Mathf.RoundToInt(size * .49f));
-            reading = Style(readingSize, false);
+            reading = Style(readingSize, Face.Text);
             lineHeight = size * 1.13f;
             lines.Clear();
             total = 0;
-            int start = 0;
-            float used = 0;
-            bool ruby = false;
             for (int i = 0; i < parts.Count; i++)
             {
                 var part = parts[i];
@@ -153,22 +166,49 @@ internal static class RubyText
                     w = Mathf.Max(w, reading.CalcSize(content).x);
                 }
                 widths[i] = w;
-                bool forced = part.Word == "\n";
-                if (forced || i > start && used + w > width + .5f)
-                {
-                    lines.Add((start, i, used, ruby));
-                    total += lineHeight + (ruby ? readingSize : 0);
-                    used = 0;
-                    ruby = false;
-                    start = forced ? i + 1 : i;
-                }
-                if (forced)
-                    continue;
-                used += w;
-                ruby |= part.Reading.Length > 0;
             }
-            lines.Add((start, parts.Count, used, ruby));
-            total += lineHeight + (ruby ? readingSize : 0);
+
+            int start = 0;
+            while (start < parts.Count)
+            {
+                int end = start;
+                float used = 0;
+                while (end < parts.Count && parts[end].Word != "\n")
+                {
+                    if (end > start && used + widths[end] > width + .5f)
+                        break;
+                    used += widths[end++];
+                }
+                bool forced = end < parts.Count && parts[end].Word == "\n";
+                if (!forced && end < parts.Count)
+                {
+                    // 行頭の句読点と、最後の一文字だけが折り返すのを避ける。
+                    float tail = 0;
+                    for (int k = end; k < parts.Count && parts[k].Word != "\n" && tail < size * 4; k++)
+                        tail += widths[k];
+                    while (end > start + 1)
+                    {
+                        char next = parts[end].Word[0];
+                        char last = parts[end - 1].Word[0];
+                        bool forbidden = "、。！？!?.,:：」』）)]％%ーっゃゅょッャュョ".IndexOf(next) >= 0 ||
+                                         "「『（([".IndexOf(last) >= 0;
+                        if (!forbidden && (tail >= size * 3.5f || tail + widths[end - 1] > width ||
+                                           used <= width * .6f))
+                            break;
+                        tail += widths[--end];
+                        used -= widths[end];
+                    }
+                }
+                bool ruby = false;
+                for (int k = start; k < end; k++)
+                    ruby |= parts[k].Reading.Length > 0;
+                lines.Add((start, end, used, ruby));
+                total += lineHeight + (ruby ? readingSize : 0);
+                start = forced ? end + 1 : end;
+                if (!forced)
+                    while (start < parts.Count && parts[start].Word == " ")
+                        start++;
+            }
             if (total <= height + 1 && lines.TrueForAll(line => line.Width <= width + .5f))
                 break;
             if (size <= smallest && !split)
@@ -195,6 +235,7 @@ internal static class RubyText
             size--;
         }
         var result = new List<Label>();
+        StringBuilder run = null;
         float y = (height - total) * .5f;
         foreach (var line in lines)
         {
@@ -206,7 +247,28 @@ internal static class RubyText
                 float w = widths[i];
                 if (part.Reading.Length > 0)
                     result.Add(new Label(new Rect(x, y, w, readingSize), part.Reading, reading));
-                result.Add(new Label(new Rect(x, y + offset, w, lineHeight), part.Word, body));
+                string word = part.Word;
+                // 読みが付かない部分はまとめて描く。ルビの前後で本文の幅を変えない。
+                if (part.Reading.Length == 0 && i + 1 < line.End && parts[i + 1].Reading.Length == 0)
+                {
+                    run ??= new StringBuilder();
+                    run.Clear().Append(part.Word);
+                    int next = i + 1;
+                    float span = w;
+                    while (next < line.End && parts[next].Reading.Length == 0)
+                    {
+                        run.Append(parts[next].Word);
+                        span += widths[next++];
+                    }
+                    content.text = run.ToString();
+                    if (body.CalcSize(content).x <= span + 1)
+                    {
+                        word = content.text;
+                        w = span;
+                        i = next - 1;
+                    }
+                }
+                result.Add(new Label(new Rect(x, y + offset, w, lineHeight), word, body));
                 x += w;
             }
             y += lineHeight + offset;
@@ -218,7 +280,7 @@ internal static class RubyText
 
     public static float TitleWidth(string title, int size)
     {
-        var labels = Layout(title, size, 1200, 80, false, true);
+        var labels = Layout(title, size, 1200, 80, false, Typeface(title, size, true));
         return labels[labels.Length - 1].Area.xMax;
     }
 
@@ -230,13 +292,24 @@ internal static class RubyText
         var transform = GUI.matrix;
         float scale = transform.m00;
         Vector2 origin = transform.MultiplyPoint3x4(area.position);
+        var face = Typeface(text, size, bold);
         var labels = Layout(text, Mathf.RoundToInt(size * scale), Mathf.RoundToInt(area.width * scale),
-                            Mathf.RoundToInt(area.height * scale), center, bold);
+                            Mathf.RoundToInt(area.height * scale), center, face);
         GUI.matrix = Matrix4x4.identity;
         foreach (var label in labels)
         {
             Rect rect = label.Area;
             rect.position += origin;
+            if (face == Face.Display && label.Style.font == Display)
+            {
+                // 文字の下端だけに厚みをつけ、真上の読みには影を重ねない。
+                var edge = rect;
+                edge.y += Mathf.Max(1, Mathf.Round(label.Style.fontSize * .056f));
+                label.Style.normal.textColor = color.grayscale > .5f
+                    ? new Color(.025f, .047f, .08f, color.a * .76f)
+                    : new Color(1, .94f, .76f, color.a * .50f);
+                GUI.Label(edge, label.Content, label.Style);
+            }
             label.Style.normal.textColor = color;
             GUI.Label(rect, label.Content, label.Style);
         }
