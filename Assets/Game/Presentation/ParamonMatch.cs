@@ -18,11 +18,6 @@ public sealed partial class ParamonGame
         BattleAction.Attack, BattleAction.Charge, BattleAction.Guard, BattleAction.Dodge, BattleAction.Heal
     };
 
-    private static readonly string[] ArenaViews = {
-        "［街{まち}］を［見{み}］わたす［草原{そうげん}］", "［木々{きぎ}］に［囲{かこ}］まれた［研究所{けんきゅうじょ}］",
-        "［岩{いわ}］のあいだを［流{なが}］れる［滝{たき}］"
-    };
-
     private void Enemies()
     {
         int styleCount = GameCopy.Styles.Length;
@@ -114,17 +109,20 @@ public sealed partial class ParamonGame
             Rect card = R(911, 181 + index * 80, 243, 73);
             bool pressed = Press(card);
             bool selected = arena == index;
-            float y = card.y + (Down(card) ? 3 : 0);
+            Rect face = R(card.x, card.y + (Down(card) ? 3 : 0), card.width, card.height);
             Plate(R(card.x, card.y + 3, card.width, card.height), ink, 10);
-            Plate(R(card.x, y, card.width, card.height), selected ? gold : slate, 10);
+            Plate(face, selected ? gold : slate, 10);
+            Plate(Inset(face, selected ? 3 : 1), ink, 8);
             if (Event.current.type == EventType.Repaint)
-                GUI.DrawTexture(R(card.x + 3, y + 3, card.width - 6, 47), arenaThumbnails[index],
-                                ScaleMode.ScaleAndCrop);
-            Rect label = R(card.x + 3, y + 38, card.width - 6, 32);
-            Plate(label, selected ? gold : ink, 7);
-            Text(label, GameCopy.Arenas[index], 19, selected ? ink : white, true, true);
+            {
+                Color previous = GUI.color;
+                GUI.color = selected ? white : Color.Lerp(ink, white, .79f);
+                GUI.DrawTexture(R(face.x + 7, face.y + 9, 138, 55), arenaThumbnails[index], ScaleMode.ScaleToFit);
+                GUI.color = previous;
+            }
+            Text(R(face.x + 147, face.y + 3, 91, 67), GameCopy.Arenas[index], 17, white, true, true);
             if (selected)
-                SelectionTick(new Vector2(card.xMax - 17, y + 16));
+                SelectionTick(new Vector2(face.x + 17, face.y + 18));
             if (pressed)
             {
                 arena = index;
@@ -132,7 +130,7 @@ public sealed partial class ParamonGame
                     ShowEnemy();
             }
         }
-        Text(R(910, 418, 245, 37), ArenaViews[arena], 17, white, true);
+        Text(R(910, 418, 245, 37), "［場所{ばしょ}］はバトルに［影響{えいきょう}］しない", 16, muted, true);
     }
 
     private void SelectionTick(Vector2 mark)
