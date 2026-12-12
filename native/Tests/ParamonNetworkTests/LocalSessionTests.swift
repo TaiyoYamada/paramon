@@ -70,7 +70,7 @@ final class LocalSessionTests: XCTestCase {
     }
 
     func testIncompatibleHelloClosesConnection() async throws {
-        try await expectRejection(of: #"{"kind":"hello","version":2,"name":"ゲスト"}"#)
+        try await expectRejection(of: #"{"kind":"hello","version":1,"name":"ゲスト"}"#)
     }
 
     func testMatchBeforeHelloClosesConnection() async throws {
