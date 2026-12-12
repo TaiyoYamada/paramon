@@ -40,8 +40,8 @@ public sealed partial class ParamonGame
         {
             var records = notebook.Entries;
             Record a = records[firstRecord], b = records[secondRecord];
-            ConditionRecord(28, firstRecord, "A", orange);
-            ConditionRecord(610, secondRecord, "B", aqua);
+            ConditionRecord(610, firstRecord, "A", orange);
+            ConditionRecord(28, secondRecord, "B", aqua);
             bool sameOpponent = a.Enemy == b.Enemy && a.Opponent == b.Opponent;
             Text(R(28, 617, 1144, 69), sameOpponent && a.Seed == b.Seed
                      ? "［相手{あいて}］もシードも［同{おな}］じ。［対戦成績{たいせんせいせき}］で［設定{せってい}］も［比{くら}］べよう。"
