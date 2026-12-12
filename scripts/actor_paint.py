@@ -6,9 +6,10 @@ from math import atan2, cos, sin
 def coating(species, group, mat, position, normal):
     """直立時のワールド座標と法線から、色倍率と光沢の差分を返す。"""
     if (
-        mat in ("amber", "blue", "lime", "pink", "black", "carbon", "visor")
+        species == 0
+        or mat in ("amber", "blue", "lime", "pink", "black", "carbon", "visor")
         or mat.startswith("iris_")
-        or (species != 0 and group in ("Head", "ScreenLenses") and mat == "porcelain")
+        or (group in ("Head", "ScreenLenses") and mat == "porcelain")
     ):
         return 0.0, 0.0
 
@@ -20,7 +21,7 @@ def coating(species, group, mat, position, normal):
         28 * x + 19 * y - 12 * z
     )
 
-    if species == 0 or species == 5:
+    if species == 5:
         # 曲面で斜めを向く面に、塗装が薄くなった領域を広く焼く。
         bevel = 1 - max(side, abs(ny), abs(nz))
         scuff = max(0.0, mottling + 0.30) * min(1.0, 5 * bevel) ** 2
