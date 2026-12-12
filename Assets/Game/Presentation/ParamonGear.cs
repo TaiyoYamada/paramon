@@ -11,6 +11,7 @@ public sealed partial class ParamonGame
     private const float MusicDuckHold = .14f;
     private const float MusicDuckRelease = .24f;
     private AudioSource bayTheme, matchTheme;
+    private static readonly string[] ArenaTracks = { "MatchTheme", "OrbitTheme", "FallsTheme" };
     private AudioSource landingSource;
     private float bayThemeLevel;
     private float matchThemeLevel;
@@ -24,8 +25,9 @@ public sealed partial class ParamonGame
 
     private void LoadGearSounds()
     {
-        bayTheme = Loop("BayTheme");
-        matchTheme = Loop("MatchTheme");
+        bayTheme = Loop();
+        bayTheme.clip = Resources.Load<AudioClip>("BayTheme");
+        matchTheme = Loop();
         landingSource = gameObject.AddComponent<AudioSource>();
         landingSource.playOnAwake = false;
         var startup = SoundBuffer(.92f);
@@ -69,13 +71,12 @@ public sealed partial class ParamonGame
         }
     }
 
-    private AudioSource Loop(string resource)
+    private AudioSource Loop()
     {
         var source = gameObject.AddComponent<AudioSource>();
         source.playOnAwake = false;
         source.loop = true;
         source.volume = 0;
-        source.clip = Resources.Load<AudioClip>(resource);
         return source;
     }
 

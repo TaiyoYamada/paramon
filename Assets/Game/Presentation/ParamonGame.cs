@@ -338,8 +338,9 @@ public sealed partial class ParamonGame : MonoBehaviour
             BeginReplay();
             break;
         case Page.Battle:
+            matchTheme.clip = Resources.Load<AudioClip>(ArenaTracks[latest.Arena]);
             Stage.Show(0, networkBattle ? 0 : enemy + 1, player.Outfit, networkBattle ? peer.Outfit : null,
-                       networkBattle ? 0 : arena);
+                       latest.Arena);
             Stage.Display(result.Frames, 0, localSecond, 0, true);
             break;
         default:
