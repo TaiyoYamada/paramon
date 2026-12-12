@@ -6,7 +6,7 @@ Unity が読み込むデータはリポジトリに含める。遊ぶときも�
 
 主人公は競技用のスーツを着たパイロット。顔は曲面のバイザーと左右の発光センサーで表し、首元と関節は黒、外装は白、視線を集めたい胸のコアと肩はオレンジにした。初めて遊ぶときは背中のブースターだけを装備する。保存済みの6か所の装備は引き継ぐ。装備の取り外しで外装に穴が空かないよう、下の素体も作る。
 
-頭、胴、脚、装備を含む主人公と10種類の相手は `scripts/generate_actors.py` で形状を生成する。格納庫では天井と壁の反射を、屋外では視線と法線から決めた方向の全周画像をバイザーや金属に映す。布、皮膚、硬い装甲には別の粗さを使う。`SurfaceNoise.cs` で作る256角のテクスチャは床と機体で共有し、遠くでは縮小した画像を使う。
+頭、胴、脚、装備を含む主人公と30体の相手は `scripts/generate_actors.py` で形状を生成する。格納庫では天井と壁の反射を、屋外では視線と法線から決めた方向の全周画像をバイザーや金属に映す。布、皮膚、硬い装甲には別の粗さを使う。`SurfaceNoise.cs` で作る256角のテクスチャは床と機体で共有し、遠くでは縮小した画像を使う。
 
 屋外の床の継ぎ目、留め具、ライン、反射は `Enamel.shader` で計算する。手前で視差が出る手すりと誘導灯は `Landscape.Runway` で1個のメッシュにまとめる。会場に合わせてデッキの塗装と発光色を変える。装備、床、手すりは戦闘の判定に使わない。
 
@@ -46,7 +46,6 @@ done
 "$blender" -b --python-exit-code 1 --python scripts/render_gauges.py -- --samples 512
 "$blender" -b --python-exit-code 1 --python scripts/render_timecode.py
 "$blender" -b --python-exit-code 1 --python scripts/render_replay.py -- --samples 512
-"$blender" -b --python-exit-code 1 --python scripts/render_collectors.py -- --scale 4 --samples 384 --output "$PWD/Assets/Game/Presentation/Resources/Collectors.png"
 "$blender" -b --python-exit-code 1 --python scripts/render_venues.py -- --scale 4 --samples 384
 "$blender" -b --python-exit-code 1 --python scripts/render_switches.py -- --production --samples 384
 "$blender" -b --python-exit-code 1 --python scripts/render_wardrobe.py -- --final
@@ -64,7 +63,7 @@ cp Logs/ArtDirection/WorkshopRoom.png Assets/Game/Presentation/Resources/Hangar.
 
 調整キーは上から通常、選択中、通常の押下、選択中の押下の4段を撮る。値の窓とアイコン用のくぼみを彫り、天板が沈むときも金属枠に埋もれない高さにしている。Unityでは押下しても当たり判定を動かさず、天板上の文字と値だけを2ポイント下げる。
 
-相手のカードは4列5行に、通常10種、選択中10種の順に並べる。左上を0番とし、右へ進む。顔は相手の戦い方に合わせて差し替え、名前の札の手前で切る。「まとめて対戦」では、黄色の枠は今見ている種類、右上の数字と5つの印は選んだ数と戦い方を表す。会場ボタンは調整キーと同じ4段を使い、押すと会場の写真と名前が一緒に沈む。
+相手のカードは2列5行で、1ページに10体を並べる。顔の透過画像を上、名前を下に置く。選択したカードは金色とチェックで示す。「まとめて対戦」でも同じカードを使い、選んだ数と30体分の選択状況を下のパネルに表示する。会場ボタンは調整キーと同じ4段を使い、押すと会場の写真と名前が一緒に沈む。
 
 設定の保存、結果の数値、一括対戦で選ぶ行には、同じ4段の `Switches.png` を横に3分割して使う。端を5%ずつ残し、中央だけ伸ばす。チェックは `Checks.png` の左が空、右が選択中。
 
@@ -131,20 +130,24 @@ experiments/.venv/bin/python scripts/texture_report.py Logs/before.log Logs/Mac.
 
 `Navigation.png` は左から音あり、消音、戻る、明るいボタンの進む矢印、暗いボタンの進む矢印。特に対戦成績で相手とシードを比べるボタンは小さいため、白い矢印を使っている。
 
-## 50体の見分け方
+## 30体のモデルと撮影
 
-[モデルを再制作](architecture.md#3d素材)するとき、`scripts/generate_actors.py` の `PALETTE` がスピード型と主人公の色、`COATINGS` が大技・ガード・よける・回復の順で並べた色になる。目や口、白い反射、ゴム部分には色を上書きしない。材質ごとに金属度・滑らかさ・発光の3値を単精度で書き、続く15バイトに5通りのRGBを書く。同じ形状を戦い方の数だけ複製せずに、共有するメッシュに対応する材質を割り当てる。
+敵30体はそれぞれ専用の形状と材質の組み合わせを持つ。パレットは `scripts/generate_actors.py` の `PALETTE` で共有する。各モデルの部品は関節と材質を指定し、Unity側は同じ材質を使い回す。バイナリと再生成の手順は [3D素材](architecture.md#3d素材) を参照。
 
-元の色の写真は `Portraits/1.png` から `10.png`、残りは番号の後に `-1` から `-4` を付ける。会場での姿と顔の表示を見比べるときは、Mac版のビルド後に `scripts/capture-models "$HOME/Desktop/PARAMON 4/相手50体" variants` で全50枚を保存する。戦闘結果の計算や記録の形式には、色の情報は加えていない。
+顔の透過画像は `Portraits/1.png` から `30.png`。Mac版のビルド後、`scripts/capture-models "$HOME/Desktop/PARAMON 6/相手"` で選択画面30枚、`scripts/capture-models "$HOME/Desktop/PARAMON 6/固有技" attacks` で固有技30枚を保存する。どちらもモデルID順。選択画面ではカードの顔と中央の姿を、固有技の撮影では相手の姿勢と攻撃の形を確認できる。
+
+敵の予兆と技は `StageEnemyAttacks` が描画する。フレームに記録した位置・高さ・向きに合わせて演出を変え、姿を消す技ではモデルの表示も切り替える。歩く機体は足の接地、飛ぶ機体は翼やひれの動きを使って姿勢を変える。
 
 ## 服と関節の陰影
+
+主人公の上着を外したときは、首に巻いたスカーフと後ろへ流れる2本の布を表示する。袖とパンツは、腕・脚の付け根と曲がる関節に頂点を割り当てて変形させる。布の模様には変形前の座標を使い、関節の動きで模様がずれないようにする。
 
 密着した部分と、体から離れて動く部分を分けるために、Blenderで各頂点の周りの空間を調べる。法線方向ほど密に半球に4,096本の光線を飛ばし、近くで遮られた量から開放度を定める。服や装備が外れたあとも影が残るのを避けるため、素体には取り外せる服の影を焼かない。同じ関節は18 cm、親子の関節は10.5 cm、その他の組み合わせは6.5 cmまでの影を使う。
 
 `scripts/generate_actors.py` の引数 `-- --ao-samples 64 --output Logs/ArtDirection/Contact/64` で低サンプルの試作を別の場所へ書き出せる。本番は標準の4,096本。形状の一部を調整した場合は `-- --species 5 9` のように相手の種類を指定して書き出せる。共通のパレットやバイナリ形式を変更したときは全員を作り直す。Unityでは [Mesh.colors32](https://docs.unity3d.com/6000.3/Documentation/ScriptReference/Mesh-colors32.html) のアルファに入れ、`ActorSurface.shader` で明るさと反射を調整する。目やランプの光には掛けない。
 
 
-頂点色の赤には表面の種類を渡す。岩は32、生物の表皮は64、ドラゴンと恐竜の鱗は80、綾織りは128、襟や手首のリブは255、その他は0。モデルの部位ごとの座標を使うため、袖が動いても模様が布と一緒に動く。織り目の幅が画面上の2画素に近づくと模様を消す。鱗の溝は16×16個の点を不規則にずらし、近い2点までの距離の差を使って描く。金具と布が同じ関節にあるときは、同じ材質にまとめない。生成元のパレット順を変更するときは `ActorModel.Load` の布の色番号も確認する。
+頂点色の赤には表面の種類を渡す。岩は32、生物の表皮は64、ドラゴンと恐竜の鱗は80、綾織りは128、スカーフは207、襟や手首のリブは255、その他は0。モデルの部位ごとの座標を使うため、袖が動いても模様が布と一緒に動く。織り目の幅が画面上の2画素に近づくと模様を消す。鱗の溝は16×16個の点を不規則にずらし、近い2点までの距離の差を使って描く。金具と布が同じ関節にあるときは、同じ材質にまとめない。生成元のパレット順を変更するときは `ActorModel.Load` の布の色番号も確認する。
 
 服の形や色を変えたときは、`scripts/editor Portraits` で着替えの見本を作り直す。左右のそでと胴をまとめたホーム用のジャケットとアプリアイコンには別のカメラを使うため、上の `render_badges.py` と `render_app_icon.py` も実行する。
 
@@ -154,4 +157,4 @@ experiments/.venv/bin/python scripts/texture_report.py Logs/before.log Logs/Mac.
 
 岩の大きな平面は角の頂点だけでは細かい割れ目を表せない。そこで岩の部分には [Rock Face](https://polyhaven.com/a/rock_face) の1K JPGの赤成分を3方向から投影し、法線の向きに合わせて混ぜている。写真はGreg Zaal、処理はDario Barresi、[CC0](https://polyhaven.com/license)。原本は `Assets/Game/Actors/Resources/rock_face_diff_1k.jpg`、MD5は `220c637db6056b45e7c0a17e6ed8514e`。
 
-植物とエイリアンの目は上下のまぶただけが回転し、アンドロイドでは画面上の発光部が横線に変わる。対戦相手の選択中と、ガード、エネルギー補充、回避の各動作に合わせて目を閉じる。静止画撮影では選択後1.25秒のポーズを使う。動画は `scripts/capture-motion Model4 134`、`Model5`、`Model10` で、102、108、114コマ目を中心に確認する。
+植物とエイリアンの目は上下のまぶただけが回転し、アンドロイドでは画面上の発光部が横線に変わる。待機中はそれぞれの間隔でまばたきする。対戦中は、植物はガード、アンドロイドはエネルギー補充、エイリアンは回避に合わせて目を閉じる。静止画撮影では選択後1.25秒のポーズを使う。動画は `scripts/capture-motion Model4 134`、`Model5`、`Model10` で、102、108、114コマ目を中心に確認する。

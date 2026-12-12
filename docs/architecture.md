@@ -7,7 +7,7 @@
 | Assets/Game/Battle | 行動選択、同時ダメージ、HP、エネルギー、戦闘記録 |
 | Assets/Game/Actors | メッシュ、関節、服の表示とポーズ |
 | Assets/Game/Stage | 舞台、カメラ、光と行動の再生 |
-| Assets/Game/Presentation | 画面遷移、操作、ルビ、端末内のプロフィールと履歴 |
+| Assets/Game/Presentation | 画面遷移、操作、言語表とルビ、端末内のプロフィールと履歴 |
 | Assets/Game/Multiplayer | UnityとSwiftの境界、参加者と通信状態 |
 | native | BonjourとTCP、フレームの送受信 |
 | experiments | 本体のC#を呼ぶ実験と可視化 |
@@ -16,7 +16,7 @@
 
 戦闘は1回分のフレーム列を生成し、Unityが経過時間に合わせて再生する。端末の描画速度は行動選択に影響しない。Pythonは同じC#ソースをコンパイルしたCLIに設定を渡す。着せ替えやカメラ位置が勝敗を変える経路はない。
 
-画面の入口は `ParamonGame.Go` と `ParamonScreen.OnGUI`。共通部品は `ParamonControls`、日本語の組版は `RubyText`、操作音は `ParamonSound` が担当する。調整と着せ替えは `ParamonLab`、名前付きの保存は `ParamonPresets`、相手選択から結果までは `ParamonMatch`、直前の試合の再生は `ParamonReplay` にある。履歴は `ParamonNotebook`、一括対戦は `ParamonBatch`、ローカル対戦の画面は `ParamonLobby` で管理する。画面のデータは部分クラスで共有する。
+画面の入口は `ParamonGame.Go` と `ParamonScreen.OnGUI`。共通部品は `ParamonControls`、日本語の組版は `RubyText`、操作音は `ParamonSound` が担当する。調整と着せ替えは `ParamonLab`、名前付きの保存は `ParamonPresets`、相手選択から結果までは `ParamonMatch`、直前の試合の再生は `ParamonReplay` にある。履歴は `ParamonNotebook`、一括対戦は `ParamonBatch`、ローカル対戦の画面は `ParamonLobby` で管理する。ホーム右上から開く設定と利用規約案・プライバシーポリシー案は `ParamonOptions` が表示する。画面のデータは部分クラスで共有する。
 
 調整中の実演は `StagePreview` が短い動作例を繰り返す。勝敗や記録の計算には使わない。対戦後の振り返りは、本戦で既に生成したフレーム列と両者の装備を使う。スロー再生と時刻移動は表示にだけ反映する。再計算や履歴の追加は行わない。履歴に全フレーム列を複製しないため、再生できるのは直前の結果画面からだけ。
 
@@ -24,14 +24,20 @@
 
 イベント開催まで同じ環境を使えるように、インストール済みのUnity 6.3 LTSのうちiOSモジュールがある6000.3.29f1に固定した。追加のアセット配布や認証を必要としない構成とした。[Unityのサポート方針](https://unity.com/releases/unity-6/support)
 
-行動ごとの条件が10個の設定に直接対応するため、行動を状態として持ち、予告、回復・補充の閾値、連射中の制約で切り替える方式を選んだ。行動木の再利用可能な部分木は、敵ごとに異なる行動手順を持つゲームに適する。このゲームでは敵も同じ手順を使い、参加者が数値を変えたときの因果関係を追えることを優先した。行動に重みを付けて得点を比較する方式では、判定に使う設定以外の重みも説明する必要がある。[BehaviorTree.CPPの概要](https://www.behaviortree.dev/docs/intro/)
+行動ごとの条件が10個の設定に直接対応するため、行動を状態として持ち、予告、回復・補充の閾値、連射中の制約で切り替える方式を選んだ。行動木の再利用可能な部分木は、敵ごとに異なる行動手順を持つゲームに適する。ルール版2では参加者同士が同じ行動判定を使い、ひとりでバトルの相手は共通の行動判定に加えて1体ずつ異なる固有技を使う。技の位置、予兆、発動はフレームに記録し、`StageEnemyAttacks` が描画する。参加者は技ごとの違いを見ながら数値を変えて試せる。行動に重みを付けて得点を比較する方式では、判定に使う設定以外の重みも説明する必要がある。[BehaviorTree.CPPの概要](https://www.behaviortree.dev/docs/intro/)
+
+初期設定で30体と対戦した調整後の平均は、留保した24シードの720戦で20.64秒、勝率49.4%。独立の96シードを使った2,880戦で20.94秒、勝率51.1%。ルール版1の結果も日付と版を分けて残している。[数値実験と再現手順](../experiments/README.md)
 
 ## 3D素材
 
-主人公と敵10種類は Blender 5.2.3 LTS で生成した。生成元は [generate_actors.py](../scripts/generate_actors.py)。リポジトリ直下で `/Applications/Blender.app/Contents/MacOS/Blender -b --python scripts/generate_actors.py` を実行し、Unityで再インポートする。実行時にBlenderは不要。生成したバイナリは先頭4バイトが `PM02`、続いて関節、材質、部品ごとの頂点データと三角形の順に格納する。各頂点は位置12バイト、法線6バイト、[濃淡と光沢](art.md#相手の表面と表情)各1バイト、[開放度](art.md#服と関節の陰影)1バイトで合計21バイト。読み込み形式を変えるときは11体を一緒に書き出す。モデルの形状と材質は読み込み時に共有し、姿勢と着せ替えは個体別に変える。新しい服の追加時は表示名、関節名、選択肢の数と通信形式を合わせる。
+主人公と敵30体は Blender 5.2.3 で生成した。生成元は [generate_actors.py](../scripts/generate_actors.py)、敵11〜20は [actors_ocean.py](../scripts/actors_ocean.py)、敵21〜30は [actors_orbit.py](../scripts/actors_orbit.py)。リポジトリ直下で `/Applications/Blender.app/Contents/MacOS/Blender -b --python-exit-code 1 --python scripts/generate_actors.py` を実行し、Unityで再インポートする。生成先は `Assets/Game/Actors/Resources/ParamonActors`。主人公だけなら `-- hero`、敵30番だけなら `-- --species 30` を付ける。モデルIDは主人公が0、敵が1〜30。戦闘データの敵インデックスは0〜29。
+
+バイナリは先頭4バイトが `PM03`。関節名、親の番号、親からの相対位置に続けて、材質、部品ごとの頂点と三角形を格納する。各材質は金属度・滑らかさ・発光の単精度値3つとRGB各1バイトを持つ。各頂点は位置12バイト、法線6バイト、[濃淡と光沢](art.md#相手の表面と表情)各1バイト、[開放度](art.md#服と関節の陰影)1バイトで合計21バイト。読み込み形式や共有パレットの順序を変えるときは31体を一緒に書き出す。
+
+`ActorModel` は形状と材質を共有し、姿勢と着せ替えは個体別に管理する。基本の姿勢は行動とその経過時間から計算し、歩く機体では脚の関節を接地位置に合わせる。主人公の袖とパンツは関節ごとの重みを読み込み時に計算し、腕や脚を曲げても布がつながるようにする。新しい服の追加時は表示名、関節名、選択肢の数と通信形式を合わせる。
 
 3舞台の遠景は [Blender の全周撮影](art.md) で制作した。視線の方向から画像の表示位置を決め、床、手すり、誘導灯、キャラクターと弾はUnityの空間で描画する。障害物による当たり判定はなく、場所を変えても戦闘条件は変わらない。戦闘中は両者を結ぶ線からカメラの角度を決め、ローカルの参加者が左に見えるようにする。
 
-3Dモデルを変更したら `scripts/editor Portraits` で、敵10種類に戦い方5通りを組み合わせた50体、帽子と顔の組み合わせ9通り、身につける服とアクセサリー12点を撮り直す。Unityのプレビューシーンで各モデルを正射影で撮影し、透明部分を考慮して1024角から512角に縮小する。生成先は `Assets/Game/Presentation/Resources/Portraits`。画像を個別に手直しせず `Assets/Editor/PortraitStudio.cs` で画角や光を調整する。ロゴ、ホームの4アイコン、ボタンと外枠、ホームときせかえの格納庫は Blender でモデルを制作し、あらかじめ撮影した。行動の9アイコン、カップ、記録画面の背景はPARAMON用に画像生成で制作した。
+3Dモデルを変更したら `scripts/editor Portraits` で、敵30体の顔、帽子と顔の組み合わせ9通り、身につける服とアクセサリー12点を撮り直す。Unityのプレビューシーンで各モデルを正射影で撮影し、透明部分を考慮して1024角から512角に縮小する。生成先は `Assets/Game/Presentation/Resources/Portraits`。画像を個別に手直しせず `Assets/Editor/PortraitStudio.cs` で画角や光を調整する。ロゴ、ホームの4アイコン、ボタンと外枠、ホームときせかえの格納庫は Blender でモデルを制作し、あらかじめ撮影した。行動の9アイコン、カップ、記録画面の背景はPARAMON用に画像生成で制作した。
 
 UIの参考はブロスタ公式のキャラクターの見せ方とモードの分け方に絞った。[ブロスタ公式サイト](https://supercell.com/brawlstars/ja/)

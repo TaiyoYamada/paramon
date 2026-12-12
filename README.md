@@ -1,13 +1,15 @@
 # PARAMON
 
-CSEd’27 AIコースで使用する、iPad横画面の3Dオートバトル。小学4〜6年生を想定し、約10人が1人1台で30〜40分遊ぶ。参加者は行動を決める10個のパラメータを変え、50体の敵や会場の参加者と対戦する。戦闘中の行動はルールに基づくゲームAIが選び、何をよい結果とするか、次にどの値を変えるかは参加者が決める。自動学習は行わない。戦闘、履歴、着せ替えは端末内で動く。参加者同士の対戦にはBonjourが使えるローカルネットワークを使う。開催日は2027年2月20日。
+CSEd’27 AIコースで使用する、iPad横画面の3Dオートバトル。小学4〜6年生を想定し、約10人が1人1台で30〜40分遊ぶ。参加者は行動を決める10個のパラメータを変え、姿と技がそれぞれ異なる30体の敵や会場の参加者と対戦する。戦闘中の行動はルールに基づくゲームAIが選び、何をよい結果とするか、次にどの値を変えるかは参加者が決める。自動学習は行わない。戦闘、履歴、着せ替えは端末内で動く。参加者同士の対戦にはBonjourが使えるローカルネットワークを使う。開催日は2027年2月20日。
 
 ## 起動する
 
 1. Unity Hubで **6000.3.29f1** と **iOS Build Support** をインストールする。Macの検証ではXcode 27.2を使った。
 2. このフォルダをUnity Hubに追加し、`Assets/Scenes/Dock.unity` を開いて再生する。ホームで「ひとりでバトル」を選び、相手を選ぶ。
 3. iPad用に書き出すには、リポジトリ直下で `scripts/editor IOS` を実行する。`Builds/iOS/Unity-iPhone.xcodeproj` をXcodeで開き、署名チームを選んでiPadに転送する。会場機には同じバージョンを入れる。
-4. 「みんなでバトル」で一方がルームを作り、もう一方がルームを探して参加する。初回はローカルネットワークの利用を許可する。
+4. 「ふたりでバトル」で一方がルームを作り、もう一方がルームを探して参加する。初回はローカルネットワークの利用を許可する。
+
+ホーム右上の「設定」で日本語と英語を切り替えられる。設定から利用規約案とプライバシーポリシー案も読める。
 
 ## ワークショップでの進め方
 
@@ -32,9 +34,11 @@ CSEd’27 AIコースで使用する、iPad横画面の3Dオートバトル。�
 | `scripts/capture /保存先 clothes` | 着替える6か所、装備なし、左右の向きを含む9枚を撮影 |
 | `scripts/capture /保存先 details` | 保存数やシードの選択、以前の値との比較、HPが変化した場面を含む42枚を撮影 |
 | `scripts/capture /保存先 rooms` | 通信せずにルームの検索から入室・切断までの見本6枚を撮影 |
-| `scripts/capture-models /保存先 variants` | 10種類の相手を戦い方別に50枚撮影 |
+| `scripts/capture /保存先 options` | 設定、利用規約案、プライバシーポリシー案を各1枚撮影 |
+| `PARAMON_CAPTURE_LANGUAGE=en scripts/capture /保存先 options` | 同じ3画面を英語で撮影 |
+| `scripts/capture-models /保存先 attacks` | 敵30体の固有技を1体につき1枚撮影 |
 | `scripts/capture-motion Melee 132` | 直接攻撃の前後を毎秒60コマ、132枚（2.2秒）で撮影し、Blenderで効果音付きのMP4に変換 |
-| `scripts/capture-models` | 敵10種類の選択画面を1枚ずつ保存 |
+| `scripts/capture-models /保存先` | 敵30体の選択画面を1体につき1枚撮影 |
 | `scripts/editor Portraits` | 3Dモデルから敵、顔、服の透過画像を再生成 |
 | `scripts/font` | 画面に使う文字を集め、日本語フォント2種を再生成 |
 | `scripts/editor Simulator` | Apple SiliconのiPadシミュレーター用Xcodeプロジェクトを生成 |
@@ -52,7 +56,9 @@ Mac版の動画撮影では [UnityのAudioRenderer](https://docs.unity3d.com/600
 - [ゲームの仕様と設計](docs/architecture.md)
 - [画面、ルビ、操作のデザイン](docs/design.md)
 - [パラメータの範囲・単位・初期値](docs/parameters.md)
-- [戦闘ルール、数値実験、再現手順](experiments/README.md)
+- [戦闘ルールと30体の固有技](docs/battle.md)
+- [バランス実験の結果と再現手順](experiments/README.md)
+- [利用規約案とプライバシーポリシー案の扱い](docs/legal.md)
 - [戦闘方式の独立レビュー](docs/ai-review.md)
 - [P2P通信とテスト](docs/network.md)
 - [開発規約](CONTRIBUTING.md)
@@ -60,4 +66,4 @@ Mac版の動画撮影では [UnityのAudioRenderer](https://docs.unity3d.com/600
 
 iPadシミュレーターにインストールした版から撮影する場合は `scripts/capture-ipad <起動中のiPadのUDID> <保存先>` を使う。各画面を撮影用の設定で起動して、ゲームから描画完了を受け取ったらPNGに保存する。90秒経っても通知が来ない場合は撮影を中止する。
 
-第3引数を省略すると既定の15枚を撮影する。`Home` や `Settings` を指定すると、既定の番号でその画面を1枚撮影する。`settings`、`effects`、`clothes`、`details`、`rooms` を指定すると、Mac版と同じページ順、番号、ファイル名で各セットを撮影する。引数は大文字と小文字を区別する。どちらの版もページ名、順序、ファイル名の一覧は [scripts/capture-pages](scripts/capture-pages) にある。
+第3引数を省略すると既定の15枚を撮影する。`Home` や `Settings` を指定すると、既定の番号でその画面を1枚撮影する。`settings`、`effects`、`clothes`、`details`、`rooms`、`options` を指定すると、Mac版と同じページ順、番号、ファイル名で各セットを撮影する。引数は大文字と小文字を区別する。英語で撮影する場合は `PARAMON_CAPTURE_LANGUAGE=en scripts/capture-ipad booted /保存先 options` を使う。どちらの版もページ名、順序、ファイル名の一覧は [scripts/capture-pages](scripts/capture-pages) にある。
