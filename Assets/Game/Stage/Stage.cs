@@ -407,18 +407,14 @@ public sealed partial class Stage : MonoBehaviour
         }
         else
         {
-            float greeting = Mathf.Sin(Mathf.PI * Mathf.Clamp01((Time.time - reacted) / .65f));
-            float glance = Mathf.Sin(age * .7f) * 7 + Mathf.Sin(age * .42f) * 5;
-            var facing =
-                Quaternion.Euler(0, ShowcaseFacing + turn + (home ? glance * .58f + 16 * greeting : 0), 0);
+            var facing = Quaternion.Euler(0, ShowcaseFacing + turn, 0);
             var actor = actors[0].transform;
             actor.position = Vector3.zero;
             actor.rotation = Quaternion.Slerp(actor.rotation, facing, 1 - Mathf.Exp(-Time.deltaTime * 11));
-            float sway = home ? .22f * Mathf.Sin(age * .26f) : 0;
             if (dress)
                 Aim(new Vector3(0, 1.37f, -5.82f), new Vector3(0, 1.02f, 0), 35);
             else
-                Aim(new Vector3(.05f + sway, 1.31f, -5.82f), new Vector3(.05f, .965f, 0), 32);
+                Aim(new Vector3(.05f, 1.31f, -5.82f), new Vector3(.05f, .965f, 0), 32);
         }
         for (int side = 0; side < 2; side++)
             if (actors[side])
@@ -430,10 +426,9 @@ public sealed partial class Stage : MonoBehaviour
                 if (celebration)
                     actor.Pose(outcome > 0 ? "award" : outcome < 0 ? "tryAgain" : "draw", age);
                 else if (home)
-                {
-                    float greeting = Time.time - reacted;
-                    actor.Pose(greeting < .91f ? "greet" : "home", greeting < .91f ? greeting : age);
-                }
+                    actor.Pose("home", age, reactionAge: Time.time - reacted);
+                else if (dress && preview < 0 && frame == null)
+                    actor.Pose("dress", age, reactionAge: Time.time - reacted);
                 else
                 {
                     float jolt = finished ? 0 : (1 - Mathf.Clamp01(impact / ImpactDuration)) * Mathf.Clamp01(impact / .043f);

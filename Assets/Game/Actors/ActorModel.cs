@@ -380,7 +380,8 @@ public sealed class ActorModel : MonoBehaviour
             joint.localRotation = Quaternion.Euler(pitch, yaw, roll);
     }
 
-    public void Pose(string action, float phase, float jolt = 0, float dodgeSide = 1)
+    public void Pose(string action, float phase, float jolt = 0, float dodgeSide = 1,
+                     float reactionAge = float.PositiveInfinity)
     {
         bool running = action == "run" || action == "approach" || action == "retreat" || action == "dodge";
         phase = Mathf.Max(0, phase);
@@ -391,25 +392,43 @@ public sealed class ActorModel : MonoBehaviour
         float push = Mathf.Sin(Mathf.PI * Mathf.Clamp01(phase / .48f));
         float recoil = Mathf.Sin(Mathf.PI * Mathf.Clamp01(phase / .28f));
         float sink = 0, tilt = 0, twist = 0, look = -3, arms = -7, guard = -12, spread = 9;
-        float headYaw = 0, lean = 0, wave = 0;
+        float headYaw = 0, lean = 0, wave = 0, waveBend = 0;
         float hip = 0, victory = 0;
         float weightX = 0, weightZ = 0, handLead = 0, handCurl = 0, handYaw = 0;
         float pace = 0;
-        bool showcase = action == "home" || action == "greet";
+        float headRoll = 0, earTwitch = 0;
+        bool home = action == "home";
         switch (action)
         {
         case "home":
-            float shift = Mathf.Sin(phase * .94f);
-            float glance = Mathf.Sin(phase * .72f);
-            weightX = .037f - shift * .015f;
-            weightZ = .019f;
-            lean = -3;
-            twist = 7 + shift * 2;
-            look = -3 + Mathf.Sin(phase * 1.4f) * 4;
-            headYaw = 10 + 10 * glance * Mathf.Abs(glance);
-            arms = -5 - shift * 4;
-            spread = 5 + shift * 2;
-            hip = 1;
+            float beat = Mathf.Repeat(phase, 8.2f);
+            float curious = Mathf.SmoothStep(1, 0, Mathf.Abs(beat - 2.8f) / .96f);
+            float eyeContact = Mathf.SmoothStep(1, 0, Mathf.Abs(beat - 5.7f) / .85f);
+            float lift = reactionAge < .91f ? Mathf.Sin(Mathf.PI * reactionAge / .91f) : 0;
+            wave = Mathf.SmoothStep(0, 1, lift * 1.25f);
+            if (wave > 0)
+                waveBend = 24 + 24 * Mathf.Sin(reactionAge * 24);
+            weightX = .064f + .014f * lift;
+            weightZ = -.027f;
+            sink = -.025f + .038f * lift;
+            tilt = -3;
+            lean = 4 - 8 * lift;
+            twist = 7 - 14 * lift;
+            look = -3 + 2 * curious - 10 * lift;
+            headYaw = 20 - 8 * curious + 5 * eyeContact + 8 * lift;
+            headRoll = -7 * curious + 3 * lift;
+            earTwitch = Mathf.SmoothStep(1, 0, Mathf.Abs(beat - 2.36f) / .125f);
+            arms = 1 - 9 * lift;
+            guard = -7;
+            spread = 11 + 5 * lift;
+            hip = 1 - wave;
+            break;
+        case "dress":
+            float nod = reactionAge < .6f ? Mathf.Sin(Mathf.PI * reactionAge / .6f) : 0;
+            look = -2 + 8 * nod;
+            arms = 2;
+            guard = -6;
+            spread = 18;
             break;
         case "award":
             twist = 8;
@@ -433,18 +452,6 @@ public sealed class ActorModel : MonoBehaviour
             arms = -19 * shrug;
             spread = 6 + 19 * shrug;
             guard = -30 * shrug;
-            break;
-        case "greet":
-            float lift = Mathf.Sin(Mathf.PI * Mathf.Clamp01(phase / .91f));
-            wave = Mathf.SmoothStep(0, 1, lift * 1.6f);
-            sink = .038f * lift;
-            lean = -4 - 7 * lift;
-            weightX = .028f + .027f * lift;
-            twist = -13 * lift;
-            look = -14 * lift;
-            headYaw = 9 * lift;
-            arms = -8 - 20 * lift;
-            spread = 8 + 10 * lift;
             break;
         case "run":
         case "approach":
@@ -592,24 +599,24 @@ public sealed class ActorModel : MonoBehaviour
         else
         {
             body.localPosition = weight + pelvis - body.localRotation * pelvis;
-            float stagger = FourLegged ? .015f : showcase ? -.09f : .10f;
+            float stagger = FourLegged ? .015f : home ? -.115f : action == "dress" ? 0 : .10f;
             GroundLegs(body, phase * speed / (2 * Mathf.PI), pace * Mathf.SmoothStep(0, 1, phase / .12f),
                        stagger);
         }
-        Turn("Head", look - tilt * .54f, headYaw - twist * .55f, -stride * 5 - lean * .45f);
+        Turn("Head", look - tilt * .54f, headYaw - twist * .55f, headRoll - stride * 5 - lean * .45f);
         if (species == 0)
         {
-            joints["Head"].localScale = Vector3.one * (showcase ? 1.085f : 1);
+            joints["Head"].localScale = Vector3.one * (home ? 1.085f : 1);
             float blinkTime = Mathf.Repeat(phase, 7.3f);
             float distance = Mathf.Min(Mathf.Abs(blinkTime - 3.18f), Mathf.Abs(blinkTime - 6.58f));
             float blink = Mathf.SmoothStep(1, 0, distance / .083f);
             float squint = jolt * .63f;
-            float wink = action == "greet" ? Mathf.SmoothStep(1, 0, Mathf.Abs(phase - .44f) / .145f) : 0;
+            float wink = home ? Mathf.SmoothStep(1, 0, Mathf.Abs(reactionAge - .44f) / .145f) : 0;
             float opening = 1 - .9f * Mathf.Max(blink, squint);
             joints["LeftEye"].localScale = new Vector3(1, opening, 1);
             joints["RightEye"].localScale = new Vector3(1, opening * (1 - wink * .9f), 1);
         }
-        float wag = showcase ? -48 + 15 * Mathf.Sin(phase * 3.1f) - 16 * wave : stride * 28 + breath * 8;
+        float wag = home ? -48 + 15 * Mathf.Sin(phase * 3.1f) - 16 * wave : stride * 28 + breath * 8;
         Turn("Tail", -5 * breath + tilt / 3, wag);
         float gape = action == "ability"                       ? 36 * push
                      : action == "melee" || action == "attack" ? 22 * push
@@ -621,7 +628,8 @@ public sealed class ActorModel : MonoBehaviour
             string side = sides[i];
             float mirror = i == 0 ? -1 : 1;
             float step = stride * mirror;
-            Turn(side + "Ear", -4 * breath - tilt / 5, 0, mirror * (3 * breath + 7 * recoil));
+            float earRoll = home ? (i == 0 ? 12 : 5) * earTwitch : 7 * recoil;
+            Turn(side + "Ear", -4 * breath - tilt / 5, 0, mirror * (3 * breath + earRoll));
             if (Airborne)
             {
                 Turn(side + "Leg", step * 13 - sink * 28);
@@ -638,7 +646,7 @@ public sealed class ActorModel : MonoBehaviour
                  i == 1 ? handYaw : 0, mirror * (spread + 11 * salute + handOnHip * 20 + fist * 9));
             Turn(side + "Forearm",
                  mass * (-Mathf.Abs(step) * 28 + guard - (i == 1 ? handCurl : 0)) -
-                     (24 + 24 * Mathf.Sin(phase * 24)) * salute - handOnHip * 9 - fist * 36,
+                     waveBend * salute - handOnHip * 9 - fist * 36,
                  mirror * guard * .34f, -mirror * handOnHip * 65);
             float wing = running ? gait * 28 : breath * (species == 6 ? 19 : 12);
             if (action == "ability")

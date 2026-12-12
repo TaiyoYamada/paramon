@@ -92,6 +92,7 @@ public sealed partial class ParamonGame
                 PersistPlayer();
                 Stage.Show(0, -1, player.Outfit, dress: true);
                 Stage.FaceOutfit(dressSlot == 5);
+                Stage.React();
             }
         }
 

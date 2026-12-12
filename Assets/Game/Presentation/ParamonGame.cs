@@ -299,6 +299,9 @@ public sealed partial class ParamonGame : MonoBehaviour
             previousSessionState = state;
         }
 
+        if (capture && Capture.MotionTime == 0 && (page == Page.Home || page == Page.Dress))
+            Stage.React();
+
         if (page == Page.Replay && !capture)
         {
             int previousReplayIndex = replayIndex;
