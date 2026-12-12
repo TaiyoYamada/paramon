@@ -29,6 +29,13 @@ public sealed partial class ParamonGame
             Go(Page.Dress);
             return;
         }
+        if (requestedPage.StartsWith("Variant") && int.TryParse(requestedPage.Substring(7), out int variant) &&
+            variant >= 1 && variant <= BattleSimulation.Enemies.Count)
+        {
+            enemy = variant - 1;
+            Go(Page.Enemies);
+            return;
+        }
         if (requestedPage.StartsWith("Model") && int.TryParse(requestedPage.Substring(5), out int model) &&
             model >= 1 && model <= GameCopy.Models.Length)
         {
