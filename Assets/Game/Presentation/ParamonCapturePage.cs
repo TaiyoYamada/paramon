@@ -149,7 +149,8 @@ public sealed partial class ParamonGame
         case "Fire":
         case "Ice":
         case "Lightning":
-            player.Settings.SetStep(0, 8);
+            enemy = 0;
+            player.Settings.SetStep(0, 9);
             player.Settings.SetStep(1, requestedPage == "Fire" ? 3 : requestedPage == "Ice" ? 4 : 5);
             CaptureBattle(requestedPage);
             break;
@@ -170,7 +171,14 @@ public sealed partial class ParamonGame
         case "Charge":
         case "Refill":
         case "Salvo":
-            if (requestedPage == "Ruins")
+            if (requestedPage == "Salvo")
+            {
+                // 離れて戦う相手に、次の弾が出るまで最初の弾が残る速さで撃つ。
+                enemy = 5;
+                player.Settings.SetStep(0, 9);
+                player.Settings.SetStep(1, 0);
+            }
+            else if (requestedPage == "Ruins")
             {
                 arena = 1;
                 enemy = 15;
