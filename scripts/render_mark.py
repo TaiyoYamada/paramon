@@ -108,5 +108,5 @@ if __name__=="__main__":
     parser=argparse.ArgumentParser()
     parser.add_argument("--width",type=int,default=2016)
     parser.add_argument("--samples",type=int,default=128)
-    opts=parser.parse_args(sys.argv[sys.argv.index("--")+1:])
+    opts=parser.parse_args(sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else [])
     studio.render(logo(),opts.width,opts.width//3,opts.samples,root.parent/"Logs/ArtDirection/Mark.png")
