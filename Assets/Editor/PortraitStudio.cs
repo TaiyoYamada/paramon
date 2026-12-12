@@ -1,0 +1,164 @@
+using System;
+using System.IO;
+using Paramon;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using Object = UnityEngine.Object;
+
+public static class PortraitStudio
+{
+    const string Output = "Assets/Game/Presentation/Resources/Portraits";
+    const int Size = 512;
+    const int Samples = Size * 2;
+
+    public static void Render()
+    {
+        Directory.CreateDirectory(Output);
+        var scene = EditorSceneManager.NewPreviewScene();
+        var previousTarget = RenderTexture.active;
+        var target = RenderTexture.GetTemporary(Samples, Samples, 24, RenderTextureFormat.ARGB32);
+        var readback = new Texture2D(Samples, Samples, TextureFormat.RGBA32, false);
+        var image = new Texture2D(Size, Size, TextureFormat.RGBA32, false);
+        try
+        {
+            var studio = new GameObject("Portrait Studio");
+            SceneManager.MoveGameObjectToScene(studio, scene);
+            var camera = new GameObject("Camera").AddComponent<Camera>();
+            camera.transform.SetParent(studio.transform, false);
+            camera.scene = scene;
+            camera.enabled = false;
+            camera.orthographic = true;
+            camera.nearClipPlane = .05f;
+            camera.farClipPlane = 16;
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = Color.clear;
+            camera.allowHDR = false;
+            camera.renderingPath = RenderingPath.Forward;
+            camera.targetTexture = target;
+
+            AddLight(studio.transform, "Key", new Vector3(-.5f, .7f, 1), new Color(1, .91f, .81f), 1.35f);
+            AddLight(studio.transform, "Fill", new Vector3(1, .25f, .45f), new Color(.76f, .85f, 1), .74f);
+            AddLight(studio.transform, "Rim", new Vector3(.35f, .8f, -1), new Color(.81f, .91f, 1), .97f);
+
+            for (int hat = 0; hat <= 2; hat++)
+                for (int face = 0; face <= 2; face++)
+                {
+                    var actor = ActorModel.Create(studio.transform, 0, new[] { hat, face, 0, 0, 0, 0 });
+                    var head = actor.transform.Find("Body/Head");
+                    foreach (var mesh in actor.GetComponentsInChildren<MeshRenderer>())
+                        mesh.enabled = mesh.transform.IsChildOf(head);
+                    Frame(camera, head.GetComponentsInChildren<MeshFilter>(), new Vector3(.23f, .11f, 1),
+                          false);
+                    Write(camera, target, readback, image, $"Head{hat}{face}");
+                    Object.DestroyImmediate(actor.gameObject);
+                }
+
+            for (int species = 1; species <= 10; species++)
+            {
+                int model = 1 + (species - 1) * 5;
+                var actor = ActorModel.Create(studio.transform, model, null);
+                var head = actor.transform.Find("Body/Head");
+                Frame(camera, head.GetComponentsInChildren<MeshFilter>(), new Vector3(.30f, .14f, 1), true);
+                Write(camera, target, readback, image, species.ToString());
+                Object.DestroyImmediate(actor.gameObject);
+            }
+
+            for (int slot = 0; slot < 6; slot++)
+                for (int option = 1; option <= 2; option++)
+                {
+                    var outfit = new int[6];
+                    outfit[slot] = option;
+                    var actor = ActorModel.Create(studio.transform, 0, outfit);
+                    string piece = $"Wear{slot}{option}";
+                    var parts = Array.FindAll(
+                        actor.GetComponentsInChildren<MeshFilter>(),
+                        part => part.transform.parent.name.StartsWith(piece, StringComparison.Ordinal));
+                    var view = new Vector3(.32f, slot == 0 || slot == 4 ? .39f : .14f, slot == 5 ? -1 : 1);
+                    Frame(camera, parts, view, false);
+                    Write(camera, target, readback, image, piece);
+                    Object.DestroyImmediate(actor.gameObject);
+                }
+        }
+        finally
+        {
+            RenderTexture.active = previousTarget;
+            EditorSceneManager.ClosePreviewScene(scene);
+            RenderTexture.ReleaseTemporary(target);
+            Object.DestroyImmediate(readback);
+            Object.DestroyImmediate(image);
+        }
+        AssetDatabase.Refresh();
+    }
+
+    static void AddLight(Transform parent, string name, Vector3 source, Color color, float intensity)
+    {
+        var light = new GameObject(name).AddComponent<Light>();
+        light.transform.SetParent(parent, false);
+        light.transform.rotation = Quaternion.LookRotation(-source);
+        light.type = LightType.Directional;
+        light.color = color;
+        light.intensity = intensity;
+        light.renderMode = LightRenderMode.ForcePixel;
+    }
+
+    static void Frame(Camera camera, MeshFilter[] parts, Vector3 view, bool bust)
+    {
+        var rotation = Quaternion.LookRotation(-view);
+        var inverse = Quaternion.Inverse(rotation);
+        Vector2 min = Vector2.one * float.PositiveInfinity;
+        Vector2 max = Vector2.one * float.NegativeInfinity;
+        foreach (var part in parts)
+        {
+            var bounds = part.sharedMesh.bounds;
+            for (int corner = 0; corner < 8; corner++)
+            {
+                var point = new Vector3((corner & 1) == 0 ? bounds.min.x : bounds.max.x,
+                                        (corner & 2) == 0 ? bounds.min.y : bounds.max.y,
+                                        (corner & 4) == 0 ? bounds.min.z : bounds.max.z);
+                Vector2 projected = inverse * part.transform.TransformPoint(point);
+                min = Vector2.Min(min, projected);
+                max = Vector2.Max(max, projected);
+            }
+        }
+        float partHeight = max.y - min.y;
+        if (bust)
+            min.y -= partHeight * .46f;
+        float side = Mathf.Max(max.x - min.x, max.y - min.y) * (bust ? 1.13f : 1.27f);
+        Vector2 center = (min + max) * .5f;
+        if (bust)
+            center.y = max.y - side * .44f;
+        camera.orthographicSize = side * .5f;
+        camera.transform.SetPositionAndRotation(rotation * new Vector3(center.x, center.y, -6), rotation);
+    }
+
+    static void Write(Camera camera, RenderTexture target, Texture2D readback, Texture2D image, string file)
+    {
+        camera.Render();
+        RenderTexture.active = target;
+        readback.ReadPixels(new Rect(0, 0, Samples, Samples), 0, 0);
+        var pixels = readback.GetRawTextureData<Color32>();
+        var thumbnail = image.GetRawTextureData<Color32>();
+        // 透明側をまたぐ輪郭の色は、被写体が写ったサンプルから取る。
+        for (int y = 0; y < Size; y++)
+            for (int x = 0; x < Size; x++)
+            {
+                int offset = y * 2 * Samples + x * 2;
+                Color32 a = pixels[offset];
+                Color32 b = pixels[offset + 1];
+                Color32 c = pixels[offset + Samples];
+                Color32 d = pixels[offset + Samples + 1];
+                int alpha = a.a + b.a + c.a + d.a;
+                if (alpha == 0)
+                    thumbnail[y * Size + x] = new Color32(0, 0, 0, 0);
+                else
+                    thumbnail[y * Size + x] =
+                        new Color32((byte)((a.r * a.a + b.r * b.a + c.r * c.a + d.r * d.a) / alpha),
+                                    (byte)((a.g * a.a + b.g * b.a + c.g * c.a + d.g * d.a) / alpha),
+                                    (byte)((a.b * a.a + b.b * b.a + c.b * c.a + d.b * d.a) / alpha),
+                                    (byte)((alpha + 2) / 4));
+            }
+        File.WriteAllBytes(Path.Combine(Output, file + ".png"), image.EncodeToPNG());
+    }
+}
