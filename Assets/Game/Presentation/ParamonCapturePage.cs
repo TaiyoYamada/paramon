@@ -134,6 +134,7 @@ public sealed partial class ParamonGame
         case "Impact":
         case "Guard":
         case "Heal":
+        case "Charge":
         case "Refill":
         case "Salvo":
             if (requestedPage == "Ruins")
@@ -148,12 +149,25 @@ public sealed partial class ParamonGame
             }
             CaptureBattle(requestedPage);
             break;
+        case "ReplayHeal":
+        case "ReplayOther":
+        case "ReplayRest":
         case "Replay":
             StartSolo(23088);
             Go(Page.Result);
             Go(Page.Replay);
-            SeekReplay(result.Frames.Count / 2);
-            JumpReplay(1);
+            if (requestedPage == "Replay")
+            {
+                SeekReplay(result.Frames.Count / 2);
+                JumpReplay(1);
+            }
+            else if (requestedPage != "ReplayRest")
+            {
+                bool left = requestedPage == "ReplayHeal";
+                int heal = Enumerable.Range(1, result.Frames.Count - 1).First(i =>
+                    ReplayHp(result.Frames[i], left) > ReplayHp(result.Frames[i - 1], left));
+                SeekReplay(heal);
+            }
             break;
         case "RandomResult":
             randomSeed = true;
@@ -320,6 +334,8 @@ public sealed partial class ParamonGame
                     "Impact" => frame.PlayerHit || frame.EnemyHit,
                     "Guard" => frame.PlayerAction == BattleAction.Guard && before.PlayerAction == BattleAction.Guard,
                     "Heal" => frame.PlayerAction == BattleAction.Heal && before.PlayerAction == BattleAction.Heal,
+                    "Charge" => i >= 4 && frame.PlayerAction == BattleAction.Charge &&
+                        battle.Frames[i - 4].PlayerAction == BattleAction.Charge,
                     "Refill" => frame.PlayerAction == BattleAction.Refill && before.PlayerAction == BattleAction.Refill,
                     "Salvo" => frame.Projectiles.Count >= 2,
                     _ => frame.Time >= 2.5f && frame.Projectiles.Count > 0
