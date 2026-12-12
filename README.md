@@ -24,7 +24,7 @@ CSEd’27 AIコースで使用する、iPad横画面の3Dオートバトル。�
 
 | コマンド | 内容 |
 | --- | --- |
-| `scripts/editor` | Unityのインポートとコンパイル |
+| `scripts/editor` | Unityのインポートとコンパイル。各書き出しも含め、ログにシェーダーのコンパイルエラーがあれば失敗として扱う |
 | `scripts/editor Mac` | `Builds/Paramon.app` を生成 |
 | `experiments/.venv/bin/python scripts/texture_report.py Logs/Mac.log` | Unityの出力に含まれる画面・背景画像を容量順に表示 |
 | `scripts/editor IOS` | iPad・ARM64向けXcodeプロジェクトを生成 |

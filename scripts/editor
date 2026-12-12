@@ -4,10 +4,16 @@ cd "$(dirname "$0")/.."
 mkdir -p Logs
 method=${1:-}
 editor="/Applications/Unity/Hub/Editor/6000.3.29f1/Unity.app/Contents/MacOS/Unity"
-set -- -projectPath "$PWD" -batchmode -quit -logFile "Logs/${method:-import}.log"
+log="Logs/${method:-import}.log"
+set -- -projectPath "$PWD" -batchmode -quit -logFile "$log"
 case "$method" in
     IOS|Simulator) set -- "$@" -buildTarget iOS ;;
     Mac) set -- "$@" -buildTarget StandaloneOSX ;;
 esac
 if [ -n "$method" ]; then set -- "$@" -executeMethod "Harness.$method"; fi
-exec "$editor" "$@"
+"$editor" "$@"
+# Metalのシェーダーが失敗しても、Unityはビルド成功を返すことがある。
+if grep -F "Shader error in '" "$log" >&2; then
+    echo "シェーダーのコンパイルに失敗しました。$log を確認してください。" >&2
+    exit 1
+fi
