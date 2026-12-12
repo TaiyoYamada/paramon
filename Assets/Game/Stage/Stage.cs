@@ -462,9 +462,14 @@ public sealed partial class Stage : MonoBehaviour
         float distance = Mathf.Max(7.8f, Vector3.Distance(a, b) * 1.08f + 3.30f);
         if (!replay && finished && winner >= 0)
         {
-            float zoom = Mathf.SmoothStep(0, 1, age / .95f);
-            focus = Vector3.Lerp(focus, actors[winner].transform.position + Vector3.up, zoom);
-            distance = Mathf.Lerp(distance, 4.76f, zoom);
+            float zoom = Mathf.SmoothStep(0, 1, (age - .16f) / 1.03f);
+            var victor = actors[winner].transform;
+            float turn = winner == 0 ? 1 : -1;
+            orbit -= turn * 23 * zoom;
+            var pose = Quaternion.Euler(0, orbit + 180 - turn * 24, 0);
+            victor.rotation = Quaternion.Slerp(victor.rotation, pose, zoom);
+            focus = Vector3.Lerp(focus, victor.position + Vector3.up * 1.03f, zoom);
+            distance = Mathf.Lerp(distance, 5.23f, zoom);
         }
         float hitTime = ActionTime - Mathf.Max(lastImpact[0], lastImpact[1]);
         float shake = Mathf.Clamp01(1 - hitTime / .22f) * .12f;

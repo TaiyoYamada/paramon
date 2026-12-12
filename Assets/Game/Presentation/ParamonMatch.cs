@@ -144,9 +144,17 @@ public sealed partial class ParamonGame
 
     private void Battle()
     {
-        CombatHud(frameIndex, elapsed);
-        Panel(R(508, 28, 184, 69));
-        Text(R(520, 31, 160, 60), $"{elapsed:0.0}［秒{{びょう}}］", 30, white, true, true);
+        float finishAge = finishing ? Time.unscaledTime - finishedAt + FinishDuration : 0;
+        float lift = Mathf.SmoothStep(0, 1, (finishAge - .35f) / .38f);
+        if (lift < 1)
+        {
+            var resting = GUI.matrix;
+            GUI.matrix *= Matrix4x4.Translate(Vector3.down * (-lift * 182));
+            CombatHud(frameIndex, elapsed);
+            Panel(R(508, 28, 184, 69));
+            Text(R(520, 31, 160, 60), $"{elapsed:0.0}［秒{{びょう}}］", 30, white, true, true);
+            GUI.matrix = resting;
+        }
 
         if (finishing)
         {

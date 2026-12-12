@@ -103,6 +103,7 @@ public sealed partial class ParamonGame : MonoBehaviour
     private string presetName = "";
     private bool randomSeed;
     private bool finishing;
+    private const float FinishDuration = 1.8f;
     private float finishedAt;
     private readonly bool[] batchEnemies = new bool[50];
     private readonly List<Record> batchRecords = new List<Record>();
@@ -299,7 +300,7 @@ public sealed partial class ParamonGame : MonoBehaviour
             {
                 if (finishing)
                 {
-                    if (motionStart + Capture.MotionTime >= result.Duration + 1.8f)
+                    if (motionStart + Capture.MotionTime >= result.Duration + FinishDuration)
                         Go(Page.Result);
                     return;
                 }
@@ -346,7 +347,7 @@ public sealed partial class ParamonGame : MonoBehaviour
         Stage.Finish(latest.Outcome == 0 ? -1 : latest.Outcome == 1 ? 0 : 1);
         PlayOutcomeSound(latest.Outcome);
         finishing = true;
-        finishedAt = Time.unscaledTime + 1.8f;
+        finishedAt = Time.unscaledTime + FinishDuration;
     }
 
     private int SoloSeed(int opponent) => randomSeed ? UnityEngine.Random.Range(1, 999999999)
