@@ -1,3 +1,30 @@
 # Mac版とiPad版で同じ順番に並べる。
-pages=(Home Dress Settings Presets Enemies Battle Ruins Falls Result Batch BatchResult Analysis Multiplayer Replay Win)
-labels=(ホーム きせかえ パラメータ調整 設定の保存 あいてをえらぶ 草原 研究所 滝 対戦結果 一括対戦 一括対戦の結果 対戦成績 ルーム ふりかえり 勝利)
+select_capture_pages() {
+    case "$1" in
+        '')
+            pages=(Home Dress Settings Presets Enemies Battle Ruins Falls Result Batch BatchResult Analysis Multiplayer Replay Win)
+            labels=(ホーム きせかえ パラメータ調整 設定の保存 あいてをえらぶ 草原 研究所 滝 対戦結果 一括対戦 一括対戦の結果 対戦成績 ルーム ふりかえり 勝利)
+            ;;
+        settings)
+            pages=(Setting{1..10})
+            labels=(相手との距離 ためる時間 続けて攻撃する回数 攻撃をやめるダメージ ガードを始めるダメージ 横によける距離 ガードする時間 回復を始めるHP 回復する時間 エネルギーをためる時間)
+            ;;
+        effects)
+            pages=(Salvo Guard Impact Heal Refill Fire Ice Lightning Melee Evading Charge Opening)
+            labels=(弾の軌跡 ガード 命中 回復 エネルギー補充 炎 氷 雷 直接攻撃 回避 ためる 開幕)
+            ;;
+        clothes)
+            pages=(Clothes{1..6} Plain DressLeft DressRight)
+            labels=(帽子 顔 上着 ズボン 靴 背中 装備を外した姿 左に回転 右に回転)
+            ;;
+        rooms)
+            pages=(RoomEmpty RoomList RoomWaiting RoomPaired RoomJoined RoomFailure)
+            labels=(ルーム検索中 ルーム一覧 参加待ち ホスト側 参加側 切断)
+            ;;
+        details)
+            pages=(PresetEmpty PresetFull PresetConfirm BatchAll BatchHealth BatchHistory Expanded Changes Far EvadeFirst RecordDiff Repeat SeedMode RandomMode CompareSeeds RandomResult PresetPage PresetDelete ReplayRest ReplayHeal ReplayOther ReplayBoth ReplayAfter ReplayLast RepeatWin RepeatRandom RepeatOther SameValues OneChange ThreeChanges FourChanges FiveChanges TenChanges Reversed ChangesLarge AllValues FromHistory OtherEnemy OtherSeed FromHistoryResult FromHistoryCompare DodgeCost)
+            labels=(保存前 保存した20件 保存の確認 全員との対戦 残りHPの比較 前回との比較 設定を拡大 変更項目だけ 距離の変更 よける設定 記録からの変更 命中率の内訳 シードをそろえる シードを変える シードの比較 シードを引き直す再戦 保存した20件の1ページ目 削除前の確認 ふりかえり開始 じぶんの回復 相手の回復 同時のHP変化 変化した直後 最後のHP 同じ設定で勝利 違うシードで再戦 相手を変更 同じ設定の比較 変更1件 変更3件 変更4件 変更5件 変更10件 AとBの交換 変更点の拡大 設定の全項目 記録と同じ条件 記録とちがう相手 記録からシードを変更 調整元と結果を比較 調整元と設定を比較 よけるときの消費量)
+            ;;
+        *) return 1 ;;
+    esac
+}

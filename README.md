@@ -58,4 +58,6 @@ Mac版の動画撮影では [UnityのAudioRenderer](https://docs.unity3d.com/600
 - [開発規約](CONTRIBUTING.md)
 - [実機2台での確認項目](https://github.com/TaiyoYamada/paramon/issues/1)
 
-iPadシミュレーターにインストールした版から撮影する場合は `scripts/capture-ipad <起動中のiPadのUDID> <保存先>` を使う。各画面を撮影用の設定で起動して、シミュレーターのフレームバッファをPNGに保存する。描画完了をゲームから受け取って撮影する。90秒経っても通知が来ない場合は取り込みを中止する。第3引数に `Home` や `Settings` のような [撮影ページ名](scripts/capture-pages) を指定すると、その画面だけ撮り直せる。
+iPadシミュレーターにインストールした版から撮影する場合は `scripts/capture-ipad <起動中のiPadのUDID> <保存先>` を使う。各画面を撮影用の設定で起動して、ゲームから描画完了を受け取ったらPNGに保存する。90秒経っても通知が来ない場合は撮影を中止する。
+
+第3引数を省略すると既定の15枚を撮影する。`Home` や `Settings` を指定すると、既定の番号でその画面を1枚撮影する。`settings`、`effects`、`clothes`、`details`、`rooms` を指定すると、Mac版と同じページ順、番号、ファイル名で各セットを撮影する。引数は大文字と小文字を区別する。どちらの版もページ名、順序、ファイル名の一覧は [scripts/capture-pages](scripts/capture-pages) にある。

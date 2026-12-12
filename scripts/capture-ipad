@@ -2,13 +2,29 @@
 set -eu
 device=${1:-booted}
 folder=${2:-"$HOME/Desktop/PARAMON 4/iPad Air 11インチ（シミュレーター）"}
-mkdir -p "$folder"
 source "$(dirname "$0")/capture-pages"
+selection=${3:-}
+if select_capture_pages "$selection"; then
+    indices=("${!pages[@]}")
+else
+    select_capture_pages ''
+    indices=()
+    for i in "${!pages[@]}"; do
+        if [[ ${pages[$i]} == "$selection" ]]; then
+            indices=("$i")
+            break
+        fi
+    done
+    if [[ -z ${indices[0]:-} ]]; then
+        printf '不明な撮影セットまたはページです。 %s\n' "$selection" >&2
+        exit 1
+    fi
+fi
+mkdir -p "$folder"
 container=$(xcrun simctl get_app_container "$device" jp.csed.paramon data)
 ready="$container/Documents/ParamonCapture.ready"
 trap 'rm -f "$ready"' EXIT
-for i in "${!pages[@]}"; do
-    if [[ -n ${3:-} && ${pages[$i]} != "$3" ]]; then continue; fi
+for i in "${indices[@]}"; do
     printf -v image '%s/%02d-%s.png' "$folder" "$((i+1))" "${labels[$i]}"
     rm -f "$ready"
     SIMCTL_CHILD_PARAMON_CAPTURE_READY=1 SIMCTL_CHILD_PARAMON_CAPTURE_PAGE="${pages[$i]}" xcrun simctl launch --terminate-running-process "$device" jp.csed.paramon

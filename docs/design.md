@@ -45,9 +45,9 @@ iPadの横画面に合わせ、ホームの中央に自分のパラモンを置�
 
 ## 開発用撮影
 
-標準の撮影ページとファイル名は [capture-pages](../scripts/capture-pages) にある。単独の撮影用に `Prompt1`〜`Prompt10` でホームの各吹き出し、 `Setting1`〜`Setting10` で各設定、`Near`、`Far`、`Dodge` で距離の端の値、`Model1`〜`Model10` で各キャラクターを表示する。`Ruins` と `Falls` は森の研究所と大きな滝での対戦を開く。従来の `Analysis` は `History` と同じ画面を開く。
+Mac版とiPad版の既定15ページと5つの撮影セットのページ名、順序、ファイル名は [scripts/capture-pages](../scripts/capture-pages) にある。単独の撮影用に `Prompt1`〜`Prompt10` でホームの各吹き出し、`Setting1`〜`Setting10` で各設定、`Near`、`Far`、`Dodge` で距離の端の値、`Model1`〜`Model10` で各キャラクターを表示する。`Ruins` と `Falls` は森の研究所と大きな滝での対戦を開く。従来の `Analysis` は `History` と同じ画面を開く。
 
-`scripts/capture "$HOME/Desktop/PARAMON 4/ルーム見本（通信なし）" rooms` は架空の名前で検索中、一覧、参加待ち、ホスト側、参加側、切断を描く。実際の接続、参加、同期を確認する機能はない。`details` では保存前・8件・20件・上書き・削除、シードの選択と比較を含む詳細画面を撮影できる。ページ名と順序は [capture](../scripts/capture) を参照する。
+`scripts/capture /保存先 rooms` と `scripts/capture-ipad booted /保存先 rooms` は、架空の名前で検索中、一覧、参加待ち、ホスト側、参加側、切断を描く。`details` では設定の保存前、保存した20件、保存と削除の確認、シードの選択と比較を撮影できる。iPad版では第3引数の `settings` で10項目を撮影し、`Settings` で既定のパラメータ調整画面を1枚撮影する。
 
 ## 日本語と音
 
