@@ -6,28 +6,48 @@ from math import atan2, cos, sin
 def coating(species, group, mat, position, normal):
     """直立時のワールド座標と法線から、色倍率と光沢の差分を返す。"""
     if (
-        species == 0
-        or mat in ("amber", "blue", "lime", "pink", "black", "carbon")
+        mat in ("amber", "blue", "lime", "pink", "black", "carbon", "visor")
         or mat.startswith("iris_")
-        or (group in ("Head", "ScreenLenses") and mat == "porcelain")
+        or (species != 0 and group in ("Head", "ScreenLenses") and mat == "porcelain")
     ):
         return 0.0, 0.0
 
     x, y, z = position
-    nx, ny, _ = normal
+    nx, ny, nz = normal
     across = abs(x)
     side = abs(nx)
+    mottling = 0.56 * sin(18 * x - 14 * y + 19 * z + sin(9 * y + 8 * z)) + 0.44 * sin(
+        28 * x + 19 * y - 12 * z
+    )
+
+    if species == 0 or species == 5:
+        # 曲面で斜めを向く面に、塗装が薄くなった領域を広く焼く。
+        bevel = 1 - max(side, abs(ny), abs(nz))
+        scuff = max(0.0, mottling + 0.30) * min(1.0, 5 * bevel) ** 2
+        wash = sin(8 * y + 4 * z + 3 * across)
+        light = 0.024 * wash + 0.035 * mottling
+        if mat == "aluminum":
+            return light + 0.13 * scuff, -0.018 - 0.15 * scuff
+        if mat in ("porcelain", "orange"):
+            return light + 0.10 * scuff, -0.035 - 0.14 * scuff
+        return light, -0.035
 
     if species == 1 and (mat == "stone" or (mat == "slate" and group != "Head")):
         # 断面が粗い岩では、細いひびよりも広い地層の境目を見せる。
         strata = cos(15 * (y + 0.22 * x - 0.36 * z) + 0.70 * sin(7 * x + 4 * z))
         fissure = max(0.0, strata) ** 3
-        return 0.07 + 0.09 * abs(ny) - 0.27 * fissure, -0.03 - 0.11 * fissure
+        return (
+            0.06 + 0.09 * abs(ny) - 0.24 * fissure + 0.09 * mottling,
+            -0.02 - 0.10 * fissure + 0.07 * mottling,
+        )
 
     if species == 2 and mat == "ocean":
         ridge = cos(6 * z - 7 * y + 3 * across)
         shoulder = max(0.0, 0.8 * side + 0.5 * ny)
-        return 0.08 * ridge + 0.10 * shoulder, -0.04 + 0.15 * shoulder
+        return (
+            0.075 * ridge + 0.10 * shoulder + 0.06 * mottling,
+            -0.04 + 0.15 * shoulder + 0.05 * mottling,
+        )
 
     if species == 3:
         if mat in ("ruby", "orange") and group.endswith(("Wing", "Outer")):
@@ -43,12 +63,6 @@ def coating(species, group, mat, position, normal):
         ribs = cos(5 * atan2(x, z) + 0.5 * sin(5 * y))
         ribs *= min(1.0, 6 * (across + abs(z)))
         return 0.055 + 0.26 * ribs, 0.02 + 0.07 * ribs
-
-    if species == 5 and (
-        (mat == "porcelain" and group != "Head") or (mat == "gold" and group == "Body")
-    ):
-        lip = max(0.0, 0.58 * side + 0.82 * ny)
-        return -0.06 + 0.15 * lip, 0.04 + 0.11 * lip
 
     if (
         species == 6
@@ -101,4 +115,5 @@ def coating(species, group, mat, position, normal):
         wash = cos(7 * y + 4 * z - 2 * across)
         return 0.07 * wash + 0.09 * pearl, -0.05 + 0.18 * pearl
 
-    return 0.0, 0.0
+    flank = min(1.0, 0.5 * side + 0.5 * max(0.0, -ny))
+    return 0.06 * mottling - 0.05 * flank, 0.065 * mottling - 0.035 * flank
