@@ -88,7 +88,8 @@ public sealed partial class ParamonGame
                 Stage.Turn(requestedPage == "DressLeft" ? 90 : -90);
             break;
         case "EvadeFirst":
-            setting = 4;
+            case "DodgeCost":
+            setting = requestedPage == "DodgeCost" ? 5 : 4;
             player.Settings.SetStep(5, 8);
             Go(Page.Settings);
             break;
@@ -220,6 +221,35 @@ public sealed partial class ParamonGame
         case "Result":
             StartSolo(23088);
             Go(Page.Result);
+            break;
+        case "FromHistory":
+        case "OtherEnemy":
+        case "OtherSeed":
+        case "FromHistoryResult":
+        case "FromHistoryCompare":
+            enemy = 9;
+            StartSolo(FixedSeed(enemy));
+            SaveResult();
+            enemy = 0;
+            StartSolo(FixedSeed(enemy));
+            SaveResult();
+            LoadSettings(notebook.Entries[1].Settings, 1);
+            player.Settings.SetStep(2, 6);
+            enemy = requestedPage == "OtherEnemy" ? 0 : 9;
+            randomSeed = requestedPage == "OtherSeed";
+            if (requestedPage == "FromHistoryResult" || requestedPage == "FromHistoryCompare")
+            {
+                StartSolo(FixedSeed(enemy));
+                Go(Page.Result);
+                if (requestedPage == "FromHistoryCompare")
+                {
+                    secondRecord = ComparisonIndex;
+                    historyChangesOnly = true;
+                    Go(Page.History);
+                }
+            }
+            else
+                Go(Page.Enemies);
             break;
         case "RecordDiff":
             StartSolo(23088);
@@ -397,7 +427,7 @@ public sealed partial class ParamonGame
     {
         for (int offset = 0; offset < 50; offset++)
         {
-            int seed = 23087 + enemy + offset;
+            int seed = FixedSeed(enemy) + offset;
             var battle = BattleSimulation.Run(player.Settings, enemy, seed);
             for (int i = 2; i < battle.Frames.Count; i++)
             {
