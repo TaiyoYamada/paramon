@@ -65,8 +65,8 @@ public sealed partial class ParamonGame
                 // 横幅を保つと、弾む間もルビの文字サイズが変わらない。
                 var tip = new Vector3(prompt.x + 5, prompt.y + 79 + press, 0);
                 var scale = new Vector3(1, 1 - .095f * spring, 1);
-                GUI.matrix = resting * Matrix4x4.TRS(tip, Quaternion.identity, scale) *
-                             Matrix4x4.Translate(-tip);
+                GUI.matrix =
+                    resting * Matrix4x4.TRS(tip, Quaternion.identity, scale) * Matrix4x4.Translate(-tip);
             }
             // 影の余白だけを広げて、本体と文字の位置をそろえる。
             GUI.DrawTexture(R(prompt.x - 36, prompt.y + press - 36, 432, 192), balloon);
@@ -122,7 +122,8 @@ public sealed partial class ParamonGame
         return remaining * remaining * (remaining - bounce);
     }
 
-    private bool HomeAction(Rect rect, string label, Color face, int size, HomeIcon? symbol, float offset, float age)
+    private bool HomeAction(Rect rect, string label, Color face, int size, HomeIcon? symbol, float offset,
+                            float age)
     {
         // 表示位置から押し始めても、止まるまで同じ範囲で指を離せるようにする。
         var hit = R(rect.x, rect.y - 4, rect.width, rect.height + 18);

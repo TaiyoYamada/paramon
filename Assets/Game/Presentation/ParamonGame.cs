@@ -96,11 +96,14 @@ public sealed partial class ParamonGame : MonoBehaviour
     private bool peerReady;
     private bool saved;
     // 履歴は先頭に追加するので、対戦をまたぐ参照は末尾から数えた画面の記録番号で持つ。
-    private Record ReferenceRecord => referenceNumber == 0 ? null : notebook.Entries[notebook.Entries.Count - referenceNumber];
+    private Record ReferenceRecord =>
+        referenceNumber == 0 ? null : notebook.Entries[notebook.Entries.Count - referenceNumber];
     private int resultReferenceNumber;
-    private int ComparisonIndex => resultReferenceNumber > 0 ? notebook.Entries.Count - resultReferenceNumber : 1;
-    private bool ShowResultComparison => !latest.Multiplayer && notebook.Entries.Count > 1 &&
-        !notebook.Entries[ComparisonIndex].Multiplayer && notebook.Entries[ComparisonIndex].Version == ProfileVersion &&
+    private int ComparisonIndex =>
+        resultReferenceNumber > 0? notebook.Entries.Count - resultReferenceNumber : 1;
+    private bool ShowResultComparison =>
+        !latest.Multiplayer && notebook.Entries.Count > 1 && !notebook.Entries[ComparisonIndex].Multiplayer &&
+        notebook.Entries[ComparisonIndex].Version == ProfileVersion &&
         (resultReferenceNumber > 0 || string.IsNullOrEmpty(notebook.Entries[ComparisonIndex].Batch));
     private int setting;
     private int enemy;

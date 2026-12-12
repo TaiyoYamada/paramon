@@ -35,7 +35,8 @@ public sealed partial class ParamonGame
                     picked++;
                 Plate(R(face.x + 85 + style * 13, face.y + 46, 10, 7), chosen ? orange : slate, 2);
             }
-            Text(R(face.x + 82, face.y + 9, 68, 36), $"{picked}/{styles}", 23, picked > 0 ? gold : muted, true, true);
+            Text(R(face.x + 82, face.y + 9, 68, 36), $"{picked}/{styles}", 23, picked > 0 ? gold : muted,
+                 true, true);
             if (Press(card))
                 batchModel = model;
         }
@@ -169,7 +170,8 @@ public sealed partial class ParamonGame
             float previous = BatchAverage(previousBatch);
             BatchSummary(230, "［前回{ぜんかい}］", previousBatch, previous, maximum, aqua);
             string change = BatchChange(current, previous);
-            Text(R(851, batchMetric == 0 ? 274 : 262, 281, 34), "［前回{ぜんかい}］との［差{さ}］  " + change, 19, gold, true, true);
+            Text(R(851, batchMetric == 0 ? 274 : 262, 281, 34), "［前回{ぜんかい}］との［差{さ}］  " + change,
+                 19, gold, true, true);
         }
         else
         {

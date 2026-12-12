@@ -30,7 +30,8 @@ public sealed partial class ParamonGame
         if (roomPicture != null)
         {
             roomPicture();
-            Text(R(510, 34, 386, 57), "［画面見本{がめんみほん}］（［通信{つうしん}］なし）", 21, gold, true, true);
+            Text(R(510, 34, 386, 57), "［画面見本{がめんみほん}］（［通信{つうしん}］なし）", 21, gold, true,
+                 true);
             return;
         }
 
@@ -68,8 +69,8 @@ public sealed partial class ParamonGame
         {
             Badge(R(47, 139, 149, 163), HomeIcon.Players);
             Text(R(217, 151, 449, 62), "ふたりでペアになろう", 34, white, false, true);
-            Text(R(217, 217, 449, 72), "［同{おな}］じWi-Fiにつないで、\nどちらかひとりがルームを［作{つく}］ろう。", 22,
-                 muted);
+            Text(R(217, 217, 449, 72),
+                 "［同{おな}］じWi-Fiにつないで、\nどちらかひとりがルームを［作{つく}］ろう。", 22, muted);
         }
         else
         {
@@ -83,14 +84,17 @@ public sealed partial class ParamonGame
 
         Text(R(698, 140, 438, 40), "じぶんのニックネーム", 24, white, false, true);
         playerName = NameField(R(698, 182, 438, 54), "nickname", playerName);
-        Text(R(698, 237, 438, 65),
-             "つながると［相手{あいて}］の［画面{がめん}］に［出{で}］るよ。\nかな・ローマ［字{じ}］・［数字{すうじ}］", 20, muted);
+        Text(
+            R(698, 237, 438, 65),
+            "つながると［相手{あいて}］の［画面{がめん}］に［出{で}］るよ。\nかな・ローマ［字{じ}］・［数字{すうじ}］",
+            20, muted);
 
         Panel(R(28, 350, 556, 451));
         Plate(R(54, 374, 504, 156), Color.Lerp(ink, orange, .17f), 18, graphite);
         WorkshopIcon(R(57, 376, 152, 152), 0);
         Text(R(221, 390, 320, 61), "ルームを［作{つく}］る［人{ひと}］", 30, orange, false, true);
-        Text(R(221, 442, 320, 77), "［作{つく}］ったルームの［名前{なまえ}］を\n［相手{あいて}］に［教{おし}］えてね。", 22, white);
+        Text(R(221, 442, 320, 77),
+             "［作{つく}］ったルームの［名前{なまえ}］を\n［相手{あいて}］に［教{おし}］えてね。", 22, white);
         Text(R(54, 546, 504, 49), "ルームの［名前{なまえ}］", 24, white, false, true);
         roomName = NameField(R(54, 603, 504, 55), "room", roomName);
         if (Button(R(54, 690, 504, 84), "ルームを［作{つく}］る", orange, 30))
@@ -106,11 +110,13 @@ public sealed partial class ParamonGame
         Plate(R(642, 374, 504, 156), Color.Lerp(ink, aqua, .17f), 18, graphite);
         WorkshopIcon(R(645, 376, 152, 152), 1);
         Text(R(809, 390, 320, 61), "ルームを［探{さが}］す［人{ひと}］", 30, aqua, false, true);
-        Text(R(809, 442, 320, 77), "［相手{あいて}］がルームを［作{つく}］ったら\nしたのボタンをおそう。", 22, white);
+        Text(R(809, 442, 320, 77), "［相手{あいて}］がルームを［作{つく}］ったら\nしたのボタンをおそう。", 22,
+             white);
         Plate(R(642, 547, 504, 111), Color.Lerp(ink, aqua, .10f), 14, graphite);
-        Text(R(664, 558, 460, 89),
-             "［相手{あいて}］にルームの［名前{なまえ}］を［聞{き}］いて、\nおなじ［名前{なまえ}］を［選{えら}］ぼう。", 24, white, true,
-             true);
+        Text(
+            R(664, 558, 460, 89),
+            "［相手{あいて}］にルームの［名前{なまえ}］を［聞{き}］いて、\nおなじ［名前{なまえ}］を［選{えら}］ぼう。",
+            24, white, true, true);
         if (Button(R(642, 690, 504, 84), "ルームを［探{さが}］す", aqua, 30))
             BrowseLobby();
 
@@ -150,9 +156,10 @@ public sealed partial class ParamonGame
         Head(R(60, 443, 87, 83), player.Outfit);
         Text(R(153, 461, 201, 49), "じぶんのニックネーム", 18, muted);
         Text(R(55, 524, 300, 53), player.Name, 25, white, true, true);
-        Text(R(55, 590, 300, 88),
-             "［相手{あいて}］にルームの［名前{なまえ}］を\n［聞{き}］いて、［右{みぎ}］から［選{えら}］んでね。", 22, white,
-             true);
+        Text(
+            R(55, 590, 300, 88),
+            "［相手{あいて}］にルームの［名前{なまえ}］を\n［聞{き}］いて、［右{みぎ}］から［選{えら}］んでね。",
+            22, white, true);
         if (Button(R(55, 713, 298, 59), "もう［一度{いちど}］［探{さが}］す", aqua, 22))
             BrowseLobby();
 
@@ -235,7 +242,8 @@ public sealed partial class ParamonGame
         Text(R(72, 176, 653, 50), activeRoomName, 34, ink, false, true);
         Plate(R(769, 143, 376, 88), Color.Lerp(ink, roleColor, .18f), 14, graphite);
         WorkshopIcon(R(776, 144, 86, 86), host ? 0 : 1);
-        Text(R(874, 145, 254, 84), host ? "ルームを［作{つく}］る［人{ひと}］" : "ルームを［探{さが}］す［人{ひと}］", 25,
+        Text(R(874, 145, 254, 84),
+             host ? "ルームを［作{つく}］る［人{ひと}］" : "ルームを［探{さが}］す［人{ひと}］", 25,
              roleColor, false, true);
 
         LobbySeat(R(28, 269, 556, 319), "じぶん", player.Name, orange, player.Outfit);
@@ -251,7 +259,8 @@ public sealed partial class ParamonGame
         if (state == SessionState.Hosting)
         {
             status = "［相手{あいて}］を［待{ま}］っています";
-            instruction = "［相手{あいて}］の［端末{たんまつ}］で「ルームを［探{さが}］す」をおして、\nこのルームの［名前{なまえ}］を［選{えら}］んでもらおう。";
+            instruction =
+                "［相手{あいて}］の［端末{たんまつ}］で「ルームを［探{さが}］す」をおして、\nこのルームの［名前{なまえ}］を［選{えら}］んでもらおう。";
         }
         else if (state == SessionState.Connecting)
         {

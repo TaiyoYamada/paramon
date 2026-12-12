@@ -12,9 +12,9 @@ public sealed partial class ParamonGame
     private Texture2D venues;
     private Texture2D tags;
 
-    private static readonly BattleAction[] StyleActions = {
-        BattleAction.Attack, BattleAction.Charge, BattleAction.Guard, BattleAction.Dodge, BattleAction.Heal
-    };
+    private static readonly BattleAction[] StyleActions = { BattleAction.Attack, BattleAction.Charge,
+                                                            BattleAction.Guard, BattleAction.Dodge,
+                                                            BattleAction.Heal };
 
     private void Enemies()
     {
@@ -43,8 +43,8 @@ public sealed partial class ParamonGame
         ArenaPicker();
         Panel(R(348, 474, 824, 254));
         Text(R(369, 485, 471, 57), GameCopy.Models[selectedModel], 38, white, false, true);
-        Text(R(857, 490, 290, 42), "［相手{あいて}］の［戦{たたか}］い［方{かた}］を［選{えら}］ぶ", 20, white,
-             true, true);
+        Text(R(857, 490, 290, 42), "［相手{あいて}］の［戦{たたか}］い［方{かた}］を［選{えら}］ぶ", 20,
+             white, true, true);
         for (int style = 0; style < styleCount; style++)
         {
             Rect choice = R(370 + style * 157, 545, 148, 59);
@@ -70,13 +70,15 @@ public sealed partial class ParamonGame
             GUI.DrawTextureWithTexCoords(R(411, 22, 120, 80), tags, R(0, 0, .375f, 1));
             GUI.DrawTextureWithTexCoords(R(555, 22, 200, 80), tags, R(.375f, 0, .625f, 1));
             Text(R(419, 29, 104, 38), "じぶん", 19, ink, true, true);
-            Text(R(565, 29, 180, 38), $"［相手{{あいて}}］・{GameCopy.Styles[selectedStyle]}", 19, ink, true, true);
+            Text(R(565, 29, 180, 38), $"［相手{{あいて}}］・{GameCopy.Styles[selectedStyle]}", 19, ink, true,
+                 true);
         }
         Record source = ReferenceRecord;
         if (source?.Multiplayer == true)
         {
             Panel(R(766, 15, 406, 92));
-            Text(R(776, 19, 386, 40), $"［記録{{きろく}}］ #{referenceNumber}   みんなでバトル", 18, white, true, true);
+            Text(R(776, 19, 386, 40), $"［記録{{きろく}}］ #{referenceNumber}   みんなでバトル", 18, white,
+                 true, true);
             Text(R(776, 59, 386, 38), "パラメータだけを［使{つか}］うよ", 18, gold, true, true);
         }
         else if (source != null)
@@ -86,9 +88,11 @@ public sealed partial class ParamonGame
             Panel(R(766, 15, 406, 92));
             Plate(R(778, 27, 66, 66), ink, 9);
             Portrait(R(779, 28, 64, 64), source.Enemy / styleCount + 1, source.Enemy % styleCount);
-            Text(R(850, 19, 312, 40), $"［記録{{きろく}}］ #{referenceNumber}   {source.Opponent}", 18, white, true, true);
-            Text(R(850, 59, 142, 38), sameEnemy ? "［相手{あいて}］  ［同{おな}］じ" : "［相手{あいて}］  ちがう",
-                 18, sameEnemy ? aqua : gold, true, true);
+            Text(R(850, 19, 312, 40), $"［記録{{きろく}}］ #{referenceNumber}   {source.Opponent}", 18, white,
+                 true, true);
+            Text(R(850, 59, 142, 38),
+                 sameEnemy ? "［相手{あいて}］  ［同{おな}］じ" : "［相手{あいて}］  ちがう", 18,
+                 sameEnemy ? aqua : gold, true, true);
             string seed = randomSeed ? "［引{ひ}］き［直{なお}］す" : sameSeed ? "［同{おな}］じ" : "ちがう";
             Text(R(994, 59, 168, 38), "シード  " + seed, 18, sameSeed ? aqua : gold, true, true);
         }
@@ -125,7 +129,8 @@ public sealed partial class ParamonGame
         {
             collectors ??= Resources.Load<Texture2D>("Collectors");
             int frame = model + (selected ? GameCopy.Models.Length : 0);
-            GUI.DrawTextureWithTexCoords(face, collectors, R(frame % 4 * .25f, .8f - frame / 4 * .2f, .25f, .2f));
+            GUI.DrawTextureWithTexCoords(face, collectors,
+                                         R(frame % 4 * .25f, .8f - frame / 4 * .2f, .25f, .2f));
         }
         Text(R(face.x + 5, face.yMax - 37, face.width - 10, 31), GameCopy.Models[model],
              face.width > 140 ? 20 : 17, selected ? ink : white, true, true);
@@ -150,7 +155,8 @@ public sealed partial class ParamonGame
             {
                 Color previous = GUI.color;
                 GUI.color = selected ? white : Color.Lerp(ink, white, .79f);
-                GUI.DrawTexture(R(face.x + 7, face.y + 9, 138, 55), arenaThumbnails[index], ScaleMode.ScaleToFit);
+                GUI.DrawTexture(R(face.x + 7, face.y + 9, 138, 55), arenaThumbnails[index],
+                                ScaleMode.ScaleToFit);
                 GUI.color = previous;
             }
             Text(R(face.x + 147, face.y + 3, 91, 67), GameCopy.Arenas[index], 17, white, true, true);
@@ -234,7 +240,8 @@ public sealed partial class ParamonGame
         GUI.color = tint;
     }
 
-    private void OpeningName(float x, float y, string name, Color team, float opacity, float direction, float age)
+    private void OpeningName(float x, float y, string name, Color team, float opacity, float direction,
+                             float age)
     {
         float streak = Mathf.SmoothStep(0, 1, age / .07f) * (1 - Mathf.SmoothStep(0, 1, (age - .16f) / .20f));
         float tail = x + (direction > 0 ? 18 : 432);
@@ -253,8 +260,8 @@ public sealed partial class ParamonGame
         GUI.color = previous;
         Text(R(x + 60, y + 12, 330, 70), name, 32, new Color(white.r, white.g, white.b, opacity), true, true);
 
-        float spark = Mathf.SmoothStep(0, 1, (age - .14f) / .06f) *
-                      (1 - Mathf.SmoothStep(0, 1, (age - .20f) / .15f));
+        float spark =
+            Mathf.SmoothStep(0, 1, (age - .14f) / .06f) * (1 - Mathf.SmoothStep(0, 1, (age - .20f) / .15f));
         float reach = 7 * spark;
         Vector2 point = new Vector2(x + (direction > 0 ? 396 : 54), y + 7);
         var flash = new Color(white.r, white.g, white.b, opacity * spark);
@@ -386,7 +393,8 @@ public sealed partial class ParamonGame
         if (filled > 11)
         {
             Plate(R(track.x + 5, track.y + 1, filled - 10, 2), new Color(1, 1, 1, .34f), 1);
-            Plate(R(track.x + filled - 5, track.y + 3, 3, track.height - 6), Color.Lerp(team, white, .8f), 1.5f);
+            Plate(R(track.x + filled - 5, track.y + 3, 3, track.height - 6), Color.Lerp(team, white, .8f),
+                  1.5f);
         }
     }
 
@@ -425,8 +433,7 @@ public sealed partial class ParamonGame
             GUI.DrawTextureWithTexCoords(R(525, 48, 634, 158), finishBoard,
                                          R(0, (latest.Outcome + 1) / 3f, 1, 1f / 3));
         Text(R(585, 61, 201, 34), "バトルの［結果{けっか}］", 21, white, true, true);
-        Text(R(580, 96, 212, 96), Outcome(latest.Outcome),
-             latest.Outcome == 0 ? 46 : 62, accent, true, true);
+        Text(R(580, 96, 212, 96), Outcome(latest.Outcome), latest.Outcome == 0 ? 46 : 62, accent, true, true);
         if (won)
         {
             if (Event.current.type == EventType.Repaint)
@@ -439,7 +446,8 @@ public sealed partial class ParamonGame
             if (latest.Multiplayer)
                 Head(face, recordedPeerOutfit);
             else
-                Portrait(face, latest.Enemy / GameCopy.Styles.Length + 1, latest.Enemy % GameCopy.Styles.Length);
+                Portrait(face, latest.Enemy / GameCopy.Styles.Length + 1,
+                         latest.Enemy % GameCopy.Styles.Length);
             if (Event.current.type == EventType.Repaint)
             {
                 crest ??= Resources.Load<Texture2D>("Crest");
@@ -449,7 +457,8 @@ public sealed partial class ParamonGame
 
         Plate(R(534, 214, 616, 209), ink, 15);
         Text(R(552, 218, 300, 43), "［残{のこ}］りHP", 24, white, false, true);
-        Text(R(859, 218, 271, 43), $"バトルの［時間{{じかん}}］  {latest.Time:0.0}［秒{{びょう}}］", 24, accent, true, true);
+        Text(R(859, 218, 271, 43), $"バトルの［時間{{じかん}}］  {latest.Time:0.0}［秒{{びょう}}］", 24,
+             accent, true, true);
         ResultHealth(R(548, 265, 588, 67), true, latest.PlayerHp,
                      localSecond ? result.EnemyMaxHp : result.PlayerMaxHp);
         ResultHealth(R(548, 342, 588, 67), false, latest.OpponentHp,
@@ -462,12 +471,15 @@ public sealed partial class ParamonGame
         ResultStat(R(742, 493, 408, 55), 7);
         var stats = localSecond ? result.EnemyStats : result.PlayerStats;
         string fact = resultMetric switch {
-            3 => "［弾{たま}］を［撃{う}］った［回数{かいすう}］と［直接攻撃{ちょくせつこうげき}］の［回数{かいすう}］を［合{あ}］わせたよ。",
-            4 => $"［攻撃{{こうげき}}］{stats.Attacks}［回{{かい}}］のうち{stats.Hits}［回{{かい}}］ヒット。ガードされた［分{{ぶん}}］もふくむよ。",
+            3 =>
+                "［弾{たま}］を［撃{う}］った［回数{かいすう}］と［直接攻撃{ちょくせつこうげき}］の［回数{かいすう}］を［合{あ}］わせたよ。",
+            4 =>
+                $"［攻撃{{こうげき}}］{stats.Attacks}［回{{かい}}］のうち{stats.Hits}［回{{かい}}］ヒット。ガードされた［分{{ぶん}}］もふくむよ。",
             5 => GameCopy.DodgeRateHelp,
             6 => "［回復{かいふく}］で、じっさいに［増{ふ}］えたHPの［合計{ごうけい}］だよ。",
             7 => "エネルギーが 0 になった［回数{かいすう}］だよ。",
-            _ when !networkBattle && !randomSeed && notebook.Entries.Count == 1 =>
+            _ when!networkBattle &&!randomSeed &&notebook.Entries.Count ==
+                1 =>
                 "［設定{せってい}］を1つ［変{か}］えて、［次{つぎ}］の［結果{けっか}］と［比{くら}］べてみよう。",
             _ => "［対戦成績{たいせんせいせき}］に［保存{ほぞん}］したよ。［数{かず}］をタップしてみよう。"
         };
@@ -485,11 +497,10 @@ public sealed partial class ParamonGame
         }
         bool compare = notebook.Entries.Count > 1;
         string compareLabel = resultReferenceNumber > 0
-            ? $"［記録{{きろく}}］ #{resultReferenceNumber} と［比{{くら}}］べる"
-            : compare ? "［前{まえ}］の［記録{きろく}］と［比{くら}］べる" : "［対戦成績{たいせんせいせき}］";
-        if (Button(R(28, 723, 350, 94),
-                   compareLabel,
-                   null, 25, symbol: HomeIcon.Notebook))
+                                  ? $"［記録{{きろく}}］ #{resultReferenceNumber} と［比{{くら}}］べる"
+                              : compare ? "［前{まえ}］の［記録{きろく}］と［比{くら}］べる"
+                                        : "［対戦成績{たいせんせいせき}］";
+        if (Button(R(28, 723, 350, 94), compareLabel, null, 25, symbol: HomeIcon.Notebook))
         {
             firstRecord = 0;
             secondRecord = ComparisonIndex;
@@ -501,8 +512,7 @@ public sealed partial class ParamonGame
             Go(Page.History);
         }
         if (Button(R(396, 723, 350, 94), networkBattle ? "ホーム" : "パラメータ［調整{ちょうせい}］",
-                   networkBattle ? null : orange,
-                   25, symbol: networkBattle ? null : HomeIcon.Settings))
+                   networkBattle ? null : orange, 25, symbol: networkBattle ? null : HomeIcon.Settings))
         {
             if (networkBattle)
                 LeaveMultiplayer();
@@ -511,7 +521,8 @@ public sealed partial class ParamonGame
         }
         string again = randomSeed ? "シードを［引{ひ}］き［直{なお}］して［再戦{さいせん}］"
                                   : "［同{おな}］じシードで［再戦{さいせん}］";
-        if (Button(R(764, 723, 408, 94), networkBattle ? "ルームへ" : again, networkBattle ? orange : null, 28))
+        if (Button(R(764, 723, 408, 94), networkBattle ? "ルームへ" : again, networkBattle ? orange : null,
+                   28))
         {
             if (networkBattle)
                 Go(Page.Multiplayer);
@@ -536,7 +547,8 @@ public sealed partial class ParamonGame
         Rect currentTag = R(384, 541, 87, 31);
         Plate(previousTag, aqua, 7, enamel);
         Plate(currentTag, orange, 7, enamel);
-        Text(previousTag, resultReferenceNumber > 0 ? $"B #{resultReferenceNumber}" : "B ［前{まえ}］", 18, ink, true, true);
+        Text(previousTag, resultReferenceNumber > 0 ? $"B #{resultReferenceNumber}" : "B ［前{まえ}］", 18,
+             ink, true, true);
         Text(currentTag, "A ［今回{こんかい}］", 18, ink, true, true);
         ResultComparisonArrow(556);
 
@@ -573,7 +585,9 @@ public sealed partial class ParamonGame
         if (resultMetric >= 3)
         {
             metricName = GameCopy.Metrics[resultMetric];
-            string unit = resultMetric == 6 ? " HP" : resultMetric == 3 || resultMetric == 7 ? "［回{かい}］" : "";
+            string unit = resultMetric == 6                        ? " HP"
+                          : resultMetric == 3 || resultMetric == 7 ? "［回{かい}］"
+                                                                   : "";
             previousValue = HistoryMetric(previous, resultMetric);
             currentValue = HistoryMetric(latest, resultMetric);
             if (previousValue != "―")
@@ -583,8 +597,10 @@ public sealed partial class ParamonGame
         }
         else
         {
-            float playerChange = Mathf.Abs(Mathf.Round(latest.PlayerHp * 10) - Mathf.Round(previous.PlayerHp * 10));
-            float opponentChange = Mathf.Abs(Mathf.Round(latest.OpponentHp * 10) - Mathf.Round(previous.OpponentHp * 10));
+            float playerChange =
+                Mathf.Abs(Mathf.Round(latest.PlayerHp * 10) - Mathf.Round(previous.PlayerHp * 10));
+            float opponentChange =
+                Mathf.Abs(Mathf.Round(latest.OpponentHp * 10) - Mathf.Round(previous.OpponentHp * 10));
             bool playerHp = playerChange >= opponentChange;
             metricName = (playerHp ? "じぶん" : "［相手{あいて}］") + "の［残{のこ}］りHP";
             previousValue = GameCopy.MetricValue(1, playerHp ? previous.PlayerHp : previous.OpponentHp);
@@ -621,8 +637,8 @@ public sealed partial class ParamonGame
         bool selected = metric == resultMetric;
         Rect content = Key(area, selected ? gold : slate, Down(area));
         Color text = selected ? ink : white;
-        Text(R(content.x + 10, content.y, content.width - 93, content.height),
-             GameCopy.Metrics[metric], 20, text, false, true);
+        Text(R(content.x + 10, content.y, content.width - 93, content.height), GameCopy.Metrics[metric], 20,
+             text, false, true);
         Text(R(content.xMax - 85, content.y, 77, content.height),
              GameCopy.MetricValue(metric, latest.Metrics[metric]), 26, text, true, true);
     }

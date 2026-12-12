@@ -6,7 +6,8 @@ public sealed partial class ParamonGame
 {
     private Texture2D adjusters;
     private readonly Texture2D[,] heads = new Texture2D[3, 3];
-    private Texture2D navigation, badges, wordmark, hangar, shade, enamel, graphite, keys, cup, finishBoard, switches, checks, panel, header, versus, lineup;
+    private Texture2D navigation, badges, wordmark, hangar, shade, enamel, graphite, keys, cup, finishBoard,
+        switches, checks, panel, header, versus, lineup;
     private readonly Texture2D[,] faces = new Texture2D[11, ActorModel.Styles];
     private Texture2D workshop;
     private Texture2D reflection;
@@ -44,7 +45,8 @@ public sealed partial class ParamonGame
         shade.Apply(false, true);
 
         // 反射の細い筋と周囲のぼけをまとめ、ボタンの天面の中でUVだけを動かす。
-        reflection = new Texture2D(256, 128, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+        reflection =
+            new Texture2D(256, 128, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
         var light = new Color32[256 * 128];
         for (int y = 0; y < 128; y++)
         {
@@ -95,10 +97,9 @@ public sealed partial class ParamonGame
         }
         if (nameFieldStyle == null)
         {
-            nameFieldStyle = new GUIStyle(GUIStyle.none) {
-                font = RubyText.Font, fontSize = 20, alignment = TextAnchor.MiddleLeft,
-                clipping = TextClipping.Clip, padding = new RectOffset(62, 9, 0, 0)
-            };
+            nameFieldStyle = new GUIStyle(
+                GUIStyle.none) { font = RubyText.Font, fontSize = 20, alignment = TextAnchor.MiddleLeft,
+                                 clipping = TextClipping.Clip, padding = new RectOffset(62, 9, 0, 0) };
             nameFieldStyle.normal.textColor = white;
             nameFieldStyle.focused.textColor = white;
             nameFieldStyle.hover.textColor = white;
@@ -143,30 +144,33 @@ public sealed partial class ParamonGame
     {
         Vector2 min = matrix.MultiplyPoint3x4(rect.min);
         Vector2 max = matrix.MultiplyPoint3x4(rect.max);
-        return Rect.MinMaxRect(Mathf.Round(min.x),Mathf.Round(min.y),Mathf.Round(max.x),Mathf.Round(max.y));
+        return Rect.MinMaxRect(Mathf.Round(min.x), Mathf.Round(min.y), Mathf.Round(max.x),
+                               Mathf.Round(max.y));
     }
 
     private void Panel(Rect rect)
     {
         if (Event.current.type != EventType.Repaint)
             return;
-        Plate(R(rect.x + 1,rect.y + 6,rect.width - 2,rect.height), new Color32(9,12,22,104),21);
-        Matrix4x4 saved=GUI.matrix;
-        var screen = PixelBounds(rect,saved);
+        Plate(R(rect.x + 1, rect.y + 6, rect.width - 2, rect.height), new Color32(9, 12, 22, 104), 21);
+        Matrix4x4 saved = GUI.matrix;
+        var screen = PixelBounds(rect, saved);
         float cap = Mathf.Round(Mathf.Min(39, rect.height * .235f) * saved.m00);
-        const float edge=39f/256;
-        GUI.matrix=Matrix4x4.identity;
-        for(int row=0;row<3;row++)
+        const float edge = 39f / 256;
+        GUI.matrix = Matrix4x4.identity;
+        for (int row = 0; row < 3; row++)
         {
-            float y = row==0? screen.y: row==1? screen.y+cap:screen.yMax-cap;
-            float height = row==1? screen.height-2*cap:cap;
-            float v=row==0?1-edge:row==1?edge:0;
-            float vHeight=row==1?1-2*edge:edge;
-            GUI.DrawTextureWithTexCoords(R(screen.x,y,cap,height),panel,R(0,v,edge,vHeight));
-            GUI.DrawTextureWithTexCoords(R(screen.x+cap,y,screen.width-2*cap,height),panel,R(edge,v,1-2*edge,vHeight));
-            GUI.DrawTextureWithTexCoords(R(screen.xMax-cap,y,cap,height),panel,R(1-edge,v,edge,vHeight));
+            float y = row == 0 ? screen.y : row == 1 ? screen.y + cap : screen.yMax - cap;
+            float height = row == 1 ? screen.height - 2 * cap : cap;
+            float v = row == 0 ? 1 - edge : row == 1 ? edge : 0;
+            float vHeight = row == 1 ? 1 - 2 * edge : edge;
+            GUI.DrawTextureWithTexCoords(R(screen.x, y, cap, height), panel, R(0, v, edge, vHeight));
+            GUI.DrawTextureWithTexCoords(R(screen.x + cap, y, screen.width - 2 * cap, height), panel,
+                                         R(edge, v, 1 - 2 * edge, vHeight));
+            GUI.DrawTextureWithTexCoords(R(screen.xMax - cap, y, cap, height), panel,
+                                         R(1 - edge, v, edge, vHeight));
         }
-        GUI.matrix=saved;
+        GUI.matrix = saved;
     }
 
     private float Tile(Rect area, bool selected)
@@ -221,19 +225,24 @@ public sealed partial class ParamonGame
         float start = Mathf.Round(unit * left);
         float end = Mathf.Round(unit * right);
         GUI.matrix = Matrix4x4.identity;
-        GUI.DrawTextureWithTexCoords(R(screen.x, screen.y, start, screen.height),
-                                     texture, R(uv.x, uv.y, left, uv.height));
+        GUI.DrawTextureWithTexCoords(R(screen.x, screen.y, start, screen.height), texture,
+                                     R(uv.x, uv.y, left, uv.height));
         GUI.DrawTextureWithTexCoords(R(screen.x + start, screen.y, screen.width - start - end, screen.height),
                                      texture, R(uv.x + left, uv.y, uv.width - left - right, uv.height));
-        GUI.DrawTextureWithTexCoords(R(screen.xMax - end, screen.y, end, screen.height),
-                                     texture, R(uv.xMax - right, uv.y, right, uv.height));
+        GUI.DrawTextureWithTexCoords(R(screen.xMax - end, screen.y, end, screen.height), texture,
+                                     R(uv.xMax - right, uv.y, right, uv.height));
         GUI.matrix = matrix;
     }
 
     private Rect Key(Rect rect, Color face, bool down, bool enabled = true)
     {
-        int row = !enabled ? 6 : face == slate ? 0 : face == white ? 2 : face == aqua ? 3 :
-                  face == gold ? 4 : face == coral ? 5 : 1;
+        int row = !enabled        ? 6
+                  : face == slate ? 0
+                  : face == white ? 2
+                  : face == aqua  ? 3
+                  : face == gold  ? 4
+                  : face == coral ? 5
+                                  : 1;
         // タッチ領域は動かさず、押したキーだけがバネで元の高さに戻る。
         if (enabled && !down && releasedOn == page && released == rect)
         {
@@ -241,10 +250,10 @@ public sealed partial class ParamonGame
             if (phase < 1)
                 rect.y -= rect.height * .072f * Mathf.Sin(phase * 2 * Mathf.PI) * (1 - phase);
         }
-        Strip(rect, keys, R(down ? .5f : 0, (6-row) / 7f, .5f, 1f / 7), .15f, .15f);
-        float margin=Mathf.Min(10,rect.height*.085f);
-        return R(rect.x+margin,rect.y+rect.height*(down?.12f:.05f),
-                 rect.width-margin*2,rect.height*.79f);
+        Strip(rect, keys, R(down ? .5f : 0, (6 - row) / 7f, .5f, 1f / 7), .15f, .15f);
+        float margin = Mathf.Min(10, rect.height * .085f);
+        return R(rect.x + margin, rect.y + rect.height * (down ? .12f : .05f), rect.width - margin * 2,
+                 rect.height * .79f);
     }
 
     private bool Button(Rect rect, string label, Color? color = null, int size = 26, bool enabled = true,
@@ -303,8 +312,8 @@ public sealed partial class ParamonGame
     {
         if (Event.current.type != EventType.Repaint)
             return;
-        var image = faces[model, style] ??= Resources.Load<Texture2D>(
-            style == 0 ? $"Portraits/{model}" : $"Portraits/{model}-{style}");
+        var image = faces[model, style] ??=
+            Resources.Load<Texture2D>(style == 0 ? $"Portraits/{model}" : $"Portraits/{model}-{style}");
         if (!image)
             return;
         if (crop)

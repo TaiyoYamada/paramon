@@ -41,8 +41,9 @@ public sealed partial class ParamonGame
             Go(Page.Dress);
             return;
         }
-        if (requestedPage.StartsWith("Variant") && int.TryParse(requestedPage.Substring(7), out int variant) &&
-            variant >= 1 && variant <= BattleSimulation.Enemies.Count)
+        if (requestedPage.StartsWith("Variant") &&
+            int.TryParse(requestedPage.Substring(7), out int variant) && variant >= 1 &&
+            variant <= BattleSimulation.Enemies.Count)
         {
             enemy = variant - 1;
             Go(Page.Enemies);
@@ -88,7 +89,7 @@ public sealed partial class ParamonGame
                 Stage.Turn(requestedPage == "DressLeft" ? 90 : -90);
             break;
         case "EvadeFirst":
-            case "DodgeCost":
+        case "DodgeCost":
             setting = requestedPage == "DodgeCost" ? 5 : 4;
             player.Settings.SetStep(5, 8);
             Go(Page.Settings);
@@ -187,8 +188,9 @@ public sealed partial class ParamonGame
             else if (requestedPage != "ReplayRest")
             {
                 bool left = requestedPage == "ReplayHeal";
-                int heal = Enumerable.Range(1, result.Frames.Count - 1).First(i =>
-                    ReplayHp(result.Frames[i], left) > ReplayHp(result.Frames[i - 1], left));
+                int heal =
+                    Enumerable.Range(1, result.Frames.Count - 1)
+                        .First(i => ReplayHp(result.Frames[i], left) > ReplayHp(result.Frames[i - 1], left));
                 SeekReplay(heal);
             }
             motionStart = replayTime;
@@ -203,9 +205,9 @@ public sealed partial class ParamonGame
                 {
                     var frame = sample.Frames[i];
                     var previous = sample.Frames[i - 1];
-                    bool visible = moving
-                        ? frame.PlayerHit && (frame.PlayerX != previous.PlayerX || frame.PlayerZ != previous.PlayerZ)
-                        : frame.PlayerHit && frame.EnemyHit;
+                    bool visible = moving ? frame.PlayerHit && (frame.PlayerX != previous.PlayerX ||
+                                                                frame.PlayerZ != previous.PlayerZ)
+                                          : frame.PlayerHit && frame.EnemyHit;
                     if (!visible)
                         continue;
                     StartBattle(sample, GameCopy.EnemyName(enemy), seed);
@@ -296,15 +298,13 @@ public sealed partial class ParamonGame
             if (requestedPage == "RepeatOther")
                 enemy = 6;
             randomSeed = requestedPage == "SameValues" || requestedPage == "RepeatRandom";
-            int differences = requestedPage switch {
-                "SameValues" or "RepeatRandom" or "RepeatWin" => 0,
-                "OneChange" => 1,
-                "ThreeChanges" => 3,
-                "FourChanges" => 4,
-                "FiveChanges" => 5,
-                "TenChanges" => 10,
-                _ => 2
-            };
+            int differences = requestedPage switch { "SameValues" or "RepeatRandom" or "RepeatWin" => 0,
+                                                     "OneChange" => 1,
+                                                     "ThreeChanges" => 3,
+                                                     "FourChanges" => 4,
+                                                     "FiveChanges" => 5,
+                                                     "TenChanges" => 10,
+                                                     _ => 2 };
             if (differences >= 3)
             {
                 for (int i = 0; i < differences; i++)
@@ -401,10 +401,16 @@ public sealed partial class ParamonGame
         case "RoomList":
         case "RoomEmpty":
             OpenMultiplayer();
-            Room[] rooms = requestedPage == "RoomEmpty" ? Array.Empty<Room>() :
-                new[] { new Room("1", "ルーム1068"), new Room("2", "ルーム2027"), new Room("3", "ルーム2418"),
-                        new Room("4", "ルーム6845"), new Room("5", "ルーム9713") };
-            roomPicture = () => { LobbyRooms(rooms); LobbyExit(); };
+            Room[] rooms = requestedPage == "RoomEmpty"
+                               ? Array.Empty<Room>()
+                               : new[] { new Room("1", "ルーム1068"), new Room("2", "ルーム2027"),
+                                         new Room("3", "ルーム2418"), new Room("4", "ルーム6845"),
+                                         new Room("5", "ルーム9713") };
+            roomPicture = () =>
+            {
+                LobbyRooms(rooms);
+                LobbyExit();
+            };
             break;
         case "RoomWaiting":
         case "RoomPaired":
@@ -415,7 +421,8 @@ public sealed partial class ParamonGame
             player.Name = playerName;
             peer = new MatchProfile { Outfit = new[] { 2, 1, 2, 2, 2, 1 } };
             peerReady = requestedPage != "RoomWaiting";
-            roomPicture = () => {
+            roomPicture = () =>
+            {
                 LobbyPair(peerReady ? SessionState.Connected : SessionState.Hosting,
                           requestedPage != "RoomJoined", "ツバサ");
                 LobbyExit();
@@ -444,22 +451,26 @@ public sealed partial class ParamonGame
             {
                 var frame = battle.Frames[i];
                 var before = battle.Frames[i - 2];
-                bool visible = moment switch {
-                    "Fire" or "Ice" or "Lightning" => frame.PlayerAction == BattleAction.Attack &&
-                        before.PlayerAction == BattleAction.Attack &&
-                        frame.Projectiles.Any(shot => shot.PlayerOwned && shot.Element == frame.PlayerElement),
-                    "Melee" => frame.PlayerAction == BattleAction.Melee &&
-                        battle.Frames[i - 1].PlayerAction != BattleAction.Melee,
-                    "Evading" => frame.PlayerAction == BattleAction.Dodge,
-                    "Impact" => frame.PlayerHit || frame.EnemyHit,
-                    "Guard" => frame.PlayerAction == BattleAction.Guard && before.PlayerAction == BattleAction.Guard,
-                    "Heal" => frame.PlayerAction == BattleAction.Heal && before.PlayerAction == BattleAction.Heal,
-                    "Charge" => i >= 4 && frame.PlayerAction == BattleAction.Charge &&
-                        battle.Frames[i - 4].PlayerAction == BattleAction.Charge,
-                    "Refill" => frame.PlayerAction == BattleAction.Refill && before.PlayerAction == BattleAction.Refill,
-                    "Salvo" => frame.Projectiles.Count >= 2,
-                    _ => frame.Time >= 2.5f && frame.Projectiles.Count > 0
-                };
+                bool visible =
+                    moment switch { "Fire" or "Ice" or "Lightning" =>
+                                        frame.PlayerAction == BattleAction.Attack &&
+                                        before.PlayerAction == BattleAction.Attack &&
+                                        frame.Projectiles.Any(shot => shot.PlayerOwned &&
+                                                                      shot.Element == frame.PlayerElement),
+                                    "Melee" => frame.PlayerAction == BattleAction.Melee &&
+                                               battle.Frames[i - 1].PlayerAction != BattleAction.Melee,
+                                    "Evading" => frame.PlayerAction == BattleAction.Dodge,
+                                    "Impact" => frame.PlayerHit || frame.EnemyHit,
+                                    "Guard" => frame.PlayerAction == BattleAction.Guard &&
+                                               before.PlayerAction == BattleAction.Guard,
+                                    "Heal" => frame.PlayerAction == BattleAction.Heal &&
+                                              before.PlayerAction == BattleAction.Heal,
+                                    "Charge" => i >= 4 && frame.PlayerAction == BattleAction.Charge &&
+                                                battle.Frames[i - 4].PlayerAction == BattleAction.Charge,
+                                    "Refill" => frame.PlayerAction == BattleAction.Refill &&
+                                                before.PlayerAction == BattleAction.Refill,
+                                    "Salvo" => frame.Projectiles.Count >= 2,
+                                    _ => frame.Time >= 2.5f && frame.Projectiles.Count > 0 };
                 if (!visible)
                     continue;
                 StartBattle(battle, GameCopy.EnemyName(enemy), seed);

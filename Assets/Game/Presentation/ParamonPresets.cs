@@ -42,8 +42,8 @@ public sealed partial class ParamonGame
             WorkshopIcon(R(104, 295, 263, 263), 2);
             Text(R(52, 554, 367, 58), "ここに［設定{せってい}］がたまるよ", 26, white, true, true);
             Text(R(52, 617, 367, 76),
-                 "バトルで［試{ため}］した［設定{せってい}］に\n［名前{なまえ}］をつけて［残{のこ}］そう", 21, muted,
-                 true);
+                 "バトルで［試{ため}］した［設定{せってい}］に\n［名前{なまえ}］をつけて［残{のこ}］そう", 21,
+                 muted, true);
         }
 
         if (showBarNumbers)
@@ -92,8 +92,8 @@ public sealed partial class ParamonGame
 
         Text(R(482, 137, 411, 50), "［今{いま}］の［設定{せってい}］を［保存{ほぞん}］", 27, white, false,
              true);
-        Text(R(485, 192, 420, 35), "［名前{なまえ}］を［入{い}］れる（かな・［英数字{えいすうじ}］）", 18, muted,
-             false, true);
+        Text(R(485, 192, 420, 35), "［名前{なまえ}］を［入{い}］れる（かな・［英数字{えいすうじ}］）", 18,
+             muted, false, true);
         Rect nameArea = R(482, 232, 433, 54);
         if (confirming)
             NameField(nameArea, "presetName", presetName, readOnly: true);
@@ -126,7 +126,8 @@ public sealed partial class ParamonGame
         }
         else if (!confirming)
         {
-            Text(R(931, 194, 217, 30), "［別{べつ}］の［設定{せってい}］として［残{のこ}］す", 16, muted, true);
+            Text(R(931, 194, 217, 30), "［別{べつ}］の［設定{せってい}］として［残{のこ}］す", 16, muted,
+                 true);
         }
 
         var chosen = presetIndex >= 0 ? sets[presetIndex] : null;
@@ -136,13 +137,13 @@ public sealed partial class ParamonGame
             Panel(R(28, y, 415, 258));
             WorkshopIcon(R(48, y + 15, 65, 65), 2);
             Text(R(124, y + 14, 295, 31),
-                 chosen == null ? "［今{いま}］の［設定{せってい}］" : "［選{えら}］んだ［設定{せってい}］", 19, muted,
-                 false, true);
+                 chosen == null ? "［今{いま}］の［設定{せってい}］" : "［選{えら}］んだ［設定{せってい}］",
+                 19, muted, false, true);
             if (chosen != null)
                 Text(R(124, y + 47, 295, 31), chosen.Name, 23, white, false, true);
             else
-                Text(R(124, y + 47, 295, 31), "［上{うえ}］から［設定{せってい}］を［選{えら}］ぼう", 20, white,
-                     false, true);
+                Text(R(124, y + 47, 295, 31), "［上{うえ}］から［設定{せってい}］を［選{えら}］ぼう", 20,
+                     white, false, true);
 
             var guideSettings = chosen?.Settings ?? player.Settings;
             Plate(R(48, y + 88, 375, 83), ink, 10);
@@ -154,8 +155,8 @@ public sealed partial class ParamonGame
                 Plate(R(x, y + 138 - height, 24, height), gold, 4);
                 Text(R(x, y + 141, 24, 22), $"{index + 1}", 15, white, true, true);
             }
-            Text(R(48, y + 175, 375, 29), "［棒{ぼう}］の［高{たか}］さは［値{あたい}］の［大{おお}］きさ", 18, white,
-                 true);
+            Text(R(48, y + 175, 375, 29), "［棒{ぼう}］の［高{たか}］さは［値{あたい}］の［大{おお}］きさ",
+                 18, white, true);
             if (!confirming)
                 Text(R(48, y + 204, 375, 29), "［番号{ばんごう}］は［右{みぎ}］とおなじ", 18, white, true);
         }
@@ -172,7 +173,8 @@ public sealed partial class ParamonGame
             Plate(R(482, 520, 668, 96), ink, 13);
             bool renaming = !delete && name != chosen.Name;
             float originalNameY = renaming ? 526 : 548;
-            Text(R(502, originalNameY, 155, 40), "［保存{ほぞん}］した［名前{なまえ}］", 18, muted, false, true);
+            Text(R(502, originalNameY, 155, 40), "［保存{ほぞん}］した［名前{なまえ}］", 18, muted, false,
+                 true);
             Text(R(664, originalNameY, 466, 40), chosen.Name, 25, white, false, true);
             if (renaming)
             {

@@ -164,7 +164,8 @@ public sealed partial class ParamonGame
         if (second != null)
             HistoryOpponent(R(columnB, 140, 236, 83), second, records.Count - secondRecord, "B", aqua);
 
-        if (Button(R(386, 30, 169, 68), largeSettings ? "グラフにもどる" : "［設定{せってい}］を［拡大{かくだい}］",
+        if (Button(R(386, 30, 169, 68),
+                   largeSettings ? "グラフにもどる" : "［設定{せってい}］を［拡大{かくだい}］",
                    largeSettings ? gold : null, 21))
             largeSettings = !largeSettings;
         if (!largeSettings)
@@ -182,15 +183,14 @@ public sealed partial class ParamonGame
             float maxTime = Mathf.Max(first.Time, second?.Time ?? 0);
             HistoryBar(R(columnA + 10, 298, 213, 29), first.Time, maxTime, orange, "［秒{びょう}］");
             if (second != null)
-                HistoryBar(R(columnB + 10, 298, 213, 29), second.Time, maxTime, aqua,
-                           "［秒{びょう}］");
+                HistoryBar(R(columnB + 10, 298, 213, 29), second.Time, maxTime, aqua, "［秒{びょう}］");
 
             if (Button(R(409, 329, 243, 46), GameCopy.Metrics[historyMetric] + "  〉", null, 18))
                 historyMetric = historyMetric == GameCopy.Metrics.Length - 1 ? 3 : historyMetric + 1;
             Text(R(columnA + 10, 331, 213, 40), HistoryMetric(first, historyMetric), 21, white, false, true);
             if (second != null)
-                Text(R(columnB + 10, 331, 213, 40), HistoryMetric(second, historyMetric), 21, white,
-                     false, true);
+                Text(R(columnB + 10, 331, 213, 40), HistoryMetric(second, historyMetric), 21, white, false,
+                     true);
         }
 
         float heading = largeSettings ? 230 : 377;
@@ -244,7 +244,8 @@ public sealed partial class ParamonGame
                 float top = (heading + 46 + 763 - rows * height - (rows - 1) * 12) / 2;
                 float x = single ? 522 : changed == 3 && shown == 2 ? 596 : 402 + shown % 2 * 383;
                 Rect card = R(x, top + shown / 2 * (height + 12), single ? 515 : 372, height);
-                HistoryChangeCard(card, index, displayB.ToString(format) + unit, displayA.ToString(format) + unit,
+                HistoryChangeCard(card, index, displayB.ToString(format) + unit,
+                                  displayA.ToString(format) + unit,
                                   (delta > 0 ? "+" : "-") + Math.Abs(delta).ToString(format) + unit,
                                   second.Settings.GetStep(index), first.Settings.GetStep(index));
                 shown++;
@@ -259,13 +260,14 @@ public sealed partial class ParamonGame
             Plate(R(402, y, 755, rowHeight - 1), background, 7);
             if (different)
                 Plate(R(402, y + 6, 4, rowHeight - 13), gold, 2);
-            Text(R(415, y, 295, rowHeight), legacy ? LegacyNames[index] : item.Name, labelSize, different || largeSettings ? white : muted,
-                 false, different);
-            Text(R(second == null ? 714 : 821, y, 93, rowHeight), displayA.ToString(format) + unit, labelSize, white, true, different);
+            Text(R(415, y, 295, rowHeight), legacy ? LegacyNames[index] : item.Name, labelSize,
+                 different || largeSettings ? white : muted, false, different);
+            Text(R(second == null ? 714 : 821, y, 93, rowHeight), displayA.ToString(format) + unit, labelSize,
+                 white, true, different);
             if (!comparable)
                 continue;
-            Text(R(714, y, 93, rowHeight), displayB.ToString(format) + unit, labelSize, different ? white : muted, true,
-                 different);
+            Text(R(714, y, 93, rowHeight), displayB.ToString(format) + unit, labelSize,
+                 different ? white : muted, true, different);
             if (different)
             {
                 float direction = delta > 0 ? -1 : 1;
@@ -275,8 +277,8 @@ public sealed partial class ParamonGame
                 Beam(new Vector2(964, center), new Vector2(958, tip), 2, gold);
                 string deltaUnit = ratio ? " ポイント" : unit;
                 string sign = delta > 0 ? "+" : "-";
-                Text(R(973, y, 171, rowHeight), sign + Math.Abs(delta).ToString(format) + deltaUnit, labelSize, gold, false,
-                     true);
+                Text(R(973, y, 171, rowHeight), sign + Math.Abs(delta).ToString(format) + deltaUnit,
+                     labelSize, gold, false, true);
             }
             else
                 Text(R(949, y, 24, rowHeight), "=", 20, muted, true);
@@ -287,16 +289,19 @@ public sealed partial class ParamonGame
              comparable ? "［設定{せってい}］の［違{ちが}］い  " + changed + "［個{こ}］"
                         : "［設定{せってい}］",
              21, white, false, true);
-        if (comparable && Button(R(584, heading, 128, 45), historyChangesOnly ? "すべて" : "［違{ちが}］いだけ",
-                                 historyChangesOnly ? gold : null, 18))
+        if (comparable &&
+            Button(R(584, heading, 128, 45), historyChangesOnly ? "すべて" : "［違{ちが}］いだけ",
+                   historyChangesOnly ? gold : null, 18))
             historyChangesOnly = !historyChangesOnly;
         string headingA = aNext ? "A ［次{つぎ}］" : bNext ? "A ［前{まえ}］" : "A";
         string headingB = aNext ? "B ［前{まえ}］" : bNext ? "B ［次{つぎ}］" : "B";
         if (showCards)
         {
-            Text(R(725, heading, 143, 45), headingB + "  #" + (records.Count - secondRecord), 20, aqua, true, true);
+            Text(R(725, heading, 143, 45), headingB + "  #" + (records.Count - secondRecord), 20, aqua, true,
+                 true);
             Text(R(873, heading, 61, 45), "→", 24, white, true, true);
-            Text(R(937, heading, 179, 45), headingA + "  #" + (records.Count - firstRecord), 20, orange, true, true);
+            Text(R(937, heading, 179, 45), headingA + "  #" + (records.Count - firstRecord), 20, orange, true,
+                 true);
         }
         else if (!showNoChanges)
             Text(R(second == null ? 714 : 821, heading, 93, 45), headingA, 20, orange, true, true);
@@ -309,11 +314,12 @@ public sealed partial class ParamonGame
         {
             float top = (heading + 46 + 763 - 156) / 2;
             Plate(R(491, top, 575, 156), slate, 16, graphite);
-            Text(R(509, top + 21, 539, 56), "2［件{けん}］の［設定{せってい}］は［同{おな}］じ", 28, white, true, true);
+            Text(R(509, top + 21, 539, 56), "2［件{けん}］の［設定{せってい}］は［同{おな}］じ", 28, white,
+                 true, true);
             string conditions = hasConditions ? "［相手{あいて}］とシード" : "［相手{あいて}］";
-            string prompt = largeSettings
-                                ? conditions + "を［見{み}］て、グラフで［結果{けっか}］を［比{くら}］べよう。"
-                                : "［結果{けっか}］と" + conditions + "を［見比{みくら}］べよう。";
+            string prompt =
+                largeSettings ? conditions + "を［見{み}］て、グラフで［結果{けっか}］を［比{くら}］べよう。"
+                              : "［結果{けっか}］と" + conditions + "を［見比{みくら}］べよう。";
             Text(R(509, top + 85, 539, 45), prompt, 20, muted, true);
         }
 
@@ -331,15 +337,18 @@ public sealed partial class ParamonGame
         else
             note = "AとBの［間{あいだ}］に［別{べつ}］の［記録{きろく}］があるよ。";
         if (second != null || (!largeSettings && historyMetric == 5))
-            Text(R(409, 775, 741, 34), !largeSettings && historyMetric == 5 ? GameCopy.DodgeRateHelp : note, 18, muted);
+            Text(R(409, 775, 741, 34), !largeSettings && historyMetric == 5 ? GameCopy.DodgeRateHelp : note,
+                 18, muted);
 
         int Digits(int index) => legacy ? index == 0 || index == 5 ? 1 : 0 : GameCopy.Settings[index].Digits;
 
         decimal DisplayValue(int index, bool forB)
         {
-            float value = legacy ? (forB ? oldB : oldA)[index] : (forB ? second : first).Settings.GetValue(index);
+            float value =
+                legacy ? (forB ? oldB : oldA)[index] : (forB ? second : first).Settings.GetValue(index);
             bool ratio = legacy && index != 0 && index != 1 && index != 5;
-            return Math.Round((decimal)value * (ratio ? 100 : 1), Digits(index), MidpointRounding.AwayFromZero);
+            return Math.Round((decimal)value * (ratio ? 100 : 1), Digits(index),
+                              MidpointRounding.AwayFromZero);
         }
     }
 
@@ -375,13 +384,13 @@ public sealed partial class ParamonGame
         Text(markerB, "B", markerSize, ink, true, true);
         Text(markerA, "A", markerSize, ink, true, true);
         int valueSize = Mathf.RoundToInt(24 * scale);
-        Text(R(markerB.xMax + 2, badgeB.y, badgeB.xMax - markerB.xMax - 5, badgeHeight),
-             valueB, valueSize, aqua, true, true);
-        Text(R(markerA.xMax + 2, badgeA.y, badgeA.xMax - markerA.xMax - 5, badgeHeight),
-             valueA, valueSize, orange, true, true);
+        Text(R(markerB.xMax + 2, badgeB.y, badgeB.xMax - markerB.xMax - 5, badgeHeight), valueB, valueSize,
+             aqua, true, true);
+        Text(R(markerA.xMax + 2, badgeA.y, badgeA.xMax - markerA.xMax - 5, badgeHeight), valueA, valueSize,
+             orange, true, true);
         float changeWidth = badgeA.x - badgeB.xMax - 8;
-        Text(R(middle - changeWidth / 2, badgeB.y, changeWidth, badgeHeight), change, Mathf.RoundToInt(22 * scale),
-             white, true, true);
+        Text(R(middle - changeWidth / 2, badgeB.y, changeWidth, badgeHeight), change,
+             Mathf.RoundToInt(22 * scale), white, true, true);
 
         Rect track = R(area.x + 23, top + 104 * scale, area.width - 46, 26 * scale);
         Plate(track, ink, 7);
@@ -426,8 +435,8 @@ public sealed partial class ParamonGame
         Plate(tab, color, 7);
         Text(tab, marker, hasPortrait ? 16 : 30, ink, true, true);
         Text(R(area.x + 76, area.y + 4, 55, 26), "#" + number, 18, color, false, true);
-        Text(R(area.x + 139, area.y + 4, 87, 26), Outcome(record.Outcome), 17,
-             OutcomeColor(record.Outcome), true, true);
+        Text(R(area.x + 139, area.y + 4, 87, 26), Outcome(record.Outcome), 17, OutcomeColor(record.Outcome),
+             true, true);
         HistoryOpponentName(R(area.x + 76, area.y + 30, area.width - 86, 51), record);
     }
 

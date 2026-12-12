@@ -48,8 +48,8 @@ public sealed partial class ParamonGame
                 Beam(new Vector2(x + 110, y + 56), new Vector2(x + 115, y + 60), 2, ink);
                 Beam(new Vector2(x + 115, y + 60), new Vector2(x + 110, y + 64), 2, ink);
             }
-            Text(R(x + 7, y + 136, 113, 32), GameCopy.Clothes[slot, equipped], 18,
-                 selected ? white : muted, true, true);
+            Text(R(x + 7, y + 136, 113, 32), GameCopy.Clothes[slot, equipped], 18, selected ? white : muted,
+                 true, true);
             if (Press(card))
             {
                 dressSlot = slot;
@@ -72,16 +72,15 @@ public sealed partial class ParamonGame
             y += InstrumentKey(card, fittings, worn);
             DressThumbnail(R(902, y + 16, 118, 142), dressSlot, piece, pulse);
             Text(R(1030, y + 30, 115, 43), GameCopy.Clothes[dressSlot, piece], 22, white, false, true);
-            Text(R(1030, y + 76, 115, 42),
-                 piece == 0 ? "はずす" : DressDetails[dressSlot, piece], 17, muted);
+            Text(R(1030, y + 76, 115, 42), piece == 0 ? "はずす" : DressDetails[dressSlot, piece], 17, muted);
             if (worn)
             {
                 float badgeY = y + 127 - 5 * pulse;
                 Plate(R(1028, badgeY, 117, 31), Color.Lerp(orange, white, pulse), 9);
                 Beam(new Vector2(1035, badgeY + 15), new Vector2(1039, badgeY + 19), 2.5f, ink);
                 Beam(new Vector2(1039, badgeY + 19), new Vector2(1046, badgeY + 11), 2.5f, ink);
-                Text(R(1049, badgeY, 92, 31), piece == 0 ? "はずしている" : "つけている", 15,
-                     ink, true, true);
+                Text(R(1049, badgeY, 92, 31), piece == 0 ? "はずしている" : "つけている", 15, ink, true,
+                     true);
             }
             if (Press(card) && !worn)
             {
@@ -131,7 +130,8 @@ public sealed partial class ParamonGame
             if (Event.current.type == EventType.Repaint)
             {
                 float x = left ? key.x + 6 : key.xMax - 64;
-                GUI.DrawTextureWithTexCoords(R(x, key.center.y - 23, 58, 46), turnArrows, R(side * .5f, 0, .5f, 1));
+                GUI.DrawTextureWithTexCoords(R(x, key.center.y - 23, 58, 46), turnArrows,
+                                             R(side * .5f, 0, .5f, 1));
             }
             Text(R(key.x + (left ? 61 : 3), key.y, key.width - 64, key.height),
                  left ? "［左{ひだり}］にまわす" : "［右{みぎ}］にまわす", 22, white, true, true);
@@ -169,7 +169,8 @@ public sealed partial class ParamonGame
         {
             // 実演のカメラが動いている間も、目盛りの端を足元に合わせる。
             var toCanvas = GUI.matrix.inverse;
-            Vector2 Point(Vector3 pixel) => toCanvas.MultiplyPoint3x4(new Vector3(pixel.x, Screen.height - pixel.y, 0));
+            Vector2 Point(Vector3 pixel) =>
+                toCanvas.MultiplyPoint3x4(new Vector3(pixel.x, Screen.height - pixel.y, 0));
             Vector2 start = Point(Stage.PreviewStart);
             Vector2 end = Point(Stage.PreviewEnd);
             if (start.x > end.x)
@@ -191,8 +192,9 @@ public sealed partial class ParamonGame
             }
             Stop(left);
             Stop(right);
-            float center = index == 0 && right.x - left.x > 115 ? (right.x + left.x) * .5f :
-                           right.x < 1056 ? right.x + 59 : left.x - 59;
+            float center = index == 0 && right.x - left.x > 115 ? (right.x + left.x) * .5f
+                           : right.x < 1056                     ? right.x + 59
+                                                                : left.x - 59;
             var label = R(center - 45, y - 17, 90, 34);
             Plate(label, ink, 12);
             Text(label, $"{value:0.0} m", 21, gold, true, true);
@@ -245,7 +247,9 @@ public sealed partial class ParamonGame
             for (int i = 1; i < capacity; i++)
                 Fill(R(track.x + i * track.width / capacity - 1, 407, 2, 16), ink);
         }
-        string amount = health ? $"HP {value:0.#}" : energy ? $"{value:0} / {capacity:0}" : $"{value:0.0}［秒{{びょう}}］";
+        string amount = health   ? $"HP {value:0.#}"
+                        : energy ? $"{value:0} / {capacity:0}"
+                                 : $"{value:0.0}［秒{{びょう}}］";
         Text(R(875, 397, 88, 36), amount, 18, color, true, true);
     }
 
@@ -266,7 +270,8 @@ public sealed partial class ParamonGame
             float center = row.center.y - 1 + InstrumentKey(row, adjusters, selected);
             MoveIcon(R(53, center - 20, 40, 40), SettingIcons[index]);
             Text(R(100, center - 24, 211, 48), item.Name, 19, selected ? ink : white, false, selected);
-            Text(R(316, center - 21, 74, 42), item.Format(shown.GetValue(index)), 22, selected ? gold : white, true, true);
+            Text(R(316, center - 21, 74, 42), item.Format(shown.GetValue(index)), 22, selected ? gold : white,
+                 true, true);
             if (comparing && referenceSettings.GetStep(index) != shown.GetStep(index))
             {
                 changed++;
@@ -288,7 +293,8 @@ public sealed partial class ParamonGame
             Plate(R(44, 141, 368, 45), ink, 10);
             Text(R(56, 141, 194, 45), $"［記録{{きろく}}］ #{referenceNumber} から", 21, white, false, true);
             Plate(R(248, 158, 11, 11), aqua, 5.5f, graphite);
-            Text(R(261, 141, 141, 45), $"{changed} か［所{{しょ}}］［変更{{へんこう}}］", 21, aqua, true, true);
+            Text(R(261, 141, 141, 45), $"{changed} か［所{{しょ}}］［変更{{へんこう}}］", 21, aqua, true,
+                 true);
         }
 
         if (batchRecords.Count > 0 && Button(R(535, 34, 203, 57), "まとめて［対戦{たいせん}］へ", null, 20))
@@ -311,16 +317,18 @@ public sealed partial class ParamonGame
         var current = GameCopy.Settings[setting];
         const int lastStep = BattleSettings.StepCount - 1;
         int before = shown.GetStep(setting);
-        BattleSettings previousSettings = referenceSettings ?? (dragSettings != null ? player.Settings : beforeAdjustment);
+        BattleSettings previousSettings =
+            referenceSettings ?? (dragSettings != null ? player.Settings : beforeAdjustment);
         int previous = previousSettings?.GetStep(setting) ?? before;
         bool showPrevious = previous != before;
 
         Text(R(468, 454, 341, 47), current.Name, 27, white, false, true);
         if (showPrevious)
         {
-            Text(R(814, 453, 80, 48), comparing ? "［記録{きろく}］" : "［変更前{へんこうまえ}］",
-                 20, comparing ? aqua : muted, true, true);
-            Text(R(895, 453, 78, 48), current.Format(previousSettings.GetValue(setting)), 22, white, true, true);
+            Text(R(814, 453, 80, 48), comparing ? "［記録{きろく}］" : "［変更前{へんこうまえ}］", 20,
+                 comparing ? aqua : muted, true, true);
+            Text(R(895, 453, 78, 48), current.Format(previousSettings.GetValue(setting)), 22, white, true,
+                 true);
             Text(R(974, 456, 26, 45), "→", 21, muted, true, true);
         }
         Rect readout = R(1004, 454, 148, 47);
@@ -343,17 +351,16 @@ public sealed partial class ParamonGame
         Rect groove = R(track.x - 20, track.center.y - 15, track.width + 40, 30);
         Plate(groove, new Color32(108, 114, 119, 255), 15, graphite);
         Plate(Inset(groove, 1.5f), new Color32(11, 15, 23, 255), 14);
-        Plate(R(track.x - 13, track.center.y - 3, position - track.x + 13, 6),
-              new Color32(161, 72, 24, 255), 3, enamel);
+        Plate(R(track.x - 13, track.center.y - 3, position - track.x + 13, 6), new Color32(161, 72, 24, 255),
+              3, enamel);
         Plate(R(track.x - 12, track.center.y - 1, position - track.x + 12, 2), orange, 1, enamel);
         for (int step = 0; step <= lastStep; step++)
         {
             float x = track.x + step * track.width / lastStep;
             bool lit = step <= before;
-            Plate(R(x - 3, track.center.y - 8, 6, 16),
-                  lit ? new Color32(152, 74, 29, 255) : slate, 3);
-            Plate(R(x - 1.5f, track.center.y - 6, 3, 12),
-                  lit ? new Color32(255, 225, 159, 255) : muted, 1.5f, enamel);
+            Plate(R(x - 3, track.center.y - 8, 6, 16), lit ? new Color32(152, 74, 29, 255) : slate, 3);
+            Plate(R(x - 1.5f, track.center.y - 6, 3, 12), lit ? new Color32(255, 225, 159, 255) : muted, 1.5f,
+                  enamel);
         }
         if (showPrevious)
         {

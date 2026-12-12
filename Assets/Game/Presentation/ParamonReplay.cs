@@ -48,8 +48,8 @@ public sealed partial class ParamonGame
         Panel(R(491, 28, 218, 67));
         Text(R(500, 30, 200, 30), "バトルをふりかえる", 20, white, true, true);
         float shownTime = result.Frames[replayIndex].Time;
-        Text(R(494, 57, 212, 34), $"いま {shownTime:0.0} / {result.Duration:0.0}［秒{{びょう}}］", 20, gold, true,
-             true);
+        Text(R(494, 57, 212, 34), $"いま {shownTime:0.0} / {result.Duration:0.0}［秒{{びょう}}］", 20, gold,
+             true, true);
         if (Button(R(491, 104, 218, 52), "〈 ［結果{けっか}］へ", null, 21))
         {
             replayPlaying = false;
@@ -136,7 +136,8 @@ public sealed partial class ParamonGame
         timecode ??= Resources.Load<Texture2D>("Timecode");
         GUI.DrawTexture(caption, timecode);
         Plate(R(caption.x + 23, caption.y + 22, 9, 9), gold, 4.5f);
-        Text(R(caption.x + 34, caption.y + 5, 99, 41), $"{seconds:0.0}［秒{{びょう}}］に", 20, gold, true, true);
+        Text(R(caption.x + 34, caption.y + 5, 99, 41), $"{seconds:0.0}［秒{{びょう}}］に", 20, gold, true,
+             true);
 
         bool both = change.local != 0 && change.opponent != 0;
         float width = both ? 144 : 290;
