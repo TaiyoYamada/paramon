@@ -52,6 +52,22 @@ if not any(
 
 for relative in (
     "Game/Presentation/Resources/ParamonJapanese.ttf",
+    "Game/Presentation/Resources/ParamonHeavy.ttf",
+    *(
+        f"Game/Presentation/Resources/{name}.png"
+        for name in ("Badges", "Cup", "Hangar", "Mark", "Moves")
+    ),
+    *(f"Game/Presentation/Resources/Portraits/{i}.png" for i in range(1, 11)),
+    *(
+        f"Game/Presentation/Resources/Portraits/Head{hat}{face}.png"
+        for hat in range(3)
+        for face in range(3)
+    ),
+    *(
+        f"Game/Presentation/Resources/Portraits/Wear{slot}{piece}.png"
+        for slot in range(6)
+        for piece in (1, 2)
+    ),
     "Game/Presentation/Resources/NotoSansJP-LICENSE.txt",
     "Game/Stage/Resources/Backdrop.shader",
     "Game/Stage/Resources/Enamel.shader",
@@ -66,6 +82,13 @@ for relative in (
     resource = assets / relative
     if not resource.is_file() or not resource.stat().st_size:
         errors.append(f"{relative} が空か、見つかりません")
+    elif "/Portraits/" in relative:
+        with resource.open("rb") as stream:
+            header = stream.read(26)
+        if header[:8] != b"\x89PNG\r\n\x1a\n" or struct.unpack(
+            ">IIBB", header[16:26]
+        ) != (512, 512, 8, 6):
+            errors.append(f"{relative} は透過用の512×512 RGBA画像ではありません")
 
 models = assets / "Game/Actors/Resources/ParamonActors"
 shapes = set()
