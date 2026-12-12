@@ -25,6 +25,11 @@ public sealed class Capture : MonoBehaviour
         yield return new WaitForSecondsRealtime(2);
         if (Array.IndexOf(args, "-paramonProfile") >= 0)
             yield return MeasureFrames();
+        // ビルド先で実際に使われた画像の大きさと圧縮方式を、計測終了後に記録する。
+        foreach (var texture in Resources.FindObjectsOfTypeAll<Texture2D>())
+            if (texture.width >= 1024 || texture.height >= 1024)
+                Debug.Log($"Texture {texture.name} {texture.width}x{texture.height} {texture.format} " +
+                          $"{texture.wrapModeU}/{texture.wrapModeV}");
         if (Environment.GetEnvironmentVariable("PARAMON_CAPTURE_READY") == "1")
         {
             // 起動直後のシェーダー準備が長くても、描画前の画面を撮らない。
