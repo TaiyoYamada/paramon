@@ -153,7 +153,7 @@ public sealed partial class ParamonGame
                 StartBattle(battle, GameCopy.EnemyName(enemy), seed);
                 frameIndex = i;
                 elapsed = frame.Time + .06f;
-                Stage.CaptureMoment(result.Frames, i, elapsed);
+                Stage.Display(result.Frames, i, false, elapsed, true);
                 Debug.Log($"Capture {moment} enemy={enemy} seed={seed} t={elapsed:F2}");
                 return;
             }

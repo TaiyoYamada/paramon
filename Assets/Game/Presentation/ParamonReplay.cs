@@ -16,7 +16,7 @@ public sealed partial class ParamonGame
         replayPlaying = false;
         Stage.Show(0, latest.Multiplayer ? 0 : latest.Enemy + 1, player.Outfit, recordedPeerOutfit,
                    latest.Arena, replay: true);
-        Stage.Review(result.Frames, 0, localSecond, 0, true);
+        Stage.Display(result.Frames, 0, localSecond, 0, true);
     }
 
     private void AdvanceReplay()
@@ -28,7 +28,7 @@ public sealed partial class ParamonGame
         int last = result.Frames.Count - 1;
         while (replayIndex < last && result.Frames[replayIndex + 1].Time <= replayTime)
             replayIndex++;
-        Stage.Review(result.Frames, replayIndex, localSecond, replayTime, false);
+        Stage.Display(result.Frames, replayIndex, localSecond, replayTime, false);
         if (replayIndex == last)
             replayPlaying = false;
     }
@@ -37,7 +37,7 @@ public sealed partial class ParamonGame
     {
         float time = result.Frames[index].Time;
         if (index != replayIndex || replayTime != time)
-            Stage.Review(result.Frames, index, localSecond, time, true);
+            Stage.Display(result.Frames, index, localSecond, time, true);
         replayIndex = index;
         replayTime = time;
     }

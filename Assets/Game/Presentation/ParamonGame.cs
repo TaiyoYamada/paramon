@@ -259,7 +259,7 @@ public sealed partial class ParamonGame : MonoBehaviour
         case Page.Battle:
             Stage.Show(0, networkBattle ? 0 : enemy + 1, player.Outfit, networkBattle ? peer.Outfit : null,
                        networkBattle ? 0 : arena);
-            Stage.Play(result.Frames[0], localSecond);
+            Stage.Display(result.Frames, 0, localSecond, 0, true);
             break;
         default:
             Stage.Hide();
@@ -313,7 +313,7 @@ public sealed partial class ParamonGame : MonoBehaviour
             var frame = result.Frames[frameIndex];
             hit |= frame.PlayerHit || frame.EnemyHit;
         }
-        Stage.Play(result.Frames[frameIndex], localSecond);
+        Stage.Display(result.Frames, frameIndex, localSecond, elapsed, false);
         if (hit)
             meter.PlayOneShot(attack);
         if (elapsed >= result.Duration)
@@ -326,7 +326,7 @@ public sealed partial class ParamonGame : MonoBehaviour
             return;
         elapsed = result.Duration;
         frameIndex = result.Frames.Count - 1;
-        Stage.Play(result.Frames[frameIndex], localSecond);
+        Stage.Display(result.Frames, frameIndex, localSecond, elapsed, false);
         Stage.Finish(latest.Outcome == 0 ? -1 : latest.Outcome == 1 ? 0 : 1);
         meter.PlayOneShot(latest.Outcome < 0 ? defeat : finish);
         finishing = true;

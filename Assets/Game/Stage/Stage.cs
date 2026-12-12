@@ -21,9 +21,8 @@ public sealed partial class Stage : MonoBehaviour
     bool selection;
     bool dress;
     bool replay;
-    bool freezeForCapture;
-    float replayClock;
-    float ActionTime => replay || freezeForCapture ? replayClock : Time.time;
+    float? battleClock;
+    float ActionTime => battleClock.HasValue ? battleClock.Value + (finished ? Time.time - started : 0) : Time.time;
     bool celebration;
     int outcome;
     Mesh confetti;
@@ -56,8 +55,7 @@ public sealed partial class Stage : MonoBehaviour
         instance.selection = selection;
         instance.dress = dress;
         instance.replay = replay;
-        instance.freezeForCapture = false;
-        instance.replayClock = 0;
+        instance.battleClock = null;
         instance.celebration = false;
         if (replay)
             instance.cameraReady = false;
@@ -166,20 +164,14 @@ public sealed partial class Stage : MonoBehaviour
         instance.started = Time.time;
     }
 
-    public static void CaptureMoment(IReadOnlyList<BattleFrame> frames, int index, float clock)
-    {
-        instance.freezeForCapture = true;
-        Review(frames, index, false, clock, true);
-    }
-
-    public static void Review(IReadOnlyList<BattleFrame> frames, int index, bool localSecond, float clock,
+    public static void Display(IReadOnlyList<BattleFrame> frames, int index, bool localSecond, float clock,
                               bool seek)
     {
         var stage = instance;
         var current = frames[index];
         if (!seek && stage.frame == current)
         {
-            stage.replayClock = clock;
+            stage.battleClock = clock;
             return;
         }
 
@@ -198,7 +190,7 @@ public sealed partial class Stage : MonoBehaviour
 
         for (int i = first; i <= index; i++)
         {
-            stage.replayClock = frames[i].Time;
+            stage.battleClock = frames[i].Time;
             Play(frames[i], localSecond);
         }
 
@@ -211,7 +203,7 @@ public sealed partial class Stage : MonoBehaviour
             for (int side = 0; side < 2; side++)
                 stage.actors[side].transform.SetPositionAndRotation(stage.targets[side],
                                                                     stage.directions[side]);
-        stage.replayClock = clock;
+        stage.battleClock = clock;
     }
 
     static float ActionStarted(IReadOnlyList<BattleFrame> frames, int index, bool playerOwned)
@@ -232,7 +224,7 @@ public sealed partial class Stage : MonoBehaviour
         return playerOwned ? current.Ammo < previous.Ammo : current.EnemyAmmo < previous.EnemyAmmo;
     }
 
-    public static void Play(BattleFrame current, bool localSecond)
+    static void Play(BattleFrame current, bool localSecond)
     {
         var stage = instance;
         if (stage.frame == current)
