@@ -112,7 +112,7 @@ public sealed partial class ParamonGame : MonoBehaviour
     private int batchModel;
     private int batchOffset;
     private int batchMetric;
-    private int resultMetric = 3;
+    private int resultMetric = -1;
     private int historyMetric = 3;
     private int frameIndex;
     private int historyOffset;
@@ -367,6 +367,7 @@ public sealed partial class ParamonGame : MonoBehaviour
         recordedPeerOutfit = networkBattle ? peer.Outfit : null;
         latest = MakeRecord(battle, opponent, enemy, seed);
         saved = false;
+        resultMetric = -1;
         finishing = false;
         frameIndex = 0;
         elapsed = 0;

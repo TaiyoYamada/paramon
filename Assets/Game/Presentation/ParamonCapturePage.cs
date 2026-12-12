@@ -85,6 +85,10 @@ public sealed partial class ParamonGame
         case "Enemies":
             Go(Page.Enemies);
             break;
+        case "FullWin":
+            enemy = 0;
+            StartSolo(SoloSeed(enemy));
+            break;
         case "Full":
             StartSolo(23088);
             break;
@@ -139,6 +143,7 @@ public sealed partial class ParamonGame
             StartSolo(23088);
             Go(Page.Result);
             break;
+        case "Repeat":
         case "Expanded":
         case "Changes":
         case "Analysis":
@@ -149,6 +154,12 @@ public sealed partial class ParamonGame
             player.Settings.SetStep(2, 4);
             StartSolo(23088);
             SaveResult();
+            if (requestedPage == "Repeat")
+            {
+                resultMetric = 4;
+                Go(Page.Result);
+                break;
+            }
             largeSettings = requestedPage == "Expanded";
             historyChangesOnly = requestedPage == "Changes";
             Go(Page.History);

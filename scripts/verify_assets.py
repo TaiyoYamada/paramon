@@ -50,13 +50,13 @@ if not any(
 ):
     errors.append("Dock.unity が有効なシーンとして登録されていません")
 
-atlas_sizes = {"Elements.png": (1536, 512), "Fader.png": (512, 256), "Header.png": (1920, 320)}
+atlas_sizes = {"Finish.png": (1792, 1344), "Elements.png": (1536, 512), "Fader.png": (512, 256), "Header.png": (1920, 320)}
 for relative in (
     "Game/Presentation/Resources/ParamonJapanese.ttf",
     "Game/Presentation/Resources/ParamonHeavy.ttf",
     *(
         f"Game/Presentation/Resources/{name}.png"
-        for name in ("Badges", "Cup", "Elements", "Fader", "Hangar", "Header", "Keys", "Mark", "Moves", "Navigation", "Panel")
+        for name in ("Badges", "Cup", "Elements", "Fader", "Finish", "Hangar", "Header", "Keys", "Mark", "Moves", "Navigation", "Panel")
     ),
     *(
         f"Game/Presentation/Resources/Portraits/{i}{suffix}.png"

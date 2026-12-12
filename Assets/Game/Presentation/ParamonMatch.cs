@@ -311,47 +311,53 @@ public sealed partial class ParamonGame
         bool won = latest.Outcome > 0;
         Color accent = won ? gold : latest.Outcome < 0 ? coral : white;
         float age = Time.unscaledTime - entered;
-        float pop = Mathf.Sin(Mathf.Clamp01(age / .44f) * Mathf.PI) * 12;
+        float pop = Mathf.Sin(Mathf.Clamp01(age / .44f) * Mathf.PI) * 9;
         Panel(R(512, 42, 660, 655));
 
-        Rect summary = R(534, 63, 616, 161);
-        Plate(summary, Color.Lerp(ink, accent, .28f), 16, graphite);
-        Plate(R(summary.x + 5, summary.y + 15, 6, summary.height - 30), accent, 3);
-        Text(R(557, 73, 318, 37), "バトルの［結果{けっか}］", 23, white, false, true);
-        Text(R(554, 102 - pop, 391, 105), Outcome(latest.Outcome), 71, accent, false, true);
-
-        for (int i = 0; i < 3; i++)
-        {
-            float x = 972 + i * 29;
-            Beam(new Vector2(x - 52, 212), new Vector2(x, 77), i == 0 ? 12 : 6,
-                 Color.Lerp(ink, accent, .46f));
-        }
+        if (Event.current.type == EventType.Repaint)
+            GUI.DrawTextureWithTexCoords(R(525, 48, 634, 158), finishBoard,
+                                         R(0, (latest.Outcome + 1) / 3f, 1, 1f / 3));
+        Text(R(585, 61, 201, 34), "バトルの［結果{けっか}］", 21, white, true, true);
+        Text(R(580, 96, 212, 96), Outcome(latest.Outcome),
+             latest.Outcome == 0 ? 46 : 62, accent, true, true);
         if (won)
         {
             if (Event.current.type == EventType.Repaint)
-                GUI.DrawTexture(R(918, 55 - pop, 206, 179), cup, ScaleMode.ScaleToFit);
+                GUI.DrawTexture(R(892, 35 - pop, 209, 180), cup, ScaleMode.ScaleToFit);
         }
         else
-            MatchPortrait(R(970, 88 - pop, 114, 111), false, aqua);
+        {
+            var face = R(925, 48 - pop, 138, 138);
+            if (latest.Multiplayer)
+                Head(face, recordedPeerOutfit);
+            else
+                Portrait(face, latest.Enemy / GameCopy.Styles.Length + 1, latest.Enemy % GameCopy.Styles.Length);
+        }
 
-        Plate(R(534, 241, 616, 214), ink, 15);
-        Text(R(552, 247, 310, 43), "［残{のこ}］りHP", 24, white, false, true);
-        Text(R(859, 247, 271, 43), $"バトルの［時間{{じかん}}］  {latest.Time:0.0}［秒{{びょう}}］", 24, accent, true, true);
-        ResultHealth(R(548, 294, 588, 67), true, latest.PlayerHp,
+        Plate(R(534, 214, 616, 209), ink, 15);
+        Text(R(552, 218, 300, 43), "［残{のこ}］りHP", 24, white, false, true);
+        Text(R(859, 218, 271, 43), $"バトルの［時間{{じかん}}］  {latest.Time:0.0}［秒{{びょう}}］", 24, accent, true, true);
+        ResultHealth(R(548, 265, 588, 67), true, latest.PlayerHp,
                      localSecond ? result.EnemyMaxHp : result.PlayerMaxHp);
-        ResultHealth(R(548, 371, 588, 67), false, latest.OpponentHp,
+        ResultHealth(R(548, 342, 588, 67), false, latest.OpponentHp,
                      localSecond ? result.PlayerMaxHp : result.EnemyMaxHp);
 
-        Text(R(543, 469, 251, 43), GameCopy.Metrics[resultMetric], 22, muted, false, true);
-        Text(R(796, 469, 80, 43), GameCopy.MetricValue(resultMetric, latest.Metrics[resultMetric]), 29, white,
-             true, true);
-        if (Button(R(888, 463, 257, 57), "［別{べつ}］の［数{かず}］を［見{み}］る", null, 20))
-            resultMetric = resultMetric == GameCopy.Metrics.Length - 1 ? 3 : resultMetric + 1;
-        Text(R(543, 521, 601, 66),
-             resultMetric == 5 ? GameCopy.DodgeRateHelp
-                               : "［対戦成績{たいせんせいせき}］に［保存{ほぞん}］したよ。",
-             21, muted);
-        if (Button(R(534, 601, 616, 73), "バトルをふりかえる", white, 27))
+        ResultStat(R(534, 433, 200, 55), 3);
+        ResultStat(R(742, 433, 200, 55), 4);
+        ResultStat(R(950, 433, 200, 55), 5);
+        ResultStat(R(534, 493, 200, 55), 6);
+        ResultStat(R(742, 493, 408, 55), 7);
+        var stats = localSecond ? result.EnemyStats : result.PlayerStats;
+        string fact = resultMetric switch {
+            3 => "［弾{たま}］を［撃{う}］った［回数{かいすう}］と［直接攻撃{ちょくせつこうげき}］の［回数{かいすう}］を［合{あ}］わせたよ。",
+            4 => $"［攻撃{{こうげき}}］{stats.Attacks}［回{{かい}}］のうち{stats.Hits}［回{{かい}}］ヒット。ガードされた［分{{ぶん}}］もふくむよ。",
+            5 => GameCopy.DodgeRateHelp,
+            6 => "［回復{かいふく}］で、じっさいに［増{ふ}］えたHPの［合計{ごうけい}］だよ。",
+            7 => "エネルギーが 0 になった［回数{かいすう}］だよ。",
+            _ => "［対戦成績{たいせんせいせき}］に［保存{ほぞん}］したよ。［数{かず}］をタップしてみよう。"
+        };
+        Text(R(539, 550, 606, 49), fact, 20, muted, true);
+        if (Button(R(534, 601, 616, 73), "▶   バトルをふりかえる", white, 26))
             Go(Page.Replay);
 
         if (Button(R(28, 26, 150, 60), "〈 もどる", null, 22))
@@ -359,10 +365,22 @@ public sealed partial class ParamonGame
             Go(networkBattle ? Page.Multiplayer : Page.Enemies);
             return;
         }
-        if (Button(R(28, 723, 350, 94), "［対戦成績{たいせんせいせき}］", null, 27))
+        bool compare = notebook.Entries.Count > 1;
+        if (Button(R(28, 723, 350, 94),
+                   compare ? "［前{まえ}］の［記録{きろく}］と［比{くら}］べる" : "［対戦成績{たいせんせいせき}］",
+                   null, 25, symbol: HomeIcon.Notebook))
+        {
+            firstRecord = 0;
+            secondRecord = 1;
+            historyOffset = 0;
+            historyChangesOnly = false;
+            largeSettings = false;
+            if (resultMetric >= 3)
+                historyMetric = resultMetric;
             Go(Page.History);
+        }
         if (Button(R(396, 723, 350, 94), networkBattle ? "ホーム" : "パラメータ［調整{ちょうせい}］", null,
-                   27))
+                   25, symbol: networkBattle ? null : HomeIcon.Settings))
         {
             if (networkBattle)
                 LeaveMultiplayer();
@@ -376,6 +394,18 @@ public sealed partial class ParamonGame
             else
                 StartSolo(latest.Seed);
         }
+    }
+
+    private void ResultStat(Rect area, int metric)
+    {
+        if (Press(area))
+            resultMetric = resultMetric == metric ? -1 : metric;
+        bool selected = metric == resultMetric;
+        Tile(area, selected);
+        Text(R(area.x + 11, area.y, area.width - 97, area.height), GameCopy.Metrics[metric],
+             20, selected ? ink : muted, false, true);
+        Text(R(area.xMax - 89, area.y, 84, area.height),
+             GameCopy.MetricValue(metric, latest.Metrics[metric]), 26, selected ? ink : white, true, true);
     }
 
     private void ResultHealth(Rect area, bool left, float hp, float max)

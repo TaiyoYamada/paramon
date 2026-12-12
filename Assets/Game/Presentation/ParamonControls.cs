@@ -5,7 +5,7 @@ namespace Paramon.Presentation
 public sealed partial class ParamonGame
 {
     private readonly Texture2D[,] heads = new Texture2D[3, 3];
-    private Texture2D navigation, badges, wordmark, hangar, shade, enamel, graphite, keys, cup, racing, panel, header;
+    private Texture2D navigation, badges, wordmark, hangar, shade, enamel, graphite, keys, cup, finishBoard, racing, panel, header;
     private readonly Texture2D[,] faces = new Texture2D[11, ActorModel.Styles];
     private Rect held;
     private Rect released;
@@ -23,6 +23,7 @@ public sealed partial class ParamonGame
         graphite = Ramp(new Color32(255, 255, 255, 255), new Color32(158, 172, 199, 255));
         keys = Resources.Load<Texture2D>("Keys");
         cup = Resources.Load<Texture2D>("Cup");
+        finishBoard = Resources.Load<Texture2D>("Finish");
         racing = new Texture2D(512, 128, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
         var stripes = new Color32[512 * 128];
         for (int y = 0; y < 128; y++)
