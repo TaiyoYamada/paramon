@@ -41,8 +41,9 @@ public sealed partial class Stage : MonoBehaviour
     float started;
     bool finished;
     int winner;
-    readonly Vector3[] beforeMove = new Vector3[2];
-    readonly Quaternion[] beforeTurn = new Quaternion[2];
+    readonly Vector3[] nextPositions = new Vector3[2];
+    readonly Quaternion[] nextDirections = new Quaternion[2];
+    float motionDuration;
     float orbitStart, orbitEnd;
     float lineUp;
     float reacted = -10;
@@ -215,8 +216,17 @@ public sealed partial class Stage : MonoBehaviour
             stage.posesSince[localSecond ? 1 : 0] = ActionStarted(frames, index, true);
             stage.posesSince[localSecond ? 0 : 1] = ActionStarted(frames, index, false);
         }
-        stage.orbitStart = ViewHeading(frames, Mathf.Max(0, index - 1), localSecond);
-        stage.orbitEnd = ViewHeading(frames, index, localSecond);
+        int nextIndex = Mathf.Min(index + 1, frames.Count - 1);
+        var next = frames[nextIndex];
+        int playerSide = localSecond ? 1 : 0;
+        int enemySide = 1 - playerSide;
+        stage.nextPositions[playerSide] = new Vector3(next.PlayerX, 0, next.PlayerZ);
+        stage.nextPositions[enemySide] = new Vector3(next.EnemyX, 0, next.EnemyZ);
+        stage.nextDirections[playerSide] = Quaternion.Euler(0, next.PlayerFacing, 0);
+        stage.nextDirections[enemySide] = Quaternion.Euler(0, next.EnemyFacing, 0);
+        stage.motionDuration = nextIndex == index ? stage.frameDuration : next.Time - current.Time;
+        stage.orbitStart = ViewHeading(frames, index, localSecond);
+        stage.orbitEnd = ViewHeading(frames, nextIndex, localSecond);
         stage.battleClock = clock;
     }
 
@@ -298,11 +308,9 @@ public sealed partial class Stage : MonoBehaviour
         targets[side] = new Vector3(x, 0, z);
         directions[side] = Quaternion.Euler(0, bearing, 0);
         elements[side] = (int)element;
-        beforeMove[side] = first ? targets[side] : playerOwned
+        var previousPosition = first ? targets[side] : playerOwned
             ? new Vector3(frame.PlayerX, 0, frame.PlayerZ) : new Vector3(frame.EnemyX, 0, frame.EnemyZ);
-        beforeTurn[side] = first ? directions[side] :
-            Quaternion.Euler(0, playerOwned ? frame.PlayerFacing : frame.EnemyFacing, 0);
-        dodgeMotion[side] = targets[side] - beforeMove[side];
+        dodgeMotion[side] = targets[side] - previousPosition;
         if (hit)
             RecordImpact(side, action == BattleAction.Guard, playerOwned);
         SetPose(side, action == BattleAction.Move ? "run" : action.ToString().ToLowerInvariant(), restart);
@@ -465,7 +473,8 @@ public sealed partial class Stage : MonoBehaviour
                 else
                 {
                     float jolt = finished ? 0 : (1 - Mathf.Clamp01(impact / ImpactDuration)) * Mathf.Clamp01(impact / .043f);
-                    float dodgeSide = frame == null ? -1 : Mathf.Sign(Vector3.Dot(actor.transform.right, dodgeMotion[side]));
+                    float dodgeSide = frame == null ? -1 :
+                        Mathf.Sign(Vector3.Dot(directions[side] * Vector3.right, dodgeMotion[side]));
                     actor.Pose(pose, phase, jolt, dodgeSide);
                 }
                 DrawActionEffect(side, actor.transform, pose, phase, impact);
@@ -476,13 +485,13 @@ public sealed partial class Stage : MonoBehaviour
 
     void Follow(float age)
     {
-        float progress = Mathf.Clamp01((ActionTime - frameStarted) / frameDuration);
+        float progress = Mathf.Clamp01((ActionTime - frameStarted) / motionDuration);
         float blend = Mathf.Lerp(progress, Mathf.SmoothStep(0, 1, progress), .3f);
         for (int i = 0; i < 2; i++)
         {
             var body = actors[i].transform;
-            body.position = Vector3.Lerp(beforeMove[i], targets[i], blend);
-            body.rotation = Quaternion.Slerp(beforeTurn[i], directions[i], blend);
+            body.position = Vector3.Lerp(targets[i], nextPositions[i], blend);
+            body.rotation = Quaternion.Slerp(directions[i], nextDirections[i], blend);
         }
         Vector3 a = actors[0].transform.position, b = actors[1].transform.position;
         var focus = (a + b) * .5f + Vector3.up;
