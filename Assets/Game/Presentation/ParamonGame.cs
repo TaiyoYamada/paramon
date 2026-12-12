@@ -163,6 +163,7 @@ public sealed partial class ParamonGame : MonoBehaviour
 
     private void Awake()
     {
+        useGUILayout = false;
         L.Initialize();
         RefreshLanguage();
         roomName = L.T("game.paramon_room");

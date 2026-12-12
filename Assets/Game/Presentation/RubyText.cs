@@ -140,6 +140,7 @@ internal static class RubyText
             return existing;
         var parts = Parse(text);
         var widths = new float[parts.Count];
+        var widerReading = new bool[parts.Count];
         var lines = new List<(int Start, int End, float Width, bool Ruby)>();
         var content = new GUIContent();
         GUIStyle body, reading;
@@ -163,7 +164,9 @@ internal static class RubyText
                 if (part.Reading.Length > 0)
                 {
                     content.text = part.Reading;
-                    w = Mathf.Max(w, reading.CalcSize(content).x);
+                    float rubyWidth = reading.CalcSize(content).x;
+                    widerReading[i] = rubyWidth > w;
+                    w = Mathf.Max(w, rubyWidth);
                 }
                 widths[i] = w;
             }
@@ -227,6 +230,7 @@ internal static class RubyText
                 }
                 parts = expanded;
                 widths = new float[parts.Count];
+                widerReading = new bool[parts.Count];
                 split = true;
                 continue;
             }
@@ -245,29 +249,37 @@ internal static class RubyText
             {
                 var part = parts[i];
                 float w = widths[i];
-                if (part.Reading.Length > 0)
-                    result.Add(new Label(new Rect(x, y, w, readingSize), part.Reading, reading));
                 string word = part.Word;
-                // 読みが付かない部分はまとめて描く。ルビの前後で本文の幅を変えない。
-                if (part.Reading.Length == 0 && i + 1 < line.End && parts[i + 1].Reading.Length == 0)
+                int last = i;
+                // 長い読みで字間を広げた語だけ独立させ、ほかの本文は続けて描く。
+                if (!widerReading[i] && i + 1 < line.End && !widerReading[i + 1])
                 {
                     run ??= new StringBuilder();
                     run.Clear().Append(part.Word);
                     int next = i + 1;
                     float span = w;
-                    while (next < line.End && parts[next].Reading.Length == 0)
+                    while (next < line.End && !widerReading[next])
                     {
                         run.Append(parts[next].Word);
                         span += widths[next++];
                     }
                     content.text = run.ToString();
-                    if (body.CalcSize(content).x <= span + 1)
+                    float difference = body.CalcSize(content).x - span;
+                    if (line.Ruby ? Mathf.Abs(difference) < .5f : difference <= 1)
                     {
                         word = content.text;
                         w = span;
-                        i = next - 1;
+                        last = next - 1;
                     }
                 }
+                float rubyX = x;
+                for (int j = i; j <= last && line.Ruby; j++)
+                {
+                    if (parts[j].Reading.Length > 0)
+                        result.Add(new Label(new Rect(rubyX, y, widths[j], readingSize), parts[j].Reading, reading));
+                    rubyX += widths[j];
+                }
+                i = last;
                 result.Add(new Label(new Rect(x, y + offset, w, lineHeight), word, body));
                 x += w;
             }
@@ -308,10 +320,10 @@ internal static class RubyText
                 label.Style.normal.textColor = color.grayscale > .5f
                     ? new Color(.025f, .047f, .08f, color.a * .76f)
                     : new Color(1, .94f, .76f, color.a * .50f);
-                GUI.Label(edge, label.Content, label.Style);
+                label.Style.Draw(edge, label.Content, false, false, false, false);
             }
             label.Style.normal.textColor = color;
-            GUI.Label(rect, label.Content, label.Style);
+            label.Style.Draw(rect, label.Content, false, false, false, false);
         }
         GUI.matrix = transform;
     }
