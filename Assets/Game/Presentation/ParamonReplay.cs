@@ -64,18 +64,18 @@ public sealed partial class ParamonGame
             if (index >= 0)
             {
                 var item = GameCopy.Settings[index];
-                Plate(R(33, 176, 440, 49), ink, 12);
-                Text(R(43, 177, 75, 45), L.T("notebook.settings"), 16, muted, true, true);
-                MoveIcon(R(122, 179, 41, 41), SettingIcons[index]);
-                Text(R(170, 177, 205, 45), item.Name, 19, white, false, true);
-                Text(R(377, 177, 86, 45), item.Format(latest.Settings.GetValue(index)), 21, gold, true, true);
+                Plate(R(33, 153, 440, 43), ink, 11);
+                Text(R(43, 153, 75, 42), L.T("notebook.settings"), 16, muted, true, true);
+                MoveIcon(R(122, 154, 40, 40), SettingIcons[index]);
+                Text(R(170, 153, 205, 42), item.Name, 19, white, false, true);
+                Text(R(377, 153, 86, 42), item.Format(latest.Settings.GetValue(index)), 21, gold, true, true);
             }
         }
-        Panel(R(491, 28, 218, 67));
-        Text(R(500, 30, 200, 30), L.T("replay.replay"), 20, white, true, true);
+        Panel(R(491, 10, 218, 72));
+        Text(R(500, 14, 200, 31), L.T("replay.replay"), 20, white, true, true);
         float shownTime = result.Frames[replayIndex].Time;
-        Text(R(494, 57, 212, 34), L.F("replay.now_s", shownTime, result.Duration), 20, gold, true, true);
-        if (Button(R(491, 104, 218, 52), L.T("replay.results"), null, 21, symbol: ButtonIcon.Back))
+        Text(R(494, 43, 212, 34), L.F("replay.now_s", shownTime, result.Duration), 20, gold, true, true);
+        if (Button(R(491, 90, 218, 60), L.T("replay.results"), null, 21, symbol: ButtonIcon.Back))
         {
             replayPlaying = false;
             Go(Page.Result);

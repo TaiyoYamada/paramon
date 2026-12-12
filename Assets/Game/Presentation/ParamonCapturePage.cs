@@ -483,7 +483,8 @@ public sealed partial class ParamonGame
                 bool visible = moment switch {
                     "ReplayHeal" => frame.PlayerHp > previous.PlayerHp,
                     "ReplayOther" => frame.EnemyHp > previous.EnemyHp,
-                    "ReplayBoth" => frame.PlayerHp < previous.PlayerHp && frame.EnemyHp < previous.EnemyHp,
+                    "ReplayBoth" => frame.PlayerHit && frame.EnemyHit && frame.PlayerHp < previous.PlayerHp &&
+                                    frame.EnemyHp < previous.EnemyHp,
                     "ReplayMoving" => frame.PlayerHit && (frame.PlayerX != previous.PlayerX ||
                                                           frame.PlayerZ != previous.PlayerZ),
                     _ => false

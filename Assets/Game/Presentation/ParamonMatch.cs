@@ -320,8 +320,9 @@ public sealed partial class ParamonGame
 
     private void CombatHud(int index, float clock)
     {
-        CombatSide(R(28, 28, 450, 144), index, clock, true);
-        CombatSide(R(722, 28, 450, 144), index, clock, false);
+        float y = page == Page.Replay ? 8 : 28;
+        CombatSide(R(28, y, 450, 144), index, clock, true);
+        CombatSide(R(722, y, 450, 144), index, clock, false);
     }
 
     private void CombatSide(Rect area, int index, float clock, bool left)
