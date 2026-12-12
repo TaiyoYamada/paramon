@@ -14,7 +14,7 @@ Shader "Paramon/ActorSurface"
         #pragma surface surf Standard fullforwardshadows addshadow
         #pragma target 3.0
 
-        fixed4 _Color;
+        half4 _Color;
         half _Metallic;
         half _Glossiness;
         half4 _EmissionColor;
@@ -27,19 +27,34 @@ Shader "Paramon/ActorSurface"
 
         void surf(Input input, inout SurfaceOutputStandard output)
         {
-            float3 normal = normalize(input.worldNormal);
-            float3 view = normalize(_WorldSpaceCameraPos - input.worldPos);
-            float3 reflected = reflect(-view, normal);
-            float rim = pow(1 - saturate(dot(normal, view)), 3);
-            float strip = smoothstep(.87, .995, dot(reflected, normalize(float3(-.35, .84, .42))));
-            float cool = smoothstep(.91, .995, dot(reflected, normalize(float3(.64, .29, -.74))));
-            output.Albedo = _Color.rgb;
+            half3 normal = normalize(input.worldNormal);
+            half3 view = normalize(_WorldSpaceCameraPos - input.worldPos);
+            half3 reflected = reflect(-view, normal);
+            half brightness = max(_Color.r, max(_Color.g, _Color.b));
+            half polished = smoothstep(.56, .84, _Glossiness);
+            half darkCoating = polished * (1 - smoothstep(.18, .48, brightness));
+            half metal = smoothstep(.32, .72, _Metallic);
+
+            // 磨いた暗色面と金属に、空の広い映り込みを残す。
+            half sky = smoothstep(.12, .88, reflected.y);
+            half warm = smoothstep(.35, .97, dot(reflected, half3(-.35, .84, .42)));
+            half grazing = 1 - saturate(dot(normal, view));
+            half rim = grazing * grazing * grazing;
+            half3 reflection = (.083 * darkCoating + .032 * metal)
+                             * (sky * half3(.64, .78, 1) + warm * half3(1, .78, .54));
+            reflection += rim * (.008 + .012 * polished) * half3(.65, .78, 1);
+
+            // 下向きの面を落とし、地面からの暖かい光で輪郭を残す。
+            half skyFacing = saturate(normal.y * .5 + .5);
+            half3 bounce = _Color.rgb * lerp(half3(.035, .024, .016),
+                                            half3(.075, .080, .088), skyFacing);
+            half emissionPeak = max(_EmissionColor.r, max(_EmissionColor.g, _EmissionColor.b));
+            half3 glow = _EmissionColor.rgb / (1 + .7 * emissionPeak);
+
+            output.Albedo = _Color.rgb * lerp(.77, .96, skyFacing);
             output.Metallic = _Metallic;
-            output.Smoothness = _Glossiness;
-            output.Emission = _EmissionColor.rgb
-                            + _Color.rgb * (.07 + .10 * saturate(normal.y))
-                            + _Glossiness * _Glossiness * (strip * float3(.32, .36, .41)
-                            + cool * float3(.10, .14, .18) + rim * float3(.029, .036, .045));
+            output.Smoothness = saturate(_Glossiness * .65 + .13 * darkCoating + .16 * metal);
+            output.Emission = glow + bounce + reflection;
             output.Alpha = 1;
         }
         ENDCG
