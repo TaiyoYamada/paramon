@@ -39,7 +39,9 @@ public sealed partial class Stage : MonoBehaviour
     float started;
     bool finished;
     int winner;
-    float orbit;
+    readonly Vector3[] beforeMove = new Vector3[2];
+    readonly Quaternion[] beforeTurn = new Quaternion[2];
+    float orbitStart, orbitEnd;
     float reacted = -10;
     bool cameraReady;
     float atmosphere;
@@ -66,7 +68,6 @@ public sealed partial class Stage : MonoBehaviour
         instance.frame = null;
         instance.finished = false;
         instance.started = Time.time;
-        instance.orbit = 0;
         if (!dress)
             instance.turn = 0;
         instance.reacted = -10;
@@ -200,11 +201,24 @@ public sealed partial class Stage : MonoBehaviour
             stage.posesSince[localSecond ? 1 : 0] = ActionStarted(frames, index, true);
             stage.posesSince[localSecond ? 0 : 1] = ActionStarted(frames, index, false);
         }
-        if (seek)
-            for (int side = 0; side < 2; side++)
-                stage.actors[side].transform.SetPositionAndRotation(stage.targets[side],
-                                                                    stage.directions[side]);
+        stage.orbitStart = ViewHeading(frames, Mathf.Max(0, index - 1), localSecond);
+        stage.orbitEnd = ViewHeading(frames, index, localSecond);
         stage.battleClock = clock;
+    }
+
+    // 直近の向きからカメラの角度を決め、再生速度やシーク前の構図を持ち越さない。
+    static float ViewHeading(IReadOnlyList<BattleFrame> frames, int index, bool localSecond)
+    {
+        int start = Mathf.Max(0, index - 7);
+        float heading = 0;
+        for (int i = start; i <= index; i++)
+        {
+            var moment = frames[i];
+            float target = Mathf.Atan2(moment.PlayerZ - moment.EnemyZ, moment.EnemyX - moment.PlayerX) *
+                           Mathf.Rad2Deg + (localSecond ? 180 : 0);
+            heading = i == start ? target : Mathf.LerpAngle(heading, target, .43f);
+        }
+        return heading + Mathf.Sin(frames[index].Time * .75f) * 19;
     }
 
     static float ActionStarted(IReadOnlyList<BattleFrame> frames, int index, bool playerOwned)
@@ -268,17 +282,13 @@ public sealed partial class Stage : MonoBehaviour
               bool first, bool playerOwned, bool restart)
     {
         targets[side] = new Vector3(x, 0, z);
-        dodgeMotion[side] = Vector3.zero;
-        if (action == BattleAction.Dodge && !first)
-        {
-            var previous = playerOwned ? new Vector3(frame.PlayerX, 0, frame.PlayerZ)
-                                       : new Vector3(frame.EnemyX, 0, frame.EnemyZ);
-            dodgeMotion[side] = targets[side] - previous;
-        }
         directions[side] = Quaternion.Euler(0, bearing, 0);
         elements[side] = (int)element;
-        if (first)
-            actors[side].transform.SetPositionAndRotation(targets[side], directions[side]);
+        beforeMove[side] = first ? targets[side] : playerOwned
+            ? new Vector3(frame.PlayerX, 0, frame.PlayerZ) : new Vector3(frame.EnemyX, 0, frame.EnemyZ);
+        beforeTurn[side] = first ? directions[side] :
+            Quaternion.Euler(0, playerOwned ? frame.PlayerFacing : frame.EnemyFacing, 0);
+        dodgeMotion[side] = targets[side] - beforeMove[side];
         if (hit)
             RecordImpact(side, action == BattleAction.Guard, playerOwned);
         SetPose(side, action == BattleAction.Move ? "run" : action.ToString().ToLowerInvariant(), restart);
@@ -303,7 +313,7 @@ public sealed partial class Stage : MonoBehaviour
 
     void Aim(Vector3 position, Vector3 focus, float fieldOfView, float speed = 8)
     {
-        float blend = cameraReady ? 1 - Mathf.Exp(-Time.deltaTime * speed) : 1;
+        float blend = cameraReady && frame == null ? 1 - Mathf.Exp(-Time.deltaTime * speed) : 1;
         lens.transform.position = Vector3.Lerp(lens.transform.position, position, blend);
         var direction = Quaternion.LookRotation(focus - position);
         lens.transform.rotation = Quaternion.Slerp(lens.transform.rotation, direction, blend);
@@ -380,7 +390,7 @@ public sealed partial class Stage : MonoBehaviour
         float age = Time.time - started;
         bool home = !actors[1] && !dress && !celebration;
         atmosphere = Mathf.MoveTowards(atmosphere, home || celebration ? 1 : 0, Time.deltaTime * 3);
-        landscape.Atmosphere(atmosphere);
+        landscape.Atmosphere(frame == null ? atmosphere : 0, ActionTime);
         if (celebration)
             PresentResult(age);
         else if (preview >= 0)
@@ -438,18 +448,17 @@ public sealed partial class Stage : MonoBehaviour
 
     void Follow(float age)
     {
-        float blend = 1 - Mathf.Exp(-Time.deltaTime * 23);
+        float progress = Mathf.Clamp01((ActionTime - frameStarted) / frameDuration);
+        float blend = Mathf.Lerp(progress, Mathf.SmoothStep(0, 1, progress), .3f);
         for (int i = 0; i < 2; i++)
         {
             var body = actors[i].transform;
-            body.position = Vector3.Lerp(body.position, targets[i], blend);
-            body.rotation = Quaternion.Slerp(body.rotation, directions[i], blend);
+            body.position = Vector3.Lerp(beforeMove[i], targets[i], blend);
+            body.rotation = Quaternion.Slerp(beforeTurn[i], directions[i], blend);
         }
         Vector3 a = actors[0].transform.position, b = actors[1].transform.position;
         var focus = (a + b) * .5f + Vector3.up;
-        float desired = Mathf.Atan2(a.z - b.z, b.x - a.x) * Mathf.Rad2Deg + Mathf.Sin(frame.Time * .75f) * 19;
-        orbit =
-            frame.Time <= .1f ? desired : Mathf.LerpAngle(orbit, desired, 1 - Mathf.Exp(-Time.deltaTime * 6));
+        float orbit = Mathf.LerpAngle(orbitStart, orbitEnd, progress);
         float distance = Mathf.Max(7.8f, Vector3.Distance(a, b) * 1.08f + 3.30f);
         if (!replay && finished && winner >= 0)
         {
@@ -465,7 +474,7 @@ public sealed partial class Stage : MonoBehaviour
         Quaternion angle = Quaternion.Euler(9, orbit, 0);
         if (replay)
             focus -= angle * Vector3.up * (distance * .049f);
-        Aim(focus + angle * Vector3.back * distance + offset, focus + offset, 36, 13);
+        Aim(focus + angle * Vector3.back * distance + offset, focus + offset, 36);
         if (!finished)
             DrawProjectiles();
     }

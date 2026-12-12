@@ -14,6 +14,7 @@ Shader "PARAMON/Wild"
             #pragma vertex vert
             #pragma fragment frag
             #include "UnityCG.cginc"
+            float _WindTime;
             float _Portrait, _Terrain, _Habitat;
             struct Input { float4 vertex:POSITION; fixed4 color:COLOR; };
             struct Output { float4 clip:SV_POSITION; fixed4 color:COLOR; };
@@ -25,13 +26,13 @@ Shader "PARAMON/Wild"
                 {
                     float3 world = mul(unity_ObjectToWorld,v.vertex).xyz;
                     float proximity = smoothstep(.40,1.70,distance(world.xz,_WorldSpaceCameraPos.xz));
-                    float gust = sin(_Time.y*1.38 + world.x*.78 + world.z*.62);
-                    float flutter = sin(_Time.y*2.20 + world.x*2.1 - world.z*1.42);
+                    float gust = sin(_WindTime*1.38 + world.x*.78 + world.z*.62);
+                    float flutter = sin(_WindTime*2.20 + world.x*2.1 - world.z*1.42);
                     float bend = v.color.a * v.color.a;
                     positionOS.xz += bend * float2(.026 + .037*gust,.018*flutter);
                     positionOS.y *= lerp(1,proximity,step(.001,v.color.a));
                     o.clip = UnityObjectToClipPos(float4(positionOS,1));
-                    float carrier = sin(world.x*.35 + world.z*.51 + .06*_Time.y);
+                    float carrier = sin(world.x*.35 + world.z*.51 + .06*_WindTime);
                     float breaks = sin(world.x*.83 - world.z*.46 + carrier);
                     float shade = smoothstep(-.73,.87,carrier*.60 + breaks*.44);
                     float canopy = 1 - saturate(abs(_Habitat-1));

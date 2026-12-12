@@ -31,6 +31,7 @@ Shader "PARAMON/Ground"
             float4 _Color, _Grass;
             float4 _Left, _Right;
             float4 _FootA, _FootB, _FootC, _FootD, _RearLeft, _RearRight;
+            float _WindTime;
             float _Portrait, _Habitat;
             struct Output { float4 pos:SV_POSITION; float3 world:TEXCOORD0; SHADOW_COORDS(1) };
             Output vert(appdata_base v)
@@ -89,7 +90,7 @@ Shader "PARAMON/Ground"
                 ground *= 1 + (grain - (.40 + .058 * _Habitat)) * (1.03 - .43 * growth);
                 ground += (surface - grain) * contrast * (1 - .52 * growth);
                 ground *= clamp(.73 + dot(normal,half3(-.38,-.22,.27)),.65,1.29);
-                float carrier = sin(p.x*.35 + p.y*.51 + .06*_Time.y);
+                float carrier = sin(p.x*.35 + p.y*.51 + .06*_WindTime);
                 float breaks = sin(p.x*.83 - p.y*.46 + carrier);
                 float shade = smoothstep(-.73,.87,carrier*.60 + breaks*.44);
                 float canopy = 1 - saturate(abs(_Habitat-1));

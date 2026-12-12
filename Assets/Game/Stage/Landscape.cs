@@ -287,8 +287,10 @@ internal sealed class Landscape
         return mesh;
     }
 
-    public void Atmosphere(float strength)
+    public void Atmosphere(float strength, float time)
     {
+        ground.SetFloat("_WindTime", time);
+        meadow.SetFloat("_WindTime", time);
         sky.SetFloat("_Portrait", strength);
         ground.SetFloat("_Portrait", strength);
         meadow.SetFloat("_Portrait", strength);

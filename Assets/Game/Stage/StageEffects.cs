@@ -590,8 +590,8 @@ public sealed partial class Stage
 
     void DrawActionEffect(int side, Transform actor, string pose, float phase, float impact)
     {
-        Vector3 ground = frame == null ? actor.position : targets[side];
-        Vector3 forward = frame == null ? actor.forward : directions[side] * Vector3.forward;
+        Vector3 ground = actor.position;
+        Vector3 forward = actor.forward;
         var center = ground + Vector3.up * 1.02f;
         if (pose == "guard")
             DrawGuard(center, forward, phase, impact, guardedImpacts[side]);
