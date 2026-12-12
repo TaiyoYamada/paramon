@@ -125,6 +125,32 @@ public static class BattleSimulation
     private const float MeleeReach = 2.05f;
     private const float HurtRadius = 0.48f;
 
+    // 実演も本戦と同じ判断を使う。移動中か、攻撃を中断できる時だけ防御に移る。
+    internal static BattleAction? Defense(BattleSettings settings, BattleAction current, float threat,
+                                          int remaining, int ammo, int guardCooldown, int dodgeCooldown)
+    {
+        bool ready = remaining == 0 && (current == BattleAction.Wait || current == BattleAction.Move);
+        bool canInterrupt = (current == BattleAction.Charge || current == BattleAction.Attack) &&
+                            threat >= settings.InterruptThreshold;
+        if (threat < settings.GuardThreshold || !(ready || canInterrupt))
+            return null;
+        if (dodgeCooldown == 0 && ammo >= DodgeCost(settings) &&
+            (guardCooldown > 0 || settings.DodgeDistance >= 1.8f))
+            return BattleAction.Dodge;
+        if (guardCooldown == 0)
+            return BattleAction.Guard;
+        return null;
+    }
+
+    private static int Ticks(float seconds) => (int)Math.Round(seconds * 10);
+    internal static int DodgeCost(BattleSettings settings) => 1 + settings.GetStep(5) / 4;
+    internal static int DodgeTicks(float distance) => distance > 1.6f? 3 : 2;
+    internal static int ChainDelay(int index) => 5 + index / 4;
+    internal static int ChainCost(int index) => index < 8 ? 1 : 2;
+    internal static float BoltStep(float charge) => 0.68f + charge * 0.56f;
+    internal static float Healing(float duration) => 6 + duration * 15;
+    internal static int Refill(float duration) => 2 + Ticks(duration);
+
     private static readonly string[] ModelNames = { "岩巨人", "機械狼", "ドラゴン", "植物", "アンドロイド",
                                                     "昆虫",   "深海",   "鳥",       "恐竜", "異星" };
     private static readonly string[] Abilities = { "岩の盾　守っている間のダメージを大きく減らす",
@@ -341,9 +367,7 @@ public static class BattleSimulation
         public readonly BattleStats Stats = new BattleStats();
         private float Reach => model == 8 ? MeleeReach + 0.6f : MeleeReach;
         private int ChainIndex => (int)settings.BurstShots - burst;
-        private int ChainCost => ChainIndex < 8 ? 1 : 2;
         private float ChainPower => 1f / (1 + Math.Max(0, ChainIndex - 2) * 0.18f);
-        private int ChainDelay => 5 + ChainIndex / 4;
         private float BoltDamage => 6.5f + 11f * settings.ChargeTime;
 
         public Fighter(BattleSettings settings, int model, Point position, int side)
@@ -382,36 +406,30 @@ public static class BattleSimulation
             float distance = difference.Length;
             Facing = difference.Unit(Facing);
 
-            bool ready = remaining == 0 && (Action == BattleAction.Wait || Action == BattleAction.Move);
-            bool canInterrupt = (Action == BattleAction.Charge || Action == BattleAction.Attack) &&
-                                threat >= settings.InterruptThreshold;
-            if (threat >= settings.GuardThreshold && (ready || canInterrupt))
+            BattleAction? defense =
+                Defense(settings, Action, threat, remaining, Ammo, guardCooldown, dodgeCooldown);
+            if (defense == BattleAction.Dodge)
             {
-                int cost = 1 + settings.GetStep(5) / 4;
-                if (dodgeCooldown == 0 && Ammo >= cost &&
-                    (guardCooldown > 0 || settings.DodgeDistance >= 1.8f))
-                {
-                    Point sideways = Facing.Side * (dodgeSide ? -1 : 1);
-                    dodgeSide = !dodgeSide;
-                    Point intended = Position + sideways * settings.DodgeDistance;
-                    if (Math.Abs(intended.X) > ArenaLimit || Math.Abs(intended.Z) > ArenaLimit)
-                        sideways = sideways * -1;
-                    dodgeOrigin = Position;
-                    Spend(cost);
-                    dodgeCooldown = model == 5 ? 11 : 16 + settings.GetStep(5);
-                    int steps = settings.DodgeDistance > 1.6f ? 3 : 2;
-                    dodgeStep = sideways * (settings.DodgeDistance / steps);
-                    Move(dodgeStep);
-                    Start(BattleAction.Dodge, steps);
-                    return false;
-                }
-                if (guardCooldown == 0)
-                {
-                    int ticks = Ticks(settings.GuardDuration);
-                    guardCooldown = ticks + 6;
-                    Start(BattleAction.Guard, ticks);
-                    return false;
-                }
+                Point sideways = Facing.Side * (dodgeSide ? -1 : 1);
+                dodgeSide = !dodgeSide;
+                Point intended = Position + sideways * settings.DodgeDistance;
+                if (Math.Abs(intended.X) > ArenaLimit || Math.Abs(intended.Z) > ArenaLimit)
+                    sideways = sideways * -1;
+                dodgeOrigin = Position;
+                Spend(DodgeCost(settings));
+                dodgeCooldown = model == 5 ? 11 : 16 + settings.GetStep(5);
+                int steps = DodgeTicks(settings.DodgeDistance);
+                dodgeStep = sideways * (settings.DodgeDistance / steps);
+                Move(dodgeStep);
+                Start(BattleAction.Dodge, steps);
+                return false;
+            }
+            if (defense == BattleAction.Guard)
+            {
+                int ticks = Ticks(settings.GuardDuration);
+                guardCooldown = ticks + 6;
+                Start(BattleAction.Guard, ticks);
+                return false;
             }
 
             if (remaining > 0)
@@ -431,7 +449,7 @@ public static class BattleSimulation
                 return false;
             case BattleAction.Melee:
             case BattleAction.Attack:
-                if (burst > 0 && Ammo >= ChainCost)
+                if (burst > 0 && Ammo >= ChainCost(ChainIndex))
                 {
                     if (distance <= Reach)
                         return Swing(variance, fatigue);
@@ -442,12 +460,12 @@ public static class BattleSimulation
                 break;
             case BattleAction.Heal:
                 float recovered =
-                    Math.Min(MaxHp - Hp, (6 + settings.HealDuration * 15) * (model == 3 ? 1.35f : 1));
+                    Math.Min(MaxHp - Hp, Healing(settings.HealDuration) * (model == 3 ? 1.35f : 1));
                 Hp += recovered;
                 Stats.Healing += recovered;
                 break;
             case BattleAction.Refill:
-                Ammo = Math.Min(MaxAmmo, Ammo + 2 + Ticks(settings.RefillDuration) + (model == 4 ? 2 : 0));
+                Ammo = Math.Min(MaxAmmo, Ammo + Refill(settings.RefillDuration) + (model == 4 ? 2 : 0));
                 break;
             }
 
@@ -484,7 +502,6 @@ public static class BattleSimulation
             Start(BattleAction.Charge, chargeTicks);
         }
 
-        private static int Ticks(float seconds) => (int)Math.Round(seconds * 10);
         private void Start(BattleAction action, int ticks)
         {
             Action = action;
@@ -507,8 +524,8 @@ public static class BattleSimulation
 
         private bool Swing(float variance, float fatigue)
         {
-            Spend(ChainCost);
-            int delay = ChainDelay;
+            Spend(ChainCost(ChainIndex));
+            int delay = ChainDelay(ChainIndex);
             float power = ChainPower;
             burst--;
             Stats.Attacks++;
@@ -520,15 +537,15 @@ public static class BattleSimulation
 
         private void Fire(float variance, float spread, float fatigue)
         {
-            Spend(ChainCost);
-            int delay = ChainDelay;
+            Spend(ChainCost(ChainIndex));
+            int delay = ChainDelay(ChainIndex);
             float power = ChainPower;
             burst--;
             Stats.Attacks++;
             Point heading = (aim + aim.Side * spread).Unit(aim);
             Shots.Add(new Shot { Position = Position + heading * 0.48f, Direction = heading,
                                  Element = Element,
-                                 Speed = (0.68f + settings.ChargeTime * 0.56f) * (model == 7 ? 1.4f : 1),
+                                 Speed = BoltStep(settings.ChargeTime) * (model == 7 ? 1.4f : 1),
                                  Damage = BoltDamage * variance * fatigue * power *
                                           (Element == BattleElement.Fire ? 1.1f : 1),
                                  Radius = model == 2                           ? 0.40f

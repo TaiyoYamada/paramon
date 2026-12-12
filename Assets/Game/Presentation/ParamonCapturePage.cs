@@ -60,6 +60,11 @@ public sealed partial class ParamonGame
             player.Outfit = new[] { 1, 1, 1, 1, 1, 1 };
             Go(Page.Dress);
             break;
+        case "EvadeFirst":
+            setting = 4;
+            player.Settings.SetStep(5, 8);
+            Go(Page.Settings);
+            break;
         case "Settings":
             Go(Page.Settings);
             break;

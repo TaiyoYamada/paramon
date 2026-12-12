@@ -18,6 +18,18 @@ public sealed partial class Stage
         string readout = "";
         float distance = 12.6f;
         float viewMidpoint = 0;
+        float Evade(float elapsed)
+        {
+            float duration = BattleSimulation.DodgeTicks(demonstration.DodgeDistance) * .1f;
+            float shift = demonstration.DodgeDistance * Mathf.SmoothStep(0, 1, elapsed / duration);
+            // 斜めから見ることで、相手を向いたまま真横へ動いた距離を見せる。
+            var side = new Vector2(-enemyZ, enemyX - x).normalized * shift;
+            x += side.x;
+            z += side.y;
+            pose = elapsed >= 0 && elapsed < duration ? "dodge" : "idle";
+            return shift;
+        }
+
         switch (preview)
         {
         case 0:
@@ -37,9 +49,10 @@ public sealed partial class Stage
             float delay = demonstration.ChargeTime;
             float total = delay + 1.3f;
             for (int shot = 0; shot < count - 1; shot++)
-                total += (5 + shot / 4) * .1f;
+                total += BattleSimulation.ChainDelay(shot) * .1f;
             float time = age % total;
             int fired = 0;
+            int energy = BattleSimulation.MaxAmmo;
             float latest = delay;
             if (time < delay)
                 pose = "charge";
@@ -49,14 +62,16 @@ public sealed partial class Stage
                 while (fired < count && time >= next)
                 {
                     latest = next;
-                    next += (5 + fired / 4) * .1f;
+                    next += BattleSimulation.ChainDelay(fired) * .1f;
+                    energy -= BattleSimulation.ChainCost(fired);
                     fired++;
                 }
-                float flight = (time - latest) / .36f;
+                const float muzzle = .48f;
+                float flight = (time - latest) * BattleSimulation.BoltStep(delay) / ((enemyX - x - muzzle) * .1f);
                 if (flight < 1)
                 {
                     pose = "attack";
-                    Glow(new Vector3(Mathf.Lerp(x + .38f, enemyX, flight), 1, 0),
+                    Glow(new Vector3(Mathf.Lerp(x + muzzle, enemyX, flight), 1, 0),
                          Vector3.one * (.23f + delay * .16f), elements[0], Quaternion.identity);
                 }
             }
@@ -65,7 +80,7 @@ public sealed partial class Stage
                                      : $"{delay:0.0}［秒{{びょう}}］ためて［発射{{はっしゃ}}］";
             else
                 readout = fired == 0 ? $"ためている  {time:0.0} / {delay:0.0}［秒{{びょう}}］"
-                                     : $"{fired} / {count}［回{{かい}}］ ［発射{{はっしゃ}}］";
+                                     : $"{fired} / {count}［回{{かい}}］ ［発射{{はっしゃ}}］　エネルギー {energy}";
             break;
         case 3:
         case 4:
@@ -75,29 +90,43 @@ public sealed partial class Stage
             float damage = example == 0   ? setting - 1
                            : example == 1 ? setting
                                           : Mathf.Max(setting, demonstration.GuardThreshold) + 1;
-            bool meetsGuard = damage >= demonstration.GuardThreshold;
-            bool stopsCharge = damage >= demonstration.InterruptThreshold;
-            bool blocks = meetsGuard && (preview == 4 || stopsCharge);
-            bool arrives = step >= .68f;
-            pose = arrives && blocks ? "guard" : preview == 3 ? "charge" : "idle";
+            BattleAction current = preview == 3 ? BattleAction.Charge : BattleAction.Wait;
+            var reaction = BattleSimulation.Defense(demonstration, current, damage, 0, BattleSimulation.MaxAmmo, 0, 0);
+            float elapsed = step - .68f;
+            pose = preview == 3 ? "charge" : "idle";
+            string response = "［弾{たま}］が［来{く}］る";
+            if (reaction == BattleAction.Dodge)
+            {
+                enemyZ = 2.4f;
+                viewMidpoint = -.84f;
+            }
             if (step < .88f)
-                Glow(new Vector3(Mathf.Lerp(enemyX - .35f, x + .30f, step / .88f), 1, 0),
+                Glow(new Vector3(Mathf.Lerp(enemyX - .35f, x + .30f, step / .88f), 1,
+                                 Mathf.Lerp(enemyZ, 0, step / .88f)),
                      Vector3.one * (.16f + damage * .013f), 1, Quaternion.identity);
-            string response = !arrives       ? "［弾{たま}］が［来{く}］る"
-                              : blocks       ? preview == 3 ? "ためるのをやめてガード" : "ガードする"
-                              : preview == 3 ? "ため［続{つづ}］ける"
-                                             : "ガードしない";
-            if (arrives && preview == 3 && stopsCharge && !meetsGuard)
-                response = "ガードの［目安{めやす}］にとどかない";
+            if (elapsed >= 0)
+            {
+                if (reaction == BattleAction.Dodge)
+                {
+                    Evade(elapsed);
+                    response = preview == 3 ? "ためるのをやめてよける" : "よける";
+                }
+                else if (reaction == BattleAction.Guard)
+                {
+                    pose = elapsed < demonstration.GuardDuration ? "guard" : "idle";
+                    response = preview == 3 ? "ためるのをやめてガード" : "ガードする";
+                }
+                else
+                    response = preview == 3 ? "ため［続{つづ}］ける" : "ガードしない";
+                if (preview == 3 && damage >= demonstration.InterruptThreshold && damage < demonstration.GuardThreshold)
+                    response = "ガードの［目安{めやす}］にとどかない";
+            }
             readout = $"［予想{{よそう}}］ダメージ {damage:0}  →  {response}";
             break;
         case 5:
             float dodgeTime = age % 3.4f;
-            float dodgeDuration = setting > 1.6f ? .3f : .2f;
-            float moved = setting * Mathf.SmoothStep(0, 1, (dodgeTime - .68f) / dodgeDuration);
             enemyZ = 2.4f;
-            x -= moved * .737f;
-            z = moved * .676f;
+            float moved = Evade(dodgeTime - .68f);
             distance = 12.5f;
             viewMidpoint = -.84f;
             if (dodgeTime < 1.12f)
@@ -106,8 +135,6 @@ public sealed partial class Stage
                 Vector3 end = new Vector3(-1.1f, 1, 0);
                 Glow(Vector3.Lerp(start, end, dodgeTime / 1.12f), Vector3.one * .35f, 1, Quaternion.identity);
             }
-            if (dodgeTime >= .68f && dodgeTime < .68f + dodgeDuration)
-                pose = "dodge";
             readout = $"［横{{よこ}}］に {moved:0.0} / {setting:0.0} m よける";
             break;
         case 6:
@@ -128,7 +155,7 @@ public sealed partial class Stage
             float duration = demonstration.HealDuration;
             float trigger = preview == 7 ? (BattleSimulation.MaxHp - threshold) / 36f : .65f;
             float healTime = age % (trigger + duration + 1.4f) - trigger;
-            float healed = Mathf.Min(BattleSimulation.MaxHp - threshold, 6 + duration * 15);
+            float healed = Mathf.Min(BattleSimulation.MaxHp - threshold, BattleSimulation.Healing(duration));
             if (healTime < 0)
             {
                 int hp = preview == 7 ? Mathf.CeilToInt(threshold - healTime * 36) : (int)threshold;
@@ -145,7 +172,7 @@ public sealed partial class Stage
             break;
         case 9:
             float refillTime = age % (setting + 2.1f) - .7f;
-            int filled = Mathf.Min(BattleSimulation.MaxAmmo, 4 + Mathf.RoundToInt(setting * 10));
+            int filled = Mathf.Min(BattleSimulation.MaxAmmo, 2 + BattleSimulation.Refill(setting));
             if (refillTime < 0)
                 readout = "エネルギー 3  →  2［以下{いか}］でためる";
             else if (refillTime < setting)
