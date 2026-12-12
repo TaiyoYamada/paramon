@@ -157,6 +157,22 @@ public sealed class ActorModel : MonoBehaviour
             int material = reader.ReadUInt16();
             int points = reader.ReadUInt16();
             int indices = (int)reader.ReadUInt32();
+            string name = shape.Names[joint];
+            byte fabric = 0;
+            // 部位名と生成元の色番号を組み合わせ、着替えの布地だけに織り方を渡す。
+            const int porcelain = 0, carbon = 1, black = 2, orange = 4;
+            if (species == 0)
+            {
+                if ((name.StartsWith("Wear21") && material == black) ||
+                    (name.StartsWith("Wear31") && material == carbon) ||
+                    (name.StartsWith("Wear32Knee") && material == carbon))
+                    fabric = 255;
+                else if (((name.StartsWith("Wear01") || name.StartsWith("Wear21") ||
+                           name.StartsWith("Wear32")) && (material == carbon || material == orange)) ||
+                         (name.StartsWith("Wear31") && material == orange) ||
+                         (name.StartsWith("Wear41") && material == porcelain))
+                    fabric = 128;
+            }
             var vertices = new Vector3[points];
             var normals = new Vector3[points];
             var colors32 = new Color32[points];
@@ -165,11 +181,10 @@ public sealed class ActorModel : MonoBehaviour
             {
                 vertices[k] = ReadPoint(reader);
                 normals[k] = new Vector3(reader.ReadInt16(), reader.ReadInt16(), reader.ReadInt16()) / 32767;
-                colors32[k] = new Color32(255, 255, 255, reader.ReadByte());
+                colors32[k] = new Color32(fabric, 255, 255, reader.ReadByte());
             }
             for (int k = 0; k < indices; k++)
                 triangles[k] = reader.ReadUInt16();
-            string name = shape.Names[joint];
             if (name == "RightForearm")
             {
                 foreach (var point in vertices)
