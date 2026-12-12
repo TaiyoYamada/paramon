@@ -190,12 +190,12 @@ public sealed partial class ParamonGame
         Color actionFace = Color.Lerp(slate, team, .28f + actionLight * .58f);
         Plate(R(textX, area.y + 71, 40, 40), actionFace, 9, graphite);
         ActionMark(textX + 20, area.y + 91, action);
-        Text(R(textX + 48, area.y + 67, 184, 46), GameCopy.Action(action), 22, white, false, true);
+        Text(R(textX + 48, area.y + 67, 272, 46), GameCopy.Action(action), 22, white, false, true);
         if (change != 0)
         {
-            Rect delta = R(textX + 236, area.y + 72, 85, 34);
+            Rect delta = R(portrait.x - 5, portrait.yMax - 35, 98, 34);
             Plate(delta, change > 0 ? aqua : coral, 8, enamel);
-            Text(delta, change.ToString("+0.#;−0.#"), 20, ink, true, true);
+            Text(delta, "HP " + change.ToString("+0.#;−0.#"), 18, ink, true, true);
         }
 
         Text(R(textX, area.y + 112, 105, 26), "エネルギー", 19, white);
