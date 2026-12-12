@@ -2,7 +2,6 @@
 
 import argparse
 import importlib
-import math
 import sys
 from pathlib import Path
 
@@ -199,42 +198,42 @@ def logo():
                     local(x if side < 0 else w - x, y)
                     for x, y in [(-0.065, 1.388), (0.33, 1.002), (0.09, 0.827)]
                 ]
-                plaque("Fox ear", dark, [ear], -0.27, 0.055, 0.045)
-                plaque("Fox ear", white, [ear], -0.175, 0.042, 0.021)
+                plaque("Helmet fin", dark, [ear], -0.27, 0.055, 0.045)
+                plaque("Helmet fin", white, [ear], -0.175, 0.042, 0.021)
                 inset_ear = [
                     local(x if side < 0 else w - x, y)
                     for x, y in [(0.019, 1.246), (0.276, 0.952), (0.11, 0.87)]
                 ]
-                plaque("Fox ear", orange, [inset_ear], -0.083, 0.035, 0.01)
+                plaque("Helmet fin", orange, [inset_ear], -0.083, 0.035, 0.01)
+            # 横長のバイザーが小さくなっても、Oの上下にオレンジを残す。
             inner = [
-                [
-                    local(x, y)
-                    for x, y in (
-                        (0.204, 0.256),
-                        (0.19, 0.709),
-                        (0.286, 0.81),
-                        (0.563, 0.81),
-                        (0.677, 0.706),
-                        (0.669, 0.26),
-                        (0.57, 0.186),
-                        (0.291, 0.186),
-                    )
-                ]
+                local(x, y)
+                for x, y in (
+                    (0.096, 0.66),
+                    (0.176, 0.762),
+                    (0.423, 0.79),
+                    (0.68, 0.762),
+                    (0.757, 0.66),
+                    (0.697, 0.413),
+                    (0.542, 0.242),
+                    (0.314, 0.242),
+                    (0.154, 0.413),
+                )
             ]
-            plaque("Eye", dark, inner, 0.165, 0.013, 0.02)
-            for y, x, rx, ry, mat, z in (
-                (0.5, 0.428, 0.165, 0.237, flash, 0.21),
-                (0.5, 0.429, 0.117, 0.177, dark, 0.245),
-                (0.594, 0.363, 0.042, 0.05, white, 0.273),
-            ):
-                glint = [
-                    local(
-                        x + rx * math.cos(i * math.pi / 12),
-                        y + ry * math.sin(i * math.pi / 12),
+            plaque("Visor", dark, [inner], 0.165, 0.014, 0.017)
+            for side in (-1, 1):
+                sensor = [
+                    local(x if side < 0 else w - x, y)
+                    for x, y in (
+                        (0.142, 0.628),
+                        (0.344, 0.567),
+                        (0.381, 0.51),
+                        (0.359, 0.475),
+                        (0.205, 0.512),
+                        (0.15, 0.568),
                     )
-                    for i in range(24)
                 ]
-                plaque("Iris", mat, [glint], z, 0.012, 0.006)
+                plaque("Sensor", flash, [sensor], 0.219, 0.012, 0.007)
         start += w + gaps[j]
     ribbon = [
         (-3.34, -0.93),

@@ -1,7 +1,7 @@
 """主人公の3Dモデルからアプリアイコンを描く。
 
-実行: Blender -b -t 2 --python scripts/render_app_icon.py
-本番: Blender -b -t 2 --python scripts/render_app_icon.py -- --design portrait --size 1024 --samples 96
+実行: Blender -b -t 3 --python scripts/render_app_icon.py
+本番: Blender -b -t 3 --python scripts/render_app_icon.py -- --design portrait --size 1024 --samples 96
 """
 
 import argparse
@@ -18,13 +18,13 @@ import generate_actors as actor
 OUTPUT = Path(__file__).resolve().parents[1] / "Logs/ArtDirection/AppIcon"
 DESIGNS = {
     "portrait": {
-        "camera": (0.88, 1.97, 2.03),
-        "target": (-0.07, 1.832, 0.05),
-        "lens": 96,
-        "body": (3, -9, -10),
-        "head": (-5, -1, 28),
+        "camera": (0.74, 1.94, 2.03),
+        "target": (0.023, 1.721, 0.040),
+        "lens": 121,
+        "body": (0, -4, 5),
+        "head": (-4, 2, -9),
         "arms": {},
-        "background": ((0.81, 0.13, 0.025), (1.0, 0.44, 0.095)),
+        "background": ((0.038, 0.018, 0.035), (0.63, 0.139, 0.038)),
     },
     "hello": {
         "camera": (-0.64, 1.95, 2.21),
@@ -88,7 +88,7 @@ def build_hero(name):
             (upper_rotation.inverted() @ lower_rotation).to_matrix().to_4x4()
         )
 
-    # 装備と瞳も、元モデルの関節に沿って一緒に動かす。
+    # 光学センサーも頭部と一緒に動かす。
     poses = {}
     for group, (parent, _) in actor.pivots.items():
         parent_pose = poses[parent] if parent else Matrix.Identity(4)
@@ -103,34 +103,43 @@ def build_hero(name):
         else:
             poses[group] = parent_pose
 
-    visor = actor.material("black").copy()
-    visor.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.30
-    cap = actor.material("orange").copy()
-    cap_surface = cap.node_tree.nodes["Principled BSDF"]
-    cap_surface.inputs["Base Color"].default_value = (0.89, 0.115, 0.017, 1)
-    cap_surface.inputs["Metallic"].default_value = 0
-    cap_surface.inputs["Roughness"].default_value = 0.55
-    jacket = actor.material("carbon").copy()
-    jacket_surface = jacket.node_tree.nodes["Principled BSDF"]
-    jacket_surface.inputs["Metallic"].default_value = 0
-    jacket_surface.inputs["Roughness"].default_value = 0.64
-    jacket_surface.inputs["Sheen Weight"].default_value = 0.13
     bpy.context.view_layer.update()
-    for group, material, obj in actor.parts:
+    for group, _, obj in actor.parts:
         if group.startswith("Wear"):
-            obj.hide_render = group[:6] not in {"Wear01", "Wear21", "Wear31", "Wear41"}
-        if group.startswith(("Base2", "Base4")):
             obj.hide_render = True
-        if obj.name == "Gloss visor":
-            obj.data.materials[0] = visor
-        elif obj.name == "Cap crown":
-            obj.data.materials[0] = cap
-        elif group.startswith("Wear21") and material == "carbon":
-            obj.data.materials[0] = jacket
         rest = obj.matrix_world
         if name == "hello" and group == "LeftForearm":
             rest = greeting_hand(obj, rest)
         obj.matrix_world = poses[group] @ rest
+
+
+def finish_helmet():
+    visor = actor.material("visor")
+    surface = visor.node_tree.nodes["Principled BSDF"]
+    surface.inputs["Roughness"].default_value = 0.14
+    surface.inputs["Coat Weight"].default_value = 0.40
+    surface.inputs["Coat Roughness"].default_value = 0.12
+
+    ceramic = actor.material("porcelain")
+    surface = ceramic.node_tree.nodes["Principled BSDF"]
+    surface.inputs["Coat Weight"].default_value = 0.24
+    surface.inputs["Coat Roughness"].default_value = 0.26
+    nodes = ceramic.node_tree.nodes
+    links = ceramic.node_tree.links
+    coordinates = nodes.new("ShaderNodeTexCoord")
+    grain = nodes.new("ShaderNodeTexNoise")
+    grain.inputs["Scale"].default_value = 220
+    bump = nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.24
+    bump.inputs["Distance"].default_value = 0.00075
+    links.new(coordinates.outputs["Object"], grain.inputs["Vector"])
+    links.new(grain.outputs["Fac"], bump.inputs["Height"])
+    links.new(bump.outputs["Normal"], surface.inputs["Normal"])
+
+    amber = actor.material("amber")
+    surface = amber.node_tree.nodes["Principled BSDF"]
+    surface.inputs["Emission Color"].default_value = (1.0, 0.19, 0.015, 1)
+    surface.inputs["Emission Strength"].default_value = 2.2
 
 
 def greeting_hand(obj, rest):
@@ -201,19 +210,20 @@ def render(name, size, samples):
     bpy.context.view_layer.update()
     backdrop(camera, design["background"])
 
-    for at, power, diameter, color in (
-        ((-1.75, 1.38, 1.95), 160, 1.85, (1.0, 0.87, 0.72)),
-        ((1.72, 0.10, 1.74), 88, 2.05, (0.81, 0.91, 1.0)),
-        ((1.18, 1.22, -1.39), 175, 1.30, (1.0, 0.79, 0.55)),
-        ((-0.13, -0.37, 1.31), 12, 0.75, (1.0, 0.95, 0.90)),
+    for at, power, width, height, color in (
+        ((-1.46, 1.85, 1.21), 152, 1.65, 0.42, (1.0, 0.91, 0.83)),
+        ((1.50, 0.32, 0.22), 36, 0.21, 1.54, (0.58, 0.73, 1.0)),
+        ((0.82, 0.81, -1.32), 156, 0.75, 0.92, (1.0, 0.53, 0.23)),
+        ((-0.59, 0.17, -0.82), 48, 0.48, 0.62, (0.52, 0.72, 1.0)),
     ):
         bpy.ops.object.light_add(type="AREA", location=target + actor.blender(at))
         light = bpy.context.object
         light.rotation_euler = (
             (target - light.location).to_track_quat("-Z", "Y").to_euler()
         )
-        light.data.shape = "DISK"
-        light.data.size = diameter
+        light.data.shape = "RECTANGLE"
+        light.data.size = width
+        light.data.size_y = height
         light.data.energy = power
         light.data.color = color
 
@@ -221,8 +231,9 @@ def render(name, size, samples):
     scene.camera = camera
     background = scene.world.node_tree.nodes["Background"]
     background.inputs["Color"].default_value = (0.39, 0.44, 0.52, 1)
-    background.inputs["Strength"].default_value = 0.32
-    scene.view_settings.view_transform = "Khronos PBR Neutral"
+    background.inputs["Strength"].default_value = 0.20
+    scene.view_settings.view_transform = "AgX"
+    scene.view_settings.look = "AgX - Medium High Contrast"
     scene.render.engine = "CYCLES"
     scene.cycles.samples = samples
     scene.cycles.use_denoising = True
@@ -245,6 +256,7 @@ def main():
         sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
     )
     OUTPUT.mkdir(parents=True, exist_ok=True)
+    finish_helmet()
     for name in (args.design,) if args.design else DESIGNS:
         render(name, args.size, args.samples)
 

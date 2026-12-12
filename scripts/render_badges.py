@@ -1,6 +1,6 @@
 """既存のホーム用アイコンと同じ順で、透過 PNG のアトラスを作る。
 
-Blender -b --python-exit-code 1 --python scripts/render_badges.py -- --size 768 --samples 96
+Blender -b -t 3 --python-exit-code 1 --python scripts/render_badges.py -- --size 768 --samples 96
 """
 
 import argparse
@@ -14,6 +14,7 @@ from mathutils import Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import generate_actors as actor
+from render_app_icon import finish_helmet
 
 OUTPUT = Path(__file__).resolve().parents[1] / "Logs/ArtDirection/Badges"
 
@@ -45,10 +46,9 @@ def fabric(name, color, roughness):
 
 
 def outfit():
-    textile = fabric("jacket textile", "363943", 0.74)
-    binding = fabric("rib knit", "15181F", 0.82)
-    jersey = fabric("orange jersey", "FF6711", 0.65)
-    actor.PALETTE["zipper metal"] = ("CFD3C7", 0.36, 0.32, 0)
+    textile = fabric("jacket textile", "363943", 0.66)
+    binding = fabric("rib knit", "1E242C", 0.83)
+    jersey = fabric("orange jersey", "E85312", 0.65)
     actor.hero()
     bpy.context.view_layer.update()
     for group, material, obj in actor.parts:
@@ -58,25 +58,16 @@ def outfit():
         cloth = {"carbon": textile, "black": binding, "orange": jersey}.get(material)
         if group in {"Wear21Left", "Wear21Right"}:
             side = -1 if group.endswith("Left") else 1
-            center = actor.blender((0.315 * side, 1.21, 0.015))
+            shoulder = actor.blender(actor.pivots[group][1])
             obj.matrix_world = (
-                Matrix.Translation(
-                    center + actor.blender((-0.015 * side, 0.085, 0.023))
-                )
-                @ Matrix.Rotation(math.radians(27 * side), 4, "Y")
-                @ Matrix.Diagonal((1.1, 1.1, 1.43, 1.0))
-                @ Matrix.Translation(-center)
+                Matrix.Translation(shoulder)
+                @ Matrix.Rotation(math.radians(17 * side), 4, "Y")
+                @ Matrix.Translation(-shoulder)
                 @ obj.matrix_world
             )
-            if material == "carbon":
-                cloth = jersey
-        if obj.name.startswith("Jacket zipper track"):
-            cloth = actor.material("zipper metal")
-            obj.location.y -= 0.004
-            obj.scale.x *= 1.65
         if cloth is not None:
             obj.data.materials[0] = cloth
-    return (0.22, 1.62, 4.5), (0, 1.25, 0), 1.01
+    return (0.92, 1.72, 4.5), (0, 1.23, 0), 0.91
 
 
 def chart():
@@ -174,31 +165,29 @@ def players():
     actor.PALETTE.update(
         {
             "warm enamel": ("FF510C", 0.16, 0.35, 0),
-            "warm ceramic": ("FFE8D4", 0.16, 0.35, 0),
-            "mint ceramic": ("D6F3E7", 0.16, 0.35, 0),
-            "mint enamel": ("23C68C", 0.18, 0.35, 0),
-            "mint iris": ("88FFD9", 0.04, 0.31, 1.3),
+            "warm ceramic": ("F6E8D4", 0.08, 0.32, 0),
+            "mint ceramic": ("DBEEE7", 0.08, 0.32, 0),
+            "mint enamel": ("169F81", 0.18, 0.35, 0),
+            "mint optics": ("53FBB2", 0.04, 0.26, 3.1),
         }
     )
-    set_finish(actor.material("black"), coat=0.24)
+    for name in ("warm ceramic", "mint ceramic", "warm enamel", "mint enamel"):
+        set_finish(actor.material(name), coat=0.24)
     actor.hero()
+    finish_helmet()
+    visor = actor.material("visor").node_tree.nodes["Principled BSDF"]
+    visor.inputs["Roughness"].default_value = 0.19
     bpy.context.view_layer.update()
     for group, material, obj in actor.parts:
-        is_head = group in {
-            "Head",
-            "LeftEar",
-            "RightEar",
-            "LeftEye",
-            "RightEye",
-            "Wear01",
-        }
-        if not is_head or obj.name == "Cap badge":
+        if group not in {"Head", "LeftEar", "RightEar", "LeftEye", "RightEye"} or (
+            obj.name.startswith(("Floating collar bearing", "Neck bellows"))
+        ):
             obj.hide_render = True
             continue
         original = obj.matrix_world.copy()
         for side, x, y, depth, pitch in [
-            (-1, -0.292, -0.066, 0.13, -7),
-            (1, 0.276, 0.057, -0.07, 10),
+            (-1, -0.252, -0.065, 0.12, -5),
+            (1, 0.245, 0.090, -0.09, 5),
         ]:
             if side < 0:
                 head_part = obj
@@ -210,18 +199,18 @@ def players():
                 colors = {
                     "porcelain": "mint ceramic",
                     "orange": "mint enamel",
-                    "amber": "mint iris",
+                    "amber": "mint optics",
                 }
             if material in colors:
                 head_part.data.materials[0] = actor.material(colors[material])
             head_part.matrix_world = (
                 Matrix.Translation(actor.blender((x, y, depth)))
-                @ Matrix.Rotation(math.radians(12 * side), 4, "Z")
+                @ Matrix.Rotation(math.radians(-19 * side), 4, "Z")
                 @ Matrix.Rotation(math.radians(pitch), 4, "Y")
-                @ Matrix.Translation(Vector((0, 0, -1.84)))
+                @ Matrix.Translation(Vector((0, 0, -1.79)))
                 @ original
             )
-    return (0.0, 0.36, 4.5), (0, 0.028, 0.04), 1.31
+    return (0.0, 0.24, 4.5), (0, 0.015, 0.02), 1.24
 
 
 def render(build, path, size, samples):
@@ -229,11 +218,18 @@ def render(build, path, size, samples):
     camera_at, target_at, width = build()
     bpy.context.view_layer.update()
     target = actor.blender(target_at)
-    for at, power, diameter, color in (
+    lights = (
         ((-2.7, 3.7, 3.6), 510, 3.4, (1.0, 0.83, 0.68)),
         ((2.8, 1.7, 3.5), 220, 3.2, (0.74, 0.87, 1.0)),
         ((0.5, 3.0, -2.7), 420, 2.9, (1.0, 0.90, 0.74)),
-    ):
+    )
+    if build is players:
+        lights = (
+            ((-3.7, 4.2, 2.1), 565, 3.6, (1.0, 0.91, 0.81)),
+            ((3.6, 2.0, 0.7), 145, 2.6, (0.70, 0.83, 1.0)),
+            ((0.5, 3.0, -2.7), 490, 2.9, (1.0, 0.86, 0.70)),
+        )
+    for at, power, diameter, color in lights:
         bpy.ops.object.light_add(type="AREA", location=target + actor.blender(at))
         light = bpy.context.object
         light.rotation_euler = (
