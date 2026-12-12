@@ -137,7 +137,7 @@ public sealed partial class ParamonGame
             return;
         }
 
-        Rect preview = Inset(tray, 5 - 3 * pulse);
+        Rect preview = Inset(tray, 1 - 2 * pulse);
         preview.y -= 2 * pulse;
         WearPreview(preview, slot, piece);
     }

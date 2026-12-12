@@ -124,7 +124,7 @@ public static class PortraitStudio
                         (5, 1) => new Vector3(.16f, .14f, -1),
                         _ => new Vector3(.24f, .17f, -1),
                     };
-                    Frame(camera, parts, view, false);
+                    Frame(camera, parts, view, false, 1.045f);
                     Write(camera, target, readback, image, piece);
                     Object.DestroyImmediate(actor.gameObject);
                 }
@@ -151,7 +151,7 @@ public static class PortraitStudio
         light.renderMode = LightRenderMode.ForcePixel;
     }
 
-    static void Frame(Camera camera, MeshFilter[] parts, Vector3 view, bool bust)
+    static void Frame(Camera camera, MeshFilter[] parts, Vector3 view, bool bust, float padding = 1.27f)
     {
         var rotation = Quaternion.LookRotation(-view);
         var inverse = Quaternion.Inverse(rotation);
@@ -173,7 +173,7 @@ public static class PortraitStudio
         float partHeight = max.y - min.y;
         if (bust)
             min.y -= partHeight * .46f;
-        float side = Mathf.Max(max.x - min.x, max.y - min.y) * (bust ? 1.13f : 1.27f);
+        float side = Mathf.Max(max.x - min.x, max.y - min.y) * (bust ? 1.13f : padding);
         Vector2 center = (min + max) * .5f;
         if (bust)
             center.y = max.y - side * .44f;
