@@ -188,11 +188,11 @@ public sealed partial class ParamonGame
         int previous = previousSettings?.GetStep(setting) ?? before;
         bool showPrevious = previous != before;
 
-        Text(R(468, 454, 397, 47), current.Name, 27, white, false, true);
+        Text(R(468, 454, 341, 47), current.Name, 27, white, false, true);
         if (showPrevious)
         {
-            Text(R(869, 452, 104, 21), "［変更前{へんこうまえ}］", 14, muted, true, true);
-            Text(R(869, 474, 104, 28), current.Format(previousSettings.GetValue(setting)), 19, white, true);
+            Text(R(814, 453, 80, 48), "［変更前{へんこうまえ}］", 20, muted, true, true);
+            Text(R(895, 453, 78, 48), current.Format(previousSettings.GetValue(setting)), 22, white, true, true);
             Text(R(974, 456, 26, 45), "→", 21, muted, true, true);
         }
         Rect readout = R(1004, 454, 148, 47);

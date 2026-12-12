@@ -41,7 +41,9 @@ public sealed partial class Stage
             viewMidpoint = -1.22f;
             bool moving = Mathf.Abs(gap - setting) > .05f && age % 3.4f > .25f;
             pose = moving ? (setting < initialDistance ? "approach" : "retreat") : "idle";
-            readout = $"［距離{{きょり}}］ {gap:0.0} m  →  ［目安{{めやす}}］ {setting:0.0} m";
+            readout = Mathf.Abs(gap - setting) <= .05f
+                ? $"［相手{{あいて}}］と {setting:0.0} m はなれて とまる"
+                : $"［距離{{きょり}}］ {gap:0.0} m  →  ［目安{{めやす}}］ {setting:0.0} m";
             break;
         case 1:
         case 2:
