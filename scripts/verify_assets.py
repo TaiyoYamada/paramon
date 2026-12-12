@@ -50,13 +50,13 @@ if not any(
 ):
     errors.append("Dock.unity が有効なシーンとして登録されていません")
 
-atlas_sizes = {"Balloon.png": (1440, 480), "Crest.png": (1536, 768), "BattleBadges.png": (1536, 768), "Workshop.png": (1024, 1024), "Conditions.png": (1024, 512), "Finish.png": (1792, 1344), "Elements.png": (1536, 512), "Fader.png": (512, 256), "Header.png": (1920, 320)}
+atlas_sizes = {"Versus.png": (1200, 800), "Balloon.png": (1440, 480), "Crest.png": (1536, 768), "BattleBadges.png": (1536, 768), "Workshop.png": (1024, 1024), "Conditions.png": (1024, 512), "Finish.png": (1792, 1344), "Elements.png": (1536, 512), "Fader.png": (512, 256), "Header.png": (1920, 320)}
 for relative in (
     "Game/Presentation/Resources/ParamonJapanese.ttf",
     "Game/Presentation/Resources/ParamonHeavy.ttf",
     *(
         f"Game/Presentation/Resources/{name}.png"
-        for name in ("Badges", "Balloon", "BattleBadges", "Crest", "Conditions", "Cup", "Elements", "Fader", "Finish", "Hangar", "Header", "Keys", "Mark", "Moves", "Navigation", "Panel", "Workshop")
+        for name in ("Badges", "Balloon", "BattleBadges", "Crest", "Conditions", "Cup", "Elements", "Fader", "Finish", "Hangar", "Header", "Keys", "Mark", "Moves", "Navigation", "Panel", "Versus", "Workshop")
     ),
     *(
         f"Game/Presentation/Resources/Portraits/{i}{suffix}.png"

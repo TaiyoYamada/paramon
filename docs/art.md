@@ -27,6 +27,7 @@ cp Logs/ArtDirection/Mark.png Assets/Game/Presentation/Resources/
 "$blender" -b --python-exit-code 1 --python scripts/render_badges.py -- --size 768 --samples 192
 "$blender" -b --python-exit-code 1 --python scripts/render_app_icon.py -- --design portrait --size 1024 --samples 256
 "$blender" -b --python-exit-code 1 --python scripts/render_elements.py -- --size 512 --samples 256
+"$blender" -b --python-exit-code 1 --python scripts/render_versus.py -- --samples 64
 "$blender" -b --python-exit-code 1 --python scripts/render_finish.py -- --height 448 --samples 256
 "$blender" -b --python-exit-code 1 --python scripts/render_conditions.py -- --size 512 --samples 192
 cp Logs/ArtDirection/AppIcon/portrait-1024.png Assets/Artwork/AppIcon.png
