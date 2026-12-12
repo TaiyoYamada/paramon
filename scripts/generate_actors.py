@@ -190,6 +190,32 @@ def mirrored(outline, side):
     return [(x * side, y, z) for x, y, z in outline]
 
 
+def hero_tail_plate(name, mat, rings):
+    sides = 20
+    vertices = []
+    for height, depth, width, thickness, slope in rings:
+        normal_y = 1 / math.hypot(1, slope)
+        normal_z = slope * normal_y
+        for i in range(sides):
+            angle = math.tau * i / sides
+            offset = thickness * math.sin(angle)
+            vertices.append(
+                (
+                    width * math.cos(angle),
+                    height + normal_y * offset,
+                    depth + normal_z * offset,
+                )
+            )
+    faces = [tuple(range(sides))]
+    for ring in range(len(rings) - 1):
+        for i in range(sides):
+            left = ring * sides + i
+            right = ring * sides + (i + 1) % sides
+            faces.append((left, left + sides, right + sides, right))
+    faces.append(tuple(reversed(range(len(vertices) - sides, len(vertices)))))
+    mesh(name, "Tail", mat, vertices, faces, True)
+
+
 def hero():
     joint("Body", "", (0, 0, 0))
     joint("Head", "Body", (0, 1.65, 0.03))
@@ -453,22 +479,24 @@ def hero():
         ear = tag + "Ear"
         joint(ear, "Head", (0.208 * side, 1.888, -0.045))
         panel(
-            "Angular ear shell",
+            "Ceramic ear shell",
             ear,
             "porcelain",
             mirrored(
                 [
-                    (0.126, 1.87, -0.053),
-                    (0.256, 1.86, -0.061),
-                    (0.323, 2.105, -0.092),
-                    (0.294, 2.184, -0.095),
-                    (0.238, 2.151, -0.081),
-                    (0.169, 2.055, -0.064),
+                    (0.123, 1.873, -0.041),
+                    (0.246, 1.858, -0.049),
+                    (0.290, 1.954, -0.065),
+                    (0.328, 2.105, -0.095),
+                    (0.312, 2.173, -0.098),
+                    (0.285, 2.180, -0.092),
+                    (0.226, 2.130, -0.077),
+                    (0.167, 2.036, -0.052),
                 ],
                 side,
             ),
-            0.102,
-            0.022,
+            0.104,
+            0.023,
         )
         panel(
             "Ear lining",
@@ -476,16 +504,18 @@ def hero():
             "carbon",
             mirrored(
                 [
-                    (0.167, 1.906, -0.043),
-                    (0.242, 1.905, -0.047),
-                    (0.296, 2.110, -0.081),
-                    (0.280, 2.139, -0.081),
-                    (0.214, 2.057, -0.051),
+                    (0.166, 1.909, -0.031),
+                    (0.235, 1.904, -0.039),
+                    (0.268, 1.968, -0.053),
+                    (0.301, 2.100, -0.077),
+                    (0.292, 2.145, -0.077),
+                    (0.244, 2.104, -0.063),
+                    (0.205, 2.041, -0.045),
                 ],
                 side,
             ),
-            0.012,
-            0.013,
+            0.014,
+            0.015,
         )
         panel(
             "Ear inlay",
@@ -493,58 +523,72 @@ def hero():
             "orange",
             mirrored(
                 [
-                    (0.211, 1.942, -0.038),
-                    (0.24, 1.965, -0.046),
-                    (0.28, 2.110, -0.071),
-                    (0.229, 2.048, -0.047),
+                    (0.198, 1.946, -0.023),
+                    (0.232, 1.941, -0.033),
+                    (0.269, 2.029, -0.050),
+                    (0.287, 2.115, -0.063),
+                    (0.252, 2.086, -0.052),
+                    (0.219, 2.029, -0.039),
                 ],
                 side,
             ),
-            0.008,
-            0.009,
+            0.010,
+            0.011,
         )
         ellipse(
             "Cheek gasket",
             "Head",
             "carbon",
-            (0.226 * side, 1.727, 0.079),
-            (0.149, 0.149, 0.219),
+            (0.218 * side, 1.713, 0.090),
+            (0.165, 0.140, 0.230),
+            13 * side,
         )
-        round_box(
-            "Cheek bone shield",
+        ellipse(
+            "Ceramic cheek pod",
             "Head",
             "porcelain",
-            (0.245 * side, 1.712, 0.129),
-            (0.121, 0.085, 0.18),
-            0.037,
-            17 * side,
+            (0.218 * side, 1.711, 0.148),
+            (0.155, 0.110, 0.170),
+            13 * side,
         )
-        for vent in range(3):
+        for vent in range(2):
             round_box(
                 "Cheek air slot",
                 "Head",
                 "aluminum",
-                ((0.219 + vent * 0.020) * side, 1.714, 0.215 - 0.006 * vent),
-                (0.008, 0.026, 0.008),
+                (
+                    (0.220 + vent * 0.022) * side,
+                    1.709 + vent * 0.008,
+                    0.232 - 0.004 * vent,
+                ),
+                (0.009, 0.024, 0.008),
                 0.002,
+                13 * side,
             )
-        panel(
-            "Iris",
-            "Head",
-            "amber",
-            mirrored(
-                [
-                    (0.042, 1.824, 0.284),
-                    (0.080, 1.798, 0.285),
-                    (0.164, 1.802, 0.266),
-                    (0.199, 1.846, 0.247),
-                    (0.141, 1.830, 0.279),
-                    (0.068, 1.835, 0.294),
-                ],
-                side,
-            ),
-            0.016,
-            0.009,
+        eye = tag + "Eye"
+        center = (0.114 * side, 1.819, 0.263)
+        joint(eye, "Head", center)
+        ellipse("Amber iris", eye, "amber", center, (0.110, 0.106, 0.056))
+        ellipse(
+            "Dark pupil",
+            eye,
+            "black",
+            (0.108 * side, 1.819, 0.283),
+            (0.080, 0.083, 0.026),
+        )
+        ellipse(
+            "Primary eye reflection",
+            eye,
+            "porcelain",
+            (0.108 * side - 0.016, 1.837, 0.294),
+            (0.020, 0.021, 0.010),
+        )
+        ellipse(
+            "Secondary eye reflection",
+            eye,
+            "porcelain",
+            (0.108 * side + 0.014, 1.808, 0.295),
+            (0.009, 0.009, 0.008),
         )
     shell(
         "Cranial ceramic",
@@ -592,23 +636,29 @@ def hero():
         0.018,
         0.007,
     )
-    ellipse("Muzzle", "Head", "porcelain", (0, 1.662, 0.191), (0.227, 0.145, 0.239))
-    round_box(
+    ellipse("Muzzle", "Head", "porcelain", (0, 1.667, 0.191), (0.250, 0.157, 0.244))
+    ellipse(
         "Black ceramic nose",
         "Head",
         "black",
         (0, 1.709, 0.300),
-        (0.100, 0.050, 0.057),
-        0.021,
+        (0.090, 0.056, 0.064),
     )
-    round_box(
-        "Muzzle parting seam",
-        "Head",
-        "carbon",
-        (0, 1.650, 0.302),
-        (0.098, 0.010, 0.014),
-        0.004,
-    )
+    upper_lip = []
+    lower_lip = []
+    for i in range(15):
+        across = (i - 7) / 7
+        x = 0.073 * across
+        y = 1.641 + 0.019 * across**2 + 0.004 * across
+        half_width = 0.007 * math.cos(across * math.pi / 2) + 0.0005
+        for lip, edge in [(upper_lip, y + half_width), (lower_lip, y - half_width)]:
+            # 継ぎ目を頬の曲面に沿わせ、横から見ても浮かせない。
+            front = 0.191 + 0.122 * math.sqrt(
+                1 - (x / 0.125) ** 2 - ((edge - 1.667) / 0.0785) ** 2
+            )
+            lip.append((x, edge, front + 0.003))
+    smile_faces = [(i, i + 15, i + 16, i + 1) for i in range(14)]
+    mesh("Smile seam", "Head", "carbon", upper_lip + lower_lip, smile_faces, True)
     rod(
         "Tail root",
         "Tail",
@@ -618,10 +668,41 @@ def hero():
         0.093,
         0.103,
     )
-    ellipse(
-        "Tail middle", "Tail", "porcelain", (0, 0.973, -0.510), (0.222, 0.214, 0.456)
+    hero_tail_plate(
+        "Ceramic tail housing",
+        "porcelain",
+        [
+            (0.951, -0.290, 0.078, 0.073, -0.13),
+            (0.949, -0.335, 0.094, 0.091, -0.03),
+            (0.953, -0.394, 0.113, 0.108, 0.10),
+            (0.970, -0.475, 0.121, 0.114, 0.29),
+            (1.003, -0.548, 0.114, 0.108, 0.47),
+            (1.039, -0.612, 0.099, 0.091, 0.56),
+            (1.057, -0.640, 0.087, 0.080, 0.62),
+            (1.063, -0.650, 0.081, 0.074, 0.65),
+        ],
     )
-    ellipse("Tail tip", "Tail", "orange", (0, 1.060, -0.719), (0.141, 0.145, 0.235))
+    hero_tail_plate(
+        "Tail gasket",
+        "carbon",
+        [
+            (1.060, -0.644, 0.078, 0.072, 0.63),
+            (1.076, -0.669, 0.077, 0.071, 0.65),
+        ],
+    )
+    hero_tail_plate(
+        "Orange tail cap",
+        "orange",
+        [
+            (1.073, -0.664, 0.078, 0.072, 0.65),
+            (1.080, -0.675, 0.080, 0.074, 0.66),
+            (1.106, -0.716, 0.071, 0.067, 0.65),
+            (1.126, -0.751, 0.053, 0.051, 0.58),
+            (1.139, -0.781, 0.032, 0.032, 0.53),
+            (1.145, -0.795, 0.013, 0.016, 0.51),
+            (1.146, -0.799, 0.004, 0.006, 0.48),
+        ],
+    )
     outfit()
 
 
@@ -721,7 +802,7 @@ def outfit():
             "Goggle frame",
             "Wear11",
             "orange",
-            (0.121 * side, 1.826, 0.242),
+            (0.121 * side, 1.826, 0.254),
             (0.244, 0.152, 0.109),
             9 * side,
         )
@@ -729,7 +810,7 @@ def outfit():
             "Goggle lens",
             "Wear11",
             "teal",
-            (0.127 * side, 1.829, 0.272),
+            (0.127 * side, 1.829, 0.284),
             (0.197, 0.119, 0.074),
             9 * side,
         )
@@ -737,27 +818,27 @@ def outfit():
             "Goggle glint",
             "Wear11",
             "blue",
-            (0.125 * side, 1.849, 0.304),
+            (0.125 * side, 1.849, 0.316),
             (0.097, 0.010, 0.013),
             0.004,
             9 * side,
         )
     round_box(
-        "Goggle bridge", "Wear11", "carbon", (0, 1.826, 0.265), (0.084, 0.028, 0.035)
+        "Goggle bridge", "Wear11", "carbon", (0, 1.826, 0.277), (0.084, 0.028, 0.035)
     )
     panel(
         "Filter mask",
         "Wear12",
         "carbon",
         [
-            (-0.172, 1.706, 0.289),
-            (-0.130, 1.592, 0.288),
-            (0, 1.566, 0.339),
-            (0.130, 1.592, 0.288),
-            (0.172, 1.706, 0.289),
-            (0.115, 1.75, 0.337),
-            (0, 1.735, 0.389),
-            (-0.115, 1.75, 0.337),
+            (-0.172, 1.706, 0.300),
+            (-0.130, 1.592, 0.299),
+            (0, 1.566, 0.350),
+            (0.130, 1.592, 0.299),
+            (0.172, 1.706, 0.300),
+            (0.115, 1.75, 0.348),
+            (0, 1.735, 0.400),
+            (-0.115, 1.75, 0.348),
         ],
         0.052,
         0.021,
@@ -767,8 +848,8 @@ def outfit():
             "Mask orange filter",
             "Wear12",
             "orange",
-            (0.112 * side, 1.645, 0.291),
-            (0.117 * side, 1.645, 0.333),
+            (0.112 * side, 1.645, 0.302),
+            (0.117 * side, 1.645, 0.344),
             0.061,
             0.048,
         )
@@ -776,7 +857,7 @@ def outfit():
             "Mask vents",
             "Wear12",
             "aluminum",
-            (0.119 * side, 1.645, 0.331),
+            (0.119 * side, 1.645, 0.342),
             (0.059, 0.016, 0.018),
             0.005,
         )
