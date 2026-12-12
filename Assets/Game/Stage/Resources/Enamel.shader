@@ -17,6 +17,9 @@ Shader "PARAMON/Ground"
             #pragma multi_compile_fwdbase nolightmap nodirlightmap nodynlightmap novertexlight
             #include "UnityCG.cginc"
             #include "AutoLight.cginc"
+            #include "LaunchBay.cginc"
+            sampler2D _LaunchBay;
+            float _Indoor;
             sampler2D _Noise;
             float4 _Color, _Grass;
             float4 _Left, _Right;
@@ -46,6 +49,17 @@ Shader "PARAMON/Ground"
             fixed4 frag(Output i):SV_Target
             {
                 float2 p = i.world.xz;
+                float occlusion = max(shadow(p-_Left.xy), shadow(p-_Right.xy));
+                float shoes = max(max(contact(p,_FootA),contact(p,_FootB)),max(contact(p,_FootC),contact(p,_FootD)));
+                if (_Indoor > .5)
+                {
+                    float2 uv = LaunchBayUV(i.world - _WorldSpaceCameraPos);
+                    float3 floorColor = tex2D(_LaunchBay,uv).rgb;
+                    float2 doorShadow = (p - float2(-.41,-.9)) * float2(1.51,.68);
+                    float cast = .26 * exp(-dot(doorShadow,doorShadow));
+                    floorColor *= 1 - float3(1.,.96,.89) * min(.94, occlusion*.82 + cast);
+                    return fixed4(floorColor * (1 - shoes*.89), 1);
+                }
                 float detail = tex2D(_Noise,p*.16).r;
                 float grit = tex2D(_Noise,p*.9).r;
                 float patch = tex2D(_Noise,p*.025).r;
@@ -53,8 +67,6 @@ Shader "PARAMON/Ground"
                 float growth = smoothstep(.31,.61,patch*.6+detail*.35+grit*.16+trail*.077-.16);
                 float3 ground = lerp(_Color.rgb,_Grass.rgb,growth);
                 ground *= .46 + detail*.52 + grit*.17 + patch*.37;
-                float occlusion = max(shadow(p-_Left.xy), shadow(p-_Right.xy));
-                float shoes = max(max(contact(p,_FootA),contact(p,_FootB)),max(contact(p,_FootC),contact(p,_FootD)));
                 ground *= 1 - float3(1.,.94,.83) * occlusion;
                 ground *= 1 - shoes * .84;
                 ground *= lerp(.59,1.,SHADOW_ATTENUATION(i));

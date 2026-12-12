@@ -8,6 +8,9 @@ internal sealed class Landscape
     readonly Material ground;
     readonly Material sky;
     readonly Material meadow;
+    readonly GameObject edge;
+    readonly Texture2D launchBay;
+    bool indoor;
     readonly Mesh border;
     readonly Texture2D noise;
     int location = -1;
@@ -51,7 +54,9 @@ internal sealed class Landscape
         floor.transform.SetParent(root, false);
         floor.transform.localScale = Vector3.one * 3.6f;
         floor.GetComponent<Renderer>().sharedMaterial = ground;
-        var edge = new GameObject("Meadow");
+        launchBay = Resources.Load<Texture2D>("LaunchBay");
+        ground.SetTexture("_LaunchBay", launchBay);
+        edge = new GameObject("Meadow");
         edge.transform.SetParent(root, false);
         border = edge.AddComponent<MeshFilter>().mesh;
         border.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
@@ -59,9 +64,17 @@ internal sealed class Landscape
         edge.AddComponent<MeshRenderer>().sharedMaterial = meadow;
     }
 
-    public void Select(int index)
+    public void Select(int index, bool inBay)
     {
-        if (location == index)
+        if (indoor != inBay)
+        {
+            indoor = inBay;
+            edge.SetActive(!indoor);
+            sky.SetFloat("_Indoor", indoor ? 1 : 0);
+            ground.SetFloat("_Indoor", indoor ? 1 : 0);
+            sky.mainTexture = indoor ? launchBay : Resources.Load<Texture2D>(Views[index]);
+        }
+        if (indoor || location == index)
             return;
         location = index;
         sky.mainTexture = Resources.Load<Texture2D>(Views[index]);

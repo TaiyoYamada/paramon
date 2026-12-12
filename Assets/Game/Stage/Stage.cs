@@ -46,12 +46,14 @@ public sealed partial class Stage : MonoBehaviour
     float atmosphere;
 
     public static void Show(int leftModel, int rightModel, int[] outfit, int[] otherOutfit = null,
-                            int arena = 0, bool selection = false, bool dress = false, bool replay = false)
+                            int arena = 0, bool selection = false, bool dress = false, bool replay = false, bool home = false)
     {
         if (!instance)
             instance = new GameObject("Field").AddComponent<Stage>();
         instance.gameObject.SetActive(true);
-        instance.landscape.Select(arena);
+        instance.landscape.Select(arena, home || dress);
+        if (home || dress)
+            instance.cameraReady = false;
         instance.selection = selection;
         instance.dress = dress;
         instance.replay = replay;

@@ -70,6 +70,8 @@ for relative in (
     ),
     "Game/Presentation/Resources/NotoSansJP-LICENSE.txt",
     "Game/Stage/Resources/Backdrop.shader",
+    "Game/Stage/Resources/LaunchBay.cginc",
+    "Game/Stage/Resources/LaunchBay.png",
     "Game/Stage/Resources/Enamel.shader",
     "Game/Stage/Resources/Pulse.shader",
     "Game/Stage/Resources/Wild.shader",

@@ -16,6 +16,8 @@ Shader "PARAMON/Horizon"
             #pragma vertex vert
             #pragma fragment frag
             #include "UnityCG.cginc"
+            #include "LaunchBay.cginc"
+            float _Indoor;
             sampler2D _MainTex;
             float _Portrait;
             float _HorizonCenter;
@@ -30,6 +32,8 @@ Shader "PARAMON/Horizon"
             fixed4 frag(Output i):SV_Target
             {
                 float3 ray = normalize(i.direction);
+                if (_Indoor > .5)
+                    return tex2D(_MainTex,LaunchBayUV(ray));
                 float lateral = ray.x * 2.7;
                 float horizontal = .57 * lateral / (1 + abs(lateral));
                 float center = lerp(.52, _HorizonCenter, smoothstep(-.35,.75,ray.z));

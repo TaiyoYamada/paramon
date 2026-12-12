@@ -239,7 +239,7 @@ public sealed partial class ParamonGame : MonoBehaviour
         {
         case Page.Home:
         case Page.Dress:
-            Stage.Show(0, -1, player.Outfit, dress: page == Page.Dress);
+            Stage.Show(0, -1, player.Outfit, dress: page == Page.Dress, home: page == Page.Home);
             if (page == Page.Dress)
                 Stage.FaceOutfit(dressSlot == 5);
             break;
