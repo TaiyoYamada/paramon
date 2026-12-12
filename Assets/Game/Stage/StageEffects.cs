@@ -120,6 +120,7 @@ public sealed partial class Stage
 
     void OnDestroy()
     {
+        landscape?.Release();
         if (effectMesh)
             Destroy(effectMesh);
         if (effectMaterial)

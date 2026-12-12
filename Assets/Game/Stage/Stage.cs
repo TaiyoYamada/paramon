@@ -59,7 +59,7 @@ public sealed partial class Stage : MonoBehaviour
             instance = new GameObject("Field").AddComponent<Stage>();
         instance.gameObject.SetActive(true);
         instance.landscape.Select(arena, home || dress);
-        instance.LightStage(home || dress);
+        instance.LightStage(home || dress, arena);
         if (home || dress)
             instance.cameraReady = false;
         instance.selection = selection;
@@ -119,12 +119,12 @@ public sealed partial class Stage : MonoBehaviour
         sun.shadowBias = .04f;
         sun.shadowNormalBias = .2f;
         QualitySettings.shadowDistance = 21;
-        rim = new GameObject("Meadow bounce").AddComponent<Light>();
+        rim = new GameObject("Deck bounce").AddComponent<Light>();
         rim.transform.SetParent(transform, false);
         rim.type = LightType.Directional;
     }
 
-    void LightStage(bool indoor)
+    void LightStage(bool indoor, int arena)
     {
         RenderSettings.ambientSkyColor = indoor ? new Color(.77f, .80f, .84f) : new Color(.86f, .87f, .91f);
         RenderSettings.ambientEquatorColor =
@@ -135,7 +135,20 @@ public sealed partial class Stage : MonoBehaviour
         sun.intensity = indoor ? .84f : 1.10f;
         sun.transform.rotation = indoor ? Quaternion.Euler(34, 41, 0) : Quaternion.Euler(43, 26, 0);
         rim.color = indoor ? new Color(1, .90f, .78f) : new Color(.73f, .85f, 1);
-        rim.intensity = indoor ? .72f : .57f;
+        rim.intensity = indoor ? .91f : .77f;
+        if (!indoor && arena != 0)
+        {
+            bool orbit = arena == 1;
+            RenderSettings.ambientSkyColor =
+                orbit ? new Color(.63f, .62f, .87f) : new Color(.73f, .90f, .95f);
+            RenderSettings.ambientEquatorColor =
+                orbit ? new Color(.47f, .40f, .53f) : new Color(.44f, .64f, .66f);
+            RenderSettings.ambientGroundColor =
+                orbit ? new Color(.28f, .21f, .34f) : new Color(.23f, .35f, .39f);
+            rim.color = orbit ? new Color(.74f, .53f, 1) : new Color(.40f, 1, .95f);
+            rim.intensity = 1.05f;
+            sun.color = orbit ? new Color(1, .87f, .82f) : new Color(1, .98f, .95f);
+        }
         rim.transform.rotation = indoor ? Quaternion.Euler(21, 212, 0) : Quaternion.Euler(25, 213, 0);
     }
 
@@ -490,7 +503,7 @@ public sealed partial class Stage : MonoBehaviour
                 }
                 DrawActionEffect(side, actor.transform, pose, phase, impact);
             }
-        landscape.Shadows(actors[0], actors[1]);
+        landscape.Shadows(lens, actors[0], actors[1]);
         PresentEffects();
     }
 

@@ -6,54 +6,45 @@ namespace Paramon
 {
 internal sealed class Landscape
 {
+    readonly Camera mirror;
+    readonly Shader reflection;
+    readonly RenderTexture actors;
     readonly Material ground;
     readonly Material sky;
-    readonly Material meadow;
+    readonly Material rail;
     readonly GameObject edge;
     readonly Texture2D launchBay;
     bool indoor;
-    readonly MeshFilter border;
-    readonly Mesh[] terrain = new Mesh[3];
-    readonly Texture2D noise;
     int location = -1;
     static readonly string[] Views = { "GrasslandSky", "RuinsSky", "FallsSky" };
-    static readonly string[] Surfaces = { "park_dirt", "forest_floor", "grass_path_2" };
-    static readonly Color[] Soil = { new Color32(176, 149, 111, 255), new Color32(136, 112, 80, 255),
-                                     new Color32(146, 139, 124, 255) };
-    static readonly Color[] Grass = { new Color32(131, 146, 75, 255), new Color32(84, 113, 66, 255),
-                                      new Color32(105, 131, 104, 255) };
+    static readonly Color[] Deck = { new Color32(129, 125, 121, 255), new Color32(73, 69, 93, 255),
+                                     new Color32(71, 96, 100, 255) };
+    static readonly Color[] Marker = { new Color32(255, 166, 60, 255), new Color32(171, 148, 255, 255),
+                                       new Color32(60, 252, 235, 255) };
 
     public Landscape(Transform root)
     {
         sky = new Material(Resources.Load<Shader>("Backdrop"));
         RenderSettings.skybox = sky;
+        RenderSettings.customReflectionTexture = Resources.Load<Cubemap>("HangarLight");
+        RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom;
+        RenderSettings.reflectionIntensity = 0;
         ground = new Material(Resources.Load<Shader>("Enamel"));
-        noise = new Texture2D(256, 256, TextureFormat.RGBA32, true);
-        var random = new System.Random(972);
-        var pixels = new Color32[256 * 256];
-        for (int y = 0; y < 256; y++)
-            for (int x = 0; x < 256; x++)
-            {
-                float u = x / 256f, v = y / 256f;
-                float Tile(int columns, int rows, int offset)
-                {
-                    float px = u * columns + offset, py = v * rows + offset;
-                    float near =
-                        Mathf.Lerp(Mathf.PerlinNoise(px, py), Mathf.PerlinNoise(px - columns, py), u);
-                    float far = Mathf.Lerp(Mathf.PerlinNoise(px, py - rows),
-                                           Mathf.PerlinNoise(px - columns, py - rows), u);
-                    return Mathf.Lerp(near, far, v);
-                }
-
-                float shape = .65f * Tile(7, 7, 0) + .35f * Tile(15, 13, 18);
-                float fibers = .6f * Tile(51, 92, 37) + .4f * Tile(91, 53, 113);
-                float grains = .58f * Tile(128, 128, 70) + .42f * (float)random.NextDouble();
-                pixels[y * 256 + x] =
-                    new Color32((byte)(shape * 255), (byte)(fibers * 255), (byte)(grains * 255), 255);
-            }
-        noise.SetPixels32(pixels);
-        noise.Apply(true, true);
-        noise.anisoLevel = 4;
+        // 床の粗さでぼけるため、反射には低解像度の色と輪郭だけを描く。
+        actors = new RenderTexture(384, 256, 16, RenderTextureFormat.ARGB32) {
+            name = "Floor reflection", useMipMap = true, autoGenerateMips = true,
+            filterMode = FilterMode.Trilinear, wrapMode = TextureWrapMode.Clamp
+        };
+        mirror = new GameObject("Floor camera").AddComponent<Camera>();
+        mirror.transform.SetParent(root, false);
+        mirror.enabled = false;
+        mirror.clearFlags = CameraClearFlags.SolidColor;
+        mirror.backgroundColor = Color.clear;
+        mirror.targetTexture = actors;
+        mirror.useOcclusionCulling = false;
+        reflection = Resources.Load<Shader>("Mirror");
+        ground.SetTexture("_Actors", actors);
+        var noise = SurfaceNoise.Texture;
         ground.SetTexture("_Noise", noise);
         sky.SetTexture("_Noise", noise);
         var floor = GameObject.CreatePrimitive(PrimitiveType.Plane);
@@ -63,13 +54,13 @@ internal sealed class Landscape
         floor.GetComponent<Renderer>().sharedMaterial = ground;
         launchBay = Resources.Load<Texture2D>("LaunchBay");
         ground.SetTexture("_LaunchBay", launchBay);
-        edge = new GameObject("Meadow");
+        edge = new GameObject("Runway lights");
         edge.transform.SetParent(root, false);
-        border = edge.AddComponent<MeshFilter>();
-        meadow = new Material(Resources.Load<Shader>("Wild"));
-        meadow.SetFloat("_Terrain", 1);
+        edge.AddComponent<MeshFilter>().sharedMesh = Runway();
+        rail = new Material(Resources.Load<Shader>("Wild"));
+        rail.SetFloat("_Terrain", 1);
         var renderer = edge.AddComponent<MeshRenderer>();
-        renderer.sharedMaterial = meadow;
+        renderer.sharedMaterial = rail;
         renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         renderer.receiveShadows = false;
     }
@@ -80,14 +71,14 @@ internal sealed class Landscape
         {
             indoor = inBay;
             edge.SetActive(!indoor);
-            RenderSettings.customReflectionTexture = indoor ? Resources.Load<Cubemap>("HangarLight") : null;
-            RenderSettings.defaultReflectionMode =
-                indoor ? DefaultReflectionMode.Custom : DefaultReflectionMode.Skybox;
-            RenderSettings.reflectionIntensity = indoor ? .98f : 1;
+            RenderSettings.reflectionIntensity = indoor ? .98f : 0;
             sky.SetFloat("_Indoor", indoor ? 1 : 0);
             ground.SetFloat("_Indoor", indoor ? 1 : 0);
             if (indoor)
+            {
                 sky.mainTexture = launchBay;
+                Shader.SetGlobalFloat("_ParamonOutdoor", 0);
+            }
             else
                 location = -1;
         }
@@ -98,197 +89,76 @@ internal sealed class Landscape
         sky.SetFloat("_Habitat", index);
         if (index == 2)
             sky.SetTexture("_Flow", Resources.Load<Texture2D>("RiverFlow"));
-        ground.SetTexture("_Base", Resources.Load<Texture2D>(Surfaces[index] + "_diff_1k"));
-        ground.SetTexture("_Detail", Resources.Load<Texture2D>(Surfaces[index] + "_nor_gl_1k"));
-        ground.SetColor("_Color", Soil[index]);
-        ground.SetColor("_Grass", Grass[index]);
-        ground.SetFloat("_Habitat", index);
-        meadow.SetFloat("_Habitat", index);
-        if (!terrain[index])
-            terrain[index] = BuildTerrain(index);
-        border.sharedMesh = terrain[index];
+        Shader.SetGlobalTexture("_ParamonVista", sky.mainTexture);
+        Shader.SetGlobalFloat("_ParamonOutdoor", 1);
+        ground.SetColor("_Color", Deck[index]);
+        ground.SetColor("_Marker", Marker[index]);
+        rail.SetColor("_Marker", Marker[index]);
+        rail.SetColor("_Color", Deck[index]);
     }
 
-    static Mesh BuildTerrain(int index)
+    // 風景は遠景だけを焼き込み、視差が出るレールと誘導灯はまとめて1つのメッシュにする。
+    static Mesh Runway()
     {
-        var random = new System.Random(111 + index);
-        float Sample() => (float)random.NextDouble();
-        var vertices = new List<Vector3>(36000);
-        var colors = new List<Color32>(36000);
-        var triangles = new List<int>(62000);
-        Color grass = Grass[index];
-        Color root = Color.Lerp(grass, Soil[index], .42f) * .72f;
-
-        void Vertex(Vector3 point, Color color, float flex)
+        var vertices = new List<Vector3>();
+        var colors = new List<Color32>();
+        var triangles = new List<int>();
+        Color32 steel = new Color32(105, 117, 126, 0);
+        Color32 trim = new Color32(200, 207, 215, 0);
+        Color32 rubber = new Color32(47, 55, 69, 0);
+        Color32 lamp = new Color32(255, 249, 212, 255);
+        int[] faces = { 0, 1, 3, 2, 4, 6, 7, 5, 0, 4, 5, 1, 2, 3, 7, 6, 0, 2, 6, 4, 1, 5, 7, 3 };
+        float[] light = { .87f, .70f, .49f, 1.15f, .66f, .78f };
+        for (int side = 0; side < 4; side++)
         {
-            color.a = flex;
-            vertices.Add(point);
-            colors.Add(color);
-        }
-
-        void Blade(Vector3 foot, Vector3 reach, float height, float width, Color lower, Color upper,
-                   float flex, float baseFlex = 0)
-        {
-            var side = Vector3.Cross(Vector3.up, reach).normalized * width;
-            var middle = foot + reach * .38f + Vector3.up * height * .64f;
-            var tip = foot + reach + Vector3.up * height;
-            int first = vertices.Count;
-            Vertex(foot - side * .45f, lower, baseFlex);
-            Vertex(foot + side * .45f, lower, baseFlex);
-            Vertex(middle - side, Color.Lerp(lower, upper, .71f), Mathf.Lerp(baseFlex, flex, .4f));
-            Vertex(middle + side, Color.Lerp(lower, upper, .92f), Mathf.Lerp(baseFlex, flex, .4f));
-            Vertex(tip, upper, flex);
-            triangles.Add(first);
-            triangles.Add(first + 1);
-            triangles.Add(first + 2);
-            triangles.Add(first + 1);
-            triangles.Add(first + 3);
-            triangles.Add(first + 2);
-            triangles.Add(first + 2);
-            triangles.Add(first + 3);
-            triangles.Add(first + 4);
-        }
-
-        // 茎の折れ点を境に、頂点と同じ2本の線分に沿って葉の付け根を決める。
-        Vector3 Branch(Vector3 center, Vector3 reach, float height, float flexibility, float t,
-                       out float baseFlex)
-        {
-            float lower = Mathf.Clamp01(t / .38f);
-            float upper = Mathf.Clamp01((t - .38f) / .62f);
-            // Wild では曲げの量が頂点のアルファの二乗に比例する。
-            baseFlex = flexibility * Mathf.Sqrt(.16f * lower + .84f * upper);
-            return center + reach * t + Vector3.up * (height * (.64f * lower + .36f * upper));
-        }
-
-        Color tipColor = index == 0   ? new Color(.73f, .69f, .35f)
-                         : index == 1 ? new Color(.50f, .64f, .37f)
-                                      : new Color(.52f, .68f, .51f);
-        int accents = 0;
-        for (int patch = 0; patch < 2350; patch++)
-        {
-            float angle = Sample() * Mathf.PI * 2;
-            float radius = 2.15f + 15.5f * Sample();
-            var center = new Vector3(Mathf.Sin(angle), 0, Mathf.Cos(angle)) * radius;
-            float colony = Mathf.PerlinNoise(center.x * .32f + 17, center.z * .32f + index * 9);
-            float cover = Mathf.SmoothStep(.10f, 1, (colony - .27f) / .43f);
-            if (Sample() > .34f + cover * .65f)
-                continue;
-            float margin = Mathf.SmoothStep(.12f, 1, (radius - 2.8f + (colony - .5f) * 3.1f) / 5.6f);
-            float height = (.14f + Sample() * .40f) * margin * (.72f + cover * .46f);
-            if (index == 2)
-                height *= .69f;
-            var upper = Color.Lerp(grass, tipColor, .1f + Sample() * .85f);
-            for (int blade = 0; blade < 4; blade++)
+            Quaternion orientation = Quaternion.Euler(0, 90 * side, 0);
+            void Beam(float x, float y, float z, float width, float height, float depth, Color32 paint,
+                      float rake = 0)
             {
-                float heading = Sample() * Mathf.PI * 2;
-                var direction = new Vector3(Mathf.Cos(heading), 0, Mathf.Sin(heading));
-                var foot = center + direction * (.025f + Sample() * .17f);
-                float length = height * (.64f + Sample() * .54f);
-                Blade(foot, direction * length * (.47f + Sample() * .62f), length,
-                      length * (.051f + Sample() * .083f), root, upper * (.82f + Sample() * .22f), .72f);
-            }
-
-            if (radius < 7 || accents >= 105 || Sample() > (index == 2 ? .065f : .095f))
-                continue;
-            accents++;
-            if (index == 1)
-            {
-                for (int frond = 0; frond < 3; frond++)
+                for (int face = 0; face < 6; face++)
                 {
-                    float heading = angle + frond * 2.4f;
-                    var forward = new Vector3(Mathf.Cos(heading), 0, Mathf.Sin(heading));
-                    var across = Vector3.Cross(Vector3.up, forward);
-                    float length = .22f + Sample() * .20f;
-                    Blade(center, forward * length, .21f, .013f, root, upper, .65f);
-                    for (int joint = 1; joint <= 3; joint++)
+                    int start = vertices.Count;
+                    Color tint = (Color)paint * light[face];
+                    tint.a = paint.a / 255f;
+                    for (int k = 0; k < 4; k++)
                     {
-                        float t = joint / 4f;
-                        var stem = Branch(center, forward * length, .21f, .65f, t, out float flex);
-                        float leaflet = length * (.5f - t * .32f);
-                        for (int side = -1; side <= 1; side += 2)
-                            Blade(stem, (forward * .6f + across * side) * leaflet, .028f, leaflet * .19f,
-                                  grass, tipColor, flex + .12f, flex);
+                        int corner = faces[4 * face + k];
+                        float h = ((corner >> 1 & 1) - .5f) * height;
+                        Vector3 p = new Vector3(x + ((corner & 1) - .5f) * width, y + h,
+                                                z + ((corner >> 2) - .5f) * depth + h * rake);
+                        vertices.Add(orientation * p);
+                        colors.Add(tint);
                     }
+                    triangles.Add(start);
+                    triangles.Add(start + 1);
+                    triangles.Add(start + 2);
+                    triangles.Add(start);
+                    triangles.Add(start + 2);
+                    triangles.Add(start + 3);
                 }
             }
-            else
+
+            for (int i = 0; i < 12; i++)
             {
-                float stalk = .20f + Sample() * (index == 0 ? .32f : .16f);
-                var bend = new Vector3(.075f, 0, -.024f) * (stalk / .4f);
-                Blade(center, bend, stalk + .035f, .011f, root, upper, .82f);
-                Color seed = index == 0 ? new Color(.82f, .72f, .46f) : new Color(.73f, .76f, .64f);
-                for (int tier = 0; tier < 3; tier++)
-                {
-                    float t = .78f + tier * .09f;
-                    var grain = Branch(center, bend, stalk + .035f, .82f, t, out float flex);
-                    float side = tier % 2 == 0 ? 1 : -1;
-                    Blade(grain, new Vector3(side * .047f, 0, -.018f), .056f, .016f, upper, seed, .85f, flex);
-                }
+                float x = (i - 5.5f) * 2.6f;
+                Beam(x, .072f, 15.6f, 2.59f, .17f, .54f, rubber);
+                Beam(x, .163f, 15.6f, 2.57f, .052f, .52f, steel);
+                Beam(x, .094f, 15.319f, 1.82f, .041f, .03f, lamp);
+                Beam(x, .52f, 15.85f, 2.59f, .045f, .058f, steel);
+                Beam(x, .75f, 15.91f, 2.59f, .056f, .087f, trim);
+                Beam(x - 1.27f, .44f, 15.81f, .064f, .69f, .12f, steel, .34f);
+                if (i % 3 != 1)
+                    continue;
+                Beam(x, .37f, 15.51f, .71f, .63f, .36f, steel, .26f);
+                Beam(x, .42f, 15.42f, .56f, .42f, .32f, rubber, .26f);
+                Beam(x, .43f, 15.24f, .38f, .082f, .05f, lamp, .26f);
+                Beam(x, .76f, 15.63f, .72f, .17f, .56f, trim);
+                Beam(x, .89f, 15.65f, .56f, .105f, .42f, lamp);
+                Beam(x, .96f, 15.65f, .65f, .06f, .48f, rubber);
             }
         }
 
-        Color stone = index == 0   ? new Color(.57f, .53f, .44f)
-                      : index == 1 ? new Color(.48f, .49f, .41f)
-                                   : new Color(.49f, .52f, .54f);
-        Vector3 gravel = Vector3.zero;
-        for (int rock = 0; rock < 185; rock++)
-        {
-            float angle = Sample() * Mathf.PI * 2;
-            var direction = new Vector3(Mathf.Sin(angle), 0, Mathf.Cos(angle));
-            bool pebble = rock < 134;
-            bool cluster = pebble && rock % 3 != 0;
-            float radius = pebble ? 2.4f + Sample() * 12 : 9 + Sample() * 8;
-            var center = cluster ? gravel + direction * (.10f + Sample() * .34f) : direction * radius;
-            if (pebble && !cluster)
-                gravel = center;
-            float size = pebble ? (cluster ? .025f + Sample() * .070f : .035f + Sample() * .10f)
-                                : .24f + Sample() * (index == 2 ? 1.04f : .62f);
-            if (!pebble && index == 2)
-            {
-                float outcrop = Mathf.PerlinNoise(center.x * .17f + 5, center.z * .17f + 13);
-                size *= Mathf.Lerp(.18f, .94f, Mathf.SmoothStep(0, 1, (outcrop - .39f) / .32f));
-            }
-            float height = size * (.19f + Sample() * .35f);
-            var tint = stone * (.86f + Sample() * .33f);
-            var cap = Color.Lerp(tint, grass, index == 1 && !pebble ? .23f : .08f);
-            var sunlit = Color.Lerp(cap, new Color(.72f, .68f, .60f), .42f);
-            float stretch = .52f + Sample() * .64f;
-            int first = vertices.Count;
-            const int corners = 7;
-            for (int corner = 0; corner < corners; corner++)
-            {
-                float heading = angle + corner * Mathf.PI * 2 / corners;
-                var slope = new Vector3(Mathf.Cos(heading), 0, Mathf.Sin(heading) * stretch);
-                slope *= size * (.81f + Sample() * .34f);
-                float light = .5f + .5f * Mathf.Cos(heading + .9f);
-                Vertex(center + slope * .87f, Color.Lerp(tint, Soil[index], .35f) * .73f, 0);
-                Vertex(center + slope + Vector3.up * height * .43f, Color.Lerp(tint * .80f, cap, light), 0);
-                Vertex(center + slope * .53f + Vector3.up * height * (.77f + Sample() * .21f),
-                       Color.Lerp(cap, sunlit, light), 0);
-            }
-
-            int top = vertices.Count;
-            Vertex(center + new Vector3(size * .1f, height, -.07f * size), sunlit, 0);
-            for (int corner = 0; corner < corners; corner++)
-            {
-                int a = first + corner * 3;
-                int b = first + (corner + 1) % corners * 3;
-                for (int band = 0; band < 2; band++)
-                {
-                    triangles.Add(a + band);
-                    triangles.Add(b + band);
-                    triangles.Add(a + band + 1);
-                    triangles.Add(b + band);
-                    triangles.Add(b + band + 1);
-                    triangles.Add(a + band + 1);
-                }
-                triangles.Add(a + 2);
-                triangles.Add(b + 2);
-                triangles.Add(top);
-            }
-        }
-
-        var mesh = new Mesh { name = "Outdoor terrain" };
+        var mesh = new Mesh { name = "Flight deck" };
         mesh.SetVertices(vertices);
         mesh.SetColors(colors);
         mesh.SetTriangles(triangles, 0);
@@ -299,15 +169,23 @@ internal sealed class Landscape
     public void Atmosphere(float strength, float time)
     {
         ground.SetFloat("_WindTime", time);
-        meadow.SetFloat("_WindTime", time);
+        rail.SetFloat("_WindTime", time);
         sky.SetFloat("_WindTime", time);
         sky.SetFloat("_Portrait", strength);
         ground.SetFloat("_Portrait", strength);
-        meadow.SetFloat("_Portrait", strength);
     }
 
-    public void Shadows(ActorModel a, ActorModel b)
+    public void Release()
     {
+        mirror.targetTexture = null;
+        Object.Destroy(actors);
+    }
+
+    public void Shadows(Camera lens, ActorModel a, ActorModel b)
+    {
+        mirror.projectionMatrix = lens.projectionMatrix;
+        mirror.worldToCameraMatrix = lens.worldToCameraMatrix * Matrix4x4.Scale(new Vector3(1, -1, 1));
+        mirror.RenderWithShader(reflection, "ParamonMirror");
         Vector3 left = a.transform.position;
         Vector3 right = b ? b.transform.position : Vector3.right * 90;
         ground.SetVector("_Left", new Vector4(left.x, left.z, 0, 0));

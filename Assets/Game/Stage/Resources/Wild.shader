@@ -3,7 +3,8 @@ Shader "PARAMON/Wild"
     Properties {
         _Portrait ("Portrait atmosphere", Range(0,1)) = 0
         _Terrain ("Terrain", Float) = 0
-        _Habitat ("Habitat", Float) = 0
+        _Marker("Lights", Color) = (1,1,1,1)
+        _Color("Deck", Color) = (1,1,1,1)
     }
     SubShader
     {
@@ -15,7 +16,8 @@ Shader "PARAMON/Wild"
             #pragma fragment frag
             #include "UnityCG.cginc"
             float _WindTime;
-            float _Portrait, _Terrain, _Habitat;
+            float _Portrait, _Terrain;
+            float4 _Color, _Marker;
             struct Input { float4 vertex:POSITION; fixed4 color:COLOR; };
             struct Output { float4 clip:SV_POSITION; fixed4 color:COLOR; };
             Output vert(Input v)
@@ -25,22 +27,14 @@ Shader "PARAMON/Wild"
                 if (_Terrain > .5)
                 {
                     float3 world = mul(unity_ObjectToWorld,v.vertex).xyz;
-                    float proximity = smoothstep(.40,1.70,distance(world.xz,_WorldSpaceCameraPos.xz));
-                    float gust = sin(_WindTime*1.38 + world.x*.78 + world.z*.62);
-                    float flutter = sin(_WindTime*2.20 + world.x*2.1 - world.z*1.42);
-                    float bend = v.color.a * v.color.a;
-                    positionOS.xz += bend * float2(.026 + .037*gust,.018*flutter);
-                    positionOS.y *= lerp(1,proximity,step(.001,v.color.a));
-                    o.clip = UnityObjectToClipPos(float4(positionOS,1));
-                    float carrier = sin(world.x*.35 + world.z*.51 + .06*_WindTime);
-                    float breaks = sin(world.x*.83 - world.z*.46 + carrier);
-                    float shade = smoothstep(-.73,.87,carrier*.60 + breaks*.44);
-                    float canopy = 1 - saturate(abs(_Habitat-1));
-                    float sun = lerp(.92,.78,canopy) + shade*lerp(.14,.26,canopy);
-                    float3 color = v.color.rgb * sun;
-                    float fog = smoothstep(7 - 1.5*_Portrait,22,distance(world,_WorldSpaceCameraPos));
-                    float3 horizon = lerp(float3(.69,.67,.51),float3(.63,.69,.65),saturate(_Habitat-1));
-                    o.color = fixed4(lerp(color,horizon,fog*(.37 + .16*_Portrait)),1);
+                    o.clip = UnityObjectToClipPos(v.vertex);
+                    // 遠くの整備灯はゆっくりと明滅する。カメラの背後に回る側は映さない。
+                    float farSide = dot(world.xz,world.xz-_WorldSpaceCameraPos.xz);
+                    o.clip.z = lerp(o.clip.z, -2. * abs(o.clip.w), step(farSide, 90.));
+                    float pulse = .89 + .11 * cos(_WindTime*2.8 - (world.x+world.z)*.64);
+                    float3 steel = v.color.rgb * (.6 + _Color.rgb * .76);
+                    float3 lamp = lerp(_Marker.rgb,1,.30) * pulse;
+                    o.color = fixed4(lerp(steel,lamp,v.color.a),1);
                     return o;
                 }
                 float gust = sin(_Time.y*1.35+positionOS.x*.8+positionOS.z*.56);

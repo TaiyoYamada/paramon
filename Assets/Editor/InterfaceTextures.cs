@@ -47,16 +47,6 @@ public sealed class InterfaceTextures : AssetPostprocessor
             card.filterMode = FilterMode.Trilinear;
             return;
         }
-        if (assetPath.StartsWith("Assets/Game/Stage/Resources/") && assetPath.EndsWith("_1k.jpg"))
-        {
-            var terrain = (TextureImporter)assetImporter;
-            if (assetPath.EndsWith("_nor_gl_1k.jpg"))
-                terrain.textureType = TextureImporterType.NormalMap;
-            terrain.anisoLevel = 4;
-            terrain.filterMode = FilterMode.Trilinear;
-            terrain.textureCompression = TextureImporterCompression.CompressedHQ;
-            return;
-        }
         bool flow = assetPath == "Assets/Game/Stage/Resources/RiverFlow.png";
         bool panorama =
             flow || (assetPath.StartsWith("Assets/Game/Stage/Resources/") && assetPath.EndsWith("Sky.png"));

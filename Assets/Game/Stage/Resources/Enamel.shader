@@ -1,24 +1,19 @@
 Shader "PARAMON/Ground"
 {
     Properties {
-        _Color("Loam", Color) = (1,1,1,1)
-        _Grass("Grass", Color) = (1,1,1,1)
-        _Base("Field", 2D) = "white" {}
-        [Normal] _Detail("Relief", 2D) = "bump" {}
+        _Color("Deck", Color) = (1,1,1,1)
+        _Marker("Lane", Color) = (1,1,1,1)
         _Noise("Detail", 2D) = "white" {}
         _Portrait("Portrait atmosphere", Range(0,1)) = 0
-        _Habitat("Habitat", Float) = 0
     }
     SubShader
     {
-        // 空の描画後、弾より先に地面の端だけを遠景に溶かす。
-        Tags { "Queue"="Transparent-480" "RenderType"="Transparent" }
-        ZWrite On
-        Blend SrcAlpha OneMinusSrcAlpha
+        Tags { "RenderType"="Opaque" }
         Pass
         {
             Tags { "LightMode"="ForwardBase" }
             CGPROGRAM
+            #pragma target 3.0
             #pragma vertex vert
             #pragma fragment frag
             #pragma multi_compile_fwdbase nolightmap nodirlightmap nodynlightmap novertexlight
@@ -26,14 +21,15 @@ Shader "PARAMON/Ground"
             #include "AutoLight.cginc"
             #include "LaunchBay.cginc"
             #include "PulseLight.cginc"
-            sampler2D _LaunchBay;
+            sampler2D _LaunchBay, _Actors;
             float _Indoor;
-            sampler2D _Noise, _Base, _Detail;
-            float4 _Color, _Grass;
+            sampler2D _Noise;
+            #include "Vista.cginc"
+            float4 _Color, _Marker;
             float4 _Left, _Right;
             float4 _FootA, _FootB, _FootC, _FootD, _RearLeft, _RearRight;
             float _WindTime;
-            float _Portrait, _Habitat;
+            float _Portrait;
             struct Output { float4 pos:SV_POSITION; float3 world:TEXCOORD0; SHADOW_COORDS(1) };
             Output vert(appdata_base v)
             {
@@ -59,12 +55,18 @@ Shader "PARAMON/Ground"
             }
             half3 GroundPulse(float3 position, half3 normal, float4 pulse, half3 color)
             {
-                UNITY_BRANCH
-                if (pulse.w <= 0)
-                    return 0;
-                half3 direction;
+                half3 direction = 0;
+                pulse.w = max(0, pulse.w);
                 half attenuation = ParamonPulseAttenuation(position, pulse, direction);
                 return color * attenuation * saturate(dot(normal, direction));
+            }
+            half3 glint(half3 deck, float3 world, float2 roughness, float strength)
+            {
+                float4 screen = ComputeScreenPos(UnityWorldToClipPos(world));
+                float2 uv = screen.xy / screen.w;
+                float2 spread = roughness * float2(.015,.036);
+                half4 actor = tex2Dlod(_Actors,float4(uv + spread,0,1.9 + roughness.y * 1.3));
+                return deck + (actor.rgb - actor.a * deck) * strength;
             }
             fixed4 frag(Output i):SV_Target
             {
@@ -83,6 +85,7 @@ Shader "PARAMON/Ground"
                     float cast = max(castShadow(left,direction,1.46,.50),castShadow(right,direction,1.46,.50));
                     float contactShade = max(.24 * center, .31 * feet.y);
                     floorColor *= 1 - float3(.27,.29,.32) * cast;
+                    floorColor = glint(floorColor,i.world,tex2D(_Noise,p*.48).gb - .5,.16);
                     floorColor *= 1 - contactShade;
                     floorColor *= 1 - feet.x * .63;
                     floorColor += float3(.09,.038,.015) * floorColor * feet.x * (1 - feet.x);
@@ -93,48 +96,65 @@ Shader "PARAMON/Ground"
                 float2 direction = float2(.438,.899);
                 float cast = max(castShadow(left,direction,2.7,.48),castShadow(right,direction,2.7,.48));
                 float directShadow = 1 - SHADOW_ATTENUATION(i);
-                float2 patches = tex2D(_Noise,p*.038 + .37).rg;
-                float2 grainUV = float2(dot(p,float2(.91,.42)),dot(p,float2(-.42,.91)));
-                float2 grains = tex2D(_Noise,grainUV*float2(.23,.32)).gb;
-                float fibers = smoothstep(.37,.69,grains.x);
-                float path = 1 - smoothstep(1.85,5.6,length(p) + (patches.r-.5)*5.0);
-                float colonies = patches.r + (patches.g-.5)*.24 + (fibers-.5)*.14;
-                float growth = smoothstep(.36,.62,colonies - path*.18);
-                float brokenEdge = smoothstep(.43,.64,patches.g + fibers*.13 - path*.09);
-                growth = max(growth,brokenEdge * lerp(.51,.20,path));
-                float3 turf = _Grass.rgb * lerp(.86,1.14,fibers);
-                float3 loam = _Color.rgb * (.86 + grains.y*.15 + patches.g*.13);
-                // 大きな斑と細い踏み跡は会場をまたいで共有し、表面だけを各地の土に替える。
-                float2 detailUV = grainUV * .275 + (patches - .5) * .053;
-                half3 surface = tex2D(_Base,detailUV).rgb;
-                half3 normal = UnpackNormal(tex2D(_Detail,detailUV));
-                half grain = dot(surface, half3(.27,.65,.08));
-                half contrast = saturate(.46 + .12 * _Habitat);
-                float3 ground = lerp(loam,turf,growth);
-                ground *= 1 + (grain - (.40 + .058 * _Habitat)) * (1.03 - .43 * growth);
-                ground += (surface - grain) * contrast * (1 - .52 * growth);
-                ground *= clamp(.73 + dot(normal,half3(-.38,-.22,.27)),.65,1.29);
-                float carrier = sin(p.x*.35 + p.y*.51 + .06*_WindTime);
-                float breaks = sin(p.x*.83 - p.y*.46 + carrier);
-                float shade = smoothstep(-.73,.87,carrier*.60 + breaks*.44);
-                float canopy = 1 - saturate(abs(_Habitat-1));
-                float sun = lerp(.92,.78,canopy) + shade*lerp(.14,.26,canopy);
-                ground *= sun * lerp(float3(.95,.98,1.02),float3(1.04,1.02,.95),shade);
-                float shadowDepth = max(cast * lerp(.17,.27,shade), directShadow * .34);
-                ground *= 1 - float3(1.03,1.,.77) * shadowDepth;
-                float contactShade = max(.34 * center, .39 * feet.y);
-                ground *= 1 - float3(1.,.97,.89) * contactShade;
-                ground *= 1 - feet.x * .64;
-                // 地面の凹凸と粒の明暗を、弾の光が当たる場所にも残す。
-                half3 floorNormal = half3(normal.x * .42, 1, normal.y * .42);
-                half3 pulse = GroundPulse(i.world, floorNormal, _ParamonPulseA, _ParamonLightA.rgb)
-                            + GroundPulse(i.world, floorNormal, _ParamonPulseB, _ParamonLightB.rgb);
-                ground += pulse * (1.40 + .51 * grain) * (1 - .34 * feet.x);
-                float haze = smoothstep(7 - 1.5 * _Portrait,22,distance(_WorldSpaceCameraPos,i.world));
-                float falls = saturate(_Habitat-1);
-                float3 horizon = lerp(float3(.69,.67,.51),float3(.65,.68,.51),falls);
-                float edge = 1 - smoothstep(11.8,17.3,length(p)+(patches.r-.5)*1.4);
-                return fixed4(lerp(ground,horizon,(.29 + .12 * _Portrait)*haze),edge);
+                // 1 枚 2.4 m。タイルの折れ目・固定金具は投影幅に応じて平均化する。
+                float2 cell = p + float2(.36,1.20);
+                float2 index = floor(cell / 2.4);
+                float2 local = frac(cell / 2.4) * 2.4 - 1.2;
+                float2 edge = 1.2 - abs(local);
+                float joint = min(min(edge.x,edge.y),(edge.x + edge.y - .106)*.707);
+                float variation = frac(sin(dot(index,float2(17.64,113.31)))*2187.67);
+                float2 grainUV = float2(dot(p,float2(.98,.20)),dot(p,float2(-.20,.98)));
+                float2 scratches = tex2D(_Noise,grainUV*float2(.69,2.04)).gb - .5;
+                float3 marks = tex2D(_Noise,p*.24).rgb - .5;
+                float2 stain = tex2D(_Noise,p*.052).rg - .5;
+                float polish = marks.x * .21 + stain.x * .34 + scratches.x * .135;
+                float ambient = .84 + .12*variation + polish;
+                float3 ground = _Color.rgb*ambient;
+                // 浅い角度では進行方向にある建築と空の照り返しが強くなる。
+                float3 ray = normalize(i.world - _WorldSpaceCameraPos);
+                float3 normal = normalize(float3((marks.y+scratches.x)*.061,1,(marks.x+scratches.y)*.049));
+                float3 mirror = reflect(ray,normal);
+                float3 sky = VistaReflection(mirror,3.3 + polish*3);
+                float sheen = .085 + (.41 - polish)*pow(1.-saturate(-ray.y),3.);
+                ground = lerp(ground, sky, sheen);
+                float wide = max(.001,.5*max(fwidth(p.x),fwidth(p.y)));
+                float seam = 1.-smoothstep(.004-wide,.006+wide,joint);
+                float bevel = 1.-smoothstep(.010-wide,.015+wide,joint);
+                float visible = 1.-smoothstep(.010,.072,wide);
+                float slope = edge.x<edge.y ? sign(local.x) : sign(local.y);
+                ground += (bevel-seam) * (.068+.106*slope) * visible;
+                ground *= 1. - .73*seam*visible;
+                float bolt = length(edge-.112);
+                ground *= 1.-.51*(1.-smoothstep(.017-wide,.019+wide,bolt))*visible;
+                ground += .19 * (1.-smoothstep(.009-wide,.01+wide,bolt))*visible;
+                float lane = max(abs(p.x),abs(p.y));
+                float along = abs(p.x) > abs(p.y) ? p.y : p.x;
+                float path = abs(lane-4.64);
+                float track = 1.-smoothstep(.174-wide,.176+wide,path);
+                float paint = 1.-smoothstep(.014-wide,.018+wide,abs(path-.131));
+                float slash = frac((along + lane*.65) * 2.8);
+                float stripes = step(.44,slash)*track*step(path,.096)*visible;
+                float margin = 1.-smoothstep(.035-wide,.04+wide,abs(lane-9.35));
+                ground *= 1.-.34*track;
+                ground = lerp(ground,_Marker.rgb,saturate((.71*paint+.45*stripes+margin)*visible));
+                // 起伏の少ない搬送路に、通電部とそのにじみを別々に描く。
+                float conduit = abs(lane-6.3);
+                float slot = 1.-smoothstep(.155-wide,.158+wide,conduit);
+                float glow = exp(-7.*conduit);
+                float stripeLight = 1.-smoothstep(.039-wide,.049+wide,conduit);
+                float gaps = smoothstep(.12,.16,abs(frac(along*.31)-.5));
+                ground *= 1.-slot*.69;
+                ground += _Marker.rgb * ((.17 + .07*sin(_WindTime*1.6+along))*glow + .91*stripeLight) * gaps;
+                float contactShade = max(.39*center,.44*feet.y);
+                ground *= 1.-float3(1.,.97,.90)*max(cast*.24,directShadow*.38);
+                ground = glint(ground,i.world,marks.gb + .6 * scratches,.37 - .52 * polish);
+                ground *= (1.-contactShade)*(1.-feet.x*.69);
+                half3 pulse = GroundPulse(i.world, normal, _ParamonPulseA, _ParamonLightA.rgb)
+                            + GroundPulse(i.world, normal, _ParamonPulseB, _ParamonLightB.rgb);
+                ground += pulse * (1.77 + polish) * (1. - .34*feet.x);
+                float haze = smoothstep(7 - 1.5 * _Portrait,25,distance(_WorldSpaceCameraPos,i.world));
+                ground = lerp(ground,sky,haze*.28);
+                return fixed4(ground,1);
             }
             ENDCG
         }
