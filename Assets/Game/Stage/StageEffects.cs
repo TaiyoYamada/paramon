@@ -502,6 +502,18 @@ public sealed partial class Stage
 
         Vector3 right = Vector3.Cross(Vector3.up, direction).normalized;
         var view = lens.transform;
+        if (side == 1 && preview >= 0)
+        {
+            // 白い的の上では火花が見えにくい。ふちまで伝わった衝撃を弾と同じ色で見せる。
+            float wave = Mathf.InverseLerp(.03f, .30f, age);
+            float intensity = Mathf.Sin(Mathf.PI * wave);
+            float radius = Mathf.Lerp(.59f, .94f, 1 - (1 - wave) * (1 - wave));
+            var center = point - direction * .09f;
+            FieldRing(center, right, Vector3.up, radius, .14f, -.31f + wave * .22f, 6,
+                      Opacity(tint, intensity));
+            FieldRing(center, right, Vector3.up, radius + .012f, .036f, -.31f + wave * .22f, 6,
+                      Opacity(Ivory, .9f * intensity));
+        }
         if (!guarded)
             FieldRing(point + direction * .025f, right, Vector3.up, .07f + distance * .44f, .056f * fade, .42f,
                       2, Opacity(Color.Lerp(tint, Ivory, .40f), fade * .69f));
