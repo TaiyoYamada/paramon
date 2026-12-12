@@ -43,7 +43,6 @@ public static class Harness
         AssetDatabase.SaveAssets();
     }
 
-    public static void Navigation() => NavigationStudio.Render();
     public static void Portraits() => PortraitStudio.Render();
     public static void Verify() => BattleChecks.Run();
     public static void Mac() => Build(BuildTarget.StandaloneOSX, "Builds/Paramon.app");
