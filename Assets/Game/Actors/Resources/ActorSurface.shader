@@ -199,7 +199,9 @@ Shader "Paramon/ActorSurface"
             half panel = smoothstep(.48, .94, dot(reflected, half3(-.41, .48, -.77)));
             panel *= 1 - smoothstep(.15, .59, abs(reflected.y - .22 * reflected.x - .28));
             half coatingShine = smoothstep(.42, .79, smoothness) * (1 - fabric);
-            reflection += panel * coatingShine * (.11 + .12 * metal) * half3(1, .92, .81);
+            // 格納庫では実際の天窓を反射するので補助光の帯を弱くする。
+            half studio = lerp(.25, 1, _ParamonOutdoor);
+            reflection += panel * studio * coatingShine * (.11 + .12 * metal) * half3(1, .92, .81);
 
             UNITY_BRANCH
             if (_Visor > .5)
@@ -209,9 +211,9 @@ Shader "Paramon/ActorSurface"
                 strip *= 1 - smoothstep(.036, .19, abs(reflected.y + .19 * reflected.x - .28));
                 half glass = .09 + .63 * fresnel;
                 reflection = glass * (half3(.026, .038, .064) + sky * half3(.11, .16, .27));
-                reflection += strip * (.14 + .18 * fresnel) * half3(.83, .92, 1);
-                metallic = .18;
-                smoothness = .94;
+                reflection += strip * studio * (.14 + .18 * fresnel) * half3(.83, .92, 1);
+                metallic = .18 * _ParamonOutdoor;
+                smoothness = lerp(.91, .94, _ParamonOutdoor);
             }
             // 戦闘中は床と同じ会場の映り込みに替える。滑らかな面ほど細部を残す。
             UNITY_BRANCH
@@ -222,7 +224,7 @@ Shader "Paramon/ActorSurface"
                 reflection += scene * amount * smoothstep(-.55, .18, reflected.y);
             }
             output.Occlusion = openness;
-            output.Albedo = _Color.rgb * paint * lerp(.81, 1, skyFacing) * lerp(.40, 1, openness);
+            output.Albedo = _Color.rgb * paint * lerp(.81, 1, skyFacing) * lerp(lerp(.72, .40, _ParamonOutdoor), 1, openness);
             if (finish > .78 && finish < .86)
             {
                 output.Albedo *= half3(.93, .47, .51);
