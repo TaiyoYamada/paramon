@@ -148,8 +148,59 @@ public sealed class ActorModel : MonoBehaviour
         float push = Mathf.Sin(Mathf.PI * Mathf.Clamp01(phase / .48f));
         float recoil = Mathf.Sin(Mathf.PI * Mathf.Clamp01(phase / .28f));
         float sink = 0, tilt = 0, twist = 0, look = 0, arms = 0, guard = 0, spread = 0;
+        float headYaw = 0, lean = 0, wave = 0;
+        float hip = 0, victory = 0;
+        bool planted = false;
         switch (action)
         {
+        case "home":
+            float shift = Mathf.Sin(phase * .94f);
+            float glance = Mathf.Sin(phase * .72f);
+            planted = true;
+            twist = 5;
+            look = -3 + Mathf.Sin(phase * 1.4f) * 4;
+            headYaw = 16 * glance * Mathf.Abs(glance);
+            arms = -5 - shift * 4;
+            spread = 5 + shift * 2;
+            hip = 1;
+            break;
+        case "award":
+            planted = true;
+            twist = 8;
+            victory = Mathf.SmoothStep(0, 1, (phase - .12f) / .42f);
+            look = -7 - 10 * victory;
+            headYaw = -5;
+            hip = 1;
+            spread = 9;
+            break;
+        case "tryAgain":
+            planted = true;
+            float recover = Mathf.SmoothStep(0, 1, (phase - .45f) / 1.4f);
+            look = Mathf.Lerp(22, -5, recover) + breath * 2;
+            headYaw = -12 * (1 - recover);
+            hip = recover * .84f;
+            spread = 6;
+            break;
+        case "draw":
+            planted = true;
+            float shrug = Mathf.Sin(Mathf.PI * Mathf.Clamp01(phase / 1.2f));
+            look = -3 + breath * 2;
+            headYaw = 12 * shrug;
+            arms = -19 * shrug;
+            spread = 6 + 19 * shrug;
+            guard = -30 * shrug;
+            break;
+        case "greet":
+            float lift = Mathf.Sin(Mathf.PI * Mathf.Clamp01(phase / .91f));
+            wave = Mathf.SmoothStep(0, 1, lift * 1.6f);
+            sink = -.14f * lift + .047f * Mathf.Sin(phase / .91f * Mathf.PI * 2) * lift;
+            lean = -9 * lift;
+            twist = -13 * lift;
+            look = -14 * lift;
+            headYaw = 9 * lift;
+            arms = -8 - 20 * lift;
+            spread = 8 + 10 * lift;
+            break;
         case "run":
         case "approach":
             tilt = 12;
@@ -206,9 +257,11 @@ public sealed class ActorModel : MonoBehaviour
             look = -20 - 5 * breath;
             break;
         case "hit":
-            tilt = -24 * recoil;
-            twist = -15 * recoil;
-            spread = 38 * recoil;
+            float jolt = (1 - Mathf.Clamp01(phase / .31f)) * Mathf.Min(1, phase / .043f);
+            tilt = -20 * jolt;
+            twist = -16 * jolt;
+            spread = 32 * jolt;
+            sink = .10f * jolt;
             break;
         case "win":
             arms = -121 + 14 * breath;
@@ -228,9 +281,9 @@ public sealed class ActorModel : MonoBehaviour
         float jump = running ? .04f * Mathf.Abs(gait) : 0;
         if (species == 7 || species == 8 || species == 10)
             jump += .055f + .047f * breath;
-        body.localPosition = Vector3.up * (jump - sink + .014f * breath);
-        Turn("Body", tilt, twist, stride * 4);
-        Turn("Head", look - tilt * .54f, -twist * .55f, -stride * 5);
+        body.localPosition = Vector3.up * (planted ? 0 : jump - sink + .014f * breath);
+        Turn("Body", tilt, twist, lean + stride * 4);
+        Turn("Head", look - tilt * .54f, headYaw - twist * .55f, -stride * 5 - lean * .45f);
         Turn("Tail", -5 * breath + tilt / 3, stride * 28 + breath * 8);
         float gape = action == "ability"                       ? 36 * push
                      : action == "melee" || action == "attack" ? 22 * push
@@ -245,9 +298,16 @@ public sealed class ActorModel : MonoBehaviour
             Turn(side + "Leg", step * 40 - sink * 160);
             Turn(side + "Shin", Mathf.Max(0, -step) * 53 + sink * 270);
             Turn(side + "Foot", -Mathf.Max(0, -step) * 19 - sink * 130);
-            Turn(side + "Arm", -step * 36 + arms - (i == 1 && action == "melee" ? 43 * push : 0), 0,
-                 mirror * spread);
-            Turn(side + "Forearm", -Mathf.Abs(step) * 30 + guard, mirror * -guard * .34f);
+            float strike = i == 1 && action == "melee" ? 43 * push : 0;
+            float salute = i == 1 ? wave : 0;
+            float handOnHip = i == 1 ? hip : 0;
+            float fist = i == 0 ? victory : 0;
+            Turn(side + "Arm", -step * 36 + arms - strike - 81 * salute - handOnHip * 7 - fist * 111, 0,
+                 mirror * (spread + 11 * salute + handOnHip * 20 + fist * 9));
+            Turn(side + "Forearm",
+                 -Mathf.Abs(step) * 30 + guard - (24 + 24 * Mathf.Sin(phase * 24)) * salute - handOnHip * 9 -
+                     fist * 36,
+                 mirror * -guard * .34f, -mirror * handOnHip * 65);
             float wing = running ? gait * 28 : breath * (species == 6 ? 19 : 12);
             if (action == "ability")
                 wing += species == 7 ? -35 * push : 48 * push;
