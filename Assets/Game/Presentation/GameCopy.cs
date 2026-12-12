@@ -1,4 +1,3 @@
-using System;
 using Paramon.Battle;
 
 namespace Paramon.Presentation
@@ -9,135 +8,169 @@ internal static class GameCopy
     {
         public readonly string Name;
         public readonly string Unit;
-        public readonly string Short;
-        public readonly string Long;
-        public readonly float Min;
-        public readonly float Max;
-        public readonly float Step;
-        public readonly Func<BattleSettings, float> Get;
-        public readonly Action<BattleSettings, float> Set;
+        public readonly int Digits;
+        public readonly string[] Effects;
 
-        public Setting(string name, string unit, string shortText, string longText, float min, float max,
-                       float step, Func<BattleSettings, float> get, Action<BattleSettings, float> set)
+        public Setting(string name, string unit, int digits, params string[] effects)
         {
             Name = name;
             Unit = unit;
-            Short = shortText;
-            Long = longText;
-            Min = min;
-            Max = max;
-            Step = step;
-            Get = get;
-            Set = set;
+            Digits = digits;
+            Effects = effects;
         }
 
-        public string Format(float value)
-        {
-            if (Unit == "%")
-                return UnityEngine.Mathf.RoundToInt(value * 100) + "%";
-            return value.ToString(Step == 1 ? "0" : "0.0") + Unit;
-        }
+        public string Format(float value) => value.ToString(Digits == 0 ? "0" : "0.0") + Unit;
     }
 
     internal static readonly Setting[] Settings = {
         new Setting(
-            "チャージ［時間{じかん}］", "［秒{びょう}］",
-            "［攻撃{こうげき}］する［前{まえ}］にためる［時間{じかん}］。",
-            "［短{みじか}］いと［早{はや}］く［撃{う}］てる。［長{なが}］いと1［発{ぱつ}］が［強{つよ}］くなるぶん、［撃{う}］つまでに［時間{じかん}］がかかる。0.9［秒{びょう}］［以上{いじょう}］で2［発{はつ}］［以下{いか}］なら、ガードにもダメージを［通{とお}］しやすい。",
-            .2f, 1.5f, .1f, s => s.ChargeTime, (s, v) => s.ChargeTime = v),
-        new Setting(
-            "［連射数{れんしゃすう}］", "［発{はつ}］",
-            "1［回{かい}］の［攻撃{こうげき}］で［撃{う}］つ［弾{たま}］の［数{かず}］。",
-            "［少{すく}］ないと1［発{ぱつ}］が［強{つよ}］く、エネルギーが［残{のこ}］りやすい。［多{おお}］いと［後半{こうはん}］の［弾{たま}］も［当{あ}］てられるぶん、エネルギーを［多{おお}］く［使{つか}］う。",
-            1, 5, 1, s => s.BurstShots, (s, v) => s.BurstShots = v),
-        new Setting(
-            "チャージ［中断{ちゅうだん}］", "%", "どれくらい［危{あぶ}］ないとチャージをやめるか。",
-            "［低{ひく}］いと［少{すこ}］しの［危険{きけん}］でもガードや［回避{かいひ}］に［切{き}］り［替{か}］えやすい。［高{たか}］いとため［続{つづ}］けやすく、［相手{あいて}］の［攻撃{こうげき}］を［受{う}］けやすい。",
-            0, 1, .01f, s => s.InterruptThreshold, (s, v) => s.InterruptThreshold = v),
-        new Setting(
-            "ガードの［目安{めやす}］", "%", "ガードを［選{えら}］ぶ［危険{きけん}］の［大{おお}］きさ。",
-            "［低{ひく}］いとガードでダメージを［抑{おさ}］えやすいぶん、［攻撃{こうげき}］に［使{つか}］える［時間{じかん}］が［減{へ}］る。［高{たか}］いと［強{つよ}］い［攻撃{こうげき}］の［予告{よこく}］までガードを［控{ひか}］える。",
-            0, 1, .01f, s => s.GuardThreshold, (s, v) => s.GuardThreshold = v),
-        new Setting(
-            "［回避{かいひ}］の［目安{めやす}］", "%",
-            "よけるのを［選{えら}］ぶ［危険{きけん}］の［大{おお}］きさ。",
-            "［低{ひく}］いとよけやすいぶん、1［回{かい}］につきエネルギーを2［使{つか}］う。［高{たか}］いとエネルギーが［残{のこ}］りやすく、［攻撃{こうげき}］を［受{う}］けやすい。",
-            0, 1, .01f, s => s.DodgeThreshold, (s, v) => s.DodgeThreshold = v),
-        new Setting(
-            "ガード［時間{じかん}］", "［秒{びょう}］", "ガードを［続{つづ}］ける［時間{じかん}］。",
-            "［短{みじか}］いと［次{つぎ}］の［攻撃{こうげき}］に［早{はや}］く［移{うつ}］れる。［長{なが}］いと［連射{れんしゃ}］の［後半{こうはん}］まで［守{まも}］りやすいぶん、［次{つぎ}］の［行動{こうどう}］が［遅{おそ}］くなる。",
-            .2f, 1.2f, .1f, s => s.GuardDuration, (s, v) => s.GuardDuration = v),
-        new Setting(
-            "［回復開始{かいふくかいし}］", "%",
-            "［体力{たいりょく}］がいくつまで［減{へ}］ると［回復{かいふく}］するか。",
-            "［高{たか}］いと［早{はや}］めに［回復{かいふく}］して［体力{たいりょく}］を［保{たも}］てる。［低{ひく}］いと［回復{かいふく}］できる［回数{かいすう}］をあとに［残{のこ}］せるぶん、［先{さき}］に［倒{たお}］されやすい。",
-            0, 1, .01f, s => s.HealStart,
-            (s, v) =>
-            {
-                s.HealStart = v;
-                s.HealEnd = Math.Max(s.HealEnd, v);
-            }),
-        new Setting(
-            "［回復終了{かいふくしゅうりょう}］", "%",
-            "［体力{たいりょく}］がいくつまで［戻{もど}］ると［回復{かいふく}］をやめるか。",
-            "［高{たか}］いと［多{おお}］く［回復{かいふく}］できるぶん、［攻撃{こうげき}］に［戻{もど}］るまで［時間{じかん}］がかかる。［低{ひく}］いと［早{はや}］く［攻撃{こうげき}］に［戻{もど}］れる。",
-            0, 1, .01f, s => s.HealEnd,
-            (s, v) =>
-            {
-                s.HealEnd = v;
-                s.HealStart = Math.Min(s.HealStart, v);
-            }),
-        new Setting(
-            "［補充開始{ほじゅうかいし}］", "%",
-            "エネルギーがいくつまで［減{へ}］ると［補充{ほじゅう}］するか。",
-            "［高{たか}］いと［早{はや}］めに［補充{ほじゅう}］して、［連射{れんしゃ}］や［回避{かいひ}］のエネルギーを［残{のこ}］せる。［低{ひく}］いと［補充{ほじゅう}］するまで［長{なが}］く［戦{たたか}］える。",
-            0, 1, .01f, s => s.RefillStart,
-            (s, v) =>
-            {
-                s.RefillStart = v;
-                s.RefillEnd = Math.Max(s.RefillEnd, v);
-            }),
-        new Setting(
-            "［補充終了{ほじゅうしゅうりょう}］", "%",
-            "エネルギーがいくつまで［戻{もど}］ると［補充{ほじゅう}］をやめるか。",
-            "［高{たか}］いとエネルギーをたくさん［用意{ようい}］できるぶん、［補充{ほじゅう}］に［時間{じかん}］がかかる。［低{ひく}］いと［早{はや}］く［攻撃{こうげき}］に［戻{もど}］れる。",
-            0, 1, .01f, s => s.RefillEnd,
-            (s, v) =>
-            {
-                s.RefillEnd = v;
-                s.RefillStart = Math.Min(s.RefillStart, v);
-            })
+            "［相手{あいて}］との［距離{きょり}］", " m", 1, "［近{ちか}］くで［攻撃{こうげき}］できる",
+            "［相手{あいて}］の［攻撃{こうげき}］が［届{とど}］きやすい",
+            "ためる［時間{じかん}］を［作{つく}］りやすい", "［近{ちか}］くで［攻撃{こうげき}］しにくい"),
+        new Setting("ためる［時間{じかん}］", "［秒{びょう}］", 1, "すばやく［攻撃{こうげき}］できる",
+                    "1［発{ぱつ}］が［弱{よわ}］くなる",
+                    "［強{つよ}］くて［速{はや}］い［弾{たま}］が［出{で}］る",
+                    "［攻撃{こうげき}］が［遅{おそ}］くなる"),
+        new Setting("［続{つづ}］けて［攻撃{こうげき}］する［回数{かいすう}］", "［回{かい}］", 0,
+                    "エネルギーが［長持{ながも}］ちする",
+                    "よけられたあとに［続{つづ}］けて［撃{う}］ちにくい",
+                    "よけられても、あとから［当{あ}］てやすい", "エネルギーをたくさん［使{つか}］う"),
+        new Setting("［攻撃{こうげき}］をやめるダメージ", "", 0,
+                    "［早{はや}］めに［守{まも}］ったりよけたりできる",
+                    "ためた［攻撃{こうげき}］をやめやすい", "ためた［攻撃{こうげき}］を［出{だ}］しやすい",
+                    "［守{まも}］るのが［遅{おそ}］くなる"),
+        new Setting("ガードを［始{はじ}］めるダメージ", "", 0, "ダメージを［減{へ}］らしやすい",
+                    "［弱{よわ}］い［攻撃{こうげき}］にもガードする",
+                    "［攻撃{こうげき}］する［時間{じかん}］が［増{ふ}］える", "ダメージを［受{う}］けやすい"),
+        new Setting("［横{よこ}］によける［距離{きょり}］", " m", 1, "エネルギーを［節約{せつやく}］できる",
+                    "［広{ひろ}］い［攻撃{こうげき}］をよけにくい",
+                    "［広{ひろ}］い［攻撃{こうげき}］もよけやすい", "エネルギーをたくさん［使{つか}］う"),
+        new Setting("ガードする［時間{じかん}］", "［秒{びょう}］", 1,
+                    "すぐ［次{つぎ}］の［行動{こうどう}］に［移{うつ}］れる",
+                    "［後{あと}］から［来{く}］る［弾{たま}］が［当{あ}］たりやすい",
+                    "［続{つづ}］けて［来{く}］る［弾{たま}］から［守{まも}］れる",
+                    "［動{うご}］けない［時間{じかん}］が［長{なが}］くなる"),
+        new Setting("［回復{かいふく}］を［始{はじ}］めるHP", "", 0,
+                    "［攻撃{こうげき}］に［時間{じかん}］を［使{つか}］える",
+                    "［回復{かいふく}］する［前{まえ}］に［倒{たお}］されやすい",
+                    "［早{はや}］めにHPを［戻{もど}］せる",
+                    "［攻撃{こうげき}］する［時間{じかん}］が［減{へ}］る"),
+        new Setting("［回復{かいふく}］する［時間{じかん}］", "［秒{びょう}］", 1,
+                    "すぐ［攻撃{こうげき}］に［戻{もど}］れる",
+                    "1［回{かい}］で［戻{もど}］るHPが［少{すく}］ない",
+                    "1［回{かい}］でHPがたくさん［戻{もど}］る", "［相手{あいて}］に［狙{ねら}］われやすい"),
+        new Setting("エネルギーをためる［時間{じかん}］", "［秒{びょう}］", 1,
+                    "すぐ［動{うご}］けるようになる", "1［回{かい}］でたまるエネルギーが［少{すく}］ない",
+                    "［満{まん}］タンまでたくさんたまる", "［相手{あいて}］に［狙{ねら}］われやすい")
     };
 
-    internal static readonly string[] Enemies = { "ラッシュ", "バスター", "シェル", "ステップ", "リペア" };
-
+    internal static readonly string[] Models = { "［岩{いわ}］の［巨人{きょじん}］",
+                                                 "マシンウルフ",
+                                                 "ドラゴン",
+                                                 "［植物{しょくぶつ}］",
+                                                 "アンドロイド",
+                                                 "［昆虫{こんちゅう}］",
+                                                 "［深海{しんかい}］",
+                                                 "［鳥{とり}］",
+                                                 "［恐竜{きょうりゅう}］",
+                                                 "エイリアン" };
+    internal static readonly string[] Styles = { "スピード", "［大技{おおわざ}］", "ガード", "よける",
+                                                 "［回復{かいふく}］" };
     internal static readonly string[] Traits = {
-        "［短{みじか}］いチャージですばやく［連射{れんしゃ}］する。",
-        "［長{なが}］くためて、ガードを［貫{つらぬ}］く［攻撃{こうげき}］を［放{はな}］つ。",
-        "［攻撃{こうげき}］を［読{よ}］んで［長{なが}］くガードする。",
-        "［攻撃{こうげき}］の［予告{よこく}］に［反応{はんのう}］してよける。",
-        "［減{へ}］った［体力{たいりょく}］を［早{はや}］めに［回復{かいふく}］する。"
+        "［早{はや}］めに［攻撃{こうげき}］を［始{はじ}］める。",
+        "［時間{じかん}］をかけて［強{つよ}］い［攻撃{こうげき}］を［出{だ}］す。",
+        "［相手{あいて}］の［攻撃{こうげき}］をガードする。", "［横{よこ}］に［大{おお}］きくよける。",
+        "［減{へ}］ったHPを［回復{かいふく}］する。"
     };
 
-    internal static readonly string[] Colors = { "ソーダ", "レモン", "ベリー", "メロン", "モモ" };
-    internal static readonly string[] Accessories = { "なし", "スター", "アンテナ", "クラウン" };
+    internal static readonly string[] Abilities = {
+        "［岩{いわ}］の［盾{たて}］   ガードしている［間{あいだ}］のダメージが［少{すく}］ない。",
+        "［速{はや}］い［足{あし}］   ［相手{あいて}］との［距離{きょり}］をすばやく［変{か}］える。",
+        "［炎{ほのお}］の［息{いき}］   ［炎{ほのお}］の［弾{たま}］が［広{ひろ}］く［届{とど}］く。",
+        "［根{ね}］の［力{ちから}］   1［回{かい}］の［回復{かいふく}］でHPがたくさん［戻{もど}］る。",
+        "［予備{よび}］の［電池{でんち}］   エネルギーがたくさんたまる。",
+        "［羽{は}］ばたき   よけたあと、［次{つぎ}］もすぐによけやすい。",
+        "［海{うみ}］の［冷{つめ}］たさ   ［氷{こおり}］が［当{あ}］たると、［相手{あいて}］の［動{うご}］きが［長{なが}］く［遅{おそ}］くなる。",
+        "［速{はや}］い［羽{はね}］   ［飛{と}］ばした［弾{たま}］が［早{はや}］く［届{とど}］く。",
+        "［長{なが}］い［爪{つめ}］   ［少{すこ}］し［離{はな}］れたところから［爪{つめ}］が［届{とど}］く。",
+        "［曲{ま}］がる［雷{かみなり}］   ［雷{かみなり}］の［弾{たま}］が［相手{あいて}］を［追{お}］いかける。"
+    };
+
+    internal static readonly string[] Arenas = { "［草原{そうげん}］と［未来都市{みらいとし}］",
+                                                 "［森{もり}］の［研究所{けんきゅうじょ}］",
+                                                 "［大{おお}］きな［滝{たき}］" };
+    internal static readonly string[] Slots = { "［帽子{ぼうし}］", "［顔{かお}］", "［上着{うわぎ}］",
+                                                "ズボン",           "［靴{くつ}］", "［背中{せなか}］" };
+    internal static readonly string[,] Clothes = {
+        { "なし", "キャップ", "ヘルメット" },     { "なし", "ゴーグル", "マスク" },
+        { "なし", "ジャケット", "プロテクター" }, { "なし", "ショーツ", "カーゴ" },
+        { "なし", "スニーカー", "ブーツ" },       { "なし", "リュック", "ブースター" }
+    };
+
+    internal static readonly string[] Metrics = {
+        "［勝率{しょうりつ}］",       "［残{のこ}］りHP",
+        "［時間{じかん}］",           "［攻撃回数{こうげきかいすう}］",
+        "［命中率{めいちゅうりつ}］", "［回避率{かいひりつ}］",
+        "［回復量{かいふくりょう}］", "エネルギー［切{ぎ}］れの［回数{かいすう}］"
+    };
+
+    internal static string MetricValue(int metric, float value)
+    {
+        switch (metric)
+        {
+        case 0:
+        case 4:
+        case 5:
+            return value.ToString("0%");
+        case 2:
+            return value.ToString("0.0") + "［秒{びょう}］";
+        default:
+            return value.ToString("0.#");
+        }
+    }
+
+    internal const string DodgeRateHelp =
+        "［相手{あいて}］の［攻撃{こうげき}］のうち、［横{よこ}］によけて［当{あ}］たらなかった［割合{わりあい}］。";
+
+    internal static string Element(BattleElement element)
+    {
+        switch (element)
+        {
+        case BattleElement.Fire:
+            return "［炎{ほのお}］";
+        case BattleElement.Ice:
+            return "［氷{こおり}］";
+        case BattleElement.Lightning:
+            return "［雷{かみなり}］";
+        default:
+            throw new System.ArgumentOutOfRangeException(nameof(element));
+        }
+    }
+
+    internal static string EnemyName(int enemy) => Models[enemy / Styles.Length] +
+                                                   " / " + Styles[enemy % Styles.Length];
 
     internal static string Action(BattleAction action)
     {
         switch (action)
         {
         case BattleAction.Attack:
+        case BattleAction.Melee:
             return "［攻撃{こうげき}］";
         case BattleAction.Charge:
-            return "チャージ";
+            return "ためる";
         case BattleAction.Guard:
             return "ガード";
         case BattleAction.Dodge:
-            return "［回避{かいひ}］";
+            return "よける";
         case BattleAction.Heal:
             return "［回復{かいふく}］";
         case BattleAction.Refill:
-            return "［補充{ほじゅう}］";
+            return "エネルギーをためる";
+        case BattleAction.Move:
+            return "［移動{いどう}］";
+        case BattleAction.Ability:
+            return "［特別{とくべつ}］な［技{わざ}］";
         default:
             return "［待機{たいき}］";
         }

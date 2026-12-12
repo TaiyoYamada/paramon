@@ -97,7 +97,7 @@ public sealed partial class ParamonGame
                 Text(R(639, 507, 491, 100), "ホストの［開始{かいし}］を［待{ま}］ってね。", 27, muted);
             else if (Button(R(640, 690, 491, 100), "バトル［開始{かいし}］", gold, 31,
                             state == SessionState.Connected && peerReady))
-                multiplayer.StartMatch(Random.Range(1, 999999999), JsonUtility.ToJson(player));
+                multiplayer.StartMatch(Random.Range(1, 999999999), MatchProfileJson());
             if (state == SessionState.Connected && !peerReady && multiplayer.IsHost)
                 Text(R(639, 507, 491, 100), "［相手{あいて}］の［準備{じゅんび}］を［待{ま}］っています。",
                      24, muted);

@@ -1,5 +1,5 @@
 using System;
-using Paramon.Multiplayer;
+using Paramon.Battle;
 using UnityEngine;
 
 namespace Paramon.Presentation
@@ -8,6 +8,7 @@ public sealed partial class ParamonGame
 {
     private const float Width = 1200;
     private const float Height = 850;
+    private GUIStyle buttonFeedback;
 
     private void OnGUI()
     {
@@ -47,6 +48,15 @@ public sealed partial class ParamonGame
             case Page.Multiplayer:
                 Multiplayer();
                 break;
+            case Page.Presets:
+                Presets();
+                break;
+            case Page.Batch:
+                Batch();
+                break;
+            case Page.BatchResult:
+                BatchResult();
+                break;
             }
         }
 
@@ -73,31 +83,43 @@ public sealed partial class ParamonGame
 
     private void Panel(Rect rect)
     {
-        Fill(R(rect.x + 5, rect.y + 8, rect.width, rect.height), new Color(0.02f, .03f, .14f, .65f));
-        Fill(rect, new Color(.08f, .12f, .29f, .97f));
-        Fill(R(rect.x, rect.y, rect.width, 3), new Color(.42f, .54f, .88f, .7f));
+        Fill(rect, new Color32(24, 25, 26, 246));
+        Fill(R(rect.x, rect.y, 3, rect.height), mint);
     }
 
     private bool Button(Rect rect, string label, Color? color = null, int size = 26, bool enabled = true,
                         HomeIcon? symbol = null)
     {
-        Color face = enabled ? color ?? blue : new Color32(53, 64, 103, 255);
-        Rect inside = R(rect.x + 3, rect.y + 3, rect.width - 6, rect.height - 8);
-        Fill(R(rect.x + 3, rect.y + 9, rect.width, rect.height + 2), new Color(.02f, .03f, .14f, .8f));
-        Fill(rect, ink);
-        Fill(inside, face);
-        Fill(R(inside.x, inside.y, inside.width, 3), Color.Lerp(face, white, .55f));
-        Fill(R(inside.x, inside.yMax - 5, inside.width, 5), Color.Lerp(face, ink, .4f));
-        Color foreground = enabled && color.HasValue ? ink : white;
+        Color face = enabled ? color ?? blue : new Color32(53, 53, 54, 255);
+        Rect inside = R(rect.x + 2, rect.y + 2, rect.width - 4, rect.height - 5);
         if (symbol.HasValue)
         {
-            float iconSize = rect.height > 100 ? 48 : 33;
-            var icon = R(inside.x + 13, inside.center.y - iconSize / 2, iconSize, iconSize);
-            DrawIcon(icon, symbol.Value, foreground);
-            inside.xMin = icon.xMax + 6;
+            Chamfer(R(rect.x, rect.y + 5, rect.width, rect.height), new Color(0, 0, 0, .45f), 11);
+            Chamfer(rect, new Color32(108, 106, 101, 255), 11);
+            Chamfer(inside, face, 9);
+        }
+        else
+        {
+            Fill(rect, new Color32(108, 106, 101, 255));
+            Fill(inside, face);
+        }
+        buttonFeedback ??= new GUIStyle(
+            GUIStyle.none) { active = new GUIStyleState { background = Texture2D.whiteTexture } };
+        Color previous = GUI.backgroundColor;
+        GUI.backgroundColor = new Color(1f, 1f, 1f, .2f);
+        bool clicked = enabled && GUI.Button(rect, GUIContent.none, buttonFeedback);
+        GUI.backgroundColor = previous;
+
+        Color foreground = !enabled ? muted : color.HasValue ? ink : white;
+        if (symbol.HasValue)
+        {
+            const float iconSize = 26;
+            var icon = R(inside.center.x - iconSize / 2, inside.y + 11, iconSize, iconSize);
+            DrawIcon(icon, symbol.Value, color.HasValue ? foreground : mint);
+            inside.yMin = icon.yMax + 2;
         }
         Text(inside, label, size, foreground, true, true);
-        if (!enabled || !GUI.Button(rect, GUIContent.none, GUIStyle.none))
+        if (!clicked)
             return false;
         meter.PlayOneShot(click);
         return true;
@@ -112,7 +134,7 @@ public sealed partial class ParamonGame
             title = "きせかえ";
             break;
         case Page.Settings:
-            title = "バトルの［設定{せってい}］";
+            title = "パラメータ［調整{ちょうせい}］";
             break;
         case Page.Enemies:
             title = "［相手{あいて}］を［選{えら}］ぶ";
@@ -124,7 +146,16 @@ public sealed partial class ParamonGame
             title = "バトルの［結果{けっか}］";
             break;
         case Page.History:
-            title = "バトルノート";
+            title = "［対戦成績{たいせんせいせき}］";
+            break;
+        case Page.Presets:
+            title = "［設定{せってい}］を［保存{ほぞん}］";
+            break;
+        case Page.Batch:
+            title = "まとめて［対戦{たいせん}］";
+            break;
+        case Page.BatchResult:
+            title = "まとめて［対戦{たいせん}］した［成績{せいせき}］";
             break;
         default:
             title = "みんなでバトル";
@@ -142,6 +173,12 @@ public sealed partial class ParamonGame
                 Go(networkBattle ? Page.Multiplayer : Page.Enemies);
             else if (page == Page.History)
                 Go(returnFromHistory);
+            else if (page == Page.Presets)
+                Go(Page.Settings);
+            else if (page == Page.BatchResult)
+                Go(Page.Batch);
+            else if (page == Page.Batch)
+                Go(Page.Enemies);
             else
                 Go(Page.Home);
         }
@@ -150,114 +187,184 @@ public sealed partial class ParamonGame
     private void Home()
     {
         Wordmark();
-        if (Button(R(34, 685, 262, 74), "きせかえ", mint, symbol: HomeIcon.Style))
+        Chamfer(R(28, 696, 1144, 131), new Color32(17, 18, 19, 238), 17);
+        if (Button(R(45, 711, 188, 95), "きせかえ", null, 23, symbol: HomeIcon.Style))
             Go(Page.Dress);
-        if (Button(R(34, 773, 262, 62), "バトルノート", size: 23, symbol: HomeIcon.Notebook))
+        if (Button(R(247, 711, 199, 95), "［対戦成績{たいせんせいせき}］", null, 23,
+                   symbol: HomeIcon.Notebook))
             Go(Page.History);
-        if (Button(R(319, 773, 270, 62), "バトルの［設定{せってい}］", size: 23, symbol: HomeIcon.Settings))
+        if (Button(R(460, 711, 237, 95), "パラメータ［調整{ちょうせい}］", null, 23,
+                   symbol: HomeIcon.Settings))
             Go(Page.Settings);
-        if (Button(R(612, 773, 270, 62), "みんなでバトル", pink, 23, symbol: HomeIcon.Players))
+        if (Button(R(711, 711, 210, 95), "みんなでバトル", null, 23, symbol: HomeIcon.Players))
             OpenMultiplayer();
-        if (Button(R(903, 682, 262, 153), "ひとりで\nバトル", gold, 32, symbol: HomeIcon.Battle))
+        if (Button(R(935, 711, 219, 95), "ひとりでバトル", mint, 24, symbol: HomeIcon.Battle))
             Go(Page.Enemies);
     }
 
     private void Dress()
     {
-        Panel(R(32, 202, 309, 539));
-        Panel(R(859, 202, 309, 539));
-        Text(R(52, 214, 269, 67), "ボディの［色{いろ}］", 31, mint, true, true);
-        Text(R(879, 214, 269, 67), "アクセサリー", 31, mint, true, true);
-        for (int index = 0; index < GameCopy.Colors.Length; index++)
+        if (Button(R(472, 715, 256, 61), "くるっとまわす", null, 24))
+            Stage.Turn(90);
+        Panel(R(32, 153, 288, 645));
+        Text(R(53, 174, 235, 48), "きせかえるところ", 25, mint, false, true);
+        for (int slot = 0; slot < GameCopy.Slots.Length; slot++)
         {
-            string label = (player.Color == index ? "● " : "") + GameCopy.Colors[index];
-            if (Button(R(53, 300 + index * 77, 267, 61), label, palette[index]))
-            {
-                player.Color = index;
-                PersistPlayer();
-                Stage.Show(0, -1, player.Color, 0, player.Accessory);
-            }
+            float y = 239 + slot * 86;
+            if (Button(R(53, y, 246, 57),
+                       GameCopy.Slots[slot] + " / " + GameCopy.Clothes[slot, player.Outfit[slot]],
+                       dressSlot == slot ? mint : null, 23))
+                dressSlot = slot;
         }
-        for (int index = 0; index < GameCopy.Accessories.Length; index++)
+
+        Panel(R(879, 497, 289, 301));
+        Text(R(900, 513, 247, 44), GameCopy.Slots[dressSlot], 29, mint, false, true);
+        for (int piece = 0; piece < 3; piece++)
         {
-            string label = (player.Accessory == index ? "● " : "") + GameCopy.Accessories[index];
-            if (Button(R(880, 300 + index * 77, 267, 61), label, player.Accessory == index ? mint : null))
+            if (Button(R(900, 569 + 67 * piece, 247, 54), GameCopy.Clothes[dressSlot, piece],
+                       player.Outfit[dressSlot] == piece ? mint : null, 22))
             {
-                player.Accessory = index;
+                player.Outfit[dressSlot] = piece;
                 PersistPlayer();
-                Stage.Show(0, -1, player.Color, 0, player.Accessory);
+                Stage.Show(0, -1, player.Outfit);
             }
         }
     }
 
     private void Settings()
     {
-        Panel(R(30, 126, 482, 700));
-        Panel(R(533, 126, 637, 700));
+        Panel(R(28, 124, 396, 700));
         for (int index = 0; index < GameCopy.Settings.Length; index++)
         {
             var item = GameCopy.Settings[index];
-            float y = 148 + index * 66;
+            float y = 140 + index * 64;
             bool selected = setting == index;
-            if (Button(R(49, y, 302, 54), item.Name, selected ? mint : null, 23))
+            if (Button(R(46, y, 358, 55), item.Name + "  " + item.Format(player.Settings.GetValue(index)),
+                       selected ? mint : null, 18))
             {
                 setting = index;
-                expanded = false;
+                Stage.Preview(setting, player.Settings);
             }
-            Text(R(358, y, 134, 54), item.Format(item.Get(player.Settings)), 25, selected ? mint : white,
-                 true, true);
         }
+        if (Button(R(662, 34, 200, 58), "［対戦成績{たいせんせいせき}］", null, 23))
+            Go(Page.History);
+        if (Button(R(880, 34, 274, 58), "［設定{せってい}］を［保存{ほぞん}］", mint, 24))
+            Go(Page.Presets);
 
+        Panel(R(442, 450, 730, 374));
         var current = GameCopy.Settings[setting];
-        Text(R(574, 152, 555, 79), current.Name, 44, mint, false, true);
-        Text(R(574, 236, 555, 93), current.Short, 26);
-        float before = current.Get(player.Settings);
-        Text(R(574, 340, 555, 72), current.Format(before), 43, gold, true, true);
-        Rect track = R(614, 426, 470, 54);
-        Fill(R(track.x, track.center.y - 5, track.width, 10), ink);
-        float position = Mathf.InverseLerp(current.Min, current.Max, before);
-        Fill(R(track.x, track.center.y - 5, track.width * position, 10), mint);
-        Fill(R(track.x + position * track.width - 13, track.center.y - 16, 26, 32), gold);
-        float after =
-            GUI.HorizontalSlider(track, before, current.Min, current.Max, GUIStyle.none, GUIStyle.none);
-        if (!Mathf.Approximately(before, after))
+        string value = current.Format(player.Settings.GetValue(setting));
+        if (setting == 1)
+            value += "   /   " + GameCopy.Element(player.Settings.PlayerElement());
+        Text(R(464, 456, 686, 48), current.Name + "   " + value, 27, white, false, true);
+        if (setting == 3)
+            Text(
+                R(464, 502, 686, 34),
+                "［予想{よそう}］ダメージがこの［値{あたい}］とガードの［値{あたい}］に［届{とど}］くと、［攻撃{こうげき}］をやめて［守{まも}］れる。",
+                16, muted);
+        else if (setting == 4)
+            Text(
+                R(464, 502, 686, 34),
+                "［予想{よそう}］ダメージがこの［値{あたい}］に［届{とど}］くと、ガードするか［横{よこ}］によけることがある。",
+                16, muted);
+        else if (setting == 1)
+            Text(
+                R(464, 502, 686, 34),
+                "ためる［時間{じかん}］を［変{か}］えると、［弾{たま}］の［種類{しゅるい}］も［変{か}］わる。",
+                16, muted);
+
+        const int lastStep = BattleSettings.StepCount - 1;
+        int before = player.Settings.GetStep(setting);
+        Rect track = R(507, 534, 601, 54);
+        Fill(R(track.x, track.center.y - 3, track.width, 6), muted);
+        for (int index = 0; index <= lastStep; index++)
         {
-            float snapped = Mathf.Round(after / current.Step) * current.Step;
-            current.Set(player.Settings, snapped);
+            float x = track.x + index * track.width / lastStep;
+            Fill(R(x - 2, track.center.y - 9, 4, 18), white);
+        }
+        Fill(R(track.x + before * track.width / lastStep - 9, track.center.y - 16, 18, 32), mint);
+        int after =
+            Mathf.RoundToInt(GUI.HorizontalSlider(track, before, 0, lastStep, GUIStyle.none, GUIStyle.none));
+        if (Button(R(459, 540, 38, 39), "−", null, 26, before > 0))
+            after = before - 1;
+        if (Button(R(1118, 540, 38, 39), "+", null, 24, before < lastStep))
+            after = before + 1;
+        if (before != after)
+        {
+            player.Settings.SetStep(setting, after);
+            Stage.Preview(setting, player.Settings);
             PersistPlayer();
         }
-        Text(R(585, 479, 141, 54), current.Format(current.Min), 23, muted);
-        Text(R(975, 479, 139, 54), current.Format(current.Max), 23, muted, true);
-        if (Button(R(575, 549, 270, 55), expanded ? "とじる" : "くわしく［見{み}］る", null, 22))
-            expanded = !expanded;
-        if (expanded)
-            Text(R(575, 634, 554, 159), current.Long, 24);
+
+        var limits = BattleSettings.Default();
+        limits.SetStep(setting, 0);
+        Effects(462, "← " + current.Format(limits.GetValue(setting)), current.Effects[0], current.Effects[1]);
+        limits.SetStep(setting, lastStep);
+        Effects(815, current.Format(limits.GetValue(setting)) + " →", current.Effects[2], current.Effects[3]);
+    }
+
+    private void Effects(float x, string label, string gain, string cost)
+    {
+        Fill(R(x, 598, 337, 203), ink);
+        Text(R(x + 13, 603, 309, 43), label, 25, mint, false, true);
+        Text(R(x + 13, 651, 309, 64), "＋ " + gain, 21);
+        Text(R(x + 13, 722, 309, 64), "− " + cost, 21, muted);
     }
 
     private void Enemies()
     {
-        Panel(R(33, 606, 1134, 76));
-        for (int index = 0; index < GameCopy.Enemies.Length; index++)
+        Panel(R(30, 123, 295, 691));
+        Text(R(48, 138, 255, 44), "［相手{あいて}］", 25, white, false, true);
+        for (int model = 0; model < GameCopy.Models.Length; model++)
         {
-            string label = (index == enemy ? "● " : "") + GameCopy.Enemies[index];
-            if (Button(R(48 + index * 224, 617, 207, 54), label, index == enemy ? mint : null, 24))
+            if (Button(R(48, 193 + model * 59, 257, 50), GameCopy.Models[model],
+                       enemy / 5 == model ? mint : null, 22))
             {
-                enemy = index;
-                enemyVariant = 0;
+                enemy = model * 5 + enemy % 5;
                 ShowEnemy();
             }
         }
-        if (Button(R(878, 143, 289, 54), "［色{いろ}］　" + GameCopy.Colors[EnemyColor], palette[EnemyColor],
-                   22))
+
+        ArenaPicker();
+        Panel(R(345, 501, 825, 313));
+        for (int style = 0; style < GameCopy.Styles.Length; style++)
         {
-            enemyVariant = (enemyVariant + 1) % GameCopy.Colors.Length;
-            ShowEnemy();
+            if (Button(R(366 + style * 156, 518, 146, 51), GameCopy.Styles[style],
+                       enemy % 5 == style ? mint : null, 21))
+            {
+                enemy = enemy / 5 * 5 + style;
+                ShowEnemy();
+            }
         }
-        Panel(R(33, 697, 824, 117));
-        Text(R(59, 703, 770, 56), GameCopy.Enemies[enemy], 34, mint, false, true);
-        Text(R(59, 756, 770, 45), GameCopy.Traits[enemy], 25);
-        if (Button(R(878, 697, 289, 117), "バトル［開始{かいし}］", gold, 33))
-            StartSolo(23087 + enemy);
+        Text(R(369, 580, 773, 42), GameCopy.EnemyName(enemy), 28, mint, false, true);
+        Text(R(369, 622, 773, 41), GameCopy.Traits[enemy % 5], 22);
+        Text(R(369, 664, 773, 42), GameCopy.Abilities[enemy / 5], 20, muted);
+        if (Button(R(369, 730, 245, 61), "まとめて［対戦{たいせん}］", null, 23))
+        {
+            batchModel = enemy / 5;
+            batchEnemies[enemy] = true;
+            Go(Page.Batch);
+        }
+        if (Button(R(630, 730, 235, 61), randomSeed ? "ばらばら" : "［同{おな}］じはじまり", null, 23))
+            randomSeed = !randomSeed;
+        if (Button(R(881, 730, 267, 61), "バトル［開始{かいし}］", mint, 26))
+            StartSolo(SoloSeed(enemy));
+    }
+
+    private void ArenaPicker()
+    {
+        Panel(R(895, 126, 275, 250));
+        Text(R(912, 133, 240, 46), "バトルする［場所{ばしょ}］", 23, white, false, true);
+        for (int index = 0; index < GameCopy.Arenas.Length; index++)
+        {
+            if (Button(R(912, 187 + index * 59, 240, 50), GameCopy.Arenas[index],
+                       arena == index ? mint : null, 19))
+            {
+                arena = index;
+                if (page == Page.Enemies)
+                    ShowEnemy();
+            }
+        }
     }
 
     private void Meter(Rect area, string label, float hp, float max, Color color)
@@ -296,8 +403,7 @@ public sealed partial class ParamonGame
             speed = speed == 1 ? 2 : 1;
         if (Button(R(494, 756, 212, 57), "［結果{けっか}］へ", gold, 22))
         {
-            meter.PlayOneShot(finish);
-            Go(Page.Result);
+            FinishBattle();
         }
     }
 
@@ -306,14 +412,24 @@ public sealed partial class ParamonGame
 
     private void Result()
     {
-        Panel(R(33, 127, 1134, 464));
+        Panel(R(33, 127, 1134, 563));
         Text(R(58, 159, 1084, 148), Outcome(latest.Outcome), 85, OutcomeColor(latest.Outcome), true, true);
         Text(R(58, 322, 1084, 68), "［相手{あいて}］　" + latest.Opponent, 34, white, true);
         Summary(R(72, 412, 1054, 115), latest);
-        Text(R(72, 603, 1054, 69), "バトルノートに［保存{ほぞん}］したよ。", 25, ink, true, true);
-        if (Button(R(35, 698, 352, 99), "バトルノート", null, 29))
+        Text(R(72, 595, 1054, 48),
+             GameCopy.Metrics[resultMetric] + "   " +
+                 GameCopy.MetricValue(resultMetric, latest.Metrics[resultMetric]),
+             25, white, true, true);
+        if (Button(R(892, 594, 267, 50), "［別{べつ}］の［数{かず}］を［見{み}］る", null, 20))
+            resultMetric = resultMetric == GameCopy.Metrics.Length - 1 ? 3 : resultMetric + 1;
+        Text(R(72, 646, 1054, 40),
+             resultMetric == 5 ? GameCopy.DodgeRateHelp
+                               : "［対戦成績{たいせんせいせき}］に［保存{ほぞん}］したよ。",
+             24, white, true, true);
+        if (Button(R(35, 698, 352, 99), "［対戦成績{たいせんせいせき}］", null, 29))
             Go(Page.History);
-        if (Button(R(424, 698, 352, 99), networkBattle ? "ホーム" : "バトルの［設定{せってい}］", mint, 29))
+        if (Button(R(424, 698, 352, 99), networkBattle ? "ホーム" : "パラメータ［調整{ちょうせい}］", mint,
+                   29))
         {
             if (networkBattle)
                 LeaveMultiplayer();

@@ -1,9 +1,76 @@
+using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Paramon.Presentation
 {
 public sealed partial class ParamonGame
 {
+    [Serializable]
+    private sealed class LegacySettings
+    {
+        public float ChargeTime;
+        public float BurstShots;
+        public float InterruptThreshold;
+        public float GuardThreshold;
+        public float DodgeThreshold;
+        public float GuardDuration;
+        public float HealStart;
+        public float HealEnd;
+        public float RefillStart;
+        public float RefillEnd;
+
+        public string[] Values() => new[] { ChargeTime.ToString("0.0") + "［秒{びょう}］",
+                                            BurstShots.ToString("0") + "［発{はつ}］",
+                                            InterruptThreshold.ToString("0%"),
+                                            GuardThreshold.ToString("0%"),
+                                            DodgeThreshold.ToString("0%"),
+                                            GuardDuration.ToString("0.0") + "［秒{びょう}］",
+                                            HealStart.ToString("0%"),
+                                            HealEnd.ToString("0%"),
+                                            RefillStart.ToString("0%"),
+                                            RefillEnd.ToString("0%") };
+    }
+
+    [Serializable]
+    private sealed class LegacyProfile
+    {
+        public LegacySettings Settings;
+    }
+
+    [Serializable]
+    private sealed class LegacyNotebook
+    {
+        public List<LegacyProfile> Entries;
+    }
+
+    private static readonly string[] LegacyNames = {
+        "チャージ［時間{じかん}］",           "［連射数{れんしゃすう}］",
+        "チャージ［中断{ちゅうだん}］",       "ガードの［目安{めやす}］",
+        "［回避{かいひ}］の［目安{めやす}］", "ガード［時間{じかん}］",
+        "［回復開始{かいふくかいし}］",       "［回復終了{かいふくしゅうりょう}］",
+        "［補充開始{ほじゅうかいし}］",       "［補充終了{ほじゅうしゅうりょう}］"
+    };
+
+    private static Notebook LoadNotebook()
+    {
+        if (!PlayerPrefs.HasKey(HistoryKey))
+            return new Notebook();
+        string json = PlayerPrefs.GetString(HistoryKey);
+        var current = JsonUtility.FromJson<Notebook>(json);
+        var previous = JsonUtility.FromJson<LegacyNotebook>(json);
+        for (int index = 0; index < current.Entries.Count; index++)
+        {
+            var entry = current.Entries[index];
+            if (entry.Version == 0)
+            {
+                entry.Legacy = previous.Entries[index].Settings;
+                entry.Version = 1;
+            }
+        }
+        return current;
+    }
+
     private void History()
     {
         Panel(R(33, 126, 417, 697));
@@ -27,8 +94,7 @@ public sealed partial class ParamonGame
             float y = 208 + (i - historyOffset) * 108;
             Fill(R(54, y, 375, 95), ink);
             Text(R(68, y + 3, 164, 34), record.Date, 18, muted);
-            Text(R(68, y + 36, 206, 51), Outcome(record.Outcome) + " ・ " + record.Opponent, 19,
-                 OutcomeColor(record.Outcome), false, true);
+            Text(R(68, y + 36, 206, 53), record.Opponent, 16, OutcomeColor(record.Outcome), false, true);
             if (Button(R(281, y + 19, 61, 55), "A", i == firstRecord ? mint : null, 24))
             {
                 if (secondRecord == i)
@@ -66,29 +132,53 @@ public sealed partial class ParamonGame
         CompareBars(R(760, 372, 355, 36), first.Time, second?.Time, Mathf.Max(first.Time, second?.Time ?? 0),
                     "［秒{びょう}］");
 
+        bool legacy = first.Version == 1;
+        bool mixed = second != null && (second.Version == 1) != legacy;
+        string[] oldA = legacy ? first.Legacy.Values() : null;
+        string[] oldB = legacy && !mixed ? second?.Legacy.Values() : null;
         int changed = 0;
         for (int i = 0; i < GameCopy.Settings.Length; i++)
         {
             var item = GameCopy.Settings[i];
-            bool different =
-                second != null && !Mathf.Approximately(item.Get(first.Settings), item.Get(second.Settings));
+            string firstValue = legacy ? oldA[i] : item.Format(first.Settings.GetValue(i));
+            string secondValue = second == null || mixed ? ""
+                                 : legacy                ? oldB[i]
+                                                         : item.Format(second.Settings.GetValue(i));
+            bool different = secondValue.Length > 0 && firstValue != secondValue;
             if (different)
                 changed++;
-            float y = 421 + i * 33;
+            float y = 421 + i * 29;
             if (different)
-                Fill(R(492, y, 651, 31), new Color(.28f, .26f, .39f));
-            Text(R(502, y, 238, 32), item.Name, 17, different ? gold : muted);
-            CompareValue(R(760, y, 355, 32), item.Format(item.Get(first.Settings)),
-                         second == null ? "" : item.Format(item.Get(second.Settings)), different);
+                Fill(R(492, y, 651, 28), new Color32(70, 49, 34, 255));
+            Text(R(502, y, 244, 29), legacy ? LegacyNames[i] : item.Name, 15, different ? gold : muted);
+            CompareValue(R(760, y, 355, 29), firstValue, secondValue, different);
         }
-        string note =
-            second == null ? "もう1［件{けん}］［保存{ほぞん}］すると［比{くら}］べられる。"
-            : first.Multiplayer || second.Multiplayer || first.Enemy != second.Enemy ||
-                    first.Seed != second.Seed
-                ? "［条件{じょうけん}］が［違{ちが}］う。［同{おな}］じ［相手{あいて}］でも［試{ため}］そう。"
-                : "［変{か}］えた［設定{せってい}］は " + changed +
-                      "［個{こ}］。HPと［時間{じかん}］の［差{さ}］を［見{み}］よう。";
-        Text(R(501, 764, 623, 43), note, 18, mint, false, true);
+
+        if (Button(R(503, 721, 234, 40), GameCopy.Metrics[historyMetric] + "  〉", null, 15))
+            historyMetric = historyMetric == GameCopy.Metrics.Length - 1 ? 3 : historyMetric + 1;
+        CompareValue(R(760, 720, 355, 40), HistoryMetric(first, historyMetric),
+                     HistoryMetric(second, historyMetric));
+
+        string note = mixed ? "この2［件{けん}］は［設定{せってい}］の［項目{こうもく}］が［違{ちが}］うよ。"
+                      : second == null ? "もう1［件{けん}］［保存{ほぞん}］すると［比{くら}］べられる。"
+                      : first.Multiplayer || second.Multiplayer || first.Enemy != second.Enemy ||
+                              first.Seed != second.Seed
+                          ? "［相手{あいて}］やバトルのはじまりが［違{ちが}］うよ。"
+                          : "［違{ちが}］う［設定{せってい}］は " + changed + "［個{こ}］。";
+        Text(R(501, 772, 623, 36), historyMetric == 5 ? GameCopy.DodgeRateHelp : note, 17, mint, false, true);
+    }
+
+    private static string HistoryMetric(Record record, int metric)
+    {
+        if (record == null)
+            return "";
+        if (metric == 1)
+            return GameCopy.MetricValue(metric, record.PlayerHp);
+        if (metric == 2)
+            return GameCopy.MetricValue(metric, record.Time);
+        return record.Metrics?.Length == GameCopy.Metrics.Length
+                   ? GameCopy.MetricValue(metric, record.Metrics[metric])
+                   : "―";
     }
 
     private void CompareBars(Rect area, float first, float? second, float max, string unit = "")

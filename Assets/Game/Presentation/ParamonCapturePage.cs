@@ -16,34 +16,50 @@ public sealed partial class ParamonGame
             return;
 
         capture = true;
-        player = new Player { Color = 0, Accessory = 1 };
+        player = new Player { Outfit = new[] { 1, 0, 0, 0, 1, 0 } };
         notebook = new Notebook();
         playerName = player.Name;
         enemy = 1;
+        if (requestedPage.StartsWith("Model") && int.TryParse(requestedPage.Substring(5), out int model) &&
+            model >= 1 && model <= GameCopy.Models.Length)
+        {
+            enemy = (model - 1) * GameCopy.Styles.Length;
+            Go(Page.Enemies);
+            return;
+        }
         switch (requestedPage)
         {
         case "Home":
             Go(Page.Home);
             break;
         case "Dress":
-            player.Color = 2;
-            player.Accessory = 3;
+            player.Outfit = new[] { 1, 1, 1, 1, 1, 1 };
             Go(Page.Dress);
             break;
         case "Settings":
-            expanded = true;
             Go(Page.Settings);
             break;
         case "Enemies":
             Go(Page.Enemies);
             break;
         case "Battle":
-            StartSolo(23088);
+        case "Ruins":
+        case "Falls":
+            if (requestedPage == "Ruins")
+            {
+                arena = 1;
+                enemy = 15;
+            }
+            else if (requestedPage == "Falls")
+            {
+                arena = 2;
+                enemy = 30;
+            }
+            StartSolo(SoloSeed(enemy));
             elapsed = Mathf.Min(2.5f, result.Duration);
             while (frameIndex + 1 < result.Frames.Count && result.Frames[frameIndex + 1].Time <= elapsed)
                 frameIndex++;
-            Stage.Act(0, result.Frames[frameIndex].PlayerAction.ToString().ToLowerInvariant());
-            Stage.Act(1, result.Frames[frameIndex].EnemyAction.ToString().ToLowerInvariant());
+            Stage.Play(result.Frames[frameIndex], false);
             break;
         case "Result":
             StartSolo(23088);
@@ -53,11 +69,32 @@ public sealed partial class ParamonGame
         case "History":
             StartSolo(23088);
             SaveResult();
-            player.Settings.BurstShots = 5;
-            player.Settings.ChargeTime = 0.4f;
+            player.Settings.SetStep(1, 1);
+            player.Settings.SetStep(2, 4);
             StartSolo(23088);
             SaveResult();
             Go(Page.History);
+            break;
+        case "Presets":
+            player.Presets.Add(new Preset { Name = "はやめにガード", Settings = player.Settings.Clone() });
+            presetName = player.Presets[0].Name;
+            presetIndex = 0;
+            Go(Page.Presets);
+            break;
+        case "Batch":
+        case "BatchResult":
+            batchEnemies[0] = true;
+            batchEnemies[1] = true;
+            batchEnemies[17] = true;
+            batchEnemies[38] = true;
+            if (requestedPage == "Batch")
+                Go(Page.Batch);
+            else
+            {
+                RunBatch();
+                player.Settings.SetStep(1, 2);
+                RunBatch();
+            }
             break;
         case "Multiplayer":
             OpenMultiplayer();

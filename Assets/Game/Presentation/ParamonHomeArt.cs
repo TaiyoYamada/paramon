@@ -20,26 +20,21 @@ public sealed partial class ParamonGame
         if (Event.current.type != EventType.Repaint)
             return;
 
-        Matrix4x4 previous = GUI.matrix;
-        GUI.matrix = previous * Matrix4x4.Translate(new Vector3(600, 68)) *
-                     Matrix4x4.Rotate(Quaternion.Euler(0, 0, -5)) *
-                     Matrix4x4.Translate(new Vector3(-600, -68));
-        const string title = "パラモン";
-        const int size = 78;
-        Text(R(378, 15, 444, 104), title, size, ink, true, true);
-        for (int edge = 0; edge < 8; edge++)
+        Chamfer(R(28, 25, 498, 111), ink, 17);
+        Beam(new Vector2(39, 109), new Vector2(54, 53), 8, mint);
+        Text(R(70, 27, 440, 101), "PARAMON", 66, white, false, true);
+        Beam(new Vector2(471, 108), new Vector2(498, 53), 8, mint);
+    }
+
+    private static void Chamfer(Rect rect, Color color, int corner)
+    {
+        Fill(R(rect.x, rect.y + corner, rect.width, rect.height - corner * 2), color);
+        for (int row = 0; row < corner; row++)
         {
-            float angle = edge * Mathf.PI / 4;
-            Text(R(378 + Mathf.Cos(angle) * 5, 8 + Mathf.Sin(angle) * 5, 444, 104), title, size, ink, true,
-                 true);
+            int offset = corner - row;
+            Fill(R(rect.x + offset, rect.y + row, rect.width - offset, 1), color);
+            Fill(R(rect.x, rect.yMax - 1 - row, rect.width - offset, 1), color);
         }
-        Text(R(378, 11, 444, 104), title, size, mint, true, true);
-        Text(R(378, 8, 444, 104), title, size, white, true, true);
-        Beam(new Vector2(367, 52), new Vector2(346, 43), 4, ink);
-        Beam(new Vector2(362, 69), new Vector2(333, 73), 5, mint);
-        Beam(new Vector2(830, 64), new Vector2(848, 54), 4, ink);
-        Beam(new Vector2(834, 79), new Vector2(866, 80), 5, mint);
-        GUI.matrix = previous;
     }
 
     private void DrawIcon(Rect rect, HomeIcon icon, Color color)

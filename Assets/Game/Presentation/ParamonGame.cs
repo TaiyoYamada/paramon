@@ -17,7 +17,10 @@ public sealed partial class ParamonGame : MonoBehaviour
         Battle,
         Result,
         History,
-        Multiplayer
+        Multiplayer,
+        Presets,
+        Batch,
+        BatchResult
     }
 
     [Serializable]
@@ -25,13 +28,22 @@ public sealed partial class ParamonGame : MonoBehaviour
     {
         public string Name = "プレイヤー";
         public BattleSettings Settings = BattleSettings.Default();
-        public int Color;
-        public int Accessory;
+        public int Version;
+        public int[] Outfit = new int[6];
+        public List<Preset> Presets = new List<Preset>();
+    }
+
+    [Serializable]
+    private sealed class Preset
+    {
+        public string Name;
+        public BattleSettings Settings;
     }
 
     [Serializable]
     private sealed class Record
     {
+        public int Version;
         public string Date;
         public string Opponent;
         public bool Multiplayer;
@@ -42,6 +54,10 @@ public sealed partial class ParamonGame : MonoBehaviour
         public float PlayerHp;
         public float OpponentHp;
         public BattleSettings Settings;
+        public int Arena;
+        public float[] Metrics;
+        public LegacySettings Legacy;
+        public string Batch;
     }
 
     [Serializable]
@@ -52,21 +68,18 @@ public sealed partial class ParamonGame : MonoBehaviour
 
     private const string PlayerKey = "Paramon.Player.v1";
     private const string HistoryKey = "Paramon.Notebook.v1";
-    private readonly Color ink = new Color32(12, 18, 48, 255);
-    private readonly Color white = new Color32(255, 249, 239, 255);
-    private readonly Color muted = new Color32(182, 196, 235, 255);
-    private readonly Color blue = new Color32(79, 110, 249, 255);
-    private readonly Color mint = new Color32(98, 245, 216, 255);
-    private readonly Color gold = new Color32(255, 213, 89, 255);
-    private readonly Color pink = new Color32(255, 129, 167, 255);
-    private readonly Color[] palette = { new Color32(81, 175, 255, 255), new Color32(255, 219, 81, 255),
-                                         new Color32(198, 118, 255, 255), new Color32(100, 224, 140, 255),
-                                         new Color32(255, 144, 151, 255) };
+    private readonly Color ink = new Color32(17, 18, 19, 255);
+    private readonly Color white = new Color32(251, 248, 242, 255);
+    private readonly Color muted = new Color32(197, 193, 186, 255);
+    private readonly Color blue = new Color32(46, 47, 49, 255);
+    private readonly Color mint = new Color32(255, 133, 51, 255);
+    private readonly Color gold = new Color32(255, 153, 78, 255);
+    private readonly Color pink = new Color32(223, 216, 206, 255);
 
     private Page page;
     private Page returnFromHistory;
     private Player player;
-    private Player peer;
+    private MatchProfile peer;
     private Notebook notebook;
     private BattleResult result;
     private Record latest;
@@ -76,10 +89,26 @@ public sealed partial class ParamonGame : MonoBehaviour
     private bool localSecond;
     private bool peerReady;
     private bool saved;
-    private bool expanded;
     private int setting;
     private int enemy;
-    private int enemyVariant;
+    private int arena;
+    private int dressSlot;
+    private int presetOffset;
+    private int presetIndex = -1;
+    private string presetName = "";
+    private bool confirmDelete;
+    private bool randomSeed;
+    private bool finishing;
+    private float finishedAt;
+    private readonly bool[] batchEnemies = new bool[50];
+    private readonly List<Record> batchRecords = new List<Record>();
+    private List<Record> previousBatch;
+    private bool comparableBatch;
+    private int batchModel;
+    private int batchOffset;
+    private int batchMetric;
+    private int resultMetric = 3;
+    private int historyMetric = 3;
     private int frameIndex;
     private int historyOffset;
     private int roomOffset;
@@ -106,8 +135,12 @@ public sealed partial class ParamonGame : MonoBehaviour
     private void Awake()
     {
         RubyText.Font = Resources.Load<Font>("ParamonJapanese");
-        player = Load(PlayerKey, new Player());
-        notebook = Load(HistoryKey, new Notebook());
+        player = LoadPlayer();
+        notebook = LoadNotebook();
+        if (player.Outfit == null || player.Outfit.Length != 6)
+            player.Outfit = new int[6];
+        player.Presets ??= new List<Preset>();
+        player.Version = ProfileVersion;
         playerName = player.Name;
         meter = gameObject.AddComponent<AudioSource>();
         click = Tone("tap", .10f, 420, 770);
@@ -117,11 +150,42 @@ public sealed partial class ParamonGame : MonoBehaviour
         PrepareCapture();
     }
 
-    private static T Load<T>(string key, T fallback)
-        where T : class
+    [Serializable]
+    private sealed class MatchProfile
     {
-        return PlayerPrefs.HasKey(key) ? JsonUtility.FromJson<T>(PlayerPrefs.GetString(key)) ?? fallback
-                                       : fallback;
+        public int Version;
+        public string Name;
+        public BattleSettings Settings;
+        public int[] Outfit;
+    }
+
+    private const int ProfileVersion = 2;
+
+    private static Player LoadPlayer()
+    {
+        var profile = new Player();
+        if (!PlayerPrefs.HasKey(PlayerKey))
+            return profile;
+        string json = PlayerPrefs.GetString(PlayerKey);
+        JsonUtility.FromJsonOverwrite(json, profile);
+        if (profile.Version == ProfileVersion)
+            return profile;
+
+        var previous = new LegacyProfile();
+        JsonUtility.FromJsonOverwrite(json, previous);
+        if (previous.Settings != null)
+        {
+            var old = previous.Settings;
+            profile.Settings = BattleSettings.Default();
+            profile.Settings.SetStep(1, Mathf.Clamp(Mathf.RoundToInt((old.ChargeTime - .3f) * 10), 0, 9));
+            profile.Settings.SetStep(2, Mathf.Clamp(Mathf.RoundToInt(old.BurstShots) - 1, 0, 9));
+            profile.Settings.SetStep(3, Mathf.RoundToInt(Mathf.Clamp01(old.InterruptThreshold) * 9));
+            profile.Settings.SetStep(4, Mathf.RoundToInt(Mathf.Clamp01(old.GuardThreshold) * 9));
+            profile.Settings.SetStep(6, Mathf.Clamp(Mathf.RoundToInt((old.GuardDuration - .2f) * 10), 0, 9));
+            profile.Settings.SetStep(7, Mathf.Clamp(Mathf.RoundToInt((old.HealStart * 100 - 10) / 8), 0, 9));
+        }
+        profile.Outfit = new int[6];
+        return profile;
     }
 
     private void PersistPlayer()
@@ -173,15 +237,19 @@ public sealed partial class ParamonGame : MonoBehaviour
         {
         case Page.Home:
         case Page.Dress:
-            Stage.Show(0, -1, player.Color, 0, player.Accessory);
+            Stage.Show(0, -1, player.Outfit);
+            break;
+        case Page.Settings:
+            Stage.Show(0, 1, player.Outfit, arena: arena);
+            Stage.Preview(setting, player.Settings);
             break;
         case Page.Enemies:
             ShowEnemy();
             break;
         case Page.Battle:
-            Stage.Show(0, networkBattle ? 0 : enemy + 1, player.Color,
-                       networkBattle ? peer.Color : EnemyColor, player.Accessory,
-                       networkBattle ? peer.Accessory : 0);
+            Stage.Show(0, networkBattle ? 0 : enemy + 1, player.Outfit, networkBattle ? peer.Outfit : null,
+                       networkBattle ? 0 : arena);
+            Stage.Play(result.Frames[0], localSecond);
             break;
         default:
             Stage.Hide();
@@ -189,9 +257,7 @@ public sealed partial class ParamonGame : MonoBehaviour
         }
     }
 
-    private int EnemyColor => (enemy + enemyVariant) % GameCopy.Colors.Length;
-
-    private void ShowEnemy() => Stage.Show(0, enemy + 1, player.Color, EnemyColor, player.Accessory);
+    private void ShowEnemy() => Stage.Show(0, enemy + 1, player.Outfit, arena: arena, selection: true);
 
     private void Update()
     {
@@ -200,7 +266,7 @@ public sealed partial class ParamonGame : MonoBehaviour
             multiplayer.Poll();
             var state = multiplayer.State;
             if (state == SessionState.Connected && previousSessionState != SessionState.Connected)
-                multiplayer.SendAction(JsonUtility.ToJson(player));
+                multiplayer.SendAction(MatchProfileJson());
             if (state == SessionState.Idle || state == SessionState.Hosting ||
                 state == SessionState.Browsing || state == SessionState.Failed ||
                 state == SessionState.Disconnected)
@@ -217,69 +283,90 @@ public sealed partial class ParamonGame : MonoBehaviour
             return;
 
         float now = Time.unscaledTime;
-        elapsed = Mathf.Min(elapsed + (now - battleStart) * speed, result.Duration);
+        if (finishing)
+        {
+            if (now >= finishedAt)
+                Go(Page.Result);
+            return;
+        }
+
+        elapsed =
+            Mathf.Min(elapsed + (now - battleStart) * speed * (result.Duration - elapsed <= .55f ? .45f : 1f),
+                      result.Duration);
         battleStart = now;
-        int previous = frameIndex;
+        bool hit = false;
         while (frameIndex + 1 < result.Frames.Count && result.Frames[frameIndex + 1].Time <= elapsed)
+        {
             frameIndex++;
-        if (frameIndex != previous)
-        {
-            var oldFrame = result.Frames[previous];
             var frame = result.Frames[frameIndex];
-            AnimateSide(0, localSecond ? oldFrame.EnemyAction : oldFrame.PlayerAction,
-                        localSecond ? frame.EnemyAction : frame.PlayerAction,
-                        localSecond ? frame.EnemyHit : frame.PlayerHit);
-            AnimateSide(1, localSecond ? oldFrame.PlayerAction : oldFrame.EnemyAction,
-                        localSecond ? frame.PlayerAction : frame.EnemyAction,
-                        localSecond ? frame.PlayerHit : frame.EnemyHit);
-            if (frame.PlayerHit || frame.EnemyHit)
-                meter.PlayOneShot(attack);
+            hit |= frame.PlayerHit || frame.EnemyHit;
         }
+        Stage.Play(result.Frames[frameIndex], localSecond);
+        if (hit)
+            meter.PlayOneShot(attack);
         if (elapsed >= result.Duration)
-        {
-            meter.PlayOneShot(finish);
-            Go(Page.Result);
-        }
+            FinishBattle();
     }
 
-    private static void AnimateSide(int side, BattleAction before, BattleAction after, bool hit)
+    private void FinishBattle()
     {
-        if (hit)
-            Stage.Act(side, "hit");
-        else if (before != after)
-            Stage.Act(side, after.ToString().ToLowerInvariant());
+        if (finishing)
+            return;
+        elapsed = result.Duration;
+        frameIndex = result.Frames.Count - 1;
+        Stage.Play(result.Frames[frameIndex], localSecond);
+        Stage.Finish(latest.Outcome == 0 ? -1 : latest.Outcome == 1 ? 0 : 1);
+        meter.PlayOneShot(finish);
+        finishing = true;
+        finishedAt = Time.unscaledTime + 1.8f;
     }
+
+    private int SoloSeed(int opponent) => randomSeed ? UnityEngine.Random.Range(1, 999999999)
+                                                     : 23087 + opponent;
 
     private void StartSolo(int seed)
     {
         PersistPlayer();
         networkBattle = false;
         localSecond = false;
-        StartBattle(BattleSimulation.Run(player.Settings, enemy, seed), GameCopy.Enemies[enemy], seed);
+        StartBattle(BattleSimulation.Run(player.Settings, enemy, seed), GameCopy.EnemyName(enemy), seed);
     }
 
     private void StartBattle(BattleResult battle, string opponent, int seed)
     {
         result = battle;
-        bool won = localSecond ? !battle.Won && !battle.Draw : battle.Won;
-        latest = new Record { Date = DateTime.Now.ToString("MM/dd HH:mm"),
-                              Opponent = opponent,
-                              Multiplayer = networkBattle,
-                              Enemy = enemy,
-                              Seed = seed,
-                              Outcome = battle.Draw ? 0
-                                        : won       ? 1
-                                                    : -1,
-                              Time = battle.Duration,
-                              PlayerHp = localSecond ? battle.EnemyHp : battle.PlayerHp,
-                              OpponentHp = localSecond ? battle.PlayerHp : battle.EnemyHp,
-                              Settings = player.Settings.Clone() };
+        latest = MakeRecord(battle, opponent, enemy, seed);
         saved = false;
+        finishing = false;
         frameIndex = 0;
         elapsed = 0;
         speed = 1;
         battleStart = Time.unscaledTime;
         Go(Page.Battle);
+    }
+
+    private Record MakeRecord(BattleResult battle, string opponent, int opponentIndex, int seed)
+    {
+        bool won = localSecond ? !battle.Won && !battle.Draw : battle.Won;
+        float hp = localSecond ? battle.EnemyHp : battle.PlayerHp;
+        var stats = localSecond ? battle.EnemyStats : battle.PlayerStats;
+        return new Record { Version = ProfileVersion,
+                            Date = DateTime.Now.ToString("MM/dd HH:mm"),
+                            Opponent = opponent,
+                            Multiplayer = networkBattle,
+                            Enemy = opponentIndex,
+                            Seed = seed,
+                            Outcome = battle.Draw ? 0
+                                      : won       ? 1
+                                                  : -1,
+                            Time = battle.Duration,
+                            PlayerHp = hp,
+                            OpponentHp = localSecond ? battle.PlayerHp : battle.EnemyHp,
+                            Settings = player.Settings.Clone(),
+                            Arena = networkBattle ? 0 : arena,
+                            Metrics =
+                                new[] { won ? 1f : 0f, hp, battle.Duration, stats.Attacks, stats.HitRate,
+                                        stats.DodgeRate, stats.Healing, stats.EnergyDepletions } };
     }
 
     private void SaveResult()
@@ -290,12 +377,22 @@ public sealed partial class ParamonGame : MonoBehaviour
         firstRecord = 0;
         secondRecord = 1;
         historyOffset = 0;
-        if (!capture)
-        {
-            PlayerPrefs.SetString(HistoryKey, JsonUtility.ToJson(notebook));
-            PlayerPrefs.Save();
-        }
+        PersistHistory();
         saved = true;
+    }
+
+    private void PersistHistory()
+    {
+        if (capture)
+            return;
+        PlayerPrefs.SetString(HistoryKey, JsonUtility.ToJson(notebook));
+        PlayerPrefs.Save();
+    }
+
+    private string MatchProfileJson()
+    {
+        return JsonUtility.ToJson(new MatchProfile { Version = ProfileVersion, Name = player.Name,
+                                                     Settings = player.Settings, Outfit = player.Outfit });
     }
 
     private void OpenMultiplayer()
@@ -315,7 +412,7 @@ public sealed partial class ParamonGame : MonoBehaviour
             };
             multiplayer.MatchStarted += match =>
             {
-                Player host = ReadPeer(match.SettingsJson);
+                MatchProfile host = ReadPeer(match.SettingsJson);
                 if (host == null || multiplayer.IsHost && peer == null)
                     return;
                 if (page == Page.Battle)
@@ -333,29 +430,34 @@ public sealed partial class ParamonGame : MonoBehaviour
         Go(Page.Multiplayer);
     }
 
-    private static Player ReadPeer(string json)
+    private static MatchProfile ReadPeer(string json)
     {
-        Player profile;
+        MatchProfile profile;
         try
         {
-            profile = JsonUtility.FromJson<Player>(json);
+            profile = JsonUtility.FromJson<MatchProfile>(json);
         }
         catch (ArgumentException)
         {
             return null;
         }
-        if (profile?.Settings == null || profile.Color < 0 || profile.Color >= GameCopy.Colors.Length ||
-            profile.Accessory < 0 || profile.Accessory >= GameCopy.Accessories.Length)
+        if (profile?.Settings == null || profile.Version != ProfileVersion || profile.Outfit?.Length != 6)
             return null;
-        foreach (var setting in GameCopy.Settings)
+        foreach (int piece in profile.Outfit)
         {
-            float value = setting.Get(profile.Settings);
-            if (float.IsNaN(value) || value < setting.Min - .0001f || value > setting.Max + .0001f)
+            if (piece < 0 || piece > 2)
                 return null;
         }
-        if (profile.Settings.HealStart > profile.Settings.HealEnd ||
-            profile.Settings.RefillStart > profile.Settings.RefillEnd)
-            return null;
+        var allowed = BattleSettings.Default();
+        for (int index = 0; index < BattleSettings.ParameterCount; index++)
+        {
+            float value = profile.Settings.GetValue(index);
+            if (float.IsNaN(value) || float.IsInfinity(value))
+                return null;
+            allowed.SetStep(index, profile.Settings.GetStep(index));
+            if (!Mathf.Approximately(value, allowed.GetValue(index)))
+                return null;
+        }
         profile.Name = RubyText.ExternalName(profile.Name);
         return profile;
     }
