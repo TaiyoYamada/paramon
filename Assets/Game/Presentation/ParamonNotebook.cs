@@ -65,6 +65,9 @@ public sealed partial class ParamonGame
     private bool historyChangesOnly = true;
     private bool largeSettings;
 
+    private Texture2D recordPlates;
+    private float pickedA = -1, pickedB = -1;
+
     private void History()
     {
         Panel(R(28, 124, 343, 698));
@@ -92,26 +95,49 @@ public sealed partial class ParamonGame
             bool selectedA = index == firstRecord;
             bool selectedB = records.Count > 1 && index == secondRecord;
             Rect card = R(46, y, 307, 96);
-            if (selectedA || selectedB)
-                Plate(card, selectedA ? orange : aqua, 14);
-            Plate(Inset(card, 3), ink, 11);
-            Text(R(59, y + 4, 61, 31), "#" + (records.Count - index), 20, white, false, true);
-            Text(R(123, y + 4, 118, 31), record.Date, 16, muted);
+            if (Event.current.type == EventType.Repaint)
+            {
+                recordPlates ??= Resources.Load<Texture2D>("Records");
+                int row = selectedA ? 2 : selectedB ? 1 : 0;
+                float age = Time.unscaledTime - (selectedA ? pickedA : pickedB);
+                if (row != 0 && age < .18f)
+                {
+                    float flash = 1 - age / .18f;
+                    Color color = selectedA ? orange : aqua;
+                    Plate(Inset(card, -3 * flash), new Color(color.r, color.g, color.b, flash), 11);
+                }
+                GUI.DrawTextureWithTexCoords(card, recordPlates, R(0, row / 3f, 1, 1f / 3));
+                var face = R(57, y + 46, 38, 38);
+                if (CurrentEnemy(record))
+                    Portrait(face, record.Enemy + 1);
+                else
+                    Badge(face, record.Multiplayer ? ButtonIcon.Players : ButtonIcon.Notebook);
+            }
+            Text(R(59, y + 7, 61, 31), "#" + (records.Count - index), 20, white, false, true);
+            Text(R(123, y + 7, 118, 31), record.Date, 16, muted);
             Color outcome = OutcomeColor(record.Outcome);
-            Plate(R(253, y + 6, 88, 28), new Color(outcome.r, outcome.g, outcome.b, .13f), 6);
-            Text(R(256, y + 6, 82, 28), Outcome(record.Outcome), 17, outcome, true, true);
-            HistoryOpponentName(R(59, y + 35, 160, 54), record);
+            Plate(R(253, y + 8, 88, 28), ink, 6);
+            Text(R(256, y + 8, 82, 28), Outcome(record.Outcome), 17, outcome, true, true);
+            HistoryOpponentName(R(100, y + 37, 119, 52), record);
             if (Button(R(286, y + 39, 57, 51), "A", selectedA ? orange : null, 24))
             {
                 if (secondRecord == index)
+                {
                     secondRecord = firstRecord;
+                    pickedB = Time.unscaledTime;
+                }
                 firstRecord = index;
+                pickedA = Time.unscaledTime;
             }
             if (Button(R(224, y + 39, 57, 51), "B", selectedB ? aqua : null, 24, records.Count > 1))
             {
                 if (firstRecord == index)
+                {
                     firstRecord = secondRecord;
+                    pickedA = Time.unscaledTime;
+                }
                 secondRecord = index;
+                pickedB = Time.unscaledTime;
             }
         }
         if (Button(R(46, 754, 76, 48), "", enabled: historyOffset > 0, symbol: ButtonIcon.PreviousPage))
@@ -122,14 +148,15 @@ public sealed partial class ParamonGame
 
         var first = records[firstRecord];
         var second = records.Count > 1 ? records[secondRecord] : null;
+        int load = -1;
         if (returnFromHistory != Page.Result || !networkBattle)
         {
             if (Button(R(878, 30, 293, 68), L.T("notebook.tune_with_a") + "  #" + (records.Count - firstRecord), orange, 22,
                        first.Version == ProfileVersion))
-                LoadSettings(first.Settings, records.Count - firstRecord);
+                load = firstRecord;
             if (Button(R(569, 30, 293, 68), L.T("notebook.tune_with_b") + (second == null ? "" : "  #" + (records.Count - secondRecord)), aqua, 22,
                        second?.Version == ProfileVersion))
-                LoadSettings(second.Settings, records.Count - secondRecord);
+                load = secondRecord;
         }
         Text(R(409, 140, 239, 39), L.T("match.battle_results"), 25, white, false, true);
         bool hasConditions = CurrentEnemy(first) && CurrentEnemy(second);
@@ -194,13 +221,24 @@ public sealed partial class ParamonGame
         float[] oldA = legacy ? first.Legacy.Values() : null;
         float[] oldB = legacy && comparable ? second.Legacy.Values() : null;
         int changed = 0;
+        int changedIndex = -1;
         if (comparable)
         {
             for (int index = 0; index < GameCopy.Settings.Length; index++)
             {
                 if (DisplayValue(index, false) != DisplayValue(index, true))
+                {
                     changed++;
+                    changedIndex = index;
+                }
             }
+        }
+        if (load >= 0)
+        {
+            if (changed == 1)
+                setting = changedIndex;
+            LoadSettings(records[load].Settings, records.Count - load);
+            return;
         }
         if (historyChangesOnly && changed >= 5 && changed <= 9)
         {
@@ -243,6 +281,16 @@ public sealed partial class ParamonGame
                                   displayA.ToString(format) + unit,
                                   (delta > 0 ? "+" : "-") + Math.Abs(delta).ToString(format) + unit,
                                   second.Settings.GetStep(index), first.Settings.GetStep(index));
+                if (single && hasConditions && first.Enemy == second.Enemy && first.Seed == second.Seed)
+                {
+                    float hp = first.PlayerHp - second.PlayerHp;
+                    float duration = first.Time - second.Time;
+                    string hpChange = L.T("notebook.your_hp_left") + " " + hp.ToString("+0.#;-0.#;0");
+                    string timeChange = L.T("notebook.battle_time") + " " +
+                                        duration.ToString("+0.0;-0.0;0.0") + L.T("combat.s");
+                    Text(R(426, card.yMax + 5, 707, 46), "B → A    " + hpChange + "     " + timeChange,
+                         21, white, true, true);
+                }
                 shown++;
                 continue;
             }
