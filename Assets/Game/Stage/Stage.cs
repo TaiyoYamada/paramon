@@ -16,7 +16,6 @@ public sealed partial class Stage : MonoBehaviour
     readonly Quaternion[] directions = new Quaternion[2];
     readonly float[] lastImpact = { -10, -10 };
     readonly int[] elements = { 0, 1 };
-    readonly List<Vector3> projectileOrigins = new List<Vector3>();
     readonly HashSet<int> matchedProjectiles = new HashSet<int>();
     bool selection;
     bool dress;
@@ -246,33 +245,22 @@ public sealed partial class Stage : MonoBehaviour
     {
         frameStarted = ActionTime;
         frameDuration = frame == null ? .1f : Mathf.Max(.1f, current.Time - frame.Time);
-        projectileOrigins.Clear();
         matchedProjectiles.Clear();
         foreach (var projectile in current.Projectiles)
         {
-            var end = new Vector3(projectile.X, ProjectileHeight, projectile.Z);
-            Vector3 origin = end;
-            float closest = Mathf.Pow(19 * frameDuration, 2);
-            int match = -1;
-            if (frame != null)
-                for (int i = 0; i < frame.Projectiles.Count; i++)
+            if (frame == null)
+                continue;
+            for (int i = 0; i < frame.Projectiles.Count; i++)
+            {
+                var previous = frame.Projectiles[i];
+                // From は前の刻みの位置をそのまま保存した値。近い別の弾にはつながない。
+                if (!matchedProjectiles.Contains(i) && projectile.PlayerOwned == previous.PlayerOwned &&
+                    projectile.FromX == previous.X && projectile.FromZ == previous.Z)
                 {
-                    var previous = frame.Projectiles[i];
-                    if (matchedProjectiles.Contains(i) || projectile.PlayerOwned != previous.PlayerOwned ||
-                        projectile.Element != previous.Element)
-                        continue;
-                    var point = new Vector3(previous.X, ProjectileHeight, previous.Z);
-                    float distance = (point - end).sqrMagnitude;
-                    if (distance < closest)
-                    {
-                        closest = distance;
-                        match = i;
-                        origin = point;
-                    }
+                    matchedProjectiles.Add(i);
+                    break;
                 }
-            if (match >= 0)
-                matchedProjectiles.Add(match);
-            projectileOrigins.Add(origin);
+            }
         }
     }
 
@@ -280,6 +268,13 @@ public sealed partial class Stage : MonoBehaviour
               bool first, bool playerOwned, bool restart)
     {
         targets[side] = new Vector3(x, 0, z);
+        dodgeMotion[side] = Vector3.zero;
+        if (action == BattleAction.Dodge && !first)
+        {
+            var previous = playerOwned ? new Vector3(frame.PlayerX, 0, frame.PlayerZ)
+                                       : new Vector3(frame.EnemyX, 0, frame.EnemyZ);
+            dodgeMotion[side] = targets[side] - previous;
+        }
         directions[side] = Quaternion.Euler(0, bearing, 0);
         elements[side] = (int)element;
         if (first)
@@ -380,6 +375,7 @@ public sealed partial class Stage : MonoBehaviour
     {
         effectVertices.Clear();
         effectColors.Clear();
+        effectProfiles.Clear();
         effectTriangles.Clear();
         float age = Time.time - started;
         bool home = !actors[1] && !dress && !celebration;
@@ -421,7 +417,6 @@ public sealed partial class Stage : MonoBehaviour
                 var actor = actors[side];
                 var pose = poses[side];
                 float phase = ActionTime - posesSince[side];
-                bool reacting = impact < ImpactDuration && !finished;
                 if (celebration)
                     actor.Pose(outcome > 0 ? "award" : outcome < 0 ? "tryAgain" : "draw", age);
                 else if (home)
@@ -430,7 +425,11 @@ public sealed partial class Stage : MonoBehaviour
                     actor.Pose(greeting < .91f ? "greet" : "home", greeting < .91f ? greeting : age);
                 }
                 else
-                    actor.Pose(reacting ? "hit" : pose, reacting ? impact : phase);
+                {
+                    float jolt = finished ? 0 : (1 - Mathf.Clamp01(impact / ImpactDuration)) * Mathf.Clamp01(impact / .043f);
+                    float dodgeSide = frame == null ? -1 : Mathf.Sign(Vector3.Dot(actor.transform.right, dodgeMotion[side]));
+                    actor.Pose(pose, phase, jolt, dodgeSide);
+                }
                 DrawActionEffect(side, actor.transform, pose, phase, impact);
             }
         landscape.Shadows(actors[0], actors[1]);

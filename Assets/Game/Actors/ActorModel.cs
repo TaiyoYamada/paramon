@@ -12,6 +12,7 @@ public sealed class ActorModel : MonoBehaviour
         public string[] Names;
         public int[] Parents;
         public Vector3[] Pivots;
+        public Vector3 RightHandTip;
         public readonly List<Surface> Surfaces = new List<Surface>();
     }
 
@@ -53,7 +54,7 @@ public sealed class ActorModel : MonoBehaviour
     // 相手選択の会場カードに翼端が重ならない位置に立たせる。
     internal float DisplayOffset => species switch { 3 => .23f, 7 => .36f, 8 => -.14f, _ => .58f };
     internal float DisplayYaw => species == 8 ? 235 : 227;
-    bool Airborne => species == 7 || species == 8 || species == 10;
+    internal bool Airborne => species == 7 || species == 8 || species == 10;
     bool FourLegged => species == 2 || species == 6 || species == 7;
 
     public static ActorModel Create(Transform parent, int model, int[] outfit)
@@ -169,6 +170,12 @@ public sealed class ActorModel : MonoBehaviour
             for (int k = 0; k < indices; k++)
                 triangles[k] = reader.ReadUInt16();
             string name = shape.Names[joint];
+            if (name == "RightForearm")
+            {
+                foreach (var point in vertices)
+                    if (point.sqrMagnitude > shape.RightHandTip.sqrMagnitude)
+                        shape.RightHandTip = point;
+            }
             var lowest = Vector3.zero;
             if (name.EndsWith("Foot") || name.EndsWith("Shin") || name.StartsWith("Base4") ||
                 name.StartsWith("Wear4"))
@@ -240,6 +247,18 @@ public sealed class ActorModel : MonoBehaviour
                                 Reach = upper.magnitude + lower.magnitude - .004f };
             pelvis += thigh.localPosition / legs.Length;
         }
+    }
+
+    internal bool TryMeleeLimb(out Vector3 shoulder, out Vector3 tip)
+    {
+        if (joints.TryGetValue("RightForearm", out var forearm))
+        {
+            shoulder = joints["RightArm"].position;
+            tip = forearm.TransformPoint(geometry[species].RightHandTip);
+            return true;
+        }
+        shoulder = tip = default;
+        return false;
     }
 
     public Vector4 FootContact(int index)
@@ -346,7 +365,7 @@ public sealed class ActorModel : MonoBehaviour
             joint.localRotation = Quaternion.Euler(pitch, yaw, roll);
     }
 
-    public void Pose(string action, float phase)
+    public void Pose(string action, float phase, float jolt = 0, float dodgeSide = 1)
     {
         bool running = action == "run" || action == "approach" || action == "retreat" || action == "dodge";
         phase = Mathf.Max(0, phase);
@@ -424,11 +443,14 @@ public sealed class ActorModel : MonoBehaviour
             pace = -.13f;
             break;
         case "dodge":
-            twist = 19 * push;
-            spread = 10 + 20 * push;
-            lean = -13 * push;
-            sink = .081f * push;
-            weightX = .091f * push;
+            float lunge = Mathf.SmoothStep(0, 1, (phase + .02f) / .085f) *
+                          (1 - Mathf.SmoothStep(0, 1, (phase - .115f) / .18f));
+            twist = 27 * lunge * dodgeSide;
+            tilt = 18 * lunge;
+            spread = 12 + 38 * lunge;
+            lean = -23 * lunge * dodgeSide;
+            sink = .137f * lunge;
+            weightX = .115f * lunge * dodgeSide;
             pace = -.11f;
             break;
         case "charge":
@@ -511,16 +533,6 @@ public sealed class ActorModel : MonoBehaviour
             guard = -12 - 34 * drawIn;
             tilt = -7 * drawIn;
             break;
-        case "hit":
-            float jolt = (1 - Mathf.Clamp01(phase / .31f)) * Mathf.Min(1, phase / .043f);
-            tilt = -20 * jolt;
-            twist = -16 * jolt;
-            spread = 32 * jolt;
-            sink = .085f * jolt;
-            weightZ = -.076f * jolt;
-            lean = 9 * jolt;
-            look = -16 * jolt;
-            break;
         case "win":
             arms = -121 + 14 * breath;
             spread = 25;
@@ -533,6 +545,19 @@ public sealed class ActorModel : MonoBehaviour
             look = 18;
             spread = 8;
             break;
+        }
+
+        // 同時に当たった場合も、振り出した腕やガードの構えを残して反動を重ねる。
+        if (jolt > 0)
+        {
+            float kick = jolt * (action == "guard" ? .34f : action == "melee" || action == "attack" ? .48f : 1);
+            tilt -= 20 * kick;
+            twist -= 12 * kick;
+            spread += 20 * kick;
+            sink += .057f * kick;
+            weightZ -= .076f * kick;
+            lean += 9 * kick;
+            look -= 16 * kick;
         }
 
         var body = joints["Body"];
@@ -561,7 +586,7 @@ public sealed class ActorModel : MonoBehaviour
             float blinkTime = Mathf.Repeat(phase, 7.3f);
             float distance = Mathf.Min(Mathf.Abs(blinkTime - 3.18f), Mathf.Abs(blinkTime - 6.58f));
             float blink = Mathf.SmoothStep(1, 0, distance / .083f);
-            float squint = action == "hit" ? recoil * .63f : 0;
+            float squint = jolt * .63f;
             float wink = action == "greet" ? Mathf.SmoothStep(1, 0, Mathf.Abs(phase - .44f) / .145f) : 0;
             float opening = 1 - .9f * Mathf.Max(blink, squint);
             joints["LeftEye"].localScale = new Vector3(1, opening, 1);

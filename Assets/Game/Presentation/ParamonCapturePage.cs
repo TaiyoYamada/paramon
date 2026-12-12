@@ -219,7 +219,8 @@ public sealed partial class ParamonGame
                     "Fire" or "Ice" or "Lightning" => frame.PlayerAction == BattleAction.Attack &&
                         before.PlayerAction == BattleAction.Attack &&
                         frame.Projectiles.Any(shot => shot.PlayerOwned && shot.Element == frame.PlayerElement),
-                    "Melee" => frame.PlayerAction == BattleAction.Melee && before.PlayerAction == BattleAction.Melee,
+                    "Melee" => frame.PlayerAction == BattleAction.Melee &&
+                        battle.Frames[i - 1].PlayerAction != BattleAction.Melee,
                     "Evading" => frame.PlayerAction == BattleAction.Dodge,
                     "Impact" => frame.PlayerHit || frame.EnemyHit,
                     "Guard" => frame.PlayerAction == BattleAction.Guard && before.PlayerAction == BattleAction.Guard,
