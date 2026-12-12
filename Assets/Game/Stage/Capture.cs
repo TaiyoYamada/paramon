@@ -27,9 +27,13 @@ public sealed class Capture : MonoBehaviour
         audioOutput = null;
     }
 
-    void OnDestroy() => CloseAudio();
+    void OnDestroy()
+    {
+        Application.logMessageReceived -= StopOnException;
+        CloseAudio();
+    }
 
-    [RuntimeInitializeOnLoadMethod]
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     static void EnableOnRequest()
     {
         var args = Environment.GetCommandLineArgs();
@@ -38,8 +42,22 @@ public sealed class Capture : MonoBehaviour
         {
             Active = true;
             Still = Array.IndexOf(args, "-paramonProfile") < 0 && Array.IndexOf(args, "-paramonFrames") < 0;
+            Application.logMessageReceived += StopOnException;
             new GameObject("Capture").AddComponent<Capture>();
         }
+    }
+
+    static void StopOnException(string message, string trace, LogType type)
+    {
+        if (type != LogType.Exception)
+            return;
+        // Awakeで撮影対象を用意できないときに、背景だけの画像が残るのを防ぐ。
+        Application.logMessageReceived -= StopOnException;
+        Active = false;
+        if (Environment.GetEnvironmentVariable("PARAMON_CAPTURE_READY") == "1")
+            File.WriteAllText(Path.Combine(Application.persistentDataPath, "ParamonCapture.ready"), "!" + message);
+        else
+            Application.Quit(1);
     }
 
     IEnumerator Start()
@@ -59,6 +77,8 @@ public sealed class Capture : MonoBehaviour
             // 起動直後のシェーダー準備が長くても、描画前の画面を撮らない。
             yield return new WaitForEndOfFrame();
             yield return new WaitForEndOfFrame();
+            if (!Active)
+                yield break;
             File.WriteAllText(Path.Combine(Application.persistentDataPath, "ParamonCapture.ready"),
                               Environment.GetEnvironmentVariable("PARAMON_CAPTURE_PAGE"));
             yield break;

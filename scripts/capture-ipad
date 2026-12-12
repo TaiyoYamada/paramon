@@ -30,6 +30,10 @@ for i in "${indices[@]}"; do
     SIMCTL_CHILD_PARAMON_CAPTURE_LANGUAGE="${PARAMON_CAPTURE_LANGUAGE:-ja}" SIMCTL_CHILD_PARAMON_CAPTURE_READY=1 SIMCTL_CHILD_PARAMON_CAPTURE_PAGE="${pages[$i]}" xcrun simctl launch --terminate-running-process "$device" jp.csed.paramon
     deadline=$((SECONDS+90))
     until [[ -s "$ready" && $(cat "$ready") == "${pages[$i]}" ]]; do
+        if [[ -s "$ready" ]] && grep -q '^!' "$ready"; then
+            printf '%s の準備に失敗しました。%s\n' "${pages[$i]}" "$(cat "$ready")" >&2
+            exit 1
+        fi
         if ((SECONDS >= deadline)); then
             echo "${pages[$i]} の描画を90秒待ちました。撮影対応版を再ビルドし、起動ログを確認してください。" >&2
             exit 1
