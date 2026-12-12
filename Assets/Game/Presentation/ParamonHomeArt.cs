@@ -51,7 +51,8 @@ public sealed partial class ParamonGame
         if (Event.current.type == EventType.Repaint)
         {
             balloon ??= Resources.Load<Texture2D>("Balloon");
-            float press = Down(prompt) ? 5 : 0;
+            bool editing = Down(prompt);
+            float press = editing ? 5 : 0;
             prompt.y += press;
             GUI.DrawTexture(prompt, balloon);
             Text(R(754, 137 + press, 291, 43), GameCopy.Questions[setting], 22, ink, true, true);
@@ -60,7 +61,7 @@ public sealed partial class ParamonGame
             if (setting == 3 || setting == 4)
                 value += "［以上{いじょう}］";
             Text(R(816, 177 + press, 99, 53), value, 27, ink, true, true);
-            Rect edit = Key(R(924, 181 + press, 107, 48), gold, Down(prompt));
+            Rect edit = Key(R(924, 181 + press, 107, 48), gold, editing);
             Text(edit, "かえる", 20, ink, true, true);
         }
 
@@ -88,17 +89,19 @@ public sealed partial class ParamonGame
             Go(Page.Settings);
         var start = R(725, 690, 447, 126);
         bool clicked = Press(start, true);
-        var inside = Key(start, orange, Down(start));
-        float shine = Mathf.Repeat(Time.unscaledTime, 4.4f);
-        if (shine < 1 && !Down(start))
+        bool pushed = Down(start);
+        var inside = Key(start, orange, pushed);
+        float age = Capture.MotionTime >= 0 ? Capture.MotionTime : Time.unscaledTime - entered;
+        float shine = Mathf.Repeat(age - .48f, 4.4f);
+        if (Event.current.type == EventType.Repaint && shine < 1 && !pushed)
         {
-            var streak = new Color(1, 1, .91f, .23f * Mathf.Sin(Mathf.PI * shine));
-            var x = inside.x + 34 + shine * (inside.width - 128);
-            Beam(new Vector2(x, inside.yMax - 5), new Vector2(x + 56, inside.y + 5), 25, streak);
-            Beam(new Vector2(x + 22, inside.yMax - 5), new Vector2(x + 78, inside.y + 5), 7, streak);
+            var tint = GUI.color;
+            GUI.color = new Color(1, 1, 1, Mathf.Sin(Mathf.PI * shine));
+            GUI.DrawTextureWithTexCoords(Inset(inside, 9), reflection, R(.75f - 2.5f * shine, 0, 2, 1));
+            GUI.color = tint;
         }
         var pivot = inside.center;
-        float pulse = Mathf.Sin(Time.unscaledTime * 3f) * 3;
+        float pulse = pushed ? 3 : Mathf.Sin(age * 3f) * 3;
         Text(R(inside.x + 4, pivot.y - 36, 355, 72), "ひとりでバトル", 40, ink, true, true);
         NavigationIcon(R(inside.xMax - 82 + pulse, pivot.y - 30, 60, 60), 3, ink);
         if (clicked)

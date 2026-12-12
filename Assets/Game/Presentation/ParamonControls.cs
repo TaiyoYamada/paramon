@@ -9,6 +9,7 @@ public sealed partial class ParamonGame
     private Texture2D navigation, badges, wordmark, hangar, shade, enamel, graphite, keys, cup, finishBoard, switches, checks, panel, header, versus, lineup;
     private readonly Texture2D[,] faces = new Texture2D[11, ActorModel.Styles];
     private Texture2D workshop;
+    private Texture2D reflection;
     private GUIStyle nameFieldStyle;
     private Rect held;
     private Rect released;
@@ -41,6 +42,25 @@ public sealed partial class ParamonGame
             }
         shade.SetPixels32(vignette);
         shade.Apply(false, true);
+
+        // 反射の細い筋と周囲のぼけをまとめ、ボタンの天面の中でUVだけを動かす。
+        reflection = new Texture2D(256, 128, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+        var light = new Color32[256 * 128];
+        for (int y = 0; y < 128; y++)
+        {
+            float v = y / 127f;
+            float edge = Mathf.SmoothStep(0, 1, Mathf.Min(v, 1 - v) * 9);
+            for (int x = 0; x < 256; x++)
+            {
+                float d = x - 90 - 70 * v;
+                float glow = .17f * Mathf.Exp(-d * d / 1480);
+                float streak = .28f * Mathf.Exp(-d * d / 68);
+                float line = .21f * Mathf.Exp(-(d - 19) * (d - 19) / 6);
+                light[y * 256 + x] = new Color(1, 1, .93f, edge * (glow + streak + line));
+            }
+        }
+        reflection.SetPixels32(light);
+        reflection.Apply(false, true);
 
         panel = Resources.Load<Texture2D>("Panel");
         header = Resources.Load<Texture2D>("Header");
