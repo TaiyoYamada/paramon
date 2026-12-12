@@ -308,7 +308,7 @@ public sealed partial class ParamonGame
 
         Plate(R(534, 241, 616, 214), ink, 15);
         Text(R(552, 247, 310, 43), "［残{のこ}］りHP", 24, white, false, true);
-        Text(R(927, 247, 203, 43), $"{latest.Time:0.0}［秒{{びょう}}］", 24, accent, true, true);
+        Text(R(859, 247, 271, 43), $"バトルの［時間{{じかん}}］  {latest.Time:0.0}［秒{{びょう}}］", 24, accent, true, true);
         ResultHealth(R(548, 294, 588, 67), true, latest.PlayerHp,
                      localSecond ? result.EnemyMaxHp : result.PlayerMaxHp);
         ResultHealth(R(548, 371, 588, 67), false, latest.OpponentHp,
