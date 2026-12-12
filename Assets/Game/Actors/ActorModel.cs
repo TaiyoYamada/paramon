@@ -63,6 +63,12 @@ public sealed class ActorModel : MonoBehaviour
         _ => .58f
     };
     internal float DisplayYaw => species == 8 ? 235 : 227;
+    internal float ContactSpace => species switch {
+        2 => 1.87f,
+        3 or 7 or 9 or 17 or 20 or 26 => 1.65f,
+        0 or 4 or 5 or 15 or 27 or 28 => 1.14f,
+        _ => 1.41f
+    };
     internal bool Airborne => species == 7 || species == 8 || species == 10 || (species >= 11 && !FourLegged);
     bool FourLegged => species is 2 or 6 or 7 or 11 or 14 or 17 or 26;
 

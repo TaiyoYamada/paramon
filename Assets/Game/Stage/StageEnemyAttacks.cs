@@ -472,9 +472,12 @@ public sealed partial class Stage
             break;
         case 26:
             source = actors[enemySide].AbilityOrigin;
-            Lance(source, end + up * ProjectileHeight, .17f, tint);
-            Petal(source, end + up * ProjectileHeight, up, .22f * (1 - tick), tint);
-            FieldRing(source + forward * .57f, side, up, .26f + tick * .26f, .085f, clock * 8, 3, hot);
+            var tipPoint = frame.PlayerHit ? ImpactSurface(1 - enemySide, out _) : end + up * ProjectileHeight;
+            Lance(source, tipPoint, .17f, tint);
+            Petal(source, tipPoint, up, .22f * (1 - tick), tint);
+            Vector3 ray = (tipPoint - source).normalized;
+            FieldRing(source + ray * .39f, side, Vector3.Cross(ray, side), .20f + tick * .22f, .085f,
+                      clock * 8, 3, hot);
             break;
         case 27:
             GroundBand(end, radius * .75f, radius, Opacity(tint, .67f));

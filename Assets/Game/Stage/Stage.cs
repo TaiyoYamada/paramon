@@ -47,6 +47,7 @@ public sealed partial class Stage : MonoBehaviour
     readonly Quaternion[] nextDirections = new Quaternion[2];
     float motionDuration;
     float orbitStart, orbitEnd;
+    readonly Vector3[] bodyOffset = new Vector3[2];
     float lineUp;
     float reacted = -10;
     bool homeEncouragement;
@@ -274,20 +275,22 @@ public sealed partial class Stage : MonoBehaviour
         stage.battleClock = clock;
     }
 
-    // 直近の向きからカメラの角度を決め、再生速度やシーク前の構図を持ち越さない。
+    // 突進で前後が入れ替わる時の半回転を、接触の前後に分ける。
+    // シークでも同じ角度になるよう、記録上の時刻だけから求める。
     static float ViewHeading(IReadOnlyList<BattleFrame> frames, int index, bool localSecond)
     {
-        int start = Mathf.Max(0, index - 7);
-        float heading = 0;
-        for (int i = start; i <= index; i++)
+        const int span = 4;
+        float heading = 0, unwrapped = 0;
+        for (int offset = -span; offset <= span; offset++)
         {
-            var moment = frames[i];
+            var moment = frames[Mathf.Clamp(index + offset, 0, frames.Count - 1)];
             float target =
-                Mathf.Atan2(moment.PlayerZ - moment.EnemyZ, moment.EnemyX - moment.PlayerX) * Mathf.Rad2Deg +
-                (localSecond ? 180 : 0);
-            heading = i == start ? target : Mathf.LerpAngle(heading, target, .43f);
+                Mathf.Atan2(moment.PlayerZ - moment.EnemyZ, moment.EnemyX - moment.PlayerX) * Mathf.Rad2Deg;
+            unwrapped += Mathf.DeltaAngle(unwrapped, target);
+            heading += unwrapped * (span + 1 - Mathf.Abs(offset));
         }
-        return heading + Mathf.Sin(frames[index].Time * .75f) * 19;
+        return heading / ((span + 1) * (span + 1)) + (localSecond ? 180 : 0) +
+               Mathf.Sin(frames[index].Time * .75f) * 19;
     }
 
     static float ActionStarted(IReadOnlyList<BattleFrame> frames, int index, bool playerOwned)
@@ -588,6 +591,32 @@ public sealed partial class Stage : MonoBehaviour
         PresentEffects();
     }
 
+    void SeparateSilhouettes(float orbit)
+    {
+        var left = actors[0].transform;
+        var right = actors[1].transform;
+        var across = Quaternion.Euler(0, orbit, 0) * Vector3.right;
+        float projected = Vector3.Dot(right.position - left.position, across);
+        float grounded = frame.EnemyHidden ? 0 :
+            1 - Mathf.InverseLerp(.85f, 1.95f, actors[enemySide].transform.position.y);
+        // 判定や床の予告は記録の座標を使う。接触中のモデルだけを対称に押し戻す。
+        float gap = actors[enemySide].ContactSpace;
+        float push = grounded * Mathf.Clamp((gap - projected) * .5f, 0, .85f);
+        bodyOffset[0] = -across * push;
+        bodyOffset[1] = across * push;
+        if (push <= 0)
+            return;
+        left.position += bodyOffset[0];
+        right.position += bodyOffset[1];
+        Vector3 facing = right.position - left.position;
+        facing.y = 0;
+        if (facing.sqrMagnitude < .01f)
+            return;
+        float turn = Mathf.SmoothStep(0, 1, push / .31f);
+        left.rotation = Quaternion.Slerp(left.rotation, Quaternion.LookRotation(facing), turn);
+        right.rotation = Quaternion.Slerp(right.rotation, Quaternion.LookRotation(-facing), turn);
+    }
+
     void Follow(float age, float progress)
     {
         float blend = Mathf.Lerp(progress, Mathf.SmoothStep(0, 1, progress), .3f);
@@ -601,12 +630,13 @@ public sealed partial class Stage : MonoBehaviour
             actors[enemySide].transform.position +=
                 Vector3.up *
                 Mathf.Lerp(frame.EnemyHeight, nextFrame?.EnemyHeight ?? frame.EnemyHeight, progress);
+        float orbit = Mathf.LerpAngle(orbitStart, orbitEnd, progress);
+        SeparateSilhouettes(orbit);
         Vector3 a = actors[0].transform.position, b = actors[1].transform.position;
         a.y = b.y = 0;
         var focus = (a + b) * .5f + Vector3.up;
         if (!finished)
             focus.y += actors[enemySide].transform.position.y * .32f;
-        float orbit = Mathf.LerpAngle(orbitStart, orbitEnd, progress);
         float distance = Mathf.Max(7.8f, Vector3.Distance(a, b) * 1.08f + 3.30f);
         if (!replay && finished && winner >= 0)
         {
