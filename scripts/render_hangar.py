@@ -9,7 +9,7 @@ import bpy
 from mathutils import Vector
 
 ROOT = Path(__file__).resolve().parents[1]
-STAGE = ROOT / "Assets/Game/Stage/Resources"
+BACKDROP = ROOT / "scripts/stages/art"
 DEGREES = math.pi / 180
 pieces = {}
 
@@ -90,7 +90,7 @@ def lit(name, source, aim, power, size, color):
 
 def outside(bench):
     # 遠景と室内を同じ太陽の向きに合わせる。
-    image = bpy.data.images.load(str(STAGE / "Grassland.png"))
+    image = bpy.data.images.load(str(BACKDROP / "Grassland.png"))
     bpy.ops.mesh.primitive_plane_add(size=2,location=(0,30,4.5),rotation=(math.pi/2,0,0))
     view = bpy.context.object
     view.scale = (23.5,11.75,1)

@@ -401,7 +401,7 @@ def build(pal):
     hills(pal.forest,105,70,21,-7,74)
     hills(mountain,153,112,53,-8,85)
     hills(mountain,245,171,93,-21,112)
-    art = Path(__file__).resolve().parents[2] / "Assets/Game/Stage/Resources/Ruins.png"
+    art = Path(__file__).resolve().parent / "art/Ruins.png"
     vista(art, 1.8, 23, 14.4, .048, 113, .88)
     panel = bpy.data.materials["Vista"]
     nodes, links = panel.node_tree.nodes, panel.node_tree.links

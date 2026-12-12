@@ -3,7 +3,7 @@ using UnityEngine;
 
 public sealed class InterfaceTextures : AssetPostprocessor
 {
-    public override uint GetVersion() => 3;
+    public override uint GetVersion() => 4;
 
     // 全周の遠景は縮小画像で焦点をぼかす。固定カメラの二枚は原寸だけで使う。
     static void CompressBackground(TextureImporter texture)
@@ -22,6 +22,16 @@ public sealed class InterfaceTextures : AssetPostprocessor
 
     void OnPreprocessTexture()
     {
+        if (assetPath == "Assets/Game/Stage/Resources/Grassland.png" ||
+            assetPath == "Assets/Game/Stage/Resources/Ruins.png" ||
+            assetPath == "Assets/Game/Stage/Resources/Falls.png")
+        {
+            var card = (TextureImporter)assetImporter;
+            card.npotScale = TextureImporterNPOTScale.None;
+            card.wrapMode = TextureWrapMode.Clamp;
+            card.filterMode = FilterMode.Trilinear;
+            return;
+        }
         if (assetPath.StartsWith("Assets/Game/Stage/Resources/") && assetPath.EndsWith("_1k.jpg"))
         {
             var terrain = (TextureImporter)assetImporter;

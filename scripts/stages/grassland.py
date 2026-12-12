@@ -205,7 +205,7 @@ def build(pal):
     hills(pal.forest,126,96,47,-10,7)
     ground=surface("Grass","76713B","AD9D59",.56,.29)
     meadow(ground,130,1.8,4)
-    art=Path(__file__).resolve().parents[2]/"Assets/Game/Stage/Resources/Grassland.png"
+    art=Path(__file__).resolve().parent/"art/Grassland.png"
     vista(art,4,109,45,.383,87,1.22,top=.79)
     for angle in (-164,-157,-133,-125,-61,-51,-26,-20,17,32,39,47,99,127,139,151,178):
         tree(pal,point(angle, random(24,41),-.52),random(4.6,10))

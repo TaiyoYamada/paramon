@@ -98,7 +98,17 @@ def render(args):
     scene.camera=land.label_object("Horizon",camera,(0,0,2.1))
     scene.camera.rotation_euler=(math.pi/2,0,-math.radians(args.angle))
     camera.clip_end=1600
-    if args.field:
+    if args.card:
+        # 選択画面の札は横長なので、地面より建物と空に高さを使う。
+        azimuth, pitch, field = {
+            "Grassland": (-10, 5.5, 72),
+            "Ruins": (0, 3.6, 60),
+            "Falls": (0, 5.5, 71),
+        }[args.world]
+        scene.camera.rotation_euler=(math.radians(90 + pitch),0,-math.radians(azimuth))
+        camera.type="PERSP"
+        camera.angle=math.radians(field)
+    elif args.field:
         camera.type="PERSP"
         camera.angle=math.radians(args.field)
     else:
@@ -115,7 +125,7 @@ def render(args):
     scene.cycles.adaptive_threshold=.008
     scene.cycles.sample_clamp_indirect=4
     scene.render.resolution_x=args.width
-    scene.render.resolution_y=args.width//(2 if args.field else 8)
+    scene.render.resolution_y=args.width*2//5 if args.card else args.width//(2 if args.field else 8)
     scene.render.resolution_percentage=100
     scene.render.image_settings.color_mode="RGB"
     scene.render.image_settings.file_format="PNG"
@@ -131,6 +141,7 @@ if __name__=="__main__":
     parser.add_argument("world",choices=["Grassland","Ruins","Falls"])
     parser.add_argument("--width",type=int,default=4096)
     parser.add_argument("--field",type=float,default=0)
+    parser.add_argument("--card",action="store_true")
     parser.add_argument("--angle",type=float,default=0)
     parser.add_argument("--samples",type=int,default=8)
     parser.add_argument("--output",type=Path,required=True)
