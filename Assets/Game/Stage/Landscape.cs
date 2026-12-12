@@ -118,16 +118,16 @@ internal sealed class Landscape
         }
 
         void Blade(Vector3 foot, Vector3 reach, float height, float width, Color lower, Color upper,
-                   float flex)
+                   float flex, float baseFlex = 0)
         {
             var side = Vector3.Cross(Vector3.up, reach).normalized * width;
             var middle = foot + reach * .38f + Vector3.up * height * .64f;
             var tip = foot + reach + Vector3.up * height;
             int first = vertices.Count;
-            Vertex(foot - side * .45f, lower, 0);
-            Vertex(foot + side * .45f, lower, 0);
-            Vertex(middle - side, Color.Lerp(lower, upper, .71f), flex * .4f);
-            Vertex(middle + side, Color.Lerp(lower, upper, .92f), flex * .4f);
+            Vertex(foot - side * .45f, lower, baseFlex);
+            Vertex(foot + side * .45f, lower, baseFlex);
+            Vertex(middle - side, Color.Lerp(lower, upper, .71f), Mathf.Lerp(baseFlex, flex, .4f));
+            Vertex(middle + side, Color.Lerp(lower, upper, .92f), Mathf.Lerp(baseFlex, flex, .4f));
             Vertex(tip, upper, flex);
             triangles.Add(first);
             triangles.Add(first + 1);
@@ -138,6 +138,17 @@ internal sealed class Landscape
             triangles.Add(first + 2);
             triangles.Add(first + 3);
             triangles.Add(first + 4);
+        }
+
+        // 茎の折れ点を境に、頂点と同じ2本の線分に沿って葉の付け根を決める。
+        Vector3 Branch(Vector3 center, Vector3 reach, float height, float flexibility, float t,
+                       out float baseFlex)
+        {
+            float lower = Mathf.Clamp01(t / .38f);
+            float upper = Mathf.Clamp01((t - .38f) / .62f);
+            // Wild では曲げの量が頂点のアルファの二乗に比例する。
+            baseFlex = flexibility * Mathf.Sqrt(.16f * lower + .84f * upper);
+            return center + reach * t + Vector3.up * (height * (.64f * lower + .36f * upper));
         }
 
         Color tipColor = index == 0   ? new Color(.73f, .69f, .35f)
@@ -183,11 +194,11 @@ internal sealed class Landscape
                     for (int joint = 1; joint <= 3; joint++)
                     {
                         float t = joint / 4f;
-                        var stem = center + forward * length * t + Vector3.up * (.21f * Mathf.Sqrt(t));
+                        var stem = Branch(center, forward * length, .21f, .65f, t, out float flex);
                         float leaflet = length * (.5f - t * .32f);
                         for (int side = -1; side <= 1; side += 2)
                             Blade(stem, (forward * .6f + across * side) * leaflet, .028f, leaflet * .19f,
-                                  grass, tipColor, .32f);
+                                  grass, tipColor, flex+.12f, flex);
                     }
                 }
             }
@@ -200,9 +211,9 @@ internal sealed class Landscape
                 for (int tier = 0; tier < 3; tier++)
                 {
                     float t = .78f + tier * .09f;
-                    var grain = center + bend * t + Vector3.up * stalk * t;
+                    var grain = Branch(center, bend, stalk + .035f, .82f, t, out float flex);
                     float side = tier % 2 == 0 ? 1 : -1;
-                    Blade(grain, new Vector3(side * .047f, 0, -.018f), .056f, .016f, upper, seed, .80f);
+                    Blade(grain, new Vector3(side * .047f, 0, -.018f), .056f, .016f, upper, seed, .85f, flex);
                 }
             }
         }
@@ -223,6 +234,11 @@ internal sealed class Landscape
                 gravel = center;
             float size = pebble ? (cluster ? .025f + Sample() * .070f : .035f + Sample() * .10f)
                                 : .24f + Sample() * (index == 2 ? 1.04f : .62f);
+            if (!pebble && index == 2)
+            {
+                float outcrop = Mathf.PerlinNoise(center.x * .17f + 5, center.z * .17f + 13);
+                size *= Mathf.Lerp(.18f, .94f, Mathf.SmoothStep(0, 1, (outcrop - .39f) / .32f));
+            }
             float height = size * (.19f + Sample() * .35f);
             var tint = stone * (.86f + Sample() * .33f);
             var cap = Color.Lerp(tint, grass, index == 1 && !pebble ? .23f : .08f);
