@@ -133,7 +133,7 @@ public sealed class ActorModel : MonoBehaviour
         int colors = reader.ReadUInt16();
         var shader = Resources.Load<Shader>("ActorSurface");
         bool first = palette == null;
-        const int stone = 7, slate = 8;
+        const int stone = 7, slate = 8, visor = 29;
         var strata = first ? Resources.Load<Texture2D>("rock_face_diff_1k") : null;
         if (first)
             palette = new Material[colors, Styles];
@@ -156,9 +156,12 @@ public sealed class ActorModel : MonoBehaviour
                     continue;
                 }
                 var material = new Material(shader) { name = "Surface " + i, color = color };
+                material.SetTexture("_ParamonActorNoise", SurfaceNoise.Texture);
                 material.SetFloat("_Metallic", metallic);
                 material.SetFloat("_Glossiness", gloss);
                 material.SetColor("_EmissionColor", (Color)color * emission);
+                if (i == visor)
+                    material.SetFloat("_Visor", 1);
                 if (i == stone || i == slate)
                     material.SetTexture("_Strata", strata);
                 palette[i, style] = material;
@@ -174,13 +177,15 @@ public sealed class ActorModel : MonoBehaviour
             int indices = (int)reader.ReadUInt32();
             string name = shape.Names[joint];
             byte finish = 0;
-            // 部位名と生成元の色番号を組み合わせ、着替えの布地だけに織り方を渡す。
-            const int porcelain = 0, carbon = 1, black = 2, orange = 4;
+            // 同じ色でも衣装の布、岩、皮膚では表面の凹凸が異なる。
+            const int porcelain = 0, carbon = 1, black = 2, aluminum = 3, orange = 4, firstIris = 21;
             if (species == 0)
             {
-                if ((name.StartsWith("Wear21") && material == black) ||
-                    (name.StartsWith("Wear31") && material == carbon) ||
-                    (name.StartsWith("Wear32Knee") && material == carbon))
+                if (material == carbon && (name == "Body" || name.EndsWith("Arm") || name.EndsWith("Leg")))
+                    finish = 128;
+                else if ((name.StartsWith("Wear21") && material == black) ||
+                         (name.StartsWith("Wear31") && material == carbon) ||
+                         (name.StartsWith("Wear32Knee") && material == carbon))
                     finish = 255;
                 else if (((name.StartsWith("Wear01") || name.StartsWith("Wear21") ||
                            name.StartsWith("Wear32")) &&
@@ -191,14 +196,33 @@ public sealed class ActorModel : MonoBehaviour
             }
             else if (species == 1 && (material == stone || (material == slate && name != "Head")))
                 finish = 32;
+            else if (species >= 3 && species != 5 && material > black && material < firstIris &&
+                     material != aluminum && name != "ScreenLenses")
+            {
+                const int ruby = 10, moss = 12, leaf = 13;
+                bool scales =
+                    (species == 3 && material == ruby && !name.EndsWith("Wing") && !name.EndsWith("Outer")) ||
+                    (species == 9 && (material == moss || material == leaf));
+                finish = scales ? (byte)80 : (byte)64;
+            }
             var vertices = new Vector3[points];
             var normals = new Vector3[points];
+            var tangents = new Vector4[points];
             var colors32 = new Color32[points];
             var triangles = new int[indices];
             for (int k = 0; k < points; k++)
             {
                 vertices[k] = ReadPoint(reader);
                 normals[k] = new Vector3(reader.ReadInt16(), reader.ReadInt16(), reader.ReadInt16()) / 32767;
+                // UVを持たないメッシュでも、凹凸の法線をStandardの接空間に戻せるようにする。
+                var normal = normals[k].normalized;
+                if (normal.y < -.9999f)
+                    tangents[k] = new Vector4(1, 0, 0, 1);
+                else
+                {
+                    float slope = normal.x / (1 + normal.y);
+                    tangents[k] = new Vector4(1 - normal.x * slope, -normal.x, -normal.z * slope, 1);
+                }
                 colors32[k] = new Color32(finish, reader.ReadByte(), reader.ReadByte(), reader.ReadByte());
             }
             for (int k = 0; k < indices; k++)
@@ -228,7 +252,7 @@ public sealed class ActorModel : MonoBehaviour
                 lowest.z /= bottomCount;
             }
             var mesh = new Mesh { name = shape.Names[joint], vertices = vertices, normals = normals,
-                                  colors32 = colors32, triangles = triangles };
+                                  tangents = tangents,       colors32 = colors32, triangles = triangles };
             mesh.UploadMeshData(true);
             shape.Surfaces.Add(
                 new Surface { Joint = joint, Mesh = mesh, MaterialIndex = material, Lowest = lowest,
@@ -426,20 +450,20 @@ public sealed class ActorModel : MonoBehaviour
             wave = Mathf.SmoothStep(0, 1, lift * 1.25f);
             if (wave > 0)
                 waveBend = 24 + 24 * Mathf.Sin(reactionAge * 24);
-            weightX = .064f + .014f * lift;
+            weightX = .037f + .014f * lift;
             weightZ = -.027f;
-            sink = -.025f + .038f * lift;
-            tilt = -3;
-            lean = 4 - 8 * lift;
-            twist = 7 - 14 * lift;
-            look = -3 + 2 * curious - 10 * lift;
-            headYaw = 20 - 8 * curious + 5 * eyeContact + 8 * lift;
+            sink = .002f + .038f * lift;
+            tilt = 2;
+            lean = 1.6f - 6 * lift;
+            twist = -5 - 9 * lift;
+            look = 5 + 2 * curious - 10 * lift;
+            headYaw = 13 - 9 * curious + 7 * eyeContact + 9 * lift;
             headRoll = -7 * curious + 3 * lift;
             earTwitch = Mathf.SmoothStep(1, 0, Mathf.Abs(beat - 2.36f) / .125f);
             arms = 1 - 9 * lift;
-            guard = -7;
-            spread = 11 + 5 * lift;
-            hip = 1 - wave;
+            guard = -13;
+            spread = 5 + 9 * lift;
+            hip = .44f * (1 - wave);
             break;
         case "dress":
             float nod = reactionAge < .6f ? Mathf.Sin(Mathf.PI * reactionAge / .6f) : 0;
@@ -619,14 +643,13 @@ public sealed class ActorModel : MonoBehaviour
         else
         {
             body.localPosition = weight + pelvis - body.localRotation * pelvis;
-            float stagger = FourLegged ? .015f : home ? -.115f : action == "dress" ? 0 : .10f;
+            float stagger = FourLegged ? .015f : home ? -.158f : action == "dress" ? 0 : .10f;
             GroundLegs(body, phase * speed / (2 * Mathf.PI), pace * Mathf.SmoothStep(0, 1, phase / .12f),
                        stagger);
         }
         Turn("Head", look - tilt * .54f, headYaw - twist * .55f, headRoll - stride * 5 - lean * .45f);
         if (species == 0)
         {
-            joints["Head"].localScale = Vector3.one * (home ? 1.085f : 1);
             float blinkTime = Mathf.Repeat(phase, 7.3f);
             float distance = Mathf.Min(Mathf.Abs(blinkTime - 3.18f), Mathf.Abs(blinkTime - 6.58f));
             float blink = Mathf.SmoothStep(1, 0, distance / .083f);
