@@ -46,6 +46,31 @@ public sealed partial class ParamonGame
     private void Replay()
     {
         CombatHud(replayIndex, replayTime);
+        if (!replayPlaying && Event.current.type == EventType.Repaint)
+        {
+            // HPの変化は直前の行動によることがある。現在の行動に関係する設定は自分の顔の下に出す。
+            var frame = result.Frames[replayIndex];
+            var action = localSecond ? frame.EnemyAction : frame.PlayerAction;
+            int index = action switch {
+                BattleAction.Move => 0,
+                BattleAction.Charge => 1,
+                BattleAction.Attack or BattleAction.Melee => 2,
+                BattleAction.Dodge => 5,
+                BattleAction.Guard => 6,
+                BattleAction.Heal => 8,
+                BattleAction.Refill => 9,
+                _ => -1
+            };
+            if (index >= 0)
+            {
+                var item = GameCopy.Settings[index];
+                Plate(R(33, 176, 440, 49), ink, 12);
+                Text(R(43, 177, 75, 45), L.T("notebook.settings"), 16, muted, true, true);
+                MoveIcon(R(122, 179, 41, 41), SettingIcons[index]);
+                Text(R(170, 177, 205, 45), item.Name, 19, white, false, true);
+                Text(R(377, 177, 86, 45), item.Format(latest.Settings.GetValue(index)), 21, gold, true, true);
+            }
+        }
         Panel(R(491, 28, 218, 67));
         Text(R(500, 30, 200, 30), L.T("replay.replay"), 20, white, true, true);
         float shownTime = result.Frames[replayIndex].Time;

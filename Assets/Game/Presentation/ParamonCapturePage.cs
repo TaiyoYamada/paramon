@@ -198,8 +198,6 @@ public sealed partial class ParamonGame
             }
             CaptureBattle(requestedPage);
             break;
-        case "ReplayHeal":
-        case "ReplayOther":
         case "ReplayRest":
         case "ReplayAfter":
         case "ReplayLast":
@@ -216,42 +214,14 @@ public sealed partial class ParamonGame
             }
             else if (requestedPage == "ReplayLast")
                 SeekReplay(result.Frames.Count - 1);
-            else if (requestedPage != "ReplayRest")
-            {
-                bool left = requestedPage == "ReplayHeal";
-                int heal =
-                    Enumerable.Range(1, result.Frames.Count - 1)
-                        .First(i => ReplayHp(result.Frames[i], left) > ReplayHp(result.Frames[i - 1], left));
-                SeekReplay(heal);
-            }
             motionStart = replayTime;
             break;
+        case "ReplayHeal":
+        case "ReplayOther":
         case "ReplayBoth":
         case "ReplayMoving":
-            bool moving = requestedPage == "ReplayMoving";
-            for (int seed = 23088; seed < 23138; seed++)
-            {
-                var sample = BattleSimulation.Run(player.Settings, enemy, seed);
-                for (int i = 1; i < sample.Frames.Count; i++)
-                {
-                    var frame = sample.Frames[i];
-                    var previous = sample.Frames[i - 1];
-                    bool visible = moving ? frame.PlayerHit && (frame.PlayerX != previous.PlayerX ||
-                                                                frame.PlayerZ != previous.PlayerZ)
-                                          : frame.PlayerHit && frame.EnemyHit;
-                    if (!visible)
-                        continue;
-                    StartBattle(sample, GameCopy.EnemyName(enemy), seed);
-                    Go(Page.Result);
-                    Go(Page.Replay);
-                    // 同じ命中を、静止画では直接、動画では0.5秒前からたどる。
-                    bool leadIn = moving && Array.IndexOf(args, "-paramonFrames") >= 0;
-                    SeekReplay(leadIn ? Mathf.Max(0, i - 5) : i);
-                    motionStart = replayTime;
-                    return;
-                }
-            }
-            throw new InvalidOperationException($"No matching frame for {requestedPage}");
+            CaptureReplay(requestedPage, Array.IndexOf(args, "-paramonFrames") >= 0);
+            break;
         case "RandomResult":
             randomSeed = true;
             StartSolo(37526);
@@ -440,10 +410,13 @@ public sealed partial class ParamonGame
                     player.Settings.SetStep(0, 1);
                 RunBatch();
                 batchChangedOnly = requestedPage is "BatchChanged" or "BatchUnchanged";
-                if (requestedPage == "BatchHistory" || requestedPage == "CompareSeeds")
-                    Go(Page.History);
+                if (requestedPage == "BatchHistory")
+                    OpenBatchHistory();
                 if (requestedPage == "CompareSeeds")
+                {
+                    Go(Page.History);
                     Go(Page.Conditions);
+                }
                 if (requestedPage == "BatchHealth")
                     batchMetric = 1;
             }
@@ -492,6 +465,41 @@ public sealed partial class ParamonGame
             OpenMultiplayer();
             break;
         }
+    }
+
+    private void CaptureReplay(string moment, bool motion)
+    {
+        // 固有技の違いで、同じ相手では両者のHPが同時に減る瞬間がないことがある。
+        int count = GameCopy.Models.Length;
+        for (int attempt = 0; attempt < count * 5; attempt++)
+        {
+            int opponent = (enemy + attempt) % count;
+            int seed = FixedSeed(opponent) + attempt / count;
+            var sample = BattleSimulation.Run(player.Settings, opponent, seed);
+            for (int i = 1; i < sample.Frames.Count; i++)
+            {
+                var frame = sample.Frames[i];
+                var previous = sample.Frames[i - 1];
+                bool visible = moment switch {
+                    "ReplayHeal" => frame.PlayerHp > previous.PlayerHp,
+                    "ReplayOther" => frame.EnemyHp > previous.EnemyHp,
+                    "ReplayBoth" => frame.PlayerHp < previous.PlayerHp && frame.EnemyHp < previous.EnemyHp,
+                    "ReplayMoving" => frame.PlayerHit && (frame.PlayerX != previous.PlayerX ||
+                                                          frame.PlayerZ != previous.PlayerZ),
+                    _ => false
+                };
+                if (!visible)
+                    continue;
+                enemy = opponent;
+                StartBattle(sample, GameCopy.EnemyName(enemy), seed);
+                Go(Page.Result);
+                Go(Page.Replay);
+                SeekReplay(motion ? Mathf.Max(0, i - 5) : i);
+                motionStart = replayTime;
+                return;
+            }
+        }
+        throw new InvalidOperationException($"No matching frame for {moment}");
     }
 
     private void CaptureBattle(string moment)

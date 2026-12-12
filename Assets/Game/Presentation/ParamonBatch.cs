@@ -158,7 +158,7 @@ public sealed partial class ParamonGame
                 batchMetric = metric;
         }
         if (Button(R(46, 746, 266, 56), L.T("batch.battle_log"), null, 22, symbol: ButtonIcon.Notebook))
-            Go(Page.History);
+            OpenBatchHistory();
 
         string title = GameCopy.Metrics[batchMetric] + (batchMetric == 0 ? "" : L.T("batch.avg"));
         Text(R(375, 134, comparableBatch ? 380 : 606, 45), title, 29, white, false, true);
@@ -235,12 +235,7 @@ public sealed partial class ParamonGame
                 BatchResultValue(previousColumn, y, previousBatch[index], maximum, aqua);
                 if (Button(R(1018, top + 1, 128, rowHeight - 2), L.T("batch.compare"), null, 19))
                 {
-                    firstRecord = notebook.Entries.IndexOf(record);
-                    secondRecord = notebook.Entries.IndexOf(previousBatch[index]);
-                    historyOffset = firstRecord / 5 * 5;
-                    historyMetric = Mathf.Max(3, batchMetric);
-                    historyChangesOnly = true;
-                    Go(Page.History);
+                    OpenBatchHistory(index);
                     return;
                 }
             }
@@ -252,6 +247,26 @@ public sealed partial class ParamonGame
         Text(R(492, 751, 539, 50),
              L.F("batch.battle_range", batchOffset + 1, Mathf.Min(batchOffset + rows, count), count),
              20, muted, true);
+    }
+
+    private void OpenBatchHistory(int index = -1)
+    {
+        if (comparableBatch)
+        {
+            if (index == -1)
+                index = batchChangedIndices.Count > 0 ? batchChangedIndices[0] : 0;
+            int current = notebook.Entries.IndexOf(batchRecords[index]);
+            int previous = notebook.Entries.IndexOf(previousBatch[index]);
+            if (current >= 0 && previous >= 0)
+            {
+                firstRecord = current;
+                secondRecord = previous;
+                historyOffset = firstRecord / 5 * 5;
+                historyMetric = Mathf.Max(3, batchMetric);
+                historyChangesOnly = true;
+            }
+        }
+        Go(Page.History);
     }
 
     private void BatchSummary(float y, string label, List<Record> records, float? average, float maximum,
