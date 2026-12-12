@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 import bpy
+import numpy as np
 from mathutils import Vector
 
 ROOT = Path(__file__).resolve().parent
@@ -13,6 +14,9 @@ sys.path.insert(0, str(ROOT))
 studio = importlib.import_module("render_keys")
 OUTPUT = ROOT.parent / "Logs/ArtDirection/Balloon/Balloon.png"
 PIXELS_PER_UNIT = 60
+FRAME_WIDTH = 432
+FRAME_HEIGHT = 192
+SHADOW_FADE_WIDTH = 24
 
 
 def outline():
@@ -133,17 +137,35 @@ def make_balloon():
     bpy.ops.object.camera_add(location=(0, 0, 9))
     camera = bpy.context.object
     camera.data.type = "ORTHO"
-    camera.data.ortho_scale = 6
+    camera.data.ortho_scale = FRAME_WIDTH / PIXELS_PER_UNIT
     scene.camera = camera
     return scene
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--width", type=int, default=1440)
+    parser.add_argument("--width", type=int, default=FRAME_WIDTH * 4)
     parser.add_argument("--samples", type=int, default=256)
+    parser.add_argument("--output", type=Path, default=OUTPUT)
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else [])
-    if args.width < 3 or args.width % 3:
-        parser.error("--width は3の正の倍数を指定してください")
-    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-    studio.render(make_balloon(), args.width, args.width // 3, args.samples, OUTPUT)
+    height, remainder = divmod(args.width * FRAME_HEIGHT, FRAME_WIDTH)
+    if args.width <= 0 or remainder:
+        parser.error("--width は9の正の倍数を指定してください")
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    output = args.output.resolve()
+    studio.render(make_balloon(), args.width, height, args.samples, output)
+
+    # シェルの外に足した余白で、レンダー枠まで届く薄い影を消す。
+    image = bpy.data.images.load(str(output))
+    pixels = np.empty(args.width * height * 4, dtype=np.float32)
+    image.pixels.foreach_get(pixels)
+    x = np.arange(args.width)
+    y = np.arange(height)
+    edge_x = np.minimum(x, args.width - 1 - x)
+    edge_y = np.minimum(y, height - 1 - y)
+    distance = np.minimum(edge_x[None, :], edge_y[:, None])
+    fade_width = SHADOW_FADE_WIDTH * args.width / FRAME_WIDTH
+    fade = np.clip(distance / fade_width, 0, 1)
+    pixels.reshape(height, args.width, 4)[:, :, 3] *= fade**2 * (3 - 2 * fade)
+    image.pixels.foreach_set(pixels)
+    image.save()

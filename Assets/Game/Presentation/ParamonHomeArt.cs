@@ -68,8 +68,8 @@ public sealed partial class ParamonGame
                 GUI.matrix = resting * Matrix4x4.TRS(tip, Quaternion.identity, scale) *
                              Matrix4x4.Translate(-tip);
             }
-            prompt.y += press;
-            GUI.DrawTexture(prompt, balloon);
+            // 影の余白だけを広げて、本体と文字の位置をそろえる。
+            GUI.DrawTexture(R(prompt.x - 36, prompt.y + press - 36, 432, 192), balloon);
             Text(R(754, 137 + press, 291, 43), GameCopy.Questions[setting], 22, ink, true, true);
             MoveIcon(R(772, 182 + press, 43, 43), SettingIcons[setting]);
             string value = GameCopy.Settings[setting].Format(player.Settings.GetValue(setting));

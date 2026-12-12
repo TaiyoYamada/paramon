@@ -53,7 +53,7 @@ if not any(
 atlas_sizes = {
     "Adjusters.png": (1472, 928),
     "Badges.png": (1536, 1536),
-    "Balloon.png": (1440, 480),
+    "Balloon.png": (1728, 768),
     "BattleBadges.png": (1536, 768),
     "Checks.png": (512, 256),
     "Collectors.png": (2048, 2000),

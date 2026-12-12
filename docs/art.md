@@ -36,7 +36,7 @@ cp Logs/ArtDirection/Mark.png Assets/Game/Presentation/Resources/
 "$blender" -b --python-exit-code 1 --python scripts/render_conditions.py -- --size 512 --samples 192
 cp Logs/ArtDirection/AppIcon/portrait-1024.png Assets/Artwork/AppIcon.png
 "$blender" -b --python-exit-code 1 --python scripts/render_workshop.py -- --size 512 --samples 256
-"$blender" -b --python-exit-code 1 --python scripts/render_balloon.py -- --width 1440 --samples 256
+"$blender" -b --python-exit-code 1 --python scripts/render_balloon.py -- --width 1728 --samples 512
 "$blender" -b --python-exit-code 1 --python scripts/render_crest.py -- --height 768 --samples 384
 "$blender" -b --python-exit-code 1 --python scripts/render_battle_badges.py -- --size 768 --samples 384
 for atlas in Badges Elements Finish Conditions Workshop Balloon Crest BattleBadges; do
@@ -105,6 +105,8 @@ Unity側では `RiverFlow.png` を色補正せず、緑と青を赤で割って�
 Unityの [TextureImporter](https://docs.unity3d.com/6000.3/Documentation/ScriptReference/TextureImporter.SetPlatformTextureSettings.html) で iPad は ASTC 4×4、Mac は BC7 に指定する。元の寸法にミップマップを付けたままでは、明示指定後もRGBA32になった。草原の縮小画像を外すと24.5 MBになるが、遠景のぼかしに必要なため、全周画像の各辺を2の累乗へ切り上げ、縮小画像を含めて圧縮する。草原は16,384×2,048で42.7 MB。横幅は [Apple GPUの仕様表](https://developer.apple.com/metal/Metal-Feature-Set-Tables.pdf) にあるApple3の2Dテクスチャ上限に当たる。画角の決まった格納庫と整備室には縮小画像を持たせない。画像サイズはUnityの書き出しログにある `Used Assets` の値で、iPad実機のメモリ使用量は別途測る。
 
 ## UIの画像と出力サイズ
+
+ホームの吹き出しは操作できる範囲が360×120で、周囲の影のために各辺に36ずつ余白を取る。余白のうち外側24で影を透明にする。Blenderで4倍の1728×768として出力し、文字とタップ範囲は本体の位置を使う。
 
 画像を画面上で小さく描くとき、縮小用の画像がないとロゴや行動アイコンの輪郭に階段が出る。背景の整備室を除き、UIのミップマップは残す。これを保ちながら圧縮するため、固定の枠に描く画像は[縦横を近い2の累乗に合わせる](https://docs.unity3d.com/6000.3/Documentation/ScriptReference/TextureImporterNPOTScale.html)。リプレイの卓ときせかえの部位カードは、大きいiPadでも奥行や細い縫い目を残すため上の寸法にそろえる。キー・見出し・ロゴは描画時に画像の縦横比を使うため元の寸法を維持する。
 
