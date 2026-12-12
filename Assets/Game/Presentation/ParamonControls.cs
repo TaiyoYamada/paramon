@@ -131,7 +131,7 @@ public sealed partial class ParamonGame
         Plate(face, down ? new Color(.9f, .89f, .82f) : Color.white, 12, racing);
     }
 
-    private bool Press(Rect rect, bool primary = false)
+    private bool Press(Rect rect, bool primary = false, bool playSound = true)
     {
         Event e = Event.current;
         if (e.type == EventType.MouseDown && rect.Contains(e.mousePosition))
@@ -143,7 +143,8 @@ public sealed partial class ParamonGame
         releasedOn = page;
         tapTime = Time.unscaledTime;
         tapPoint = e.mousePosition;
-        meter.PlayOneShot(primary ? confirm : click);
+        if (playSound)
+            meter.PlayOneShot(primary ? confirm : click);
         return true;
     }
 
@@ -188,9 +189,9 @@ public sealed partial class ParamonGame
     }
 
     private bool Button(Rect rect, string label, Color? color = null, int size = 26, bool enabled = true,
-                        HomeIcon? symbol = null)
+                        HomeIcon? symbol = null, bool playSound = true)
     {
-        bool clicked = enabled && Press(rect, color.HasValue);
+        bool clicked = enabled && Press(rect, color.HasValue, playSound);
         Color face = enabled ? color ?? slate : new Color32(46, 54, 68, 255);
         Rect content = Key(rect, face, enabled && Down(rect), enabled);
         Color foreground = !enabled ? new Color32(145, 154, 165, 255) : color.HasValue ? ink : white;
