@@ -216,15 +216,20 @@ public sealed partial class Stage : MonoBehaviour
 
     static float ActionStarted(IReadOnlyList<BattleFrame> frames, int index, bool playerOwned)
     {
-        var action = playerOwned ? frames[index].PlayerAction : frames[index].EnemyAction;
-        while (index > 0)
-        {
-            var previous = frames[index - 1];
-            if ((playerOwned ? previous.PlayerAction : previous.EnemyAction) != action)
-                break;
+        while (index > 0 && !ActionBegan(frames[index - 1], frames[index], playerOwned))
             index--;
-        }
         return frames[index].Time;
+    }
+
+    static bool ActionBegan(BattleFrame previous, BattleFrame current, bool playerOwned)
+    {
+        var action = playerOwned ? current.PlayerAction : current.EnemyAction;
+        var previousAction = playerOwned ? previous.PlayerAction : previous.EnemyAction;
+        if (action != previousAction)
+            return true;
+        if (action != BattleAction.Attack && action != BattleAction.Melee)
+            return false;
+        return playerOwned ? current.Ammo < previous.Ammo : current.EnemyAmmo < previous.EnemyAmmo;
     }
 
     public static void Play(BattleFrame current, bool localSecond)
@@ -235,9 +240,11 @@ public sealed partial class Stage : MonoBehaviour
         bool first = stage.frame == null;
         stage.MatchProjectiles(current);
         stage.Sync(localSecond ? 1 : 0, current.PlayerX, current.PlayerZ, current.PlayerFacing,
-                   current.PlayerAction, current.PlayerHit, current.PlayerElement, first, playerOwned: true);
+                   current.PlayerAction, current.PlayerHit, current.PlayerElement, first, playerOwned: true,
+                   restart: !first && ActionBegan(stage.frame, current, true));
         stage.Sync(localSecond ? 0 : 1, current.EnemyX, current.EnemyZ, current.EnemyFacing,
-                   current.EnemyAction, current.EnemyHit, current.EnemyElement, first, playerOwned: false);
+                   current.EnemyAction, current.EnemyHit, current.EnemyElement, first, playerOwned: false,
+                   restart: !first && ActionBegan(stage.frame, current, false));
         stage.frame = current;
     }
 
@@ -276,7 +283,7 @@ public sealed partial class Stage : MonoBehaviour
     }
 
     void Sync(int side, float x, float z, float bearing, BattleAction action, bool hit, BattleElement element,
-              bool first, bool playerOwned)
+              bool first, bool playerOwned, bool restart)
     {
         targets[side] = new Vector3(x, 0, z);
         directions[side] = Quaternion.Euler(0, bearing, 0);
@@ -285,7 +292,7 @@ public sealed partial class Stage : MonoBehaviour
             actors[side].transform.SetPositionAndRotation(targets[side], directions[side]);
         if (hit)
             RecordImpact(side, action == BattleAction.Guard, playerOwned);
-        SetPose(side, action == BattleAction.Move ? "run" : action.ToString().ToLowerInvariant());
+        SetPose(side, action == BattleAction.Move ? "run" : action.ToString().ToLowerInvariant(), restart);
     }
 
     public static void Finish(int winningSide)
@@ -297,9 +304,9 @@ public sealed partial class Stage : MonoBehaviour
             instance.SetPose(side, winningSide < 0 ? "idle" : side == winningSide ? "win" : "lose");
     }
 
-    void SetPose(int side, string action)
+    void SetPose(int side, string action, bool restart = false)
     {
-        if (poses[side] == action)
+        if (!restart && poses[side] == action)
             return;
         poses[side] = action;
         posesSince[side] = ActionTime;
