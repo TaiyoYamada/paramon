@@ -74,7 +74,7 @@ public sealed partial class ParamonGame
              white, false, true);
         if (records.Count == 0)
         {
-            Badge(R(681, 186, 216, 216), HomeIcon.Notebook);
+            Badge(R(681, 186, 216, 216), ButtonIcon.Notebook);
             Text(R(436, 414, 710, 74), L.T("notebook.no_battles_saved_yet"), 34, orange, true, true);
             Text(R(436, 505, 710, 100), L.T("notebook.play_a_battle_to_compare"), 25, muted, true);
             if (Button(R(555, 641, 474, 90), L.T("homeart.practice"), orange, 31))
@@ -114,9 +114,9 @@ public sealed partial class ParamonGame
                 secondRecord = index;
             }
         }
-        if (Button(R(46, 754, 76, 48), "〈", null, 22, historyOffset > 0))
+        if (Button(R(46, 754, 76, 48), "", enabled: historyOffset > 0, symbol: ButtonIcon.PreviousPage))
             historyOffset -= 5;
-        if (Button(R(277, 754, 76, 48), "〉", null, 22, historyOffset + 5 < records.Count))
+        if (Button(R(277, 754, 76, 48), "", enabled: historyOffset + 5 < records.Count, symbol: ButtonIcon.NextPage))
             historyOffset += 5;
         Text(R(132, 754, 135, 48), $"{historyOffset / 5 + 1} / {(records.Count + 4) / 5}", 19, muted, true);
 
@@ -124,10 +124,10 @@ public sealed partial class ParamonGame
         var second = records.Count > 1 ? records[secondRecord] : null;
         if (returnFromHistory != Page.Result || !networkBattle)
         {
-            if (Button(R(878, 30, 293, 68), L.T("notebook.tune_with_a"), orange, 23,
+            if (Button(R(878, 30, 293, 68), L.T("notebook.tune_with_a") + "  #" + (records.Count - firstRecord), orange, 22,
                        first.Version == ProfileVersion))
                 LoadSettings(first.Settings, records.Count - firstRecord);
-            if (Button(R(569, 30, 293, 68), L.T("notebook.tune_with_b"), aqua, 23,
+            if (Button(R(569, 30, 293, 68), L.T("notebook.tune_with_b") + (second == null ? "" : "  #" + (records.Count - secondRecord)), aqua, 22,
                        second?.Version == ProfileVersion))
                 LoadSettings(second.Settings, records.Count - secondRecord);
         }
@@ -177,7 +177,7 @@ public sealed partial class ParamonGame
             if (second != null)
                 HistoryBar(R(columnB + 10, 298, 213, 29), second.Time, maxTime, aqua, L.T("combat.s"));
 
-            if (Button(R(409, 329, 243, 46), GameCopy.Metrics[historyMetric] + "  〉", null, 18))
+            if (Button(R(409, 329, 243, 46), GameCopy.Metrics[historyMetric], null, 18, symbol: ButtonIcon.NextPage))
                 historyMetric = historyMetric == GameCopy.Metrics.Length - 1 ? 3 : historyMetric + 1;
             Text(R(columnA + 10, 331, 213, 40), HistoryMetric(first, historyMetric), 21, white, false, true);
             if (second != null)
@@ -280,8 +280,8 @@ public sealed partial class ParamonGame
         }
 
         Plate(R(401, heading, 756, 45), ink, 8);
-        Text(R(414, heading, 183, 45),
-             comparable ? L.T("notebook.changes") + changed + L.T("notebook.total")
+        Text(R(414, heading, 163, 45),
+             comparable ? L.F("notebook.changes", changed)
                         : L.T("notebook.settings"),
              21, white, false, true);
         if (comparable && Button(R(584, heading, 128, 45),
@@ -321,6 +321,9 @@ public sealed partial class ParamonGame
         string note;
         if (mixed)
             note = L.T("notebook.these_logs_use_different_sets");
+        else if (changed > 1 && CurrentEnemy(first) && CurrentEnemy(second) &&
+                 first.Enemy == second.Enemy && first.Seed == second.Seed)
+            note = L.T("notebook.isolate_change");
         else if (aBatch && bBatch)
             note = first.Batch == second.Batch ? L.T("notebook.a_and_b_are_from")
                                                : L.T("notebook.different_batches");
@@ -473,7 +476,7 @@ public sealed partial class ParamonGame
             return GameCopy.MetricValue(metric, record.PlayerHp);
         if (metric == 2)
             return GameCopy.MetricValue(metric, record.Time);
-        return record.Metrics?.Length == GameCopy.Metrics.Length
+        return record.HasSample(metric)
                    ? GameCopy.MetricValue(metric, record.Metrics[metric])
                    : "―";
     }

@@ -10,6 +10,9 @@ internal static class GameCopy
         public readonly string Unit;
         public readonly int Digits;
         public readonly string[] Effects;
+        public readonly string[] Values = new string[BattleSettings.StepCount];
+        public string Lower;
+        public string Higher;
 
         public Setting(string name, string unit, int digits, params string[] effects)
         {
@@ -103,6 +106,25 @@ internal static class GameCopy
         }
     }
 
+    internal static (int Count, string Name, string Before, string After) FirstChange(BattleSettings before,
+                                                                                     BattleSettings after)
+    {
+        int count = 0;
+        int first = -1;
+        for (int i = 0; i < Settings.Length; i++)
+        {
+            if (before.GetStep(i) == after.GetStep(i))
+                continue;
+            if (count == 0)
+                first = i;
+            count++;
+        }
+        if (count == 0)
+            return (0, "", "", "");
+        var item = Settings[first];
+        return (count, item.Name, item.Values[before.GetStep(first)], item.Values[after.GetStep(first)]);
+    }
+
     internal static string EnemyName(int enemy) => Models[enemy];
 
     internal static string Action(BattleAction action)
@@ -165,6 +187,18 @@ internal static class GameCopy
                         L.T("combat.get_less_energy_back"), L.T("combat.get_more_energy_at_once"),
                         L.T("combat.no_defense_while_refilling"))
         };
+        var sample = BattleSettings.Default();
+        for (int i = 0; i < Settings.Length; i++)
+        {
+            var item = Settings[i];
+            for (int step = 0; step < item.Values.Length; step++)
+            {
+                sample.SetStep(i, step);
+                item.Values[step] = item.Format(sample.GetValue(i));
+            }
+            item.Lower = L.T("lab.lower") + item.Values[0];
+            item.Higher = L.T("lab.higher") + item.Values[item.Values.Length - 1];
+        }
         Questions = new string[] { L.T("combat.how_far_from_your_rival"),
                                    L.T("combat.how_long_to_charge"),
                                    L.T("combat.how_many_hits_in_a"),

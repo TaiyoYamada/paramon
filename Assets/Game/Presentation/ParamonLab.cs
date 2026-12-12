@@ -11,7 +11,8 @@ public sealed partial class ParamonGame
     private int lastAdjustedSetting;
     private BattleSettings dragSettings;
     private int previewShotsPlayed = -1;
-    private Texture2D fader;
+    private BattleSettings previousPreview;
+    private Texture2D throttle;
     private Texture2D wardrobeKeys, fittings, turnArrows;
     private float dressDragX;
     private int dressChangedSlot = -1;
@@ -265,7 +266,7 @@ public sealed partial class ParamonGame
             float center = row.center.y - 1 + InstrumentKey(row, adjusters, selected);
             MoveIcon(R(53, center - 20, 40, 40), SettingIcons[index]);
             Text(R(100, center - 24, 211, 48), item.Name, 19, selected ? ink : white, false, selected);
-            Text(R(316, center - 21, 74, 42), item.Format(shown.GetValue(index)), 22, selected ? gold : white,
+            Text(R(316, center - 21, 74, 42), item.Values[shown.GetStep(index)], 22, selected ? gold : white,
                  true, true);
             if (comparing && referenceSettings.GetStep(index) != shown.GetStep(index))
             {
@@ -279,6 +280,7 @@ public sealed partial class ParamonGame
             {
                 previewShotsPlayed = -1;
                 setting = index;
+                previousPreview = null;
                 Stage.Preview(setting, shown);
             }
         }
@@ -301,11 +303,6 @@ public sealed partial class ParamonGame
         string example = setting == 5 ? L.T("lab.movement_preview") : L.T("lab.action_preview");
         Text(R(456, 118, 103, 48), example, 17, gold, true, true);
         Text(R(569, 118, 385, 48), Stage.PreviewReadout, 20, white);
-        if (Button(R(982, 117, 190, 50), L.T("lab.play_again"), null, 20))
-        {
-            Stage.Preview(setting, shown, replay: true);
-            previewShotsPlayed = dragSettings == null && (setting == 1 || setting == 2) ? 0 : -1;
-        }
         DemonstrationScale();
         Panel(R(448, 441, 724, 381));
         var current = GameCopy.Settings[setting];
@@ -321,7 +318,7 @@ public sealed partial class ParamonGame
         {
             Text(R(814, 453, 80, 48), comparing ? L.T("lab.saved") : L.T("lab.before"), 20,
                  comparing ? aqua : muted, true, true);
-            Text(R(895, 453, 78, 48), current.Format(previousSettings.GetValue(setting)), 22, white, true,
+            Text(R(895, 453, 78, 48), current.Values[previous], 22, white, true,
                  true);
             Text(R(974, 456, 26, 45), "→", 21, muted, true, true);
         }
@@ -330,7 +327,7 @@ public sealed partial class ParamonGame
         Plate(Inset(readout, 1.5f), ink, 9);
         Plate(Inset(readout, 3), new Color32(52, 40, 33, 255), 7, graphite);
         Plate(R(readout.x + 7, readout.y + 12, 3, 23), orange, 1.5f, enamel);
-        Text(R(1014, 453, 128, 49), current.Format(shown.GetValue(setting)), 32,
+        Text(R(1014, 453, 128, 49), current.Values[before], 32,
              new Color32(255, 231, 174, 255), true, true);
         Rect connection = R(468, 502, 684, 38);
         if (setting == 1)
@@ -342,19 +339,17 @@ public sealed partial class ParamonGame
 
         Rect track = R(554, 543, 511, 60);
         float position = track.x + before * track.width / lastStep;
-        Rect groove = R(track.x - 20, track.center.y - 15, track.width + 40, 30);
-        Plate(groove, new Color32(108, 114, 119, 255), 15, graphite);
-        Plate(Inset(groove, 1.5f), new Color32(11, 15, 23, 255), 14);
-        Plate(R(track.x - 13, track.center.y - 3, position - track.x + 13, 6), new Color32(161, 72, 24, 255),
-              3, enamel);
-        Plate(R(track.x - 12, track.center.y - 1, position - track.x + 12, 2), orange, 1, enamel);
-        for (int step = 0; step <= lastStep; step++)
+        if (Event.current.type == EventType.Repaint)
         {
-            float x = track.x + step * track.width / lastStep;
-            bool lit = step <= before;
-            Plate(R(x - 3, track.center.y - 8, 6, 16), lit ? new Color32(152, 74, 29, 255) : slate, 3);
-            Plate(R(x - 1.5f, track.center.y - 6, 3, 12), lit ? new Color32(255, 225, 159, 255) : muted, 1.5f,
-                  enamel);
+            throttle ??= Resources.Load<Texture2D>("Throttle");
+            var rail = R(track.x - 24.5f, track.center.y - 27, 560, 54);
+            const float fraction = 560f / 612;
+            GUI.DrawTextureWithTexCoords(rail, throttle, R(0, .5f, fraction, .5f));
+            float lit = position - rail.x;
+            GUI.DrawTextureWithTexCoords(R(rail.x, rail.y, lit, rail.height), throttle,
+                                         R(0, 0, lit / 612, .5f));
+            GUI.DrawTextureWithTexCoords(R(position - 26, track.center.y - 27, 52, 54), throttle,
+                                         R(fraction, dragSettings != null ? 0 : .5f, 52f / 612, .5f));
         }
         if (showPrevious)
         {
@@ -363,7 +358,6 @@ public sealed partial class ParamonGame
             Plate(R(mark - 7, track.center.y + 21, 14, 5), comparing ? aqua : muted, 2.5f);
             Plate(R(mark - 5, track.center.y + 23, 10, 1), ink, .5f);
         }
-        Fader(R(position - 23.5f, track.center.y - 25, 47, 50), dragSettings != null);
 
         var input = Event.current;
         Rect touchArea = R(track.x - 23, track.y, track.width + 46, track.height);
@@ -377,6 +371,11 @@ public sealed partial class ParamonGame
         {
             previewShotsPlayed = -1;
             GUIUtility.hotControl = slider;
+            if (previousPreview != null)
+            {
+                previousPreview = null;
+                Stage.Preview(setting, player.Settings);
+            }
             dragSettings = shown = player.Settings.Clone();
         }
         if (dragSettings != null && GUIUtility.hotControl == slider &&
@@ -399,6 +398,7 @@ public sealed partial class ParamonGame
         if (before != after)
         {
             previewShotsPlayed = -1;
+            previousPreview = null;
             PlayStepSound(after);
             shown.SetStep(setting, after);
             Stage.Preview(setting, shown);
@@ -416,43 +416,64 @@ public sealed partial class ParamonGame
         if (minus || plus)
             PersistPlayer();
 
-        var limits = BattleSettings.Default();
-        limits.SetStep(setting, 0);
-        Effects(466, L.T("lab.lower") + current.Format(limits.GetValue(setting)), current.Effects[0],
-                current.Effects[1]);
-        limits.SetStep(setting, lastStep);
-        Effects(816, L.T("lab.higher") + current.Format(limits.GetValue(setting)), current.Effects[2],
-                current.Effects[3]);
+        Effects(466, current.Lower, current.Effects[0], current.Effects[1]);
+        Effects(816, current.Higher, current.Effects[2], current.Effects[3]);
 
-        if (Button(R(466, 756, 302, 48), L.T("lab.undo_last_change"), null, 20, beforeAdjustment != null))
+        // 変更でキーが増減しても、ドラッグ中のスライダーのコントロールIDを変えない。
+        bool old = showPrevious && Button(R(976, 117, 95, 51), L.T("lab.old_value"),
+                                          previousPreview != null ? aqua : slate, 19);
+        bool now = showPrevious ? Button(R(1077, 117, 95, 51), L.T("lab.new_value"),
+                                        previousPreview == null ? gold : slate, 19)
+                                 : Button(R(982, 117, 190, 51), L.T("lab.play_again"), null, 20);
+        if (old || now)
+        {
+            previousPreview = null;
+            if (old)
+            {
+                // 他の9項目を固定したまま、選んだ1項目の違いだけを見せる。
+                previousPreview = shown.Clone();
+                previousPreview.SetStep(setting, previous);
+            }
+            Stage.Preview(setting, previousPreview ?? shown, replay: true);
+            previewShotsPlayed = setting == 1 || setting == 2 ? 0 : -1;
+        }
+
+        Record source = ReferenceRecord;
+        bool canRepeat = CurrentEnemy(source);
+        if (Button(R(466, 752, canRepeat ? 141 : 302, 54),
+                   canRepeat ? L.T("lab.undo") : L.T("lab.undo_last_change"), null, 20, beforeAdjustment != null))
         {
             previewShotsPlayed = -1;
             player.Settings = beforeAdjustment;
             beforeAdjustment = null;
+            previousPreview = null;
             referenceNumber = undoReference ?? referenceNumber;
             undoReference = null;
             setting = lastAdjustedSetting;
             Stage.Preview(setting, player.Settings, replay: true);
             PersistPlayer();
         }
-        if (Button(R(785, 756, 367, 48), L.T("lab.battle_with_these_settings"), orange, 22))
+        if (canRepeat)
+        {
+            if (Button(R(616, 752, 209, 54), L.T("lab.choose_enemy"), null, 20))
+                Go(Page.Enemies);
+            if (Button(R(834, 752, 318, 54), L.T("lab.run_again"), orange, 21))
+            {
+                enemy = source.Enemy;
+                arena = source.Arena;
+                StartSolo(source.Seed);
+            }
+        }
+        else if (Button(R(785, 752, 367, 54), L.T("lab.battle_with_these_settings"), orange, 22))
             Go(Page.Enemies);
 
         if (previewShotsPlayed >= 0 && Event.current.type == EventType.Repaint)
         {
             int shots = Stage.PreviewFirstCycleShots;
             if (shots > previewShotsPlayed && !meter.mute)
-                meter.PlayOneShot(launches[(int)shown.PlayerElement()], .56f);
+                meter.PlayOneShot(launches[(int)(previousPreview ?? shown).PlayerElement()], .56f);
             previewShotsPlayed = shots;
         }
-    }
-
-    private void Fader(Rect rect, bool pressed)
-    {
-        if (Event.current.type != EventType.Repaint)
-            return;
-        fader ??= Resources.Load<Texture2D>("Fader");
-        GUI.DrawTextureWithTexCoords(rect, fader, R(pressed ? .5f : 0, 0, .5f, 1));
     }
 
     private void LoadSettings(BattleSettings source, int recordNumber = 0)
@@ -490,7 +511,7 @@ public sealed partial class ParamonGame
                                        { "", L.T("lab.shorts"), L.T("lab.side_pockets") },
                                        { "", L.T("lab.white_laces"), L.T("lab.ankle_boots") },
                                        { "", L.T("lab.with_pockets"), L.T("lab.twin_nozzles") } };
-        SettingIcons = new int[] { 6, 7, 0, 5, 1, 2, 1, 3, 3, 4 };
+        SettingIcons = new int[] { 6, 7, 0, 5, 1, 2, 10, 3, 11, 4 };
     }
 }
 }

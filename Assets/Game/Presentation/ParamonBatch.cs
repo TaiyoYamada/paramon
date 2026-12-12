@@ -6,6 +6,9 @@ namespace Paramon.Presentation
 {
 public sealed partial class ParamonGame
 {
+    private readonly List<int> batchChangedIndices = new List<int>();
+    private bool batchChangedOnly;
+
     private void Batch()
     {
         Panel(R(28, 124, 376, 698));
@@ -42,15 +45,12 @@ public sealed partial class ParamonGame
 
         ArenaPicker();
         Panel(R(423, 124, 451, 478));
-        Plate(R(443, 143, 411, 188), ink, 12, graphite);
-        Portrait(R(541, 145, 214, 184), batchPreviewEnemy + 1);
-        Text(R(446, 335, 407, 53), GameCopy.EnemyName(batchPreviewEnemy), 30, white, false, true);
         var move = GameCopy.EnemyMoves[batchPreviewEnemy];
-        MoveIcon(R(443, 389, 41, 41), 9);
-        Text(R(491, 384, 360, 51), move.Name, 25, gold, false, true);
-        Text(R(446, 440, 407, 56), move.Attack, 21);
-        Text(R(446, 502, 407, 33), L.T("batch.dodge_tip"), 18, aqua, false, true);
-        Text(R(446, 535, 407, 49), move.Hint, 21, white, false, true);
+        Text(R(446, 140, 407, 55), GameCopy.EnemyName(batchPreviewEnemy), 31, white, true, true);
+        EnemyMoveIcon(R(555, 198, 186, 186), batchPreviewEnemy);
+        Text(R(446, 384, 407, 54), move.Name, 29, gold, true, true);
+        Text(R(446, 438, 407, 57), move.Attack, 21, white, true);
+        MoveHint(R(442, 503, 413, 78), move.Hint);
 
         Panel(R(895, 487, 275, 115));
         Text(R(915, 493, 231, 36), L.T("batch.battle_setup"), 20, white, false, true);
@@ -107,18 +107,41 @@ public sealed partial class ParamonGame
             comparableBatch = previousBatch[index].Enemy == batchRecords[index].Enemy &&
                               previousBatch[index].Seed == batchRecords[index].Seed;
         }
+        batchChangedIndices.Clear();
+        if (comparableBatch)
+        {
+            for (int index = 0; index < batchRecords.Count; index++)
+            {
+                if (previousBatch[index].Outcome != batchRecords[index].Outcome)
+                    batchChangedIndices.Add(index);
+            }
+        }
         notebook.Entries.InsertRange(0, batchRecords);
         firstRecord = 0;
         secondRecord = 1;
         historyOffset = 0;
         PersistHistory();
+        batchChangedOnly = false;
         batchOffset = 0;
         Go(Page.BatchResult);
     }
 
     private void BatchResult()
     {
-        if (Button(R(849, 30, 323, 68), L.T("batch.tune"), white, 23, symbol: HomeIcon.Settings))
+        if (comparableBatch)
+        {
+            // 一度のまとめて対戦では、全員と同じ設定で戦う。
+            var (countChanged, name, from, to) = GameCopy.FirstChange(previousBatch[0].Settings, batchRecords[0].Settings);
+            Plate(R(518, 19, 319, 87), ink, 14);
+            Text(R(529, 23, 297, 33), L.T("batch.same_seeds"), 17, aqua, true, true);
+            string label = countChanged switch {
+                0 => L.T("match.same_settings"),
+                1 => $"{name}  {from} → {to}",
+                _ => name + "  " + L.F("match.more", countChanged - 1)
+            };
+            Text(R(528, 55, 299, 45), label, 20, white, true, true);
+        }
+        if (Button(R(849, 30, 323, 68), L.T("batch.tune"), white, 23, symbol: ButtonIcon.Settings))
             Go(Page.Settings);
         Panel(R(28, 124, 302, 698));
         Panel(R(350, 124, 822, 698));
@@ -129,32 +152,43 @@ public sealed partial class ParamonGame
             Rect row = R(46, y, 266, 54);
             bool active = batchMetric == metric;
             y += Tile(row, active);
-            Text(R(59, y, 240, 54), GameCopy.Metrics[metric], 21, active ? ink : white, false, active);
+            StatIcon(R(56, y + 4, 42, 42), metric);
+            Text(R(104, y - 2, 197, 54), GameCopy.Metrics[metric], 21, active ? ink : white, false, active);
             if (Press(row))
                 batchMetric = metric;
         }
-        if (Button(R(46, 746, 266, 56), L.T("batch.battle_log"), null, 22))
+        if (Button(R(46, 746, 266, 56), L.T("batch.battle_log"), null, 22, symbol: ButtonIcon.Notebook))
             Go(Page.History);
 
         string title = GameCopy.Metrics[batchMetric] + (batchMetric == 0 ? "" : L.T("batch.avg"));
-        Text(R(375, 134, 606, 45), title, 29, white, false, true);
+        Text(R(375, 134, comparableBatch ? 380 : 606, 45), title, 29, white, false, true);
+        if (comparableBatch &&
+            Button(R(759, 131, 245, 50),
+                   batchChangedOnly ? L.T("batch.show_all_opponents")
+                                    : L.F("batch.changed_outcomes", batchChangedIndices.Count),
+                   batchChangedOnly ? gold : null, 20))
+        {
+            batchChangedOnly = !batchChangedOnly;
+            batchOffset = 0;
+        }
         Plate(R(1014, 137, 134, 39), ink, 12);
         Text(R(1017, 137, 128, 39), batchRecords.Count + L.T("batch.battles"), 22, gold, true, true);
 
         float maximum = BatchGraphMaximum();
-        float current = BatchAverage(batchRecords);
+        float? current = BatchAverage(batchRecords);
         Plate(R(373, 184, 775, batchMetric == 0 && comparableBatch ? 132 : 113), ink, 14);
-        BatchSummary(190, L.T("batch.this_run"), batchRecords, current, maximum, orange);
         if (comparableBatch)
         {
-            float previous = BatchAverage(previousBatch);
-            BatchSummary(230, L.T("batch.last_run"), previousBatch, previous, maximum, aqua);
-            string change = BatchChange(current, previous);
+            float? previous = BatchAverage(previousBatch);
+            BatchSummary(190, L.T("batch.last_run"), previousBatch, previous, maximum, aqua);
+            BatchSummary(230, L.T("batch.this_run"), batchRecords, current, maximum, orange);
+            string change = current.HasValue && previous.HasValue ? BatchChange(current.Value, previous.Value) : "―";
             Text(R(851, batchMetric == 0 ? 274 : 262, 281, 34), L.T("batch.change") + change, 19, gold, true,
                  true);
         }
         else
         {
+            BatchSummary(190, L.T("batch.this_run"), batchRecords, current, maximum, orange);
             string message = previousBatch.Count == 0 ? L.T("batch.compare_next_batch")
                                                       : L.T("batch.the_opponents_or_seeds_changed");
             Text(R(390, 231, 742, 36), message, 20, muted);
@@ -168,26 +202,37 @@ public sealed partial class ParamonGame
         if (batchMetric == 5)
             Text(R(376, 298, 767, 34), GameCopy.DodgeRateHelp, 18, muted);
         Text(R(389, 332, 285, 30), L.T("batch.opponent"), 19, muted);
-        Text(R(701, 332, 146, 30), L.T("batch.this_run"), 19, orange, true, true);
+        const float previousColumn = 701;
+        float currentColumn = comparableBatch ? 859 : previousColumn;
         if (comparableBatch)
-            Text(R(859, 332, 146, 30), L.T("batch.last_run"), 19, aqua, true, true);
+            Text(R(previousColumn, 332, 146, 30), L.T("batch.last_run"), 19, aqua, true, true);
+        Text(R(currentColumn, 332, 146, 30), L.T("batch.this_run"), 19, orange, true, true);
+
+        int count = batchChangedOnly ? batchChangedIndices.Count : batchRecords.Count;
+        if (count == 0)
+        {
+            Text(R(391, 447, 740, 65), L.T("batch.no_outcome_changes"), 24, muted, true);
+            return;
+        }
 
         const int rows = 8;
-        float rowPitch = Mathf.Min(75, 376f / Mathf.Min(rows, batchRecords.Count));
+        float rowPitch = Mathf.Min(75, 376f / Mathf.Min(rows, count));
         float rowHeight = rowPitch - 3;
-        for (int index = batchOffset; index < Mathf.Min(batchOffset + rows, batchRecords.Count); index++)
+        int pageEnd = Mathf.Min(batchOffset + rows, count);
+        for (int slot = batchOffset; slot < pageEnd; slot++)
         {
+            int index = batchChangedOnly ? batchChangedIndices[slot] : slot;
             var record = batchRecords[index];
-            float top = 365 + (index - batchOffset) * rowPitch;
+            float top = 365 + (slot - batchOffset) * rowPitch;
             float y = top + (rowHeight - 44) * .5f;
             Plate(R(373, top, 775, rowHeight), ink, 8);
             Portrait(R(379, top + 1, 57, rowHeight - 2), record.Enemy + 1);
             Text(R(438, y, 164, 43), GameCopy.EnemyName(record.Enemy), 19, white, false, true);
             Text(R(606, y, 90, 43), GameCopy.EnemyMoves[record.Enemy].Name, 15, muted);
-            BatchResultValue(701, y, record, maximum, orange);
+            BatchResultValue(currentColumn, y, record, maximum, orange);
             if (comparableBatch)
             {
-                BatchResultValue(859, y, previousBatch[index], maximum, aqua);
+                BatchResultValue(previousColumn, y, previousBatch[index], maximum, aqua);
                 if (Button(R(1018, top + 1, 128, rowHeight - 2), L.T("batch.compare"), null, 19))
                 {
                     firstRecord = notebook.Entries.IndexOf(record);
@@ -200,21 +245,21 @@ public sealed partial class ParamonGame
                 }
             }
         }
-        if (Button(R(375, 751, 111, 50), "〈", null, 23, batchOffset > 0))
+        if (Button(R(375, 751, 111, 50), "", enabled: batchOffset > 0, symbol: ButtonIcon.PreviousPage))
             batchOffset -= rows;
-        if (Button(R(1036, 751, 111, 50), "〉", null, 23, batchOffset + rows < batchRecords.Count))
+        if (Button(R(1036, 751, 111, 50), "", enabled: batchOffset + rows < count, symbol: ButtonIcon.NextPage))
             batchOffset += rows;
         Text(R(492, 751, 539, 50),
-             L.F("batch.battle_range", batchOffset + 1, Mathf.Min(batchOffset + rows, batchRecords.Count),
-                 batchRecords.Count),
+             L.F("batch.battle_range", batchOffset + 1, Mathf.Min(batchOffset + rows, count), count),
              20, muted, true);
     }
 
-    private void BatchSummary(float y, string label, List<Record> records, float average, float maximum,
+    private void BatchSummary(float y, string label, List<Record> records, float? average, float maximum,
                               Color color)
     {
         Text(R(390, y, 94, 39), label, 20, color, false, true);
-        Text(R(491, y, 125, 39), GameCopy.MetricValue(batchMetric, average), 29, white, false, true);
+        Text(R(491, y, 125, 39), average.HasValue ? GameCopy.MetricValue(batchMetric, average.Value) : "―",
+             29, white, false, true);
         if (batchMetric == 0)
         {
             int wins = 0;
@@ -239,10 +284,8 @@ public sealed partial class ParamonGame
             Text(R(904, y, 78, 39), L.F("batch.l", losses), 20, coral, false, true);
             Text(R(986, y, 145, 39), L.F("batch.d", draws), 20, gold, false, true);
         }
-        else
-        {
-            Gauge(R(625, y + 15, 181, 12), average, maximum, color);
-        }
+        else if (average.HasValue)
+            Gauge(R(625, y + 15, 181, 12), average.Value, maximum, color);
     }
 
     private string BatchChange(float current, float previous)
@@ -284,17 +327,23 @@ public sealed partial class ParamonGame
             Text(R(x, y, 146, 43), Outcome(record.Outcome), 20, OutcomeColor(record.Outcome), true, true);
             return;
         }
-        float value = record.Metrics[batchMetric];
-        Text(R(x, y, 146, 33), GameCopy.MetricValue(batchMetric, value), 19, white, true, true);
-        Gauge(R(x + 10, y + 33, 126, 7), value, maximum, color);
+        Text(R(x, y, 146, 33), HistoryMetric(record, batchMetric), 19, white, true, true);
+        if (record.HasSample(batchMetric))
+            Gauge(R(x + 10, y + 33, 126, 7), record.Metrics[batchMetric], maximum, color);
     }
 
-    private float BatchAverage(List<Record> records)
+    private float? BatchAverage(List<Record> records)
     {
         float sum = 0;
+        int count = 0;
         foreach (var record in records)
+        {
+            if (!record.HasSample(batchMetric))
+                continue;
             sum += record.Metrics[batchMetric];
-        return sum / records.Count;
+            count++;
+        }
+        return count > 0 ? sum / count : null;
     }
 }
 }
