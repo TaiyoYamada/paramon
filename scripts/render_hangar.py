@@ -88,7 +88,7 @@ def lit(name, source, aim, power, size, color):
     return obj
 
 
-def outside():
+def outside(bench):
     # 遠景と室内を同じ太陽の向きに合わせる。
     image = bpy.data.images.load(str(STAGE / "Grassland.png"))
     bpy.ops.mesh.primitive_plane_add(size=2,location=(0,30,4.5),rotation=(math.pi/2,0,0))
@@ -100,7 +100,7 @@ def outside():
     sample = nodes.new("ShaderNodeTexImage")
     sample.image = image
     emission = nodes.new("ShaderNodeEmission")
-    emission.inputs["Strength"].default_value = 1.48
+    emission.inputs["Strength"].default_value = 2.48 if bench else 1.48
     links.new(sample.outputs["Color"],emission.inputs["Color"])
     links.new(emission.outputs[0],nodes.get("Material Output").inputs["Surface"])
     view.data.materials.append(mat)
@@ -258,29 +258,92 @@ def architecture():
     case(4.32,3.27,0,pale)
 
 
-def light_stage():
-    bpy.context.scene.world.color = (.38,.43,.53)
-    lit("Skylight",(0,1,4.6),(0,.6,0),420,(4,3),(.82,.88,1))
-    lit("Door",(1,6.4,2.99),(0,-2,.1),680,(4.1,3.5),(1,.74,.52))
+def light_stage(bench):
+    bpy.context.scene.world.color = (.095,.071,.084) if bench else (.38,.43,.53)
+    lit("Skylight",(0,1,4.6),(0,.6,0),74 if bench else 420,(4,3),(.82,.88,1))
+    lit("Door",(1,6.4,2.99),(0,-2,.1),250 if bench else 680,(4.1,3.5),(1,.74,.52))
     lit("Windows",(-4,0,3),(0,2,1),270,(2,3),(1,.59,.28))
-    lit("Rim",(4.8,1.4,3),(0,.8,0),390,(2,3),(.58,.79,1))
+    lit("Rim",(4.8,1.4,3),(0,.8,0),80 if bench else 390,(2,3),(.58,.79,1))
     bpy.ops.object.light_add(type="SUN",location=(5,8,5))
     sun=bpy.context.object
-    sun.rotation_euler = Vector((-.68,-1,-.435)).to_track_quat("-Z","Y").to_euler()
+    sun.rotation_euler = Vector((-.064,-1,-.189) if bench else (-.68,-1,-.435)).to_track_quat("-Z","Y").to_euler()
     sun.data.angle = .084
-    sun.data.color = (1,.75,.47)
-    sun.data.energy = 7.2
+    sun.data.color = (1,.374,.098) if bench else (1,.75,.47)
+    sun.data.energy = 10.8 if bench else 7.2
 
 
-def render(width,samples,output):
-    bpy.ops.object.camera_add(location=(.05,-5.82,1.31))
+def workshop():
+    # ホームの発着口を右に見ながら、格納庫の西側にある整備机を写す。
+    for i in range(3):
+        y = 3.725 - i * 1.865
+        part("Locker back", charcoal, (-5.51, y, 1.79), (.58, 1.55, 3.58), .036)
+        for side in (-1, 1):
+            center = y + side * .38
+            part("Locker door", metal if i == 0 else charcoal, (-5.149, center, 1.72), (.125, .73, 3.21), .036)
+            for slot in range(5):
+                part("Louver", black, (-5.075, center, 2.7 + .066 * slot), (.025, .463, .041), .006)
+            part("Handle", charcoal, (-5.052, center - .25, 1.63), (.095, .075, .45), .014)
+            part("Plate", orange, (-5.070, center, 2.46), (.032, .38, .116), .01)
+        part("Valance", charcoal, (-5.176, y, 3.51), (.57, 1.57, .183), .042)
+        part("Under light", warm, (-4.921, y, 3.407), (.087, 1.29, .045), .012)
+        lit("Task", (-4.854,y,3.361),(-5.071,y,1.721),42,(.24,1.29),(1,.55,.23))
+
+    for i in range(4):
+        y = -.49 + 1.82 * i
+        part("Runner", black, (-2.38, y, 4.494), (4.02, .242, .28), .034)
+        part("Duct", metal, (-2.38, y, 4.364), (3.83, .155, .098), .021)
+        part("Light", warm, (-2.38, y, 4.292), (3.62, .12, .076), .019)
+    for i in range(5):
+        x = -4.28 + i * .75
+        part("Mullion", metal, (x, 3.602, 4.604), (.07, .08, .835), .01, (0, -46, 0))
+    part("Band", orange, (-1.699, 3.575, 4.343), (5.56, .215, .201))
+    lit("Apron",(-1.42,3.389,4.175),(-2.385,.725,0),226,(4.72,.215),(1,.578,.227))
+    lit("Glancing", (1.202,6.92,1.594),(-2.66,-2.994,.37),661,(2.13,1.37),(1,.33,.065))
+
+
+    # 戸口の向こうの夕日。光輪も床のつやに映り込む。
+    bpy.ops.mesh.primitive_plane_add(size=21,location=(.49,23,6.147),rotation=(math.pi/2,0,0))
+    disk = bpy.context.object
+    disk.visible_shadow = False
+    amber=finish("Dusk","FF9F46")
+    disk.data.materials.append(amber)
+    nodes,links=amber.node_tree.nodes,amber.node_tree.links
+    uv=nodes.new("ShaderNodeTexCoord")
+    distance=nodes.new("ShaderNodeVectorMath")
+    distance.operation="DISTANCE"
+    distance.inputs[1].default_value=(.5,.5,0)
+    links.new(uv.outputs["UV"],distance.inputs[0])
+    ramp=nodes.new("ShaderNodeValToRGB")
+    stops=ramp.color_ramp.elements
+    stops[0].position=.019
+    stops[0].color=(1,1,1,1)
+    stops[1].position=.454
+    stops[1].color=(0,0,0,1)
+    for r,v in ((.021,.125),(.048,.054),(.126,.016),(.225,.005)):
+        stops.new(r).color=(v,v,v,1)
+    links.new(distance.outputs["Value"],ramp.inputs[0])
+    glow=nodes.new("ShaderNodeEmission")
+    glow.inputs["Color"].default_value=(1,.249,.032,1)
+    glow.inputs["Strength"].default_value=118
+    clear=nodes.new("ShaderNodeBsdfTransparent")
+    fade=nodes.new("ShaderNodeMixShader")
+    links.new(ramp.outputs[0],fade.inputs[0])
+    links.new(clear.outputs[0],fade.inputs[1])
+    links.new(glow.outputs[0],fade.inputs[2])
+    links.new(fade.outputs[0],nodes["Material Output"].inputs[0])
+
+
+def render(width,samples,output,bench):
+    position = (1.44,-4.34,.966) if bench else (.05,-5.82,1.31)
+    target = Vector((-2.74,3.487,1.32) if bench else (.05,0,.965))
+    bpy.ops.object.camera_add(location=position)
     camera = bpy.context.object
-    camera.rotation_euler = (Vector((.05,0,.965))-camera.location).to_track_quat("-Z","Y").to_euler()
+    camera.rotation_euler = (target-camera.location).to_track_quat("-Z","Y").to_euler()
     camera.data.sensor_fit = "VERTICAL"
-    camera.data.angle_y = 38*DEGREES
+    camera.data.angle_y = (43 if bench else 38)*DEGREES
     camera.data.dof.use_dof = True
-    camera.data.dof.focus_distance = 5.83
-    camera.data.dof.aperture_fstop = 0.8
+    camera.data.dof.focus_distance = 3.383 if bench else 5.83
+    camera.data.dof.aperture_fstop = .71 if bench else .8
     scene=bpy.context.scene
     scene.camera=camera
     scene.render.engine="CYCLES"
@@ -288,10 +351,11 @@ def render(width,samples,output):
     scene.cycles.use_denoising=True
     scene.cycles.adaptive_threshold = .007
     scene.render.resolution_x=width
-    scene.render.resolution_y=width*9//16
+    scene.render.resolution_y=width * 3 // 4 if bench else width * 9 // 16
     scene.render.resolution_percentage=100
     scene.render.image_settings.file_format="PNG"
     scene.render.image_settings.color_mode="RGB"
+    scene.view_settings.exposure = -.96 if bench else 0
     scene.view_settings.view_transform="AgX"
     scene.view_settings.look="AgX - Medium High Contrast"
     scene.render.filepath=str(output)
@@ -302,6 +366,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--width",type=int,default=1024)
     parser.add_argument("--samples",type=int,default=8)
+    parser.add_argument("--workshop",action="store_true")
     parser.add_argument("--output",type=Path,default=ROOT/"Logs/ArtDirection/Hangar.png")
     args=parser.parse_args(sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else [])
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -314,15 +379,17 @@ if __name__ == "__main__":
     rubber=finish("Rubber","1D1B22")
     black=finish("Pitch","191E27",.22)
     yellow=finish("Warning","FFB121",.16)
-    white=finish("Tube","FFF3D9",glow=6)
+    white=finish("Tube","FFB55B" if args.workshop else "FFF3D9",glow=1.4 if args.workshop else 6)
     warm=finish("Lamp","FFAE4A",glow=4)
     deck=finish("Deck","545360",.47)
     runway=finish("Runway","848385")
     scuff(deck,4,.01,.36)
     scuff(runway,11,.02,.41)
     scuff(orange,18,.005,.23)
-    outside()
+    outside(args.workshop)
     floor()
     architecture()
-    light_stage()
-    render(args.width,args.samples,args.output)
+    light_stage(args.workshop)
+    if args.workshop:
+        workshop()
+    render(args.width,args.samples,args.output,args.workshop)
