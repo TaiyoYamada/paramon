@@ -252,19 +252,18 @@ public sealed partial class ParamonGame
             float y = comparing ? 193 + index * 61 : 144 + index * 65;
             bool selected = setting == index;
             Rect row = R(44, y, 368, comparing ? 56 : 58);
-            Tile(row, selected);
-            MoveIcon(R(51, y + 7, 43, 43), SettingIcons[index]);
-            Text(R(100, y, 213, 56), item.Name, 19, selected ? ink : white, false, selected);
-            Text(R(316, y + 5, 74, 46), item.Format(shown.GetValue(index)), 22, selected ? ink : white, true,
-                 true);
+            float center = Adjuster(row, selected);
+            MoveIcon(R(53, center - 20, 40, 40), SettingIcons[index]);
+            Text(R(100, center - 24, 211, 48), item.Name, 19, selected ? ink : white, false, selected);
+            Text(R(316, center - 21, 74, 42), item.Format(shown.GetValue(index)), 22, selected ? gold : white, true, true);
             if (comparing && referenceSettings.GetStep(index) != shown.GetStep(index))
             {
                 changed++;
-                Plate(R(46, y + 8, 5, 40), selected ? ink : aqua, 2.5f);
-                Plate(R(394, y + 22, 11, 11), selected ? ink : aqua, 5.5f);
+                Plate(R(46, center - 21, 15, 15), ink, 7.5f);
+                Plate(R(48, center - 19, 11, 11), aqua, 5.5f, graphite);
             }
-            else if (selected)
-                Text(R(391, y + 4, 15, 47), "▶", 12, ink, true, true);
+            if (selected)
+                Text(R(392, center - 21, 15, 42), "▶", 12, ink, true, true);
             if (Press(row))
             {
                 setting = index;
@@ -276,7 +275,8 @@ public sealed partial class ParamonGame
         {
             Plate(R(44, 141, 368, 45), ink, 10);
             Text(R(56, 141, 194, 45), $"［記録{{きろく}}］ #{referenceNumber} から", 21, white, false, true);
-            Text(R(249, 141, 154, 45), $"{changed} か［所{{しょ}}］［変更{{へんこう}}］", 21, aqua, true, true);
+            Plate(R(248, 158, 11, 11), aqua, 5.5f, graphite);
+            Text(R(261, 141, 141, 45), $"{changed} か［所{{しょ}}］［変更{{へんこう}}］", 21, aqua, true, true);
         }
 
         if (batchRecords.Count > 0 && Button(R(535, 34, 203, 57), "まとめて［対戦{たいせん}］へ", null, 20))

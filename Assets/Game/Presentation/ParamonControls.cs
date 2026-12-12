@@ -4,6 +4,7 @@ namespace Paramon.Presentation
 {
 public sealed partial class ParamonGame
 {
+    private Texture2D adjusters;
     private readonly Texture2D[,] heads = new Texture2D[3, 3];
     private Texture2D navigation, badges, wordmark, hangar, shade, enamel, graphite, keys, cup, finishBoard, racing, panel, header, versus, lineup;
     private readonly Texture2D[,] faces = new Texture2D[11, ActorModel.Styles];
@@ -178,6 +179,18 @@ public sealed partial class ParamonGame
         var face=Inset(area,3);
         face.yMin += down ? 2 : 0;
         Plate(face, down ? new Color(.9f, .89f, .82f) : Color.white, 12, racing);
+    }
+
+    private float Adjuster(Rect area, bool selected)
+    {
+        bool pressed = Down(area);
+        if (Event.current.type == EventType.Repaint)
+        {
+            adjusters ??= Resources.Load<Texture2D>("Adjusters");
+            int frame = (selected ? 1 : 0) + (pressed ? 2 : 0);
+            GUI.DrawTextureWithTexCoords(area, adjusters, R(0, .75f - .25f * frame, 1, .25f));
+        }
+        return area.center.y + (pressed ? 1 : -1);
     }
 
     private bool Press(Rect rect, bool primary = false, bool playSound = true)

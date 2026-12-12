@@ -41,6 +41,7 @@ for atlas in Badges Elements Finish Conditions Workshop Balloon Crest BattleBadg
 done
 "$blender" -b --python-exit-code 1 --python scripts/render_header.py -- --height 320 --samples 192
 "$blender" -b --python-exit-code 1 --python scripts/render_fader.py -- --size 256 --samples 128
+"$blender" -b --python-exit-code 1 --python scripts/render_adjusters.py -- --scale 4 --samples 384 --output "$PWD/Assets/Game/Presentation/Resources/Adjusters.png"
 cp Logs/ArtDirection/Controls/{Header,Fader}.png Assets/Game/Presentation/Resources/
 cp Logs/ArtDirection/Keys3D/{Keys,Panel}.png Assets/Game/Presentation/Resources/
 "$blender" -b --python-exit-code 1 --python scripts/render_hangar.py -- --width 4096 --samples 512 --output "$PWD/Logs/ArtDirection/LaunchBay.png"
@@ -49,18 +50,21 @@ cp Logs/ArtDirection/LaunchBay.png Assets/Game/Stage/Resources/
 cp Logs/ArtDirection/WorkshopRoom.png Assets/Game/Presentation/Resources/Hangar.png
 ```
 
+調整キーは上から通常、選択中、通常の押下、選択中の押下の4段を撮る。値の窓とアイコン用のくぼみを彫り、天板が沈むときも金属枠に埋もれない高さにしている。Unityでは押下しても当たり判定を動かさず、天板上の文字と値だけを2ポイント下げる。
+
 格納庫はホームときせかえで共通。格納庫の戸口から草原の原画が見える。室内をあらかじめ描くため、主人公の足元に落ちる影とキャラクターの動きだけを端末上で計算できる。レンズを変更するときは `LaunchBay.cginc` とホームのカメラ、足元の床の境界を同時に確認する。
 
 設定の保存、対戦成績、通信ルーム、一括対戦では格納庫を整備机の側から撮影した `Hangar.png` を使う。戸口の夕日と床への映り込みを同じ照明で描く。
 
 ## 全周の遠景と圧縮
 
-Blenderの正距円筒カメラで俯角15度から仰角30度までを描く。手前は実際の3Dの草、地面、影で、奥の森と建物は全周画像。水平だけを繰り返し、`Backdrop.shader` で経度の境界をまたぐ微分の差を直す。試作は `--width 3072 --samples 3`。草原の本番画像を作り直すには次を実行する。
+Blenderの正距円筒カメラで俯角15度から仰角30度までを描く。手前は実際の3Dの草、地面、影で、奥の森と建物は全周画像。水平だけを繰り返し、`Backdrop.shader` で経度の境界をまたぐ微分の差を直す。試作は `--width 3072 --samples 3`。草原と研究所を作り直すには次を実行する。
 
 ```sh
 mkdir -p Logs/ArtDirection/World
 "$blender" -b --python-exit-code 1 --python scripts/stages/panorama.py -- Grassland --width 14336 --samples 160 --output "$PWD/Logs/ArtDirection/World/GrasslandSky.png"
-cp Logs/ArtDirection/World/GrasslandSky.png Assets/Game/Stage/Resources/
+"$blender" -b --python-exit-code 1 --python scripts/stages/panorama.py -- Ruins --width 12288 --samples 112 --output "$PWD/Logs/ArtDirection/World/RuinsSky.png"
+cp Logs/ArtDirection/World/{GrasslandSky,RuinsSky}.png Assets/Game/Stage/Resources/
 ```
 
 Unityの [TextureImporter](https://docs.unity3d.com/6000.3/Documentation/ScriptReference/TextureImporter.SetPlatformTextureSettings.html) で iPad は ASTC 4×4、Mac は BC7 に指定する。元の寸法にミップマップを付けたままでは、明示指定後もRGBA32になった。草原の縮小画像を外すと24.5 MBになるが、遠景のぼかしに必要なため、全周画像の各辺を2の累乗へ切り上げ、縮小画像を含めて圧縮する。草原は16,384×2,048で42.7 MB。横幅は [Apple GPUの仕様表](https://developer.apple.com/metal/Metal-Feature-Set-Tables.pdf) にあるApple3の2Dテクスチャ上限に当たる。画角の決まった格納庫と整備室には縮小画像を持たせない。画像サイズはUnityの書き出しログにある `Used Assets` の値で、iPad実機のメモリ使用量は別途測る。
