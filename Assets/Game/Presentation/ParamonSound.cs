@@ -315,6 +315,7 @@ public sealed partial class ParamonGame
             enemyMoveSource.volume = volume * (cue >= BattleCue.Impact ? .52f : .82f);
             enemyMoveSource.Play();
             lastMoveSoundAt = now;
+            DuckForBattleSound(now);
         }
         if (now - lastBattleSoundAt < .072f)
             return;
@@ -344,6 +345,8 @@ public sealed partial class ParamonGame
         meter.PlayOneShot(firstFighter != localSecond ? clips.Left : clips.Right, volume);
         lastBattleCue = cue;
         lastBattleSoundAt = now;
+        if (cue is BattleCue.Impact or BattleCue.Block)
+            DuckForBattleSound(now);
     }
 
     private static BattleCue ActionCue(BattleAction previous, BattleAction current, int previousAmmo,

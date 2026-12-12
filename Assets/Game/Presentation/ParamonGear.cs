@@ -4,7 +4,15 @@ namespace Paramon.Presentation
 {
 public sealed partial class ParamonGame
 {
+    private const float MusicDuckGain = .75f;
+    private const float LandingDuckGain = .35f;
+    private const float MusicDuckHold = .14f;
+    private const float MusicDuckRelease = .24f;
     private AudioSource bayTheme, matchTheme;
+    private AudioSource landingSource;
+    private float bayThemeLevel;
+    private float matchThemeLevel;
+    private float lastPrioritySoundAt = float.NegativeInfinity;
     private AudioClip ignition, visorReply, latch, release;
     private readonly AudioClip[] sole = new AudioClip[2];
     private bool ignitionPending;
@@ -16,6 +24,8 @@ public sealed partial class ParamonGame
     {
         bayTheme = Loop("BayTheme");
         matchTheme = Loop("MatchTheme");
+        landingSource = gameObject.AddComponent<AudioSource>();
+        landingSource.playOnAwake = false;
         var startup = SoundBuffer(.92f);
         AddNoise(startup, 0, .30f, .21f, .094f, .015f);
         AddVoice(startup, .012f, .43f, 68, 142, .15f, .21f, .57f);
@@ -67,27 +77,52 @@ public sealed partial class ParamonGame
         return source;
     }
 
+    private float MixClock => capture ? Capture.MotionTime : Time.unscaledTime;
+
     private void MixMusic()
     {
-        if (capture && Capture.MotionTime < 0)
+        float now = MixClock;
+        if (capture && now < 0)
             return;
+        if (meter.mute || lastSoundResult != result || now < lastPrioritySoundAt)
+            lastPrioritySoundAt = float.NegativeInfinity;
+
         // 数値を比べるときは静かにし、実演の弾と目盛りの音を残す。
         bool lobby = page is Page.Options or Page.Terms or Page.Privacy || page == Page.Home ||
                      page == Page.Dress || page == Page.Enemies;
         bool fighting = page == Page.Battle && !finishing;
-        Fade(bayTheme, lobby ? .21f : 0);
-        Fade(matchTheme, fighting ? .235f : 0);
+        float bayTarget = PlayingMovePreview ? .21f * MusicDuckGain : .21f;
+        float duckAge = now - lastPrioritySoundAt;
+        float recovery = Mathf.SmoothStep(0, 1, (duckAge - MusicDuckHold) / MusicDuckRelease);
+        Fade(bayTheme, lobby ? bayTarget : 0, ref bayThemeLevel);
+        Fade(matchTheme, fighting ? .235f : 0, ref matchThemeLevel, Mathf.Lerp(MusicDuckGain, 1, recovery));
+        landingSource.mute = meter.mute;
+        landingSource.volume = Mathf.Lerp(LandingDuckGain, 1, recovery);
+        if (meter.mute && movePreviewAudio && movePreviewAudio.isPlaying)
+            movePreviewAudio.Stop();
 
-        void Fade(AudioSource source, float target)
+        void Fade(AudioSource source, float target, ref float level, float gain = 1)
         {
             source.mute = meter.mute;
             if (target > 0 && !source.isPlaying)
                 source.Play();
             float delta = capture ? 1f / 60 : Time.unscaledDeltaTime;
-            source.volume = Mathf.MoveTowards(source.volume, target, delta * (target > 0 ? .32f : .68f));
-            if (source.volume == 0 && source.isPlaying)
+            level = Mathf.MoveTowards(level, target, delta * (target > 0 ? .32f : .68f));
+            source.volume = level * gain;
+            if (level == 0 && source.isPlaying)
                 source.Stop();
         }
+    }
+
+    private void DuckForBattleSound(float now)
+    {
+        if (page != Page.Battle || now == lastPrioritySoundAt)
+            return;
+
+        // ミックスの更新と接地音の後に鳴るので、このコマから音量を下げる。
+        lastPrioritySoundAt = now;
+        matchTheme.volume = matchThemeLevel * MusicDuckGain;
+        landingSource.volume = LandingDuckGain;
     }
 
     private void PlayGear(AudioClip sound)
@@ -106,11 +141,11 @@ public sealed partial class ParamonGame
         raisedFeet = raised;
         if (landed == 0 || meter.mute || finishing)
             return;
-        float now = capture ? Capture.MotionTime : Time.unscaledTime;
+        float now = MixClock;
         if (now - lastLanding < .126f || now - lastBattleSoundAt < .055f)
             return;
         lastLanding = now;
-        meter.PlayOneShot(sole[(landed & 0x55) == 0 ? 1 : 0], (landed & 15) == 0 ? .24f : .32f);
+        landingSource.PlayOneShot(sole[(landed & 0x55) == 0 ? 1 : 0], (landed & 15) == 0 ? .24f : .32f);
     }
 }
 }
