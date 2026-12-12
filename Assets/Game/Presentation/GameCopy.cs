@@ -154,9 +154,8 @@ internal static class GameCopy
         "［曲{ま}］がる［雷{かみなり}］   ［雷{かみなり}］の［弾{たま}］が［相手{あいて}］を［追{お}］いかける。"
     };
 
-    internal static readonly string[] Arenas = { "［草原{そうげん}］と［未来都市{みらいとし}］",
-                                                 "［森{もり}］の［研究所{けんきゅうじょ}］",
-                                                 "［大{おお}］きな［滝{たき}］" };
+    internal static readonly string[] Arenas = { "［空中都市{くうちゅうとし}］", "［軌道{きどう}］ラボ",
+                                                 "［光{ひかり}］の［滝{たき}］" };
     internal static readonly string[] Slots = { "［帽子{ぼうし}］", "［顔{かお}］", "［上着{うわぎ}］",
                                                 "ズボン",           "［靴{くつ}］", "［背中{せなか}］" };
     internal static readonly string[,] Clothes = {
