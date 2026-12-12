@@ -20,7 +20,7 @@ public sealed partial class ParamonGame
     private AudioClip[] launches;
     private (AudioClip Left, AudioClip Right)[] battleLaunches;
     private (AudioClip Left, AudioClip Right)[] battleSounds;
-    private (AudioClip Left, AudioClip Right) charge;
+    private (AudioClip Left, AudioClip Right)[] charges;
     private readonly AudioClip[] enemyMoveSounds = new AudioClip[BattleSimulation.Enemies.Count + 1];
     private readonly AudioClip[] enemyFollowupSounds = new AudioClip[BattleSimulation.Enemies.Count + 1];
     private AudioSource enemyMoveSource;
@@ -101,14 +101,34 @@ public sealed partial class ParamonGame
         AddVoice(faceoff, .53f, .22f, 327, 527, .12f, .19f, .71f, .042f);
         opening = CreateSpatialSound("Opening", faceoff, 0, .29f);
 
-        var charging = SoundBuffer(.24f);
-        AddVoice(charging, 0, .22f, 107, 388, .19f, .77f, 1.42f, .106f);
-        AddVoice(charging, .026f, .204f, 151, 555, .16f, .38f, 1.20f, .075f);
-        AddNoise(charging, .039f, .19f, .34f, .23f, .039f, .067f);
-        charge = CreateBattleSound("Charge", charging, .16f);
-
         launches = new AudioClip[(int)BattleElement.Lightning + 1];
         battleLaunches = new(AudioClip Left, AudioClip Right)[launches.Length];
+        charges = new(AudioClip Left, AudioClip Right)[launches.Length];
+        // 発射音の響きを予告し、最短のチャージでも次の発射の前に消す。
+        var kindle = SoundBuffer(.26f);
+        AddNoise(kindle, 0, .25f, .62f, .17f, .014f, .065f);
+        AddNoise(kindle, .056f, .19f, .28f, .41f, .11f, .088f);
+        AddVoice(kindle, .008f, .236f, 89, 178, .18f, .62f, 1.68f, .069f);
+        AddVoice(kindle, .048f, .20f, 135, 265, .092f, .49f, 1.4f, .08f);
+        charges[(int)BattleElement.Fire] = CreateBattleSound("Ember", kindle, .20f);
+
+        var frost = SoundBuffer(.26f);
+        AddResonance(frost, .004f, .22f, 722, .156f);
+        AddResonance(frost, .027f, .21f, 1090, .078f);
+        AddResonance(frost, .06f, .193f, 1457, .064f);
+        System.Array.Reverse(frost);
+        AddNoise(frost, 0, .256f, .39f, .40f, .055f, .09f);
+        charges[(int)BattleElement.Ice] = CreateBattleSound("Frost", frost, .23f);
+
+        var staticField = SoundBuffer(.23f);
+        AddVoice(staticField, 0, .22f, 110, 218, .142f, .63f, 1.52f, .075f);
+        for (int i = 0; i < 4; i++)
+        {
+            float onset = .011f + i * (.067f - i * .005f);
+            AddNoise(staticField, onset, .058f, .16f + i * .09f, .64f, .086f, .006f);
+            AddVoice(staticField, onset, .065f, 290 + i * 68, 404 + i * 79, .086f, .94f, .8f);
+        }
+        charges[(int)BattleElement.Lightning] = CreateBattleSound("Static", staticField, .14f);
 
         var fire = SoundBuffer(.29f);
         AddNoise(fire, 0, .054f, .50f, .36f, .062f);
@@ -189,7 +209,7 @@ public sealed partial class ParamonGame
         AddResonance(block, .011f, .105f, 1683, .048f);
         battleSounds[(int)BattleCue.Block] = CreateBattleSound("Block", block, .28f);
 
-        var won = SoundBuffer(.93f);
+        var won = SoundBuffer(1.21f);
         AddVoice(won, 0, .28f, 390, 392, .24f, .27f, .49f, .023f);
         AddVoice(won, .106f, .29f, 492, 494, .24f, .24f, .48f, .024f);
         AddNoise(won, .213f, .12f, .25f, .23f, .039f, .021f);
@@ -197,15 +217,20 @@ public sealed partial class ParamonGame
         AddVoice(won, .223f, .64f, 780, 784, .26f, .22f, .64f, .037f);
         AddVoice(won, .237f, .563f, 584, 587, .19f, .17f, .56f, .036f);
         AddResonance(won, .255f, .54f, 1180, .078f);
+        AddNoise(won, .47f, .44f, .32f, .32f, .042f, .19f);
+        AddResonance(won, .635f, .47f, 1568, .084f);
+        AddResonance(won, .687f, .48f, 1976, .044f);
         victory = CreateSpatialSound("Victory", won, 0, .32f);
 
-        var lost = SoundBuffer(.83f);
+        var lost = SoundBuffer(1.08f);
         AddNoise(lost, 0, .145f, .22f, .22f, .026f, .024f);
         AddVoice(lost, .015f, .245f, 443, 440, .23f, .19f, .47f, .023f);
         AddVoice(lost, .124f, .324f, 352, 349, .21f, .17f, .48f, .029f);
         AddVoice(lost, .27f, .484f, 296, 294, .24f, .13f, .58f, .039f);
         AddVoice(lost, .289f, .474f, 149, 147, .20f, .13f, .59f, .049f);
         AddResonance(lost, .301f, .407f, 448, .065f);
+        AddNoise(lost, .47f, .45f, .29f, .30f, .042f, .18f);
+        AddResonance(lost, .635f, .41f, 880, .063f);
         defeat = CreateSpatialSound("Defeat", lost, 0, .27f);
 
         var tied = SoundBuffer(.73f);
@@ -329,8 +354,9 @@ public sealed partial class ParamonGame
                 secondCharging &= current.EnemyAction == BattleAction.Charge;
                 if (firstCharging || secondCharging)
                 {
+                    var charge = charges[(int)(firstCharging ? current.PlayerElement : current.EnemyElement)];
                     meter.PlayOneShot(firstCharging != localSecond ? charge.Left : charge.Right,
-                                      volume * .52f);
+                                      volume * .46f);
                     lastChargeSoundAt = now;
                 }
             }
