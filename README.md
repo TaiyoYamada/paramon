@@ -42,7 +42,7 @@ CSEd’27 AIコースで使用する、iPad横画面の3Dオートバトル。�
 | `make test` | アセット、ルビ、戦闘、通信を検証 |
 | `make verify` | Lint・形式・テストをまとめて実行 |
 
-動きの確認には `scripts/capture-motion ページ名 コマ数 保存先` を使う。Mac版を事前にビルドする。`Full` と `FullWin` で対峙から決着まで、`Opening` で対峙から、`FinishWin` と `FinishLoss` で決着の0.6秒前から、`Melee`、`Evading`、`Guard`、`Salvo`、`Fire`、`Ice`、`Lightning`、`Heal`、`Refill`、`Impact` で対象の動きの0.65秒前から記録を描画する。保存先の既定値はDesktopの「PARAMON 4/動き」。`Logs/Motion` に確認用の連番を残すので、長い録画では空き容量に注意する。書き出し時は[コマごとに時間を進める](https://docs.unity3d.com/6000.3/Documentation/ScriptReference/Time-captureFramerate.html)ため、表示性能の計測には使わない。
+動きの確認には `scripts/capture-motion ページ名 コマ数 保存先` を使う。Mac版を事前にビルドする。`Replay` でHPが動いた時点から0.5倍再生、`ReplayBoth` で同時に両者が被弾した時点から、`Full` と `FullWin` で対峙から決着まで、`Opening` で対峙から、`FinishWin` と `FinishLoss` で決着の0.6秒前から、`Melee`、`Evading`、`Guard`、`Salvo`、`Fire`、`Ice`、`Lightning`、`Heal`、`Refill`、`Impact` で対象の動きの0.65秒前から記録を描画する。保存先の既定値はDesktopの「PARAMON 4/動き」。`Logs/Motion` に確認用の連番を残すので、長い録画では空き容量に注意する。書き出し時は[コマごとに時間を進める](https://docs.unity3d.com/6000.3/Documentation/ScriptReference/Time-captureFramerate.html)ため、表示性能の計測には使わない。
 
 撮影先は `scripts/capture /絶対パス` で変更できる。撮影用の対戦は一時プロフィールで実行する。Unityのログは `Logs/` に残る。撮影時には一辺が1024ピクセル以上の画像について、読み込み後の解像度、圧縮方式、繰り返し方法を `Texture` で始まる行に出す。Macでの画面撮影にはログイン中のグラフィカルセッションを使う。Xcodeのビルド・テストには `xcb` が必要。実験環境にはUnity内蔵のMonoとPythonのvenvを使う。
 

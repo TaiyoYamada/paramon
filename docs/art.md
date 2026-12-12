@@ -43,6 +43,8 @@ done
 "$blender" -b --python-exit-code 1 --python scripts/render_fader.py -- --size 256 --samples 128
 "$blender" -b --python-exit-code 1 --python scripts/render_adjusters.py -- --scale 4 --samples 384 --output "$PWD/Assets/Game/Presentation/Resources/Adjusters.png"
 "$blender" -b --python-exit-code 1 --python scripts/render_gauges.py -- --samples 512
+"$blender" -b --python-exit-code 1 --python scripts/render_timecode.py
+"$blender" -b --python-exit-code 1 --python scripts/render_replay.py -- --samples 512
 "$blender" -b --python-exit-code 1 --python scripts/render_collectors.py -- --scale 4 --samples 384 --output "$PWD/Assets/Game/Presentation/Resources/Collectors.png"
 "$blender" -b --python-exit-code 1 --python scripts/render_venues.py -- --scale 4 --samples 384
 "$blender" -b --python-exit-code 1 --python scripts/render_switches.py -- --production --samples 384

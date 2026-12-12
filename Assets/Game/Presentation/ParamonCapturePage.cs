@@ -164,21 +164,43 @@ public sealed partial class ParamonGame
         case "ReplayHeal":
         case "ReplayOther":
         case "ReplayRest":
+        case "ReplayAfter":
+        case "ReplayLast":
         case "Replay":
             StartSolo(23088);
             Go(Page.Result);
             Go(Page.Replay);
-            if (requestedPage == "Replay")
+            if (requestedPage == "Replay" || requestedPage == "ReplayAfter")
             {
                 SeekReplay(result.Frames.Count / 2);
                 JumpReplay(1);
+                if (requestedPage == "ReplayAfter")
+                    SeekReplay(replayIndex + 1);
             }
+            else if (requestedPage == "ReplayLast")
+                SeekReplay(result.Frames.Count - 1);
             else if (requestedPage != "ReplayRest")
             {
                 bool left = requestedPage == "ReplayHeal";
                 int heal = Enumerable.Range(1, result.Frames.Count - 1).First(i =>
                     ReplayHp(result.Frames[i], left) > ReplayHp(result.Frames[i - 1], left));
                 SeekReplay(heal);
+            }
+            motionStart = replayTime;
+            break;
+        case "ReplayBoth":
+            for (int seed = 23088; seed < 23138; seed++)
+            {
+                var sample = BattleSimulation.Run(player.Settings, enemy, seed);
+                var both = sample.Frames.FirstOrDefault(f => f.PlayerHit && f.EnemyHit);
+                if (both == null)
+                    continue;
+                StartBattle(sample, GameCopy.EnemyName(enemy), seed);
+                Go(Page.Result);
+                Go(Page.Replay);
+                SeekReplay(Enumerable.Range(0, sample.Frames.Count).First(i => sample.Frames[i] == both));
+                motionStart = replayTime;
+                break;
             }
             break;
         case "RandomResult":

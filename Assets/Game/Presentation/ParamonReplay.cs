@@ -6,6 +6,8 @@ namespace Paramon.Presentation
 public sealed partial class ParamonGame
 {
     private static readonly Color replayHeal = new Color32(196, 238, 101, 255);
+    private Texture2D replayDesk;
+    private Texture2D timecode;
     private int replayIndex;
     private float replayTime;
     private bool replayPlaying;
@@ -20,12 +22,9 @@ public sealed partial class ParamonGame
         Stage.Display(result.Frames, 0, localSecond, 0, true);
     }
 
-    private void AdvanceReplay()
+    private void AdvanceReplay(float targetTime)
     {
-        if (!replayPlaying)
-            return;
-
-        replayTime = Mathf.Min(result.Duration, replayTime + Time.unscaledDeltaTime * .5f);
+        replayTime = Mathf.Min(result.Duration, targetTime);
         int last = result.Frames.Count - 1;
         while (replayIndex < last && result.Frames[replayIndex + 1].Time <= replayTime)
             replayIndex++;
@@ -48,7 +47,8 @@ public sealed partial class ParamonGame
         CombatHud(replayIndex, replayTime);
         Panel(R(491, 28, 218, 67));
         Text(R(500, 30, 200, 30), "バトルをふりかえる", 20, white, true, true);
-        Text(R(494, 57, 212, 34), $"{replayTime:0.0} / {result.Duration:0.0}［秒{{びょう}}］", 20, gold, true,
+        float shownTime = result.Frames[replayIndex].Time;
+        Text(R(494, 57, 212, 34), $"いま {shownTime:0.0} / {result.Duration:0.0}［秒{{びょう}}］", 20, gold, true,
              true);
         if (Button(R(491, 104, 218, 52), "〈 ［結果{けっか}］へ", null, 21))
         {
@@ -58,20 +58,35 @@ public sealed partial class ParamonGame
         }
 
         Rect replayPanel = R(28, 565, 1144, 255);
-        Panel(replayPanel);
-        ReplayHpChanges(replayPanel);
+        if (Event.current.type == EventType.Repaint)
+        {
+            replayDesk ??= Resources.Load<Texture2D>("ReplayDesk");
+            GUI.DrawTexture(replayPanel, replayDesk);
+        }
         Text(R(52, 571, 173, 43), "HPの［変化{へんか}］", 23, white, false, true);
         Plate(R(238, 590, 24, 7), orange, 3);
         Text(R(269, 571, 90, 43), "じぶん", 19, white);
         Plate(R(368, 590, 24, 7), aqua, 3);
         Text(R(399, 571, 111, 43), "［相手{あいて}］", 19, white);
-        Text(R(526, 571, 155, 43), "− ダメージ", 19, coral, false, true);
-        Text(R(687, 571, 147, 43), "+ ［回復{かいふく}］", 19, replayHeal, false, true);
+        Text(R(526, 571, 155, 43), "− へった", 19, coral, false, true);
+        Text(R(687, 571, 147, 43), "+ ふえた", 19, replayHeal, false, true);
         Rect seekHint = R(835, 576, 303, 34);
         Plate(seekHint, ink, 8);
         Text(seekHint, "なぞって［時間{じかん}］を［移動{いどう}］", 20, white, true, true);
 
-        ReplayChart(R(107, 619, 1029, 74));
+        Rect chart = R(107, 619, 1029, 74);
+        ReplayChart(chart);
+        if (Event.current.type == EventType.Repaint && replayIndex > 0)
+        {
+            int recent = FindChange(replayIndex, -1);
+            if (recent > 0)
+            {
+                float mark = chart.x + chart.width * result.Frames[recent].Time / result.Duration;
+                Plate(R(mark - 6, chart.y - 7, 12, 12), ink, 6);
+                Plate(R(mark - 4, chart.y - 5, 8, 8), gold, 4);
+                ReplayHpChanges(replayPanel, recent);
+            }
+        }
 
         int last = result.Frames.Count - 1;
         if (Button(R(52, 748, 344, 57), "〈 ［前{まえ}］のできごと", null, 21, replayIndex > 0))
@@ -90,37 +105,56 @@ public sealed partial class ParamonGame
 
     private float ReplayHp(BattleFrame frame, bool left) => FrameHp(frame, left != localSecond);
 
-    private void ReplayHpChanges(Rect panelArea)
+    // 同じコマに回復と被弾が重なることがある。HPの差だけを使い、原因を推測しない。
+    private (float local, float opponent) HpChange(int index)
     {
-        if (Event.current.type != EventType.Repaint || replayIndex == 0)
-            return;
+        var frame = result.Frames[index];
+        var previous = result.Frames[index - 1];
+        float local = ReplayHp(frame, true) - ReplayHp(previous, true);
+        float opponent = ReplayHp(frame, false) - ReplayHp(previous, false);
+        return (Mathf.Abs(local) < .05f ? 0 : local, Mathf.Abs(opponent) < .05f ? 0 : opponent);
+    }
 
-        var frame = result.Frames[replayIndex];
-        var previous = result.Frames[replayIndex - 1];
-        float localChange = ReplayHp(frame, true) - ReplayHp(previous, true);
-        float opponentChange = ReplayHp(frame, false) - ReplayHp(previous, false);
-        bool localChanged = Mathf.Abs(localChange) >= .05f;
-        bool opponentChanged = Mathf.Abs(opponentChange) >= .05f;
-        if (!localChanged && !opponentChanged)
-            return;
+    private int FindChange(int index, int direction)
+    {
+        int last = result.Frames.Count - 1;
+        while (index > 0 && index <= last)
+        {
+            var change = HpChange(index);
+            if (change.local != 0 || change.opponent != 0)
+                return index;
+            index += direction;
+        }
+        return Mathf.Clamp(index, 0, last);
+    }
 
-        const float labelWidth = 150;
-        float width = 52 + (localChanged && opponentChanged ? 2 : 1) * labelWidth;
-        Rect caption = R(panelArea.center.x - width / 2, panelArea.y - 35, width, 37);
-        Plate(caption, ink, 8);
-        Text(R(caption.x + 4, caption.y, 44, caption.height), "HP", 18, muted, true, true);
-        float x = caption.x + 52;
+    private void ReplayHpChanges(Rect panelArea, int index)
+    {
+        var change = HpChange(index);
+        float seconds = result.Frames[index].Time;
+        Rect caption = R(panelArea.center.x - 225, panelArea.y - 53, 450, 52);
+        timecode ??= Resources.Load<Texture2D>("Timecode");
+        GUI.DrawTexture(caption, timecode);
+        Plate(R(caption.x + 23, caption.y + 22, 9, 9), gold, 4.5f);
+        Text(R(caption.x + 34, caption.y + 5, 99, 41), $"{seconds:0.0}［秒{{びょう}}］に", 20, gold, true, true);
+
+        bool both = change.local != 0 && change.opponent != 0;
+        float width = both ? 144 : 290;
+        float x = caption.x + 146;
         for (int side = 0; side < 2; side++)
         {
             bool left = side == 0;
-            if (left ? !localChanged : !opponentChanged)
+            float amount = left ? change.local : change.opponent;
+            if (amount == 0)
                 continue;
-            float change = left ? localChange : opponentChange;
             string name = left ? "じぶん" : "［相手{あいて}］";
-            Plate(R(x, caption.center.y - 5, 4, 10), left ? orange : aqua, 2);
-            Text(R(x + 12, caption.y, 132, caption.height), name + " " + change.ToString("+0.#;−0.#"), 20,
-                 change > 0 ? replayHeal : coral, false, true);
-            x += labelWidth;
+            if (!both)
+                name += "のHP";
+            float label = both ? 77 : 168;
+            Text(R(x, caption.y + 5, label, 41), name, both ? 19 : 22, left ? orange : aqua, true, true);
+            Text(R(x + label, caption.y + 6, width - label, 40), amount.ToString("+0.#;−0.#"), both ? 19 : 26,
+                 amount > 0 ? replayHeal : coral, true, true);
+            x += width;
         }
     }
 
@@ -156,7 +190,6 @@ public sealed partial class ParamonGame
         if (Event.current.type != EventType.Repaint)
             return;
 
-        Plate(R(chart.x - 8, chart.y - 6, chart.width + 16, chart.height + 15), ink, 10);
         Color grid = new Color32(103, 111, 122, 155);
         for (int tick = 0; tick <= 2; tick++)
         {
@@ -176,16 +209,11 @@ public sealed partial class ParamonGame
         ReplayHpLine(chart, false, aqua, 3);
         for (int index = 1; index < result.Frames.Count; index++)
         {
-            var moment = result.Frames[index];
-            var before = result.Frames[index - 1];
-            bool healed = moment.PlayerHp > before.PlayerHp || moment.EnemyHp > before.EnemyHp;
-            bool hit = moment.PlayerHit || moment.EnemyHit;
-            if (!hit && !healed)
-                continue;
-            float x = chart.x + chart.width * moment.Time / result.Duration;
-            if (hit)
+            var change = HpChange(index);
+            float x = chart.x + chart.width * result.Frames[index].Time / result.Duration;
+            if (change.local < 0 || change.opponent < 0)
                 Plate(R(x - 5, chart.yMax + 5, 10, 4), coral, 2);
-            if (healed)
+            if (change.local > 0 || change.opponent > 0)
             {
                 Plate(R(x - 6, chart.yMax + 14, 12, 4), replayHeal, 2);
                 Plate(R(x - 2, chart.yMax + 10, 4, 12), replayHeal, 2);
@@ -193,7 +221,7 @@ public sealed partial class ParamonGame
         }
 
         var frame = result.Frames[replayIndex];
-        float cursor = chart.x + chart.width * frame.Time / result.Duration;
+        float cursor = chart.x + chart.width * replayTime / result.Duration;
         Fill(R(cursor - 1, chart.y - 1, 2, chart.height + 16), white);
         for (int side = 0; side < 2; side++)
         {
@@ -201,7 +229,8 @@ public sealed partial class ParamonGame
             Plate(R(cursor - 6, chart.yMax - chart.height * hp - 6, 12, 12), white, 6);
             Plate(R(cursor - 4, chart.yMax - chart.height * hp - 4, 8, 8), side == 0 ? orange : aqua, 4);
         }
-        Plate(R(cursor - 7, chart.y - 5, 14, 8), white, 4);
+        Plate(R(cursor - 10, chart.y - 6, 20, 9), white, 4);
+        Plate(R(cursor - 6, chart.y - 4, 12, 3), ink, 1.5f);
     }
 
     private void ReplayHpLine(Rect chart, bool left, Color color, float stroke)
@@ -226,17 +255,7 @@ public sealed partial class ParamonGame
     private void JumpReplay(int direction)
     {
         replayPlaying = false;
-        int last = result.Frames.Count - 1;
-        int index = replayIndex + direction;
-        for (; index > 0 && index < last; index += direction)
-        {
-            var current = result.Frames[index];
-            var previous = result.Frames[index - 1];
-            if (current.PlayerHit || current.EnemyHit || current.PlayerHp > previous.PlayerHp ||
-                current.EnemyHp > previous.EnemyHp)
-                break;
-        }
-        SeekReplay(Mathf.Clamp(index, 0, last));
+        SeekReplay(FindChange(replayIndex + direction, direction));
     }
 }
 }

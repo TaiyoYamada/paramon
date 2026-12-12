@@ -308,10 +308,15 @@ public sealed partial class ParamonGame : MonoBehaviour
         if (capture && Capture.MotionTime == 0 && (page == Page.Home || page == Page.Dress))
             Stage.React();
 
-        if (page == Page.Replay && !capture)
+        if (page == Page.Replay && capture && Capture.MotionTime >= 0)
+        {
+            replayPlaying = true;
+            AdvanceReplay(motionStart + Capture.MotionTime * .5f);
+        }
+        else if (page == Page.Replay && replayPlaying)
         {
             int previousReplayIndex = replayIndex;
-            AdvanceReplay();
+            AdvanceReplay(replayTime + Time.unscaledDeltaTime * .5f);
             PlayBattleSounds(previousReplayIndex, replayIndex, Time.unscaledTime, .5f);
         }
         if (page != Page.Battle)
