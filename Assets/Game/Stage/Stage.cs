@@ -405,6 +405,8 @@ public sealed partial class Stage : MonoBehaviour
 
     void LateUpdate()
     {
+        pulseA = pulseB = Vector4.zero;
+        lightA = lightB = Vector4.zero;
         effectVertices.Clear();
         effectColors.Clear();
         effectProfiles.Clear();

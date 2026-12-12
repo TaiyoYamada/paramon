@@ -15,6 +15,7 @@ Shader "Paramon/ActorSurface"
         CGPROGRAM
         #pragma surface surf Standard fullforwardshadows addshadow vertex:actorVertex
         #pragma target 3.0
+        #include "../../Stage/Resources/PulseLight.cginc"
 
         half4 _Color;
         half _Metallic;
@@ -34,6 +35,25 @@ Shader "Paramon/ActorSurface"
         {
             UNITY_INITIALIZE_OUTPUT(Input, output);
             output.localPosition = vertex.vertex.xyz;
+        }
+
+        half3 PulseReflection(float3 position, half3 normal, half3 reflected,
+                              half3 diffuse, half3 specular, half smoothness,
+                              float4 pulse, half3 color)
+        {
+            UNITY_BRANCH
+            if (pulse.w <= 0)
+                return 0;
+            half3 direction;
+            half attenuation = ParamonPulseAttenuation(position, pulse, direction);
+            half facing = saturate(.23 + .77 * dot(normal, direction));
+            half highlight = saturate(dot(reflected, direction));
+            half tight = highlight * highlight;
+            tight *= tight;
+            tight *= tight;
+            // 磨いた金属は反射を狭くし、布の光沢は柔らかく広げる。
+            highlight = lerp(tight, tight * tight, smoothness);
+            return color * attenuation * (diffuse * facing + specular * highlight * sqrt(facing));
         }
 
         void surf(Input input, inout SurfaceOutputStandard output)
@@ -117,6 +137,20 @@ Shader "Paramon/ActorSurface"
                 }
             }
             output.Emission = glow + (bounce + reflection) * openness;
+            UNITY_BRANCH
+            if (_ParamonPulseA.w + _ParamonPulseB.w > 0)
+            {
+                half3 diffuse = .15 + sqrt(saturate(output.Albedo))
+                              * lerp(.61, .31, output.Metallic);
+                half3 specular = lerp(half3(.22, .22, .22),
+                                      .27 + .66 * output.Albedo, output.Metallic)
+                               * lerp(.90, 1.52, output.Smoothness);
+                half3 pulse = PulseReflection(input.worldPos, normal, reflected, diffuse, specular,
+                                              output.Smoothness, _ParamonPulseA, _ParamonLightA.rgb)
+                            + PulseReflection(input.worldPos, normal, reflected, diffuse, specular,
+                                              output.Smoothness, _ParamonPulseB, _ParamonLightB.rgb);
+                output.Emission += pulse * openness;
+            }
             output.Alpha = 1;
         }
         ENDCG

@@ -8,6 +8,8 @@ namespace Paramon
 public sealed partial class Stage
 {
     const float ImpactDuration = .31f;
+    const float ImpactLightDuration = .19f;
+    const float ProjectileLightStrength = .8f;
     const float ProjectileHeight = 1.06f;
     const int ShellSides = 16;
     const float MuzzleOffset = .48f;
@@ -20,6 +22,10 @@ public sealed partial class Stage
     static readonly Color Ivory = new Color(1f, .96f, .81f);
     static readonly Color[] ElementColors = { Fire, Ice, Lightning };
     static readonly Vector3[] ShellRing = MakeRing();
+    static readonly int PulseA = Shader.PropertyToID("_ParamonPulseA");
+    static readonly int PulseB = Shader.PropertyToID("_ParamonPulseB");
+    static readonly int LightA = Shader.PropertyToID("_ParamonLightA");
+    static readonly int LightB = Shader.PropertyToID("_ParamonLightB");
 
     readonly List<Vector3> effectVertices = new List<Vector3>(2048);
     readonly List<Color> effectColors = new List<Color>(2048);
@@ -33,6 +39,29 @@ public sealed partial class Stage
     Mesh effectMesh;
     Material effectMaterial;
     MeshRenderer effectRenderer;
+    Vector4 pulseA, pulseB;
+    Vector4 lightA, lightB;
+
+    void AddPulseLight(Vector3 point, Color tint, float strength)
+    {
+        if (strength <= pulseB.w)
+            return;
+
+        var pulse = new Vector4(point.x, point.y, point.z, strength);
+        var light = new Vector4(tint.r, tint.g, tint.b, 0);
+        if (strength > pulseA.w)
+        {
+            pulseB = pulseA;
+            lightB = lightA;
+            pulseA = pulse;
+            lightA = light;
+        }
+        else
+        {
+            pulseB = pulse;
+            lightB = light;
+        }
+    }
 
     static Vector3[] MakeRing()
     {
@@ -47,6 +76,11 @@ public sealed partial class Stage
 
     void PresentEffects()
     {
+        Shader.SetGlobalVector(PulseA, pulseA);
+        Shader.SetGlobalVector(PulseB, pulseB);
+        Shader.SetGlobalVector(LightA, lightA);
+        Shader.SetGlobalVector(LightB, lightB);
+
         if (effectVertices.Count == 0)
         {
             if (effectRenderer)
@@ -74,6 +108,14 @@ public sealed partial class Stage
         effectMesh.SetUVs(0, effectProfiles);
         effectMesh.SetTriangles(effectTriangles, 0);
         effectRenderer.enabled = true;
+    }
+
+    void OnDisable()
+    {
+        Shader.SetGlobalVector(PulseA, Vector4.zero);
+        Shader.SetGlobalVector(PulseB, Vector4.zero);
+        Shader.SetGlobalVector(LightA, Vector4.zero);
+        Shader.SetGlobalVector(LightB, Vector4.zero);
     }
 
     void OnDestroy()
@@ -346,14 +388,18 @@ public sealed partial class Stage
             if (length > .045f)
                 DrawTrail(point, forward, length, shot.Element);
 
-            DrawOrb(point, forward, .22f, ElementColors[(int)shot.Element], shot.Element);
+            Color tint = ElementColors[(int)shot.Element];
+            DrawOrb(point, forward, .22f, tint, shot.Element);
+            AddPulseLight(point, tint, ProjectileLightStrength);
         }
     }
 
     // 実演は弾の移動量を渡さないので、同じ光の芯だけを描く。
     void Glow(Vector3 point, Vector3 scale, int tint, Quaternion rotation)
     {
-        DrawOrb(point, rotation * Vector3.right, scale.x * .59f, ElementColors[tint], (BattleElement)tint);
+        Color color = ElementColors[tint];
+        DrawOrb(point, rotation * Vector3.right, scale.x * .59f, color, (BattleElement)tint);
+        AddPulseLight(point, color, ProjectileLightStrength);
     }
 
     void RecordImpact(int side, bool guarded, bool playerOwned)
@@ -397,6 +443,8 @@ public sealed partial class Stage
         Vector3 direction = impactDirections[side];
         bool guarded = guardedImpacts[side];
         Color tint = guarded ? GuardLight : impactColors[side];
+        if (age < ImpactLightDuration)
+            AddPulseLight(point, tint, 1.1f * (1 - age / ImpactLightDuration));
         float fade = 1 - age / ImpactDuration;
         float distance = 1 - fade * fade;
         if (age < .16f)
@@ -439,6 +487,11 @@ public sealed partial class Stage
         const int bands = 5;
         float arrive = Mathf.SmoothStep(.53f, 1, phase / .11f);
         float flare = guarded && impact >= 0 ? Mathf.Clamp01(1 - impact / .20f) : 0;
+        // 着弾の反射が消えてから球面の反射を戻す。
+        float light = guarded && impact >= 0
+            ? Mathf.Clamp01((impact - ImpactLightDuration) / .06f)
+            : 1;
+        AddPulseLight(center + forward * .65f, GuardLight, .23f * arrive * light);
         Vector3 right = Vector3.Cross(Vector3.up, forward);
         int start = effectVertices.Count;
         for (int row = 0; row <= bands; row++)
@@ -614,6 +667,9 @@ public sealed partial class Stage
             float energy = charging ? Mathf.SmoothStep(0, 1, phase / .46f) : Mathf.Clamp01(phase / .95f);
             float radius = charging ? .085f + energy * .135f
                                     : .105f + energy * .105f + .012f * Mathf.Sin(phase * 14);
+            // ためた弾の芯が手に埋まると、拳の外側まで光が届かない。
+            if (charging)
+                point += forward * (.66f * radius);
             Color tint = ElementColors[elements[side]];
             var view = lens.transform;
             if (charging)
@@ -624,6 +680,9 @@ public sealed partial class Stage
                 var violet = new Color(.36f, .16f, .94f);
                 var lavender = new Color(.83f, .72f, 1f);
                 float strength = .61f + energy * .28f;
+                // 奥の手に弾が重なる構えでも、渦の手前側から両手に光が届く。
+                Vector3 source = point - view.forward * (1.58f * radius);
+                AddPulseLight(source, Color.Lerp(tint, violet, .82f), Mathf.Lerp(.21f, .79f, energy));
                 GlowDisc(point, horizontal * (radius * 2.04f), vertical * (radius * 2.04f),
                          Opacity(violet, strength * .74f));
                 DrawOrb(point, forward, radius * .64f, tint, null, strength * .75f);
@@ -656,6 +715,7 @@ public sealed partial class Stage
             }
             else
             {
+                AddPulseLight(point, tint, Mathf.Lerp(.17f, .66f, energy));
                 DrawOrb(point, forward, radius, tint, null, .73f + energy * .25f);
                 FieldRing(point, view.right, view.up, radius * 1.36f, radius * .31f, phase * 4, 3,
                           Opacity(tint, .89f));

@@ -25,6 +25,7 @@ Shader "PARAMON/Ground"
             #include "UnityCG.cginc"
             #include "AutoLight.cginc"
             #include "LaunchBay.cginc"
+            #include "PulseLight.cginc"
             sampler2D _LaunchBay;
             float _Indoor;
             sampler2D _Noise, _Base, _Detail;
@@ -55,6 +56,15 @@ Shader "PARAMON/Ground"
                 float2 d = p - foot.xy;
                 float2 shade = saturate(1 - dot(d,d)*float2(20,5.4));
                 return shade * shade * foot.z;
+            }
+            half3 GroundPulse(float3 position, half3 normal, float4 pulse, half3 color)
+            {
+                UNITY_BRANCH
+                if (pulse.w <= 0)
+                    return 0;
+                half3 direction;
+                half attenuation = ParamonPulseAttenuation(position, pulse, direction);
+                return color * attenuation * saturate(dot(normal, direction));
             }
             fixed4 frag(Output i):SV_Target
             {
@@ -115,6 +125,11 @@ Shader "PARAMON/Ground"
                 float contactShade = max(.34 * center, .39 * feet.y);
                 ground *= 1 - float3(1.,.97,.89) * contactShade;
                 ground *= 1 - feet.x * .64;
+                // 地面の凹凸と粒の明暗を、弾の光が当たる場所にも残す。
+                half3 floorNormal = half3(normal.x * .42, 1, normal.y * .42);
+                half3 pulse = GroundPulse(i.world, floorNormal, _ParamonPulseA, _ParamonLightA.rgb)
+                            + GroundPulse(i.world, floorNormal, _ParamonPulseB, _ParamonLightB.rgb);
+                ground += pulse * (1.40 + .51 * grain) * (1 - .34 * feet.x);
                 float haze = smoothstep(7 - 1.5 * _Portrait,22,distance(_WorldSpaceCameraPos,i.world));
                 float falls = saturate(_Habitat-1);
                 float3 horizon = lerp(float3(.69,.67,.51),float3(.65,.68,.51),falls);

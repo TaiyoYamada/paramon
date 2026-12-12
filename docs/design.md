@@ -56,3 +56,9 @@ iPadの横画面に合わせ、ホームの中央に自分のパラモンを置�
 ### 日本語フォントの再生成
 
 表示文言を変えたら `scripts/font` を実行する。固定リビジョンのNoto Sans JPをSHA-256で確認し、一時的なvenvで太さ600と900のフォントを生成する。取得済みなら `scripts/font /path/to/NotoSansJP.ttf` でもよい。同梱のライセンスは `Assets/Game/Presentation/Resources/NotoSansJP-LICENSE.txt` にある。ルビ検証は `scripts/verify-ruby` でPresentationとStageの文字列を調べる。読み方の正しさや表示の混み具合は撮影した画像で確認する。
+
+## 弾の光
+
+ためている間は渦の手前側から手を、飛んでいる間は弾の真下の地面を、命中時は相手の体を照らす。ガードに当たると水色に変わる。画面全体は点滅させない。光は最大2か所。各フレームで強い順、同じ強さなら登録順で選ぶ。場面を隠すと光を消す。時刻を巻き戻したときも前に見ていた場面の光は持ち越さない。
+
+`StageEffects` は弾と同じ座標から [Shader.SetGlobalVector](https://docs.unity3d.com/6000.3/Documentation/ScriptReference/Shader.SetGlobalVector.html) で位置・色・強さを渡す。`PulseLight.cginc` の減衰を服、金属、岩、屋外の地面で共有し、2 mで消す。端末で追加の光源や影を描画せず、素材の凹凸と光沢を残す。
