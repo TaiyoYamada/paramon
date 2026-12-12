@@ -16,7 +16,7 @@ public sealed partial class ParamonGame
             return;
 
         capture = true;
-        player = new Player { Outfit = new[] { 1, 0, 0, 0, 1, 0 } };
+        player = new Player();
         notebook = new Notebook();
         playerName = player.Name;
         enemy = 1;
@@ -25,6 +25,20 @@ public sealed partial class ParamonGame
         {
             enemy = (model - 1) * GameCopy.Styles.Length;
             Go(Page.Enemies);
+            return;
+        }
+        if (requestedPage == "Near" || requestedPage == "Far" || requestedPage == "Dodge")
+        {
+            setting = requestedPage == "Dodge" ? 5 : 0;
+            player.Settings.SetStep(setting, requestedPage == "Near" ? 0 : 9);
+            Go(Page.Settings);
+            return;
+        }
+        if (requestedPage.StartsWith("Setting") && int.TryParse(requestedPage.Substring(7), out int row) &&
+            row >= 1 && row <= GameCopy.Settings.Length)
+        {
+            setting = row - 1;
+            Go(Page.Settings);
             return;
         }
         switch (requestedPage)
@@ -60,6 +74,18 @@ public sealed partial class ParamonGame
             while (frameIndex + 1 < result.Frames.Count && result.Frames[frameIndex + 1].Time <= elapsed)
                 frameIndex++;
             Stage.Play(result.Frames[frameIndex], false);
+            break;
+        case "Replay":
+            StartSolo(23088);
+            Go(Page.Result);
+            Go(Page.Replay);
+            SeekReplay(result.Frames.Count / 2);
+            JumpReplay(1);
+            break;
+        case "Win":
+            enemy = 0;
+            StartSolo(SoloSeed(enemy));
+            Go(Page.Result);
             break;
         case "Result":
             StartSolo(23088);

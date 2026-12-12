@@ -1,7 +1,7 @@
 #!/bin/bash
 set -eu
 cd "$(dirname "$0")/.."
-folder=${1:-"$HOME/Desktop/PARAMON 2/キャラクター"}
+folder=${1:-"$HOME/Desktop/PARAMON 3/キャラクター"}
 mkdir -p "$folder" Logs
 folder=$(cd "$folder" && pwd)
 models=(岩の巨人 マシンウルフ ドラゴン 植物 アンドロイド 昆虫 深海 鳥 恐竜 エイリアン)
