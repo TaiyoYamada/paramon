@@ -9,65 +9,48 @@ public sealed partial class ParamonGame
     private void Batch()
     {
         Panel(R(28, 124, 376, 698));
+        Text(R(48, 136, 335, 42), "どの［相手{あいて}］とバトル？", 25, white, false, true);
+        int first = batchRosterPage * EnemiesPerPage;
+        for (int slot = 0; slot < EnemiesPerPage; slot++)
+        {
+            int opponent = first + slot;
+            Rect card = R(46 + slot % 2 * 175, 183 + slot / 2 * 101, 163, 95);
+            if (EnemyCard(card, opponent, batchEnemies[opponent]))
+            {
+                batchPreviewEnemy = opponent;
+                batchEnemies[opponent] = !batchEnemies[opponent];
+            }
+        }
+        RosterPages(R(46, 690, 340, 43), ref batchRosterPage);
+
         int count = 0;
         foreach (bool chosen in batchEnemies)
         {
             if (chosen)
                 count++;
         }
-
-        int styles = GameCopy.Styles.Length;
-        Text(R(48, 136, 335, 42), "どの［相手{あいて}］とバトル？", 25, white, false, true);
-        for (int model = 0; model < GameCopy.Models.Length; model++)
+        if (Button(R(46, 750, 160, 53), "すべて［選{えら}］ぶ", null, 20, count < batchEnemies.Length))
         {
-            float x = 46 + model % 2 * 175;
-            float y = 183 + model / 2 * 111;
-            bool active = batchModel == model;
-            Rect card = R(x, y, 163, 103);
-            Rect face = ModelCard(card, model, active);
-            Portrait(R(face.x + 6, face.y + 4, 74, 59), model + 1, crop: true);
-            Plate(R(face.x + 80, face.y + 9, 72, 49), ink, 8);
-            int picked = 0;
-            for (int style = 0; style < styles; style++)
-            {
-                bool chosen = batchEnemies[model * styles + style];
-                if (chosen)
-                    picked++;
-                Plate(R(face.x + 85 + style * 13, face.y + 46, 10, 7), chosen ? orange : slate, 2);
-            }
-            Text(R(face.x + 82, face.y + 9, 68, 36), $"{picked}/{styles}", 23, picked > 0 ? gold : muted,
-                 true, true);
-            if (Press(card))
-                batchModel = model;
-        }
-
-        if (Button(R(46, 748, 160, 52), "すべて［選{えら}］ぶ", null, 20, count < batchEnemies.Length))
             System.Array.Fill(batchEnemies, true);
-        if (Button(R(222, 748, 165, 52), "［選{えら}］び［直{なお}］す", null, 20, count > 0))
+            count = batchEnemies.Length;
+        }
+        if (Button(R(222, 750, 165, 53), "すべてはずす", null, 20, count > 0))
+        {
             System.Array.Clear(batchEnemies, 0, batchEnemies.Length);
+            count = 0;
+        }
 
         ArenaPicker();
         Panel(R(423, 124, 451, 478));
-        Portrait(R(444, 137, 54, 53), batchModel + 1);
-        Text(R(508, 136, 345, 55), GameCopy.Models[batchModel], 30, white, false, true);
-        for (int style = 0; style < styles; style++)
-        {
-            int opponent = batchModel * styles + style;
-            bool chosen = batchEnemies[opponent];
-            float y = 191 + style * 80;
-            Rect card = R(443, y, 411, 79);
-            y += Tile(card, chosen);
-            if (Event.current.type == EventType.Repaint)
-            {
-                checks ??= Resources.Load<Texture2D>("Checks");
-                GUI.DrawTextureWithTexCoords(R(457, y + 19, 38, 38), checks, R(chosen ? .5f : 0, 0, .5f, 1));
-            }
-            Portrait(R(502, y + 10, 56, 56), batchModel + 1, style);
-            Text(R(567, y + 8, 276, 30), GameCopy.Styles[style], 20, chosen ? ink : white, false, true);
-            Text(R(567, y + 38, 276, 30), GameCopy.Traits[style], 18, chosen ? ink : white);
-            if (Press(card))
-                batchEnemies[opponent] = !chosen;
-        }
+        Plate(R(443, 143, 411, 188), ink, 12, graphite);
+        Portrait(R(541, 145, 214, 184), batchPreviewEnemy + 1);
+        Text(R(446, 335, 407, 53), GameCopy.EnemyName(batchPreviewEnemy), 30, white, false, true);
+        var move = GameCopy.EnemyMoves[batchPreviewEnemy];
+        MoveIcon(R(443, 389, 41, 41), 9);
+        Text(R(491, 384, 360, 51), move.Name, 25, gold, false, true);
+        Text(R(446, 440, 407, 56), move.Attack, 21);
+        Text(R(446, 502, 407, 33), "よけるヒント", 18, aqua, false, true);
+        Text(R(446, 535, 407, 49), move.Hint, 21, white, false, true);
 
         Panel(R(895, 487, 275, 115));
         Text(R(915, 493, 231, 36), "バトルの［条件{じょうけん}］", 20, white, false, true);
@@ -76,20 +59,16 @@ public sealed partial class ParamonGame
         Panel(R(423, 625, 749, 197));
         Text(R(450, 644, 248, 41), "［選{えら}］んだ［相手{あいて}］", 23, white, false, true);
         Text(R(450, 685, 248, 58), $"{count} / {batchEnemies.Length}［体{{たい}}］", 36, gold, false, true);
-        Plate(R(452, 756, 230, 10), ink, 5);
+        float gap = 230f / batchEnemies.Length;
         for (int opponent = 0; opponent < batchEnemies.Length; opponent++)
         {
-            if (batchEnemies[opponent])
-                Plate(R(452 + opponent * 4.6f, 756, 3.6f, 10), orange, 1);
+            Plate(R(452 + opponent * gap, 756, gap - 2, 10), batchEnemies[opponent] ? orange : ink, 2);
         }
-        Text(
-            R(710, 646, 435, 55),
-            count == 0 ? "［相手{あいて}］を1［体{たい}］［以上{いじょう}］［選{えら}］ぼう。"
-            : randomSeed
-                ? "シードを［毎回{まいかい}］［引{ひ}］き［直{なお}］すよ。"
-                : "［前回{ぜんかい}］も「シードをそろえる」で、［相手{あいて}］が［同{おな}］じなら［比{くら}］べられるよ。",
-            20, muted);
-        if (Button(R(710, 716, 441, 75), "まとめて［対戦{たいせん}］する", orange, 27, count > 0))
+        string hint = count == 0 ? "カードをタップして［相手{あいて}］を［選{えら}］ぼう。"
+                              : randomSeed ? "シードは［毎回{まいかい}］［引{ひ}］き［直{なお}］し。"
+                                           : "［同{おな}］じ［相手{あいて}］とシードで［成績{せいせき}］を［比{くら}］べよう。";
+        Text(R(710, 646, 435, 55), hint, 20, muted);
+        if (Button(R(710, 716, 441, 75), "まとめてバトル！", orange, 27, count > 0))
             RunBatch();
     }
 
@@ -98,7 +77,7 @@ public sealed partial class ParamonGame
         PersistPlayer();
         networkBattle = false;
         localSecond = false;
-        int previousStart = notebook.Entries.FindIndex(record => !string.IsNullOrEmpty(record.Batch));
+        int previousStart = notebook.Entries.FindIndex(record => CurrentEnemy(record) && !string.IsNullOrEmpty(record.Batch));
         previousBatch = new List<Record>();
         if (previousStart >= 0)
         {
@@ -177,8 +156,8 @@ public sealed partial class ParamonGame
         {
             string message =
                 previousBatch.Count == 0
-                    ? "［同{おな}］じ［相手{あいて}］・シードで［試{ため}］すと、［次{つぎ}］に［比{くら}］べられるよ。"
-                    : "［前回{ぜんかい}］と［相手{あいて}］かシードが［違{ちが}］うので、［今回{こんかい}］の［成績{せいせき}］を［見{み}］よう。";
+                    ? "［次{つぎ}］も［同{おな}］じ［相手{あいて}］とシードなら［比{くら}］べられる。"
+                    : "［前回{ぜんかい}］と［相手{あいて}］かシードがちがう。";
             Text(R(390, 231, 742, 36), message, 20, muted);
         }
         if (batchMetric != 0)
@@ -203,11 +182,9 @@ public sealed partial class ParamonGame
             float top = 365 + (index - batchOffset) * rowPitch;
             float y = top + (rowHeight - 44) * .5f;
             Plate(R(373, top, 775, rowHeight), ink, 8);
-            int model = record.Enemy / GameCopy.Styles.Length;
-            int style = record.Enemy % GameCopy.Styles.Length;
-            Portrait(R(379, top + 1, 57, rowHeight - 2), model + 1, style);
-            Text(R(438, y, 145, 43), GameCopy.Models[model], 19, white, false, true);
-            Text(R(589, y, 107, 43), GameCopy.Styles[style], 18, muted);
+            Portrait(R(379, top + 1, 57, rowHeight - 2), record.Enemy + 1);
+            Text(R(438, y, 164, 43), GameCopy.EnemyName(record.Enemy), 19, white, false, true);
+            Text(R(606, y, 90, 43), GameCopy.EnemyMoves[record.Enemy].Name, 15, muted);
             BatchResultValue(701, y, record, maximum, orange);
             if (comparableBatch)
             {

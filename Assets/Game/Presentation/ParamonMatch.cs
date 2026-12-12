@@ -8,61 +8,49 @@ public sealed partial class ParamonGame
     private Texture2D[] arenaThumbnails;
     private Texture2D elements;
     private Texture2D gauges;
-    private Texture2D collectors;
     private Texture2D venues;
     private Texture2D tags;
 
-    private static readonly BattleAction[] StyleActions = { BattleAction.Attack, BattleAction.Charge,
-                                                            BattleAction.Guard, BattleAction.Dodge,
-                                                            BattleAction.Heal };
+    private const int EnemiesPerPage = 10;
+    private int enemyRosterPage;
+    private int visibleEnemy = -1;
+    private int batchRosterPage;
+    private int batchPreviewEnemy;
 
     private void Enemies()
     {
-        int styleCount = GameCopy.Styles.Length;
-        int selectedModel = enemy / styleCount;
-        int selectedStyle = enemy % styleCount;
+        if (visibleEnemy != enemy)
+        {
+            visibleEnemy = enemy;
+            enemyRosterPage = enemy / EnemiesPerPage;
+        }
+
         Panel(R(28, 119, 302, 609));
         Text(R(47, 129, 264, 42), "だれとバトル？", 26, white, false, true);
-        for (int model = 0; model < GameCopy.Models.Length; model++)
+        int first = enemyRosterPage * EnemiesPerPage;
+        for (int slot = 0; slot < EnemiesPerPage; slot++)
         {
-            Rect tile = R(44 + model % 2 * 137, 176 + model / 2 * 108, 129, 101);
-            bool selected = selectedModel == model;
-            bool pressed = Press(tile);
-            Rect face = ModelCard(tile, model, selected);
-            Portrait(R(face.center.x - 46, face.y + 2, 92, 61), model + 1, selectedStyle, crop: true);
-            if (selected)
-                SelectionTick(new Vector2(face.xMax - 16, face.y + 16));
-            if (pressed)
+            int opponent = first + slot;
+            Rect tile = R(44 + slot % 2 * 137, 175 + slot / 2 * 101, 129, 95);
+            if (EnemyCard(tile, opponent, enemy == opponent))
             {
-                selectedModel = model;
-                enemy = model * styleCount + selectedStyle;
+                enemy = opponent;
+                visibleEnemy = opponent;
                 ShowEnemy();
             }
         }
+        RosterPages(R(44, 681, 266, 35), ref enemyRosterPage);
 
         ArenaPicker();
         Panel(R(348, 474, 824, 254));
-        Text(R(369, 485, 471, 57), GameCopy.Models[selectedModel], 38, white, false, true);
-        Text(R(857, 490, 290, 42), "［相手{あいて}］の［戦{たたか}］い［方{かた}］を［選{えら}］ぶ", 20,
-             white, true, true);
-        for (int style = 0; style < styleCount; style++)
-        {
-            Rect choice = R(370 + style * 157, 545, 148, 59);
-            bool selected = selectedStyle == style;
-            bool pressed = Press(choice);
-            Rect content = Key(choice, selected ? gold : slate, Down(choice));
-            ActionMark(content.x + 20, content.center.y, StyleActions[style]);
-            Text(R(content.x + 39, content.y, content.width - 52, content.height), GameCopy.Styles[style], 20,
-                 selected ? ink : white, true, true);
-            if (selected)
-                SelectionTick(new Vector2(content.xMax - 4, content.y + 10));
-            if (pressed)
-            {
-                selectedStyle = style;
-                enemy = selectedModel * styleCount + style;
-                ShowEnemy();
-            }
-        }
+        Text(R(371, 488, 776, 54), GameCopy.EnemyName(enemy), 37, white, false, true);
+        Plate(R(370, 551, 780, 155), ink, 12);
+        var move = GameCopy.EnemyMoves[enemy];
+        MoveIcon(R(383, 560, 45, 45), 9);
+        Text(R(437, 556, 702, 53), move.Name, 29, gold, false, true);
+        Text(R(391, 609, 738, 40), move.Attack, 23);
+        Text(R(391, 655, 145, 39), "よけるヒント", 19, aqua, false, true);
+        Text(R(542, 655, 587, 39), move.Hint, 22, white, false, true);
 
         if (Event.current.type == EventType.Repaint)
         {
@@ -70,8 +58,7 @@ public sealed partial class ParamonGame
             GUI.DrawTextureWithTexCoords(R(411, 22, 120, 80), tags, R(0, 0, .375f, 1));
             GUI.DrawTextureWithTexCoords(R(555, 22, 200, 80), tags, R(.375f, 0, .625f, 1));
             Text(R(419, 29, 104, 38), "じぶん", 19, ink, true, true);
-            Text(R(565, 29, 180, 38), $"［相手{{あいて}}］・{GameCopy.Styles[selectedStyle]}", 19, ink, true,
-                 true);
+            Text(R(565, 29, 180, 38), "［相手{あいて}］", 19, ink, true, true);
         }
         Record source = ReferenceRecord;
         if (source?.Multiplayer == true)
@@ -79,33 +66,37 @@ public sealed partial class ParamonGame
             Panel(R(766, 15, 406, 92));
             Text(R(776, 19, 386, 40), $"［記録{{きろく}}］ #{referenceNumber}   みんなでバトル", 18, white,
                  true, true);
-            Text(R(776, 59, 386, 38), "パラメータだけを［使{つか}］うよ", 18, gold, true, true);
+            Text(R(776, 59, 386, 38), "パラメータをセット", 18, gold, true, true);
         }
         else if (source != null)
         {
-            bool sameEnemy = source.Enemy == enemy;
-            bool sameSeed = !randomSeed && FixedSeed(enemy) == source.Seed;
+            bool current = CurrentEnemy(source);
             Panel(R(766, 15, 406, 92));
-            Plate(R(778, 27, 66, 66), ink, 9);
-            Portrait(R(779, 28, 64, 64), source.Enemy / styleCount + 1, source.Enemy % styleCount);
-            Text(R(850, 19, 312, 40), $"［記録{{きろく}}］ #{referenceNumber}   {source.Opponent}", 18, white,
-                 true, true);
-            Text(R(850, 59, 142, 38),
-                 sameEnemy ? "［相手{あいて}］  ［同{おな}］じ" : "［相手{あいて}］  ちがう", 18,
-                 sameEnemy ? aqua : gold, true, true);
-            string seed = randomSeed ? "［引{ひ}］き［直{なお}］す" : sameSeed ? "［同{おな}］じ" : "ちがう";
-            Text(R(994, 59, 168, 38), "シード  " + seed, 18, sameSeed ? aqua : gold, true, true);
+            if (current)
+            {
+                bool sameEnemy = source.Enemy == enemy;
+                bool sameSeed = !randomSeed && FixedSeed(enemy) == source.Seed;
+                Plate(R(778, 27, 66, 66), ink, 9);
+                Portrait(R(779, 28, 64, 64), source.Enemy + 1);
+                Text(R(850, 19, 312, 40), $"［記録{{きろく}}］ #{referenceNumber}   {source.Opponent}", 18,
+                     white, true, true);
+                Text(R(850, 59, 142, 38), sameEnemy ? "［同{おな}］じ［相手{あいて}］" : "ちがう［相手{あいて}］",
+                     18, sameEnemy ? aqua : gold, true, true);
+                string seed = randomSeed ? "［引{ひ}］き［直{なお}］す" : sameSeed ? "［同{おな}］じ" : "ちがう";
+                Text(R(994, 59, 168, 38), "シード  " + seed, 18, sameSeed ? aqua : gold, true, true);
+            }
+            else
+            {
+                Text(R(776, 19, 386, 40), $"［記録{{きろく}}］ #{referenceNumber}   {source.Opponent}",
+                     18, white, true, true);
+                Text(R(776, 59, 386, 38), "パラメータをセット", 18, gold, true, true);
+            }
         }
-
-        Text(R(372, 614, 773, 40), GameCopy.Traits[selectedStyle], 24, gold, false, true);
-        Plate(R(371, 661, 777, 48), ink, 10);
-        MoveIcon(R(380, 665, 39, 39), 9);
-        Text(R(418, 663, 62, 44), "［特技{とくぎ}］", 19, aqua, true, true);
-        Text(R(491, 663, 646, 44), GameCopy.Abilities[selectedModel], 18);
 
         if (Button(R(28, 746, 302, 72), "まとめて［対戦{たいせん}］", null, 24))
         {
-            batchModel = selectedModel;
+            batchPreviewEnemy = enemy;
+            batchRosterPage = enemy / EnemiesPerPage;
             batchEnemies[enemy] = true;
             Go(Page.Batch);
         }
@@ -114,27 +105,36 @@ public sealed partial class ParamonGame
             Go(Page.Settings);
         SeedKey(R(589, 746, 238, 72));
         Rect start = R(840, 742, 332, 76);
-        if (Button(start, "バトル［開始{かいし}］", orange, 30))
+        if (Button(start, "バトル！", orange, 33))
             StartSolo(SoloSeed(enemy));
         NavigationIcon(R(start.xMax - 62, start.y + 13 + (Down(start) ? 5 : 0), 39, 39), 3);
     }
 
-    private Rect ModelCard(Rect area, int model, bool selected)
+    private bool EnemyCard(Rect area, int opponent, bool selected)
     {
-        bool down = Down(area);
-        Rect face = down ? Inset(area, 1.5f) : area;
-        if (down)
-            face.y += 2;
-        if (Event.current.type == EventType.Repaint)
-        {
-            collectors ??= Resources.Load<Texture2D>("Collectors");
-            int frame = model + (selected ? GameCopy.Models.Length : 0);
-            GUI.DrawTextureWithTexCoords(face, collectors,
-                                         R(frame % 4 * .25f, .8f - frame / 4 * .2f, .25f, .2f));
-        }
-        Text(R(face.x + 5, face.yMax - 37, face.width - 10, 31), GameCopy.Models[model],
-             face.width > 140 ? 20 : 17, selected ? ink : white, true, true);
-        return face;
+        bool pressed = Press(area);
+        Rect face = Key(area, selected ? gold : slate, Down(area));
+        face.height = area.height - 9;
+        Plate(R(face.x, face.y, face.width, face.height - 26),
+              Color.Lerp(ink, selected ? gold : aqua, .22f), 9, graphite);
+        Rect picture = R(face.center.x - 48, face.y + 1, 96, face.height - 29);
+        Portrait(picture, opponent + 1, crop: true);
+        Text(R(face.x + 3, face.yMax - 27, face.width - 6, 25), GameCopy.EnemyName(opponent), 17,
+             selected ? ink : white, true, true);
+        if (selected)
+            SelectionTick(new Vector2(face.xMax - 14, face.y + 15));
+        return pressed;
+    }
+
+    private void RosterPages(Rect area, ref int index)
+    {
+        int pageCount = GameCopy.Models.Length / EnemiesPerPage;
+        if (Button(R(area.x, area.y, 57, area.height), "〈", null, 20, index > 0))
+            index--;
+        if (Button(R(area.xMax - 57, area.y, 57, area.height), "〉", null, 20, index + 1 < pageCount))
+            index++;
+        Text(R(area.x + 65, area.y, area.width - 130, area.height), $"{index + 1} / {pageCount}", 19,
+             white, true, true);
     }
 
     private void ArenaPicker()
@@ -169,7 +169,7 @@ public sealed partial class ParamonGame
                     ShowEnemy();
             }
         }
-        Text(R(910, 418, 245, 37), "［場所{ばしょ}］はバトルに［影響{えいきょう}］しない", 16, muted, true);
+        Text(R(910, 418, 245, 37), "［強{つよ}］さはどこでも［同{おな}］じ", 16, muted, true);
     }
 
     private void SelectionTick(Vector2 mark)
@@ -330,7 +330,15 @@ public sealed partial class ParamonGame
         Color actionFace = Color.Lerp(slate, team, .28f + actionLight * .58f);
         Plate(R(textX, area.y + 71, 40, 40), actionFace, 9, graphite);
         string actionName;
-        if (action == BattleAction.Attack)
+        bool enemyMove = !latest.Multiplayer && !left &&
+                         (action == BattleAction.Ability ||
+                          action == BattleAction.Wait && frame.EnemyAttacks.Count > 0);
+        if (enemyMove)
+        {
+            ActionMark(textX + 20, area.y + 91, BattleAction.Ability);
+            actionName = GameCopy.EnemyMoves[latest.Enemy].Name;
+        }
+        else if (action == BattleAction.Attack)
         {
             var element = playerFrame ? frame.PlayerElement : frame.EnemyElement;
             ElementMark(R(textX - 5, area.y + 66, 50, 50), element);
@@ -378,7 +386,7 @@ public sealed partial class ParamonGame
         if (playerHead)
             Head(face, left ? player.Outfit : recordedPeerOutfit);
         else
-            Portrait(face, latest.Enemy / GameCopy.Styles.Length + 1, latest.Enemy % GameCopy.Styles.Length);
+            Portrait(face, latest.Enemy + 1);
         if (framed)
             Plate(R(area.x + 12, area.yMax - 8, area.width - 24, 3), team, 1.5f);
     }
@@ -446,8 +454,7 @@ public sealed partial class ParamonGame
             if (latest.Multiplayer)
                 Head(face, recordedPeerOutfit);
             else
-                Portrait(face, latest.Enemy / GameCopy.Styles.Length + 1,
-                         latest.Enemy % GameCopy.Styles.Length);
+                Portrait(face, latest.Enemy + 1);
             if (Event.current.type == EventType.Repaint)
             {
                 crest ??= Resources.Load<Texture2D>("Crest");
@@ -472,16 +479,16 @@ public sealed partial class ParamonGame
         var stats = localSecond ? result.EnemyStats : result.PlayerStats;
         string fact = resultMetric switch {
             3 =>
-                "［弾{たま}］を［撃{う}］った［回数{かいすう}］と［直接攻撃{ちょくせつこうげき}］の［回数{かいすう}］を［合{あ}］わせたよ。",
+                "［弾{たま}］と［近{ちか}］くでの［攻撃{こうげき}］、ぜんぶの［回数{かいすう}］。",
             4 =>
-                $"［攻撃{{こうげき}}］{stats.Attacks}［回{{かい}}］のうち{stats.Hits}［回{{かい}}］ヒット。ガードされた［分{{ぶん}}］もふくむよ。",
+                $"{stats.Hits}ヒット / {stats.Attacks}［回{{かい}}］。ガードされた［分{{ぶん}}］もカウント。",
             5 => GameCopy.DodgeRateHelp,
-            6 => "［回復{かいふく}］で、じっさいに［増{ふ}］えたHPの［合計{ごうけい}］だよ。",
-            7 => "エネルギーが 0 になった［回数{かいすう}］だよ。",
-            _ when!networkBattle &&!randomSeed &&notebook.Entries.Count ==
-                1 =>
-                "［設定{せってい}］を1つ［変{か}］えて、［次{つぎ}］の［結果{けっか}］と［比{くら}］べてみよう。",
-            _ => "［対戦成績{たいせんせいせき}］に［保存{ほぞん}］したよ。［数{かず}］をタップしてみよう。"
+            6 => "［回復{かいふく}］で［増{ふ}］えたHP。",
+            7 => "エネルギーが0になった［回数{かいすう}］。",
+            _ when !latest.Multiplayer && latest.Outcome < 0 => GameCopy.EnemyMoves[latest.Enemy].Hint,
+            _ when !networkBattle && !randomSeed && notebook.Entries.Count == 1 =>
+                "［次{つぎ}］は［設定{せってい}］をひとつ［変{か}］えてバトル！",
+            _ => "［数字{すうじ}］をタップすると［内訳{うちわけ}］が［見{み}］られる。"
         };
         Text(R(539, 550, 606, 49), fact, 20, muted, true);
         if (Button(R(534, 601, 616, 73), "▶   バトルをふりかえる", white, 26))
@@ -519,7 +526,7 @@ public sealed partial class ParamonGame
             else
                 Go(Page.Settings);
         }
-        string again = randomSeed ? "シードを［引{ひ}］き［直{なお}］して［再戦{さいせん}］"
+        string again = randomSeed ? "［新{あたら}］しいシードで［再戦{さいせん}］"
                                   : "［同{おな}］じシードで［再戦{さいせん}］";
         if (Button(R(764, 723, 408, 94), networkBattle ? "ルームへ" : again, networkBattle ? orange : null,
                    28))
@@ -537,8 +544,9 @@ public sealed partial class ParamonGame
             return;
 
         Panel(R(28, 519, 460, 178));
-        bool sameOpponent = previous.Enemy == latest.Enemy && previous.Opponent == latest.Opponent;
-        bool sameSeed = previous.Seed == latest.Seed;
+        bool current = CurrentEnemy(previous);
+        bool sameOpponent = current && previous.Enemy == latest.Enemy && previous.Opponent == latest.Opponent;
+        bool sameSeed = current && previous.Seed == latest.Seed;
         Text(R(46, 531, 101, 47), "［相手{あいて}］ " + (sameOpponent ? "［同{おな}］じ" : "ちがう"), 16,
              sameOpponent ? white : gold, true, true);
         Text(R(149, 531, 112, 47), "シード " + (sameSeed ? "［同{おな}］じ" : "ちがう"), 16,

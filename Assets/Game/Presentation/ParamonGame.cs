@@ -46,6 +46,7 @@ public sealed partial class ParamonGame : MonoBehaviour
     private sealed class Record
     {
         public int Version;
+        public int Rules;
         public string Date;
         public string Opponent;
         public bool Multiplayer;
@@ -101,9 +102,11 @@ public sealed partial class ParamonGame : MonoBehaviour
     private int resultReferenceNumber;
     private int ComparisonIndex =>
         resultReferenceNumber > 0? notebook.Entries.Count - resultReferenceNumber : 1;
+    private static bool CurrentEnemy(Record record) =>
+        record != null && record.Version == ProfileVersion && !record.Multiplayer &&
+        record.Rules == BattleSimulation.RulesVersion && record.Enemy >= 0 && record.Enemy < GameCopy.Models.Length;
     private bool ShowResultComparison =>
-        !latest.Multiplayer && notebook.Entries.Count > 1 && !notebook.Entries[ComparisonIndex].Multiplayer &&
-        notebook.Entries[ComparisonIndex].Version == ProfileVersion &&
+        !latest.Multiplayer && notebook.Entries.Count > 1 && CurrentEnemy(notebook.Entries[ComparisonIndex]) &&
         (resultReferenceNumber > 0 || string.IsNullOrEmpty(notebook.Entries[ComparisonIndex].Batch));
     private int setting;
     private int enemy;
@@ -116,11 +119,10 @@ public sealed partial class ParamonGame : MonoBehaviour
     private bool finishing;
     private const float FinishDuration = 1.8f;
     private float finishStarted;
-    private readonly bool[] batchEnemies = new bool[50];
+    private readonly bool[] batchEnemies = new bool[BattleSimulation.Enemies.Count];
     private readonly List<Record> batchRecords = new List<Record>();
     private List<Record> previousBatch;
     private bool comparableBatch;
-    private int batchModel;
     private int batchOffset;
     private int batchMetric;
     private int resultMetric = -1;
@@ -162,6 +164,7 @@ public sealed partial class ParamonGame : MonoBehaviour
         meter = gameObject.AddComponent<AudioSource>();
         meter.mute = PlayerPrefs.GetInt("Paramon.Muted", 0) != 0;
         LoadSounds();
+        LoadGearSounds();
         Go(Page.Home);
         PrepareCapture();
     }
@@ -271,6 +274,7 @@ public sealed partial class ParamonGame : MonoBehaviour
         }
         if (destination == Page.Presets)
             pendingPresetAction = PresetAction.None;
+        ignitionPending = destination == Page.Home;
         page = destination;
         entered = Time.unscaledTime;
         if (destination == Page.Multiplayer && multiplayer?.State == SessionState.Connected)
@@ -311,6 +315,7 @@ public sealed partial class ParamonGame : MonoBehaviour
 
     private void Update()
     {
+        UpdateEnemyMoveSound();
         if (!capture && multiplayer != null)
         {
             multiplayer.Poll();
@@ -327,8 +332,18 @@ public sealed partial class ParamonGame : MonoBehaviour
             previousSessionState = state;
         }
 
-        if (capture && Capture.MotionTime == 0 && (page == Page.Home || page == Page.Dress))
+        MixMusic();
+        if (ignitionPending && (!capture || Capture.MotionTime >= 0))
+        {
+            ignitionPending = false;
+            if (!meter.mute)
+                meter.PlayOneShot(ignition, .64f);
+        }
+        if (capture && Capture.MotionTime == 0 && page == Page.Dress)
+        {
             Stage.React();
+            PlayGear(latch);
+        }
 
         if (page == Page.Replay && capture && Capture.MotionTime >= 0)
         {
@@ -347,6 +362,8 @@ public sealed partial class ParamonGame : MonoBehaviour
         }
         if (page != Page.Battle)
             return;
+        if (!capture || Capture.MotionTime >= 0)
+            PlayLandings();
         if (capture)
         {
             if (Capture.MotionTime >= 0)
@@ -461,6 +478,8 @@ public sealed partial class ParamonGame : MonoBehaviour
         speed = 1;
         OpeningAge = capture ? OpeningDuration : 0;
         battleStart = -1;
+        raisedFeet = 0;
+        lastLanding = float.NegativeInfinity;
         Go(Page.Battle);
         if (!capture)
             Stage.LineUp(0);
@@ -471,7 +490,7 @@ public sealed partial class ParamonGame : MonoBehaviour
         bool won = localSecond ? !battle.Won && !battle.Draw : battle.Won;
         float hp = localSecond ? battle.EnemyHp : battle.PlayerHp;
         var stats = localSecond ? battle.EnemyStats : battle.PlayerStats;
-        return new Record { Version = ProfileVersion,
+        return new Record { Version = ProfileVersion, Rules = BattleSimulation.RulesVersion,
                             Date = DateTime.Now.ToString("MM/dd HH:mm"),
                             Opponent = opponent,
                             Multiplayer = networkBattle,

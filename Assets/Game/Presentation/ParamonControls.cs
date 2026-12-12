@@ -7,8 +7,8 @@ public sealed partial class ParamonGame
     private Texture2D adjusters;
     private readonly Texture2D[,] heads = new Texture2D[3, 3];
     private Texture2D navigation, badges, wordmark, hangar, shade, enamel, graphite, keys, cup, finishBoard,
-        switches, checks, panel, header, versus, lineup;
-    private readonly Texture2D[,] faces = new Texture2D[11, ActorModel.Styles];
+        switches, panel, header, versus, lineup;
+    private readonly Texture2D[] faces = new Texture2D[GameCopy.Models.Length + 1];
     private Texture2D workshop;
     private Texture2D reflection;
     private GUIStyle nameFieldStyle;
@@ -308,12 +308,12 @@ public sealed partial class ParamonGame
         GUI.DrawTexture(rect, image, ScaleMode.ScaleToFit);
     }
 
-    private void Portrait(Rect rect, int model, int style = 0, bool crop = false)
+    private void Portrait(Rect rect, int model, bool crop = false)
     {
         if (Event.current.type != EventType.Repaint)
             return;
-        var image = faces[model, style] ??=
-            Resources.Load<Texture2D>(style == 0 ? $"Portraits/{model}" : $"Portraits/{model}-{style}");
+        var image = faces[model] ??=
+            Resources.Load<Texture2D>($"Portraits/{model}");
         if (!image)
             return;
         if (crop)

@@ -48,8 +48,11 @@ public sealed partial class ParamonGame
             float x = 28 - 14 * motionScale * HomeSettle(intro, 0, .20f);
             GUI.DrawTexture(R(x, 1, 423, 141), wordmark, ScaleMode.ScaleToFit);
         }
-        if (Press(R(393, 102, 312, 579)))
+        if (Press(R(393, 102, 312, 579), playSound: false))
+        {
             Stage.React();
+            PlayGear(visorReply);
+        }
 
         Rect prompt = R(705, 127, 360, 120);
         bool openSettings = Press(prompt);

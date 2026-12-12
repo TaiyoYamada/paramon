@@ -35,6 +35,7 @@ public sealed partial class ParamonGame
 
     private void SeekReplay(int index)
     {
+        StopEnemyMoveSound();
         float time = result.Frames[index].Time;
         if (index != replayIndex || replayTime != time)
             Stage.Display(result.Frames, index, localSecond, time, true);

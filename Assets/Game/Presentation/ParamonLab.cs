@@ -82,8 +82,9 @@ public sealed partial class ParamonGame
                 Text(R(1049, badgeY, 92, 31), piece == 0 ? "はずしている" : "つけている", 15, ink, true,
                      true);
             }
-            if (Press(card) && !worn)
+            if (Press(card, playSound: worn) && !worn)
             {
+                PlayGear(piece == 0 ? release : latch);
                 player.Outfit[dressSlot] = piece;
                 dressChangedSlot = dressSlot;
                 dressChangedAt = Time.unscaledTime;

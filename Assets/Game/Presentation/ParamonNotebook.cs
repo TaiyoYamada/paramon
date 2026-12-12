@@ -425,12 +425,9 @@ public sealed partial class ParamonGame
         Plate(area, ink, 12);
         Rect badge = R(area.x + 8, area.y + 6, 57, 70);
         Plate(badge, new Color(color.r, color.g, color.b, .14f), 8);
-        int styles = GameCopy.Styles.Length;
-        bool hasPortrait = record.Version == ProfileVersion && !record.Multiplayer && record.Enemy >= 0 &&
-                           record.Enemy < GameCopy.Models.Length * styles &&
-                           record.Opponent == GameCopy.EnemyName(record.Enemy);
+        bool hasPortrait = CurrentEnemy(record);
         if (hasPortrait)
-            Portrait(R(badge.x - 1, badge.y - 2, 59, 55), record.Enemy / styles + 1, record.Enemy % styles);
+            Portrait(R(badge.x - 1, badge.y - 2, 59, 55), record.Enemy + 1);
         Rect tab = hasPortrait ? R(badge.x, badge.y + 50, badge.width, 20) : badge;
         Plate(tab, color, 7);
         Text(tab, marker, hasPortrait ? 16 : 30, ink, true, true);

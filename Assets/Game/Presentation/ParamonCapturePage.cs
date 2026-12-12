@@ -41,18 +41,17 @@ public sealed partial class ParamonGame
             Go(Page.Dress);
             return;
         }
-        if (requestedPage.StartsWith("Variant") &&
-            int.TryParse(requestedPage.Substring(7), out int variant) && variant >= 1 &&
-            variant <= BattleSimulation.Enemies.Count)
+        if (requestedPage.StartsWith("Attack") && int.TryParse(requestedPage.Substring(6), out int attack) &&
+            attack >= 1 && attack <= GameCopy.Models.Length)
         {
-            enemy = variant - 1;
-            Go(Page.Enemies);
+            enemy = attack - 1;
+            CaptureBattle("Attack");
             return;
         }
         if (requestedPage.StartsWith("Model") && int.TryParse(requestedPage.Substring(5), out int model) &&
             model >= 1 && model <= GameCopy.Models.Length)
         {
-            enemy = (model - 1) * GameCopy.Styles.Length;
+            enemy = model - 1;
             Go(Page.Enemies);
             return;
         }
@@ -163,7 +162,7 @@ public sealed partial class ParamonGame
             else if (requestedPage == "Falls")
             {
                 arena = 2;
-                enemy = 30;
+                enemy = 6;
             }
             CaptureBattle(requestedPage);
             break;
@@ -380,7 +379,7 @@ public sealed partial class ParamonGame
             batchEnemies[0] = true;
             batchEnemies[1] = true;
             batchEnemies[17] = true;
-            batchEnemies[38] = true;
+            batchEnemies[28] = true;
             if (requestedPage == "Batch")
                 Go(Page.Batch);
             else
@@ -452,7 +451,8 @@ public sealed partial class ParamonGame
                 var frame = battle.Frames[i];
                 var before = battle.Frames[i - 2];
                 bool visible =
-                    moment switch { "Fire" or "Ice" or "Lightning" =>
+                    moment switch { "Attack" => frame.EnemyAttacks.Any(move => move.Phase == BattleAttackPhase.Active),
+                                    "Fire" or "Ice" or "Lightning" =>
                                         frame.PlayerAction == BattleAction.Attack &&
                                         before.PlayerAction == BattleAction.Attack &&
                                         frame.Projectiles.Any(shot => shot.PlayerOwned &&

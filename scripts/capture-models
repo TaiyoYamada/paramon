@@ -1,23 +1,14 @@
 #!/bin/bash
 set -eu
 cd "$(dirname "$0")/.."
-folder=${1:-"$HOME/Desktop/PARAMON 4/キャラクター"}
+folder=${1:-"$HOME/Desktop/PARAMON 6/キャラクター"}
 mkdir -p "$folder" Logs
 folder=$(cd "$folder" && pwd)
-models=(岩の巨人 マシンウルフ ドラゴン 植物 アンドロイド 昆虫 深海 鳥 恐竜 エイリアン)
-styles=(スピード 大技 ガード よける 回復)
+models=(岩の巨人 マシンウルフ ドラゴン 植物 アンドロイド 昆虫 深海 鳥 恐竜 エイリアン カニ クラゲ マンタ サソリ キノコ コブラ カメ コウモリ イカ サメ ランタン ドリル マグネット コマ サボテン ユニコーン オバケ スライム トルネード 時計フクロウ)
+page=Model
+if [[ ${2:-} == attacks ]]; then page=Attack; fi
 for i in "${!models[@]}"; do
-    if [[ ${2:-} == variants ]]; then
-        mkdir -p "$folder/${models[$i]}"
-        for j in "${!styles[@]}"; do
-            index=$((i * ${#styles[@]} + j + 1))
-            printf -v image '%s/%s/%02d-%s.png' "$folder" "${models[$i]}" "$index" "${styles[$j]}"
-            Builds/Paramon.app/Contents/MacOS/PARAMON -screen-fullscreen 0 -screen-width 1180 -screen-height 820 -paramonPage "Variant$index" -paramonCapture "$image" -logFile "$PWD/Logs/variant-$index.log"
-            test -s "$image"
-        done
-        continue
-    fi
     printf -v image '%s/%02d-%s.png' "$folder" "$((i+1))" "${models[$i]}"
-    Builds/Paramon.app/Contents/MacOS/PARAMON -screen-fullscreen 0 -screen-width 1180 -screen-height 820 -paramonPage "Model$((i+1))" -paramonCapture "$image" -logFile "$PWD/Logs/model-$i.log"
+    Builds/Paramon.app/Contents/MacOS/PARAMON -screen-fullscreen 0 -screen-width 1180 -screen-height 820 -paramonPage "${page}$((i+1))" -paramonCapture "$image" -logFile "$PWD/Logs/${page}-$i.log"
     test -s "$image"
 done
