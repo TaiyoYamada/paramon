@@ -13,7 +13,7 @@ public sealed partial class ParamonGame
     }
 
     private readonly Texture2D[,] wardrobe = new Texture2D[6, 3];
-    private Texture2D moves, balloon, battleBadges, crest;
+    private Texture2D moves, balloon, battleBadges, crest, dock;
 
     private void WearPreview(Rect rect, int slot, int option)
     {
@@ -65,9 +65,9 @@ public sealed partial class ParamonGame
             Text(edit, "かえる", 20, ink, true, true);
         }
 
-        if (HomeTool(R(44, 203, 174, 173), HomeIcon.Style, "きせかえ"))
+        if (HomeTool(R(38, 184, 186, 190), HomeIcon.Style, "きせかえ"))
             Go(Page.Dress);
-        if (HomeTool(R(44, 410, 174, 173), HomeIcon.Notebook, "［対戦成績{たいせんせいせき}］"))
+        if (HomeTool(R(38, 394, 186, 190), HomeIcon.Notebook, "［対戦成績{たいせんせいせき}］"))
             Go(Page.History);
 
         Rect sound = R(1086, 28, 84, 76);
@@ -80,7 +80,7 @@ public sealed partial class ParamonGame
                 PlayerPrefs.SetInt("Paramon.Muted", meter.mute ? 1 : 0);
         }
         var speaker = Key(sound, slate, Down(sound)).center;
-        NavigationIcon(R(speaker.x - 26, speaker.y - 26, 52, 52), meter.mute ? 1 : 0, white);
+        NavigationIcon(R(speaker.x - 26, speaker.y - 26, 52, 52), meter.mute ? 1 : 0);
 
         if (Button(R(28, 714, 329, 102), "みんなでバトル", null, 25, symbol: HomeIcon.Players))
             OpenMultiplayer();
@@ -103,7 +103,7 @@ public sealed partial class ParamonGame
         var pivot = inside.center;
         float pulse = pushed ? 3 : Mathf.Sin(age * 3f) * 3;
         Text(R(inside.x + 4, pivot.y - 36, 355, 72), "ひとりでバトル", 40, ink, true, true);
-        NavigationIcon(R(inside.xMax - 82 + pulse, pivot.y - 30, 60, 60), 3, ink);
+        NavigationIcon(R(inside.xMax - 82 + pulse, pivot.y - 30, 60, 60), 3);
         if (clicked)
             Go(Page.Enemies);
     }
@@ -111,19 +111,17 @@ public sealed partial class ParamonGame
     private bool HomeTool(Rect rect, HomeIcon icon, string label)
     {
         bool click = Press(rect);
+        if (Event.current.type != EventType.Repaint)
+            return click;
+        dock ??= Resources.Load<Texture2D>("Dock");
         bool down = Down(rect);
-        float drop = down ? 7 : 0;
         bool style = icon == HomeIcon.Style;
-        int medallion = (style ? 4 : 5) + (down ? 2 : 0);
-        NavigationIcon(R(rect.center.x - 85, rect.y - 10, 170, 170), medallion, Color.white);
-        Badge(R(rect.center.x - 63, rect.y + 1 + drop, 126, 126), icon);
-        var tab = R(rect.x, rect.y + 109 + drop, rect.width, 64);
-        Plate(R(tab.x,tab.y+4,tab.width,tab.height), new Color32(4,7,13,165), 17);
-        Plate(tab, ink, 17);
-        Plate(Inset(tab, 3), style ? orange : aqua, 14, graphite);
-        var face = Inset(tab, 5);
-        Plate(face, down ? ink : new Color32(39,48,63,255), 12, graphite);
-        Text(face, label, 25, white, true, true);
+        var tile = R(rect.center.x - 108, rect.y - 11, 216, 216);
+        GUI.DrawTextureWithTexCoords(tile, dock, R(style ? 0 : .5f, down ? 0 : .5f, .5f, .5f));
+        float y = tile.y + (down ? 7 : 0);
+        float side = style ? 126 : 106;
+        Badge(R(tile.center.x - side * .5f, y + 85 - side * .5f, side, side), icon);
+        Text(R(tile.x + 28, y + 138, 160, 50), label, 25, white, true, true);
         return click;
     }
 

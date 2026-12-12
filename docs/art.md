@@ -25,6 +25,8 @@ blender=/Applications/Blender.app/Contents/MacOS/Blender
 "$blender" -b --python-exit-code 1 --python scripts/render_mark.py -- --width 2016 --samples 128
 cp Logs/ArtDirection/Mark.png Assets/Game/Presentation/Resources/
 "$blender" -b --python-exit-code 1 --python scripts/render_badges.py -- --size 768 --samples 192
+"$blender" -b --python-exit-code 1 --python scripts/render_dock.py -- --samples 768 --output "$PWD/Assets/Game/Presentation/Resources/Dock.png"
+"$blender" -b --python-exit-code 1 --python scripts/render_navigation.py -- --samples 512 --output "$PWD/Assets/Game/Presentation/Resources/Navigation.png"
 "$blender" -b --python-exit-code 1 --python scripts/render_app_icon.py -- --design portrait --size 1024 --samples 256
 "$blender" -b --python-exit-code 1 --python scripts/render_elements.py -- --size 512 --samples 256
 "$blender" -b --python-exit-code 1 --python scripts/render_versus.py -- --samples 64
@@ -115,6 +117,10 @@ done
 ## ロゴ
 
 ホームのロゴは文字の輪郭を座標で描き、天面と下の層の厚みを変えて撮影する。「O」の耳と目は主人公から取り入れた。ゲーム内では横幅423の枠に縦横比を保って置く。
+
+左側の「きせかえ」と「対戦成績」は、台座と名前の板を一緒に成形してある。`Dock.png` の上段は通常、下段は押したとき。216角の絵の左上から、絵柄の中心は (108, 85)、文字の中心は (108, 163) に置き、押したときだけ両方を7下げる。下の主ボタンを横切る光は、細い線と周りのぼけを1枚にし、天面の内側で動かす。
+
+`Navigation.png` は左から音あり、消音、戻る、明るいボタンの進む矢印、暗いボタンの進む矢印。特に対戦成績で相手とシードを比べるボタンは小さいため、白い矢印を使っている。
 
 ## 50体の見分け方
 

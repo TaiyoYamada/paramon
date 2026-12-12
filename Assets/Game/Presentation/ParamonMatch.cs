@@ -85,7 +85,7 @@ public sealed partial class ParamonGame
         Rect start = R(840, 742, 332, 76);
         if (Button(start, "バトル［開始{かいし}］", orange, 30))
             StartSolo(SoloSeed(enemy));
-        NavigationIcon(R(start.xMax - 62, start.y + 13 + (Down(start) ? 5 : 0), 39, 39), 3, ink);
+        NavigationIcon(R(start.xMax - 62, start.y + 13 + (Down(start) ? 5 : 0), 39, 39), 3);
     }
 
     private Rect ModelCard(Rect area, int model, bool selected)

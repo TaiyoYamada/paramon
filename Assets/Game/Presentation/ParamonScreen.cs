@@ -179,7 +179,7 @@ public sealed partial class ParamonGame
             else
                 Go(Page.Home);
         }
-        NavigationIcon(R(50, 37 + (Down(back) ? 5 : 0), 51, 51), 2, white);
+        NavigationIcon(R(50, 37 + (Down(back) ? 5 : 0), 51, 51), 2);
     }
 }
 }

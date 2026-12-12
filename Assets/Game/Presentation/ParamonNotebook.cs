@@ -153,7 +153,7 @@ public sealed partial class ParamonGame
             Rect face = Key(key, slate, Down(key));
             Text(R(face.x, face.y, 108, face.height), "［相手{あいて}］ " + opponent, 17, white, true, true);
             Text(R(face.x + 108, face.y, 119, face.height), "シード " + seed, 17, white, true, true);
-            NavigationIcon(R(face.xMax - 19, face.center.y - 10, 20, 20), 3, white);
+            NavigationIcon(R(face.xMax - 19, face.center.y - 10, 20, 20), 4);
         }
         else
             Text(R(409, 177, 244, 51), HistoryConditions(first, second), 17, muted);

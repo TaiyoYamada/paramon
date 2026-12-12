@@ -267,14 +267,11 @@ public sealed partial class ParamonGame
         return clicked;
     }
 
-    private void NavigationIcon(Rect area, int tile, Color tint)
+    private void NavigationIcon(Rect area, int tile)
     {
         if (Event.current.type != EventType.Repaint)
             return;
-        var saved = GUI.color;
-        GUI.color = tint;
-        GUI.DrawTextureWithTexCoords(area, navigation, R(tile % 4 * .25f, tile < 4 ? .5f : 0, .25f, .5f));
-        GUI.color = saved;
+        GUI.DrawTextureWithTexCoords(area, navigation, R(tile * .2f, 0, .2f, 1));
     }
 
     private void Badge(Rect rect, HomeIcon icon)
