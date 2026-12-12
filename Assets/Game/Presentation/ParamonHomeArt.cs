@@ -13,7 +13,7 @@ public sealed partial class ParamonGame
     }
 
     private readonly Texture2D[,] wardrobe = new Texture2D[6, 3];
-    private Texture2D moves, balloon;
+    private Texture2D moves, balloon, battleBadges, crest;
 
     private void WearPreview(Rect rect, int slot, int option)
     {
@@ -28,6 +28,12 @@ public sealed partial class ParamonGame
     {
         if (Event.current.type != EventType.Repaint)
             return;
+        if (tile == 4 || tile == 9)
+        {
+            battleBadges ??= Resources.Load<Texture2D>("BattleBadges");
+            GUI.DrawTextureWithTexCoords(rect, battleBadges, R(tile == 4 ? 0 : .5f, 0, .5f, 1));
+            return;
+        }
         moves ??= Resources.Load<Texture2D>("Moves");
         GUI.DrawTextureWithTexCoords(rect, moves, R(tile % 3 / 3f, (2 - tile / 3) / 3f, 1f / 3, 1f / 3));
     }

@@ -81,7 +81,8 @@ public sealed partial class ParamonGame
 
         Text(R(372, 614, 773, 40), GameCopy.Traits[selectedStyle], 24, gold, false, true);
         Plate(R(371, 661, 777, 48), ink, 10);
-        Text(R(382, 663, 99, 44), "［特技{とくぎ}］", 19, aqua, true, true);
+        MoveIcon(R(380, 665, 39, 39), 9);
+        Text(R(418, 663, 62, 44), "［特技{とくぎ}］", 19, aqua, true, true);
         Text(R(491, 663, 646, 44), GameCopy.Abilities[selectedModel], 18);
 
         if (Button(R(28, 746, 302, 72), "まとめて［対戦{たいせん}］", null, 24))
@@ -272,8 +273,8 @@ public sealed partial class ParamonGame
 
         Text(R(textX, area.y + 112, 105, 26), "エネルギー", 19, white);
         for (int pip = 0; pip < BattleSimulation.MaxAmmo; pip++)
-            Plate(R(textX + 106 + pip * 13, area.y + 118, 10, 14), pip < energy ? team : ink, 3);
-        Text(R(textX + 258, area.y + 110, 63, 30), $"{energy}/{BattleSimulation.MaxAmmo}", 21, team, true,
+            Plate(R(textX + 106 + pip * 12, area.y + 118, 9, 14), pip < energy ? team : ink, 3);
+        Text(R(textX + 254, area.y + 110, 67, 30), $"{energy}/{BattleSimulation.MaxAmmo}", 21, team, true,
              true);
     }
 
@@ -319,7 +320,8 @@ public sealed partial class ParamonGame
                                    BattleAction.Refill => 4,
                                    BattleAction.Melee => 5,
                                    BattleAction.Move => 6,
-                                   BattleAction.Charge or BattleAction.Ability => 7,
+                                   BattleAction.Charge => 7,
+                                   BattleAction.Ability => 9,
                                    _ => 8 };
         MoveIcon(R(x - 26, y - 26, 52, 52), tile);
     }
@@ -345,11 +347,17 @@ public sealed partial class ParamonGame
         }
         else
         {
-            var face = R(925, 48 - pop, 138, 138);
+            var face = R(935, 64 - pop, 119, 119);
+            Plate(face, Color.Lerp(ink, accent, .22f), 12, graphite);
             if (latest.Multiplayer)
                 Head(face, recordedPeerOutfit);
             else
                 Portrait(face, latest.Enemy / GameCopy.Styles.Length + 1, latest.Enemy % GameCopy.Styles.Length);
+            if (Event.current.type == EventType.Repaint)
+            {
+                crest ??= Resources.Load<Texture2D>("Crest");
+                GUI.DrawTexture(R(face.center.x - 154, face.center.y - 77, 308, 154), crest);
+            }
         }
 
         Plate(R(534, 214, 616, 209), ink, 15);
