@@ -29,6 +29,8 @@ export PARAMON_EXPERIMENT_RUN="$PWD/results/runs/$(date -u +%Y%m%dT%H%M%SZ)"
 - 留保評価 5,040 戦と極値 5,600 戦で時間切れは 0 戦。対人戦 128 組は再戦、先後を入れ替えた経過、終了時の成績がすべて一致した。10 項目とも段階によって平均残り HP 差が変わり、最も差が大きかったのはため時間の 69.05 HP。 [感度の図](results/latest/sensitivity.svg) [対人の記録](results/latest/mirror.csv.gz)
 - 全体向け候補の留保勝ち点は 0.804。近接・突進、範囲・連撃、曲射・分裂の 3 組では、その組向けの候補が全体向け候補より平均残り HP 差を改善した。遅延・設置、直線・斉射の 2 組では全体向けと同じ候補が選ばれた。 [組ごとの成績](results/latest/family_scores.csv) [対にした比較](results/latest/paired_tests.csv)
 
+回避成功の数え方を修正し、同じ条件で再実行した。初期設定 720 戦の平均回避率は 4.52% から 4.44% になり、勝率と対戦時間は一致した。 [再実行前のデータ](results/runs/20261212T192551Z/validation.csv.gz) [再実行後のデータ](results/latest/validation.csv.gz)
+
 ## ルール版 1 の結果（2026-12-12）
 
 - 全体向けに選んだ同じ候補の留保勝率は調整前の 97.3% から 76.8% に下がり、植物の大技、植物の回復、ドラゴンの回復、昆虫の回復には勝利がなかった。独立の 32 設定にもそれぞれ勝ち点 0 の相手が 1 体以上おり、平均勝ち点の最高は 0.820。調整前は最も苦手な相手にも 0.625 を取る設定があった。 [調整前の敵別成績](results/runs/20261212T020539Z/enemy_scores.csv) [調整後の敵別成績](results/runs/20261212T060325Z/enemy_scores.csv) [独立候補の結果](results/runs/20261212T060325Z/probe_scores.csv)
