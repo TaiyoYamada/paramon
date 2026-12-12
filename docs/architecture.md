@@ -12,6 +12,7 @@
 | native | BonjourとTCP、フレームの送受信 |
 | experiments | 本体のC#を呼ぶ実験と可視化 |
 | Assets/Editor | ビルド設定、iOSの書き出し、3Dモデルの撮影 |
+| Assets/Plugins/iOS | iPadOSの起動画面からUnityの最初の描画まで格納庫を表示 |
 
 戦闘は1回分のフレーム列を生成し、Unityが経過時間に合わせて再生する。端末の描画速度は行動選択に影響しない。Pythonは同じC#ソースをコンパイルしたCLIに設定を渡す。着せ替えやカメラ位置が勝敗を変える経路はない。
 

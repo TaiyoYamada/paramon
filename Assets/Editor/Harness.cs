@@ -24,6 +24,9 @@ public static class Harness
         PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.iOS, "jp.csed.paramon");
         PlayerSettings.iOS.targetDevice = iOSTargetDevice.iPadOnly;
         PlayerSettings.iOS.targetOSVersionString = "16.0";
+        PlayerSettings.SplashScreen.show = false;
+        PlayerSettings.iOS.SetiPadLaunchScreenType(iOSLaunchScreenType.Default);
+        PlayerSettings.iOS.SetLaunchScreenImage(null, iOSLaunchScreenImageType.iPadImage);
         PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
         PlayerSettings.allowedAutorotateToPortrait = false;
         PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
@@ -44,6 +47,33 @@ public static class Harness
     }
 
     public static void Portraits() => PortraitStudio.Render();
+
+#if UNITY_IOS
+    [UnityEditor.Callbacks.PostProcessBuild]
+    private static void LaunchImage(BuildTarget target, string path)
+    {
+        if (target != BuildTarget.iOS)
+            return;
+        // Apple TN3118。起動画面の画像はアプリ本体のアセットカタログから参照する。
+        string set = Path.Combine(path, "Unity-iPhone/Images.xcassets/ParamonBay.imageset");
+        Directory.CreateDirectory(set);
+        File.Copy("Assets/Artwork/FirstFrame.png", Path.Combine(set, "FirstFrame.png"), true);
+        File.WriteAllText(Path.Combine(set, "Contents.json"), @"{
+  ""images"": [{ ""idiom"": ""universal"", ""filename"": ""FirstFrame.png"", ""scale"": ""1x"" }],
+  ""info"": { ""author"": ""xcode"", ""version"": 1 }
+}");
+        string plistPath = Path.Combine(path, "Info.plist");
+        var plist = new UnityEditor.iOS.Xcode.PlistDocument();
+        plist.ReadFromFile(plistPath);
+        plist.root.values.Remove("UILaunchStoryboardName");
+        plist.root.values.Remove("UILaunchStoryboardName~ipad");
+        var launch = plist.root.CreateDict("UILaunchScreen");
+        launch.SetString("UIImageName", "ParamonBay");
+        launch.SetBoolean("UIImageRespectsSafeAreaInsets", false);
+        plist.WriteToFile(plistPath);
+    }
+#endif
+
     public static void Verify() => BattleChecks.Run();
     public static void Mac() => Build(BuildTarget.StandaloneOSX, "Builds/Paramon.app");
     public static void Simulator()

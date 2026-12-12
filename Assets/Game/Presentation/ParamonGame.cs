@@ -163,6 +163,17 @@ public sealed partial class ParamonGame : MonoBehaviour
         PrepareCapture();
     }
 
+#if UNITY_IOS && !UNITY_EDITOR
+    [System.Runtime.InteropServices.DllImport("__Internal")]
+    private static extern void ParamonFirstFrame();
+
+    private System.Collections.IEnumerator Start()
+    {
+        yield return new WaitForEndOfFrame();
+        ParamonFirstFrame();
+    }
+#endif
+
     [Serializable]
     private sealed class MatchProfile
     {

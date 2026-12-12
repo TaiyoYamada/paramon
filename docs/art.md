@@ -56,6 +56,7 @@ done
 cp Logs/ArtDirection/Controls/{Header,Fader}.png Assets/Game/Presentation/Resources/
 cp Logs/ArtDirection/Keys3D/{Keys,Panel}.png Assets/Game/Presentation/Resources/
 "$blender" -b --python-exit-code 1 --python scripts/render_hangar.py -- --width 4096 --samples 512 --output "$PWD/Logs/ArtDirection/LaunchBay.png"
+"$blender" -b --python-exit-code 1 --python scripts/render_hangar.py -- --launch --width 1440 --samples 768 --output "$PWD/Assets/Artwork/FirstFrame.png"
 "$blender" -b --python-exit-code 1 --python scripts/render_hangar.py -- --reflection --width 2048 --samples 512 --output "$PWD/Assets/Game/Stage/Resources/HangarLight.exr" --preview "$PWD/Logs/ArtDirection/HangarLight.png"
 cp Logs/ArtDirection/LaunchBay.png Assets/Game/Stage/Resources/
 "$blender" -b --python-exit-code 1 --python scripts/render_hangar.py -- --workshop --width 2048 --samples 384 --output "$PWD/Logs/ArtDirection/WorkshopRoom.png"
@@ -69,6 +70,10 @@ cp Logs/ArtDirection/WorkshopRoom.png Assets/Game/Presentation/Resources/Hangar.
 設定の保存、結果の数値、一括対戦で選ぶ行には、同じ4段の `Switches.png` を横に3分割して使う。端を5%ずつ残し、中央だけ伸ばす。チェックは `Checks.png` の左が空、右が選択中。
 
 格納庫はホームときせかえで共通。格納庫の戸口から草原の原画が見える。室内をあらかじめ描くため、主人公の足元に落ちる影とキャラクターの動きだけを端末上で計算できる。レンズを変更するときは `LaunchBay.cginc` とホームのカメラ、足元の床の境界を同時に確認する。
+
+iPadの起動中はホームと同じ格納庫を表示する。[Appleの起動画面の設計指針](https://developer.apple.com/design/human-interface-guidelines/launching)に合わせ、変わる服装や操作できないボタンは描かない。iPadOS 27.2のシミュレータではUnityの標準Storyboardを使っている間は黒い画面が残り、横長の画像を中央に表示すると縦向きで白い余白が出た。上下を描き足し、縦横どちらも覆う1440×1440のRGB画像を等倍で中央に置く。中央の高さ900ポイントの範囲がホームの縦画角32度に対応する。各端末で見える範囲は少し異なる。
+
+`Harness.LaunchImage` は[アプリ本体の画像カタログ](https://developer.apple.com/documentation/technotes/tn3118-debugging-your-apps-launch-screen)に `ParamonBay` を登録し、[`UILaunchScreen`](https://developer.apple.com/documentation/bundleresources/information-property-list/uilaunchscreen) から参照する。Unityが画面を引き取るときに `ParamonLaunch.mm` が同じ画像を重ね、最初のフレームを[描き終える](https://docs.unity3d.com/6000.3/Documentation/ScriptReference/WaitForEndOfFrame.html)と0.12秒で消す。Unityの更新時には[出力先の構成](https://docs.unity3d.com/Manual/StructureOfXcodeProject.html)と `UnityAppController` のフック、起動時の画面収録を確認する。OSが以前の起動画面を保持することがあるため新しいシミュレータでも確認する。
 
 反射用には同じ部屋を高さ1.4 mの位置から全方向に撮る。EXRは2対1、RGB各16ビット浮動小数点。確認用のPNGは明るい部分を圧縮しているため代用できない。Unityで[鏡面反射用の処理](https://docs.unity3d.com/6000.3/Documentation/ScriptReference/TextureImporterSettings-cubemapConvolution.html)をして一辺256のキューブマップに変換する。入室時に切り替えるため、動いている間に全方向を撮影し直す必要はない。
 

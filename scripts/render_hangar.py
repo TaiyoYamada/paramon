@@ -350,7 +350,7 @@ def workshop():
     links.new(fade.outputs[0],nodes["Material Output"].inputs[0])
 
 
-def render(width,samples,output,bench,reflection,preview):
+def render(width,samples,output,bench,reflection,preview,launch):
     position = (1.44,-4.34,.966) if bench else (.05,-5.82,1.31)
     target = Vector((-2.74,3.487,1.32) if bench else (.05,0,.965))
     bpy.ops.object.camera_add(location=(0, 0, 1.4) if reflection else position)
@@ -367,6 +367,12 @@ def render(width,samples,output,bench,reflection,preview):
         camera.data.dof.use_dof = True
         camera.data.dof.focus_distance = 3.383 if bench else 5.83
         camera.data.dof.aperture_fstop = .71 if bench else .8
+        if launch:
+            # 起動画面は中央に等倍表示される。縦向きからの起動にも備えて上下を描き足す。
+            # 高さ900ポイントの範囲でゲームと同じ縦画角32度になるよう絞り径を保つ。
+            half_field = math.tan(16 * DEGREES) * 1440 / 900
+            camera.data.angle_y = 2 * math.atan(half_field)
+            camera.data.dof.aperture_fstop = .8 * math.tan(19 * DEGREES) / half_field
     scene=bpy.context.scene
     scene.camera=camera
     scene.render.engine="CYCLES"
@@ -381,6 +387,8 @@ def render(width,samples,output,bench,reflection,preview):
     scene.view_settings.exposure = -.96 if bench else 0
     scene.view_settings.view_transform="AgX"
     scene.view_settings.look="AgX - Medium High Contrast"
+    if launch:
+        scene.render.resolution_y = width
     if reflection:
         scene.render.resolution_y = width // 2
         scene.render.image_settings.file_format = "OPEN_EXR"
@@ -401,6 +409,7 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--workshop",action="store_true")
     mode.add_argument("--reflection", action="store_true")
+    mode.add_argument("--launch", action="store_true")
     parser.add_argument("--output",type=Path)
     parser.add_argument("--preview", type=Path)
     args=parser.parse_args(sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else [])
@@ -409,6 +418,8 @@ if __name__ == "__main__":
     if args.preview and not args.reflection:
         parser.error("--preview requires --reflection")
     output = args.output
+    if args.launch and not output:
+        output = ROOT / "Logs/ArtDirection/Launch.png"
     if output is None:
         output = ROOT / "Logs/ArtDirection" / ("Light/Studio.exr" if args.reflection else "Hangar.png")
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -436,4 +447,4 @@ if __name__ == "__main__":
         reflection_back_wall()
     if args.workshop:
         workshop()
-    render(args.width, args.samples, output, args.workshop, args.reflection, args.preview)
+    render(args.width, args.samples, output, args.workshop, args.reflection, args.preview, args.launch)

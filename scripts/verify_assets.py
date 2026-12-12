@@ -124,10 +124,19 @@ for relative in (
     "Game/Actors/Resources/ActorSurface.shader",
     "Game/Actors/Resources/rock_face_diff_1k.jpg",
     "Artwork/AppIcon.png",
+    "Artwork/FirstFrame.png",
+    "Plugins/iOS/ParamonLaunch.mm",
 ):
     resource = assets / relative
     if not resource.is_file() or not resource.stat().st_size:
         errors.append(f"{relative} が空か、見つかりません")
+    elif resource.name == "FirstFrame.png":
+        with resource.open("rb") as stream:
+            header = stream.read(26)
+        if header[:8] != b"\x89PNG\r\n\x1a\n" or struct.unpack(
+            ">IIBB", header[16:26]
+        ) != (1440, 1440, 8, 2):
+            errors.append(f"{relative} は起動用の1440×1440 RGB画像ではありません")
     elif resource.name in atlas_sizes:
         width, height = atlas_sizes[resource.name]
         with resource.open("rb") as stream:
