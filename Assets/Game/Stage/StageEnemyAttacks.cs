@@ -342,9 +342,11 @@ public sealed partial class Stage
                        Opacity(Ice, .58f));
             for (int i = -2; i <= 2; i++)
             {
-                Vector3 root = center + side * (i * .37f);
-                Vector3 tip = root + up * (1.07f - Mathf.Abs(i) * .16f) + forward * .47f;
-                Petal(root - forward * .38f, tip, side, .24f, Ice);
+                int distance = Mathf.Abs(i);
+                Vector3 root = center + side * (i * .37f) + forward * (-.34f + distance * .16f);
+                Vector3 tip = root + up * (1.07f - distance * .19f) + forward * .70f + side * (i * .09f);
+                DrawCrystal(Vector3.Lerp(root, tip, .56f), (tip - root).normalized, .38f - distance * .045f,
+                            .94f);
             }
             break;
         case 8:
@@ -467,8 +469,53 @@ public sealed partial class Stage
             break;
         case 24:
             Vector3 top = center + up * .41f;
-            FieldRing(top, side, forward, .43f, .24f, clock * 26, 3, hot);
-            Petal(top + up * .19f, top - up * .3f, side, .32f, tint);
+            Vector3 spinAxis = (up + forward * .25f + side * (.12f * Mathf.Sin(clock * 11))).normalized;
+            Vector3 across = Vector3.Cross(spinAxis, forward).normalized;
+            Vector3 along = Vector3.Cross(across, spinAxis);
+            Vector3 topView = (lens.transform.position - top).normalized;
+            float viewAlongAxis = Vector3.Dot(spinAxis, topView);
+            float turn = clock * 26;
+            float cosTurn = Mathf.Cos(turn);
+            float sinTurn = Mathf.Sin(turn);
+            Vector3 spinAcross = across * cosTurn + along * sinTurn;
+            Vector3 spinAlong = along * cosTurn - across * sinTurn;
+            var enamel = new Color(.12f, .24f, .49f);
+            var steel = new Color(.08f, .15f, .22f);
+            var gold = new Color(.83f, .59f, .22f);
+            Vector3 rim = top + spinAxis * .046f;
+            Vector3 baseRim = top - spinAxis * .062f;
+            Vector3 neck = top + spinAxis * .205f;
+            Vector3 foot = top - spinAxis * .29f;
+            Vector3 crown = top + spinAxis * .32f;
+            // 発光メッシュは深度を書かないので、見えている面だけを描く。
+            for (int i = 0; i < ShellSides; i++)
+            {
+                Vector3 a = ShellRing[i];
+                Vector3 b = ShellRing[(i + 1) % ShellSides];
+                Vector3 from = spinAcross * a.x + spinAlong * a.y;
+                Vector3 to = spinAcross * b.x + spinAlong * b.y;
+                Vector3 radial = (from + to).normalized;
+                float face = Vector3.Dot(radial, topView);
+                float light = Mathf.Clamp01(.36f + radial.y * .39f - radial.x * .26f);
+                bool inlay = i % 4 == 0;
+                Color shoulder = Opacity(Color.Lerp(enamel, Sky, light * .43f), .93f);
+                Color belt = Opacity(Color.Lerp(inlay ? tint : gold, Ivory, light * .34f), .94f);
+                Color underbody = Opacity(Color.Lerp(steel, enamel, .36f + light * .45f), .91f);
+                if (face > 0)
+                    EffectQuad(rim + from * .43f, rim + to * .43f, baseRim + to * .42f,
+                               baseRim + from * .42f, belt, underbody);
+                if (face * .16f + viewAlongAxis * .29f > 0)
+                    EffectQuad(neck + from * .14f, neck + to * .14f, rim + to * .43f, rim + from * .43f,
+                               shoulder, inlay ? Opacity(Color.Lerp(tint, enamel, .30f), .93f) : shoulder);
+                if (face * .23f - viewAlongAxis * .42f > 0)
+                    EffectTip(foot, baseRim + from * .42f, baseRim + to * .42f, belt, underbody);
+                Color shaft = Opacity(Color.Lerp(steel, Sky, light * .40f), .96f);
+                if (face * .115f + viewAlongAxis * .045f > 0)
+                    EffectQuad(crown + from * .095f, crown + to * .095f, neck + to * .14f, neck + from * .14f,
+                               shaft, underbody);
+                if (viewAlongAxis > 0)
+                    EffectTip(crown, crown + from * .095f, crown + to * .095f, shaft, shaft);
+            }
             GroundBand(new Vector3(center.x, AttackFloor, center.z), .29f, radius, Opacity(tint, .54f));
             break;
         case 25:
