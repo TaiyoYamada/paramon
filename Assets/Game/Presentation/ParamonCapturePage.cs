@@ -41,6 +41,17 @@ public sealed partial class ParamonGame
             Go(Page.Dress);
             return;
         }
+        if (requestedPage.StartsWith("Duel") && int.TryParse(requestedPage.Substring(4), out int duel) &&
+            duel >= 1 && duel <= GameCopy.Models.Length)
+        {
+            enemy = duel - 1;
+            arena = enemy % GameCopy.Arenas.Length;
+            StartSolo(FixedSeed(enemy));
+            motionStart = -OpeningDuration;
+            // 対戦時間が違っても、結果を読み始めるところまで同じ長さで残す。
+            Capture.FrameLimit = Mathf.CeilToInt((OpeningDuration + result.Duration + FinishDuration + 2f) * 60);
+            return;
+        }
         if (requestedPage.StartsWith("Attack") && int.TryParse(requestedPage.Substring(6), out int attack) &&
             attack >= 1 && attack <= GameCopy.Models.Length)
         {

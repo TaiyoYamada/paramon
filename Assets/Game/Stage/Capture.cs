@@ -12,6 +12,7 @@ public sealed class Capture : MonoBehaviour
     public static float MotionTime { get; private set; } = -1;
     public static bool Active { get; private set; }
     public static bool Still { get; private set; }
+    internal static int FrameLimit { private get; set; } = int.MaxValue;
 
     BinaryWriter audioOutput;
     bool recordingAudio;
@@ -87,7 +88,7 @@ public sealed class Capture : MonoBehaviour
         int count = Array.IndexOf(args, "-paramonFrames");
         if (count >= 0)
         {
-            int total = int.Parse(args[count + 1]);
+            int total = Math.Min(int.Parse(args[count + 1]), FrameLimit);
             Directory.CreateDirectory(path);
             var image = new Texture2D(Screen.width, Screen.height, TextureFormat.RGB24, false);
             var end = new WaitForEndOfFrame();
