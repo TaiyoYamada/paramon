@@ -65,6 +65,16 @@ cp Logs/ArtDirection/World/GrasslandSky.png Assets/Game/Stage/Resources/
 
 Unityの [TextureImporter](https://docs.unity3d.com/6000.3/Documentation/ScriptReference/TextureImporter.SetPlatformTextureSettings.html) で iPad は ASTC 4×4、Mac は BC7 に指定する。元の寸法にミップマップを付けたままでは、明示指定後もRGBA32になった。草原の縮小画像を外すと24.5 MBになるが、遠景のぼかしに必要なため、全周画像の各辺を2の累乗へ切り上げ、縮小画像を含めて圧縮する。草原は16,384×2,048で42.7 MB。横幅は [Apple GPUの仕様表](https://developer.apple.com/metal/Metal-Feature-Set-Tables.pdf) にあるApple3の2Dテクスチャ上限に当たる。画角の決まった格納庫と整備室には縮小画像を持たせない。画像サイズはUnityの書き出しログにある `Used Assets` の値で、iPad実機のメモリ使用量は別途測る。
 
+## 会場選択の画像
+
+3会場とも対戦用の風景を別のカメラから撮る。640×256の横長の画像を高さ55の枠に収める。草原と研究所の遠くの山や空に使う原画は `scripts/stages/art` に置き、会場ボタンの画像とは分ける。
+
+```sh
+for world in Grassland Ruins Falls; do
+    "$blender" -b --python-exit-code 1 --python scripts/stages/panorama.py -- "$world" --card --width 640 --samples 256 --output "$PWD/Assets/Game/Stage/Resources/$world.png"
+done
+```
+
 ## ロゴ
 
 ホームのロゴは文字の輪郭を座標で描き、天面と下の層の厚みを変えて撮影する。「O」の耳と目は主人公から取り入れた。ゲーム内では横幅423の枠に縦横比を保って置く。
@@ -77,11 +87,19 @@ Unityの [TextureImporter](https://docs.unity3d.com/6000.3/Documentation/ScriptR
 
 ## 服と関節の陰影
 
-密着した部分と、体から離れて動く部分を分けるために、Blenderで各頂点の周りの空間を調べる。法線方向ほど密に半球に1,024本の光線を飛ばし、近くで遮られた量から開放度を定める。服や装備が外れたあとも影が残るのを避けるため、素体には取り外せる服の影を焼かない。同じ関節は18 cm、親子の関節は10.5 cm、その他の組み合わせは6.5 cmまでの影を使う。
+密着した部分と、体から離れて動く部分を分けるために、Blenderで各頂点の周りの空間を調べる。法線方向ほど密に半球に4,096本の光線を飛ばし、近くで遮られた量から開放度を定める。服や装備が外れたあとも影が残るのを避けるため、素体には取り外せる服の影を焼かない。同じ関節は18 cm、親子の関節は10.5 cm、その他の組み合わせは6.5 cmまでの影を使う。
 
-`scripts/generate_actors.py` の引数 `-- --ao-samples 64 --output Logs/ArtDirection/Contact/64` で低サンプルの試作を別の場所へ書き出せる。本番は標準の1,024本。Unityでは [Mesh.colors32](https://docs.unity3d.com/6000.3/Documentation/ScriptReference/Mesh-colors32.html) のアルファに入れ、`ActorSurface.shader` で明るさと反射を調整する。目やランプの光には掛けない。
+`scripts/generate_actors.py` の引数 `-- --ao-samples 64 --output Logs/ArtDirection/Contact/64` で低サンプルの試作を別の場所へ書き出せる。本番は標準の4,096本。形状の一部を調整した場合は `-- --species 5 9` のように相手の種類を指定して書き出せる。共通のパレットやバイナリ形式を変更したときは全員を作り直す。Unityでは [Mesh.colors32](https://docs.unity3d.com/6000.3/Documentation/ScriptReference/Mesh-colors32.html) のアルファに入れ、`ActorSurface.shader` で明るさと反射を調整する。目やランプの光には掛けない。
 
 
-頂点色の赤には主人公の布の種類を渡す。布以外は0、綾織りは128、襟や手首のリブは255。モデルの部位ごとの座標を使うため、袖が動いても模様が布と一緒に動く。織り目の幅が画面上の2画素に近づくと模様を消す。金具と布が同じ関節にあるときは、同じ材質にまとめない。生成元のパレット順を変更するときは `ActorModel.Load` の布の色番号も確認する。
+頂点色の赤には主人公の布の種類を渡す。岩は32、綾織りは128、襟や手首のリブは255、その他は0。モデルの部位ごとの座標を使うため、袖が動いても模様が布と一緒に動く。織り目の幅が画面上の2画素に近づくと模様を消す。金具と布が同じ関節にあるときは、同じ材質にまとめない。生成元のパレット順を変更するときは `ActorModel.Load` の布の色番号も確認する。
 
 服の形や色を変えたときは、`scripts/editor Portraits` で着替えの見本を作り直す。左右のそでと胴をまとめたホーム用のジャケットとアプリアイコンには別のカメラを使うため、上の `render_badges.py` と `render_app_icon.py` も実行する。
+
+## 相手の表面と表情
+
+`scripts/actor_paint.py` では直立姿勢で模様をつける。頂点色の緑が色の倍率の変化量、青が光沢の変化量。どちらも128が変化なしで、128を引いて254で割ると変化量になる。頂点に持たせることで、腕や顔を動かすたびに皮膚の模様を計算せずに済む。発光部、瞳、主人公の衣装には模様を加えない。
+
+恐竜の頬と脇腹、太腿には皮膚に縁をつないだ28枚の鱗がある。岩の大きな平面は角の頂点だけでは細かい割れ目を表せない。そこで岩の部分には [Rock Face](https://polyhaven.com/a/rock_face) の1K JPGの赤成分を3方向から投影し、法線の向きに合わせて混ぜている。写真はGreg Zaal、処理はDario Barresi、[CC0](https://polyhaven.com/license)。原本は `Assets/Game/Actors/Resources/rock_face_diff_1k.jpg`、MD5は `220c637db6056b45e7c0a17e6ed8514e`。
+
+植物とエイリアンの目は上下のまぶただけが回転し、アンドロイドでは画面上の発光部が横線に変わる。対戦相手の選択中と、ガード、エネルギー補充、回避の各動作に合わせて目を閉じる。静止画撮影では選択後1.25秒のポーズを使う。動画は `scripts/capture-motion Model4 134`、`Model5`、`Model10` で、102、108、114コマ目を中心に確認する。
