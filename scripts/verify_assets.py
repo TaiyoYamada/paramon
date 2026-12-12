@@ -146,16 +146,29 @@ for number in range(11):
             errors.append(f"{path} の色と材質が共通パレットと異なります")
         parts = int.from_bytes(stream.read(2), "little")
         worn = set()
+        used = set()
         for part in range(parts):
             joint, material, vertices, count = struct.unpack("<HHHI", stream.read(10))
             if joint >= joint_count or material >= materials or count % 3 or not count:
                 errors.append(f"{path} の部品 {part} の参照か三角形の数が不正です")
                 break
             worn.add(joints[joint][:6])
+            used.add(material)
             stream.seek(18 * vertices, 1)
             indices = struct.unpack(f"<{count}H", stream.read(2 * count))
             if max(indices) >= vertices:
                 errors.append(f"{path} の部品 {part} が存在しない頂点を参照しています")
+        if number:
+            # 各行は材質3値の後に5型のRGB。使わない材質の色違いを数に含めない。
+            variants = set()
+            for style in range(5):
+                colors = []
+                for index in sorted(used):
+                    start = 27 * index + 12 + 3 * style
+                    colors.append(palette[start : start + 3])
+                variants.add(tuple(colors))
+            if len(variants) != 5:
+                errors.append(f"{path} で5種類の戦い方を色分けできません")
         if not parts or stream.tell() != len(raw):
             errors.append(f"{path} の部品データの長さが不正です")
         if number == 0:
