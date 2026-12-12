@@ -1,7 +1,7 @@
 #!/bin/bash
 set -eu
 cd "$(dirname "$0")/.."
-folder=${1:-"$HOME/Desktop/PARAMON 6"}
+folder=${1:-"$HOME/Desktop/PARAMON 7"}
 player=Builds/Paramon.app/Contents/MacOS/PARAMON
 source scripts/capture-pages
 if ! select_capture_pages "${2:-}"; then

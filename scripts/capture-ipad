@@ -1,7 +1,7 @@
 #!/bin/bash
 set -eu
 device=${1:-booted}
-folder=${2:-"$HOME/Desktop/PARAMON 6/iPad Air 11インチ（シミュレーター）"}
+folder=${2:-"$HOME/Desktop/PARAMON 7/iPad Air 11インチ（シミュレーター）"}
 source "$(dirname "$0")/capture-pages"
 selection=${3:-}
 if select_capture_pages "$selection"; then
