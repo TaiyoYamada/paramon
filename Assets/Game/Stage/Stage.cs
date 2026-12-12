@@ -395,7 +395,7 @@ public sealed partial class Stage : MonoBehaviour
         {
             actors[0].transform.SetPositionAndRotation(Vector3.left * 1.29f, Quaternion.Euler(0, 133, 0));
             float enemyOffset = selection ? actors[1].DisplayOffset : .58f;
-            actors[1].transform.SetPositionAndRotation(Vector3.right * enemyOffset, Quaternion.Euler(0, 227, 0));
+            actors[1].transform.SetPositionAndRotation(Vector3.right * enemyOffset, Quaternion.Euler(0, selection ? actors[1].DisplayYaw : 227, 0));
             Aim(new Vector3(0, 1.70f, -7.0f), new Vector3(0, selection ? .14f : 1.02f, 0),
                 selection ? 46 : 34);
         }

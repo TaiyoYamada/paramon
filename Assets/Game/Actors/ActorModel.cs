@@ -52,6 +52,7 @@ public sealed class ActorModel : MonoBehaviour
     static readonly string[] sides = { "Left", "Right" };
     // 相手選択の会場カードに翼端が重ならない位置に立たせる。
     internal float DisplayOffset => species switch { 3 => .23f, 7 => .36f, 8 => .06f, _ => .58f };
+    internal float DisplayYaw => species == 8 ? 235 : 227;
     bool Airborne => species == 7 || species == 8 || species == 10;
     bool FourLegged => species == 2 || species == 6 || species == 7;
 
