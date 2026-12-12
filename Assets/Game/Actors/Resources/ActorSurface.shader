@@ -42,16 +42,38 @@ Shader "Paramon/ActorSurface"
         void actorVertex(inout appdata_full vertex, out Input output)
         {
             UNITY_INITIALIZE_OUTPUT(Input, output);
-            if (vertex.color.r > .78 && vertex.color.r < .86)
-            {
-                float free = saturate((-vertex.vertex.z - .15) * 1.66);
-                float angle = free * 6.9 - _ParamonClothTime * 3.7;
-                vertex.vertex.y += free * (.068 * sin(angle) + .029 * sin(1.63 * angle - free));
-                vertex.vertex.x += free * (.058 * cos(angle + .78) - .023 * sin(2.3 * angle));
-                vertex.normal.z += free * .24 * cos(angle);
-            }
-            // 織り目は変形前の座標に固定し、腕を曲げたときも布と一緒に動かす。
+            // 織り目と二本線を変形前の座標に固定する。袖とパンツの元の座標はUV3にある。
             output.localPosition = vertex.texcoord2.y > 0 ? vertex.texcoord2.xyz : vertex.vertex.xyz;
+            if (vertex.color.r <= .78 || vertex.color.r >= .86)
+                return;
+
+            const float freeRate = -1.66;
+            float free = saturate((vertex.vertex.z + .15) * freeRate);
+            if (free <= 0)
+                return;
+
+            const float waveRate = 6.9;
+            const float foldFrequency = 1.63;
+            const float swayFrequency = 2.3;
+            float angle = free * waveRate - _ParamonClothTime * 3.7;
+            float waveSin, waveCos, foldSin, foldCos, driftSin, driftCos, swaySin, swayCos;
+            sincos(angle, waveSin, waveCos);
+            sincos(foldFrequency * angle - free, foldSin, foldCos);
+            sincos(angle + .78, driftSin, driftCos);
+            sincos(swayFrequency * angle, swaySin, swayCos);
+            float2 wave = float2(.058 * driftCos - .023 * swaySin, .068 * waveSin + .029 * foldSin);
+            vertex.vertex.xy += free * wave;
+
+            if (free < 1)
+            {
+                float2 waveDerivative = float2(
+                    -.058 * driftSin * waveRate - .023 * swayCos * (swayFrequency * waveRate),
+                    .068 * waveCos * waveRate + .029 * foldCos * (foldFrequency * waveRate - 1));
+                float2 slope = freeRate * (wave + free * waveDerivative);
+                // 接線に波の傾きを加え、法線は接線との直交を保つ向きに補正する。
+                vertex.tangent.xy += slope * vertex.tangent.z;
+                vertex.normal.z -= dot(vertex.normal.xy, slope);
+            }
         }
 
         half3 PulseReflection(float3 position, half3 normal, half3 reflected,
