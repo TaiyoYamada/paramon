@@ -619,11 +619,12 @@ public sealed partial class ParamonGame
         if (Press(area))
             resultMetric = resultMetric == metric ? -1 : metric;
         bool selected = metric == resultMetric;
-        area.y += Tile(area, selected);
-        Text(R(area.x + 11, area.y, area.width - 97, area.height), GameCopy.Metrics[metric],
-             20, selected ? ink : muted, false, true);
-        Text(R(area.xMax - 89, area.y, 80, area.height),
-             GameCopy.MetricValue(metric, latest.Metrics[metric]), 26, selected ? ink : white, true, true);
+        Rect content = Key(area, selected ? gold : slate, Down(area));
+        Color text = selected ? ink : white;
+        Text(R(content.x + 10, content.y, content.width - 93, content.height),
+             GameCopy.Metrics[metric], 20, text, false, true);
+        Text(R(content.xMax - 85, content.y, 77, content.height),
+             GameCopy.MetricValue(metric, latest.Metrics[metric]), 26, text, true, true);
     }
 
     private void ResultHealth(Rect area, bool left, float hp, float max)
