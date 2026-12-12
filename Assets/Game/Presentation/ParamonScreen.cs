@@ -82,13 +82,16 @@ public sealed partial class ParamonGame
         float touch = (Time.unscaledTime - tapTime) / .24f;
         if (touch < 1 && Event.current.type == EventType.Repaint)
         {
-            Color spark = new Color(1, .90f, .58f, 1 - touch);
+            float reach = touch * (2 - touch);
             for (int i = 0; i < 8; i++)
             {
-                float angle = i * Mathf.PI / 4;
+                float angle = i * Mathf.PI / 4 + .2f;
                 var dir = new Vector2(Mathf.Sin(angle), Mathf.Cos(angle));
-                var point = tapPoint + dir * (13 + 31 * touch);
-                Beam(point, point + dir * (12 - 9 * touch), 4 - 3 * touch, spark);
+                bool longRay = i % 2 == 0;
+                var point = tapPoint + dir * (11 + (longRay ? 36 : 25) * reach);
+                Color spark = longRay ? gold : white;
+                spark.a = 1 - touch;
+                Beam(point, point + dir * ((longRay ? 14 : 8) * (1 - touch)), 4 - 3 * touch, spark);
             }
         }
         float fade = slide;
@@ -145,15 +148,9 @@ public sealed partial class ParamonGame
         }
 
         float width = 202 + RubyText.TitleWidth(title, 35);
-        Plate(R(27, 34, width, 70), new Color32(4, 8, 16, 165), 22);
-        Plate(R(27, 30, width, 69), new Color32(12, 18, 28, 248), 22, graphite);
-        for (int i = 0; i < 2; i++)
-        {
-            float x = 135 + i * 12;
-            Beam(new Vector2(x, 84), new Vector2(x + 13, 44), 8, i == 0 ? orange : gold);
-        }
+        Strip(R(23, 18, width, 88), header, R(0, 0, 1, 1), .30f, .10f);
         Text(R(181, 26, width - 184, 71), title, 35, white, false, true);
-        var back = R(25, 24, 99, 78);
+        var back = R(25, 26, 102, 81);
         if (Button(back, "", null, 24))
         {
             if (page == Page.Multiplayer)
@@ -171,7 +168,7 @@ public sealed partial class ParamonGame
             else
                 Go(Page.Home);
         }
-        NavigationIcon(R(49, 33 + (Down(back) ? 5 : 0), 51, 51), 2, white);
+        NavigationIcon(R(50, 37 + (Down(back) ? 5 : 0), 51, 51), 2, white);
     }
 }
 }

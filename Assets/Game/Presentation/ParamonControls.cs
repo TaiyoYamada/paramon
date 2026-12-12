@@ -5,9 +5,11 @@ namespace Paramon.Presentation
 public sealed partial class ParamonGame
 {
     private readonly Texture2D[,] heads = new Texture2D[3, 3];
-    private Texture2D navigation, badges, wordmark, hangar, shade, enamel, graphite, keys, cup, racing, panel;
+    private Texture2D navigation, badges, wordmark, hangar, shade, enamel, graphite, keys, cup, racing, panel, header;
     private readonly Texture2D[,] faces = new Texture2D[11, ActorModel.Styles];
     private Rect held;
+    private Rect released;
+    private Page releasedOn;
     private float tapTime = -1;
     private Vector2 tapPoint;
 
@@ -50,6 +52,7 @@ public sealed partial class ParamonGame
         shade.Apply(false, true);
 
         panel = Resources.Load<Texture2D>("Panel");
+        header = Resources.Load<Texture2D>("Header");
     }
 
     private static Texture2D Ramp(Color top, Color bottom)
@@ -136,6 +139,8 @@ public sealed partial class ParamonGame
         bool pressed = GUI.Button(rect, GUIContent.none, GUIStyle.none);
         if (!pressed)
             return false;
+        released = rect;
+        releasedOn = page;
         tapTime = Time.unscaledTime;
         tapPoint = e.mousePosition;
         meter.PlayOneShot(primary ? confirm : click);
@@ -145,30 +150,38 @@ public sealed partial class ParamonGame
     private bool Down(Rect rect) => GUIUtility.hotControl != 0 && held == rect
                                     && rect.Contains(Event.current.mousePosition);
 
+    private static void Strip(Rect rect, Texture2D texture, Rect uv, float left, float right)
+    {
+        if (Event.current.type != EventType.Repaint)
+            return;
+        var matrix = GUI.matrix;
+        var screen = PixelBounds(rect, matrix);
+        float aspect = texture.width / (float)texture.height;
+        float unit = Mathf.Min(screen.height * aspect / uv.height, screen.width * .92f / (left + right));
+        float start = Mathf.Round(unit * left);
+        float end = Mathf.Round(unit * right);
+        GUI.matrix = Matrix4x4.identity;
+        GUI.DrawTextureWithTexCoords(R(screen.x, screen.y, start, screen.height),
+                                     texture, R(uv.x, uv.y, left, uv.height));
+        GUI.DrawTextureWithTexCoords(R(screen.x + start, screen.y, screen.width - start - end, screen.height),
+                                     texture, R(uv.x + left, uv.y, uv.width - left - right, uv.height));
+        GUI.DrawTextureWithTexCoords(R(screen.xMax - end, screen.y, end, screen.height),
+                                     texture, R(uv.xMax - right, uv.y, right, uv.height));
+        GUI.matrix = matrix;
+    }
+
     private Rect Key(Rect rect, Color face, bool down, bool enabled = true)
     {
         int row = !enabled ? 6 : face == slate ? 0 : face == white ? 2 : face == aqua ? 3 :
                   face == gold ? 4 : face == coral ? 5 : 1;
-        if(Event.current.type==EventType.Repaint)
+        // タッチ領域は動かさず、押したキーだけがバネで元の高さに戻る。
+        if (enabled && !down && releasedOn == page && released == rect)
         {
-            const float slice=.15f;
-            var matrix = GUI.matrix;
-            var screen = PixelBounds(rect,matrix);
-            float x = screen.x;
-            float y = screen.y;
-            float width = screen.width;
-            float height = screen.height;
-            float cap=Mathf.Round(Mathf.Min(height*.75f,width*.46f));
-            float u=down?.5f:0;
-            float v=(6-row)/7f;
-            GUI.matrix = Matrix4x4.identity;
-            GUI.DrawTextureWithTexCoords(R(x,y,cap,height),keys,R(u,v,slice,1f/7));
-            GUI.DrawTextureWithTexCoords(R(x+cap,y,width-2*cap,height),
-                                         keys,R(u+slice,v,.5f-2*slice,1f/7));
-            GUI.DrawTextureWithTexCoords(R(x+width-cap,y,cap,height),
-                                         keys,R(u+.5f-slice,v,slice,1f/7));
-            GUI.matrix = matrix;
+            float phase = (Time.unscaledTime - tapTime) / .19f;
+            if (phase < 1)
+                rect.y -= rect.height * .072f * Mathf.Sin(phase * 2 * Mathf.PI) * (1 - phase);
         }
+        Strip(rect, keys, R(down ? .5f : 0, (6-row) / 7f, .5f, 1f / 7), .15f, .15f);
         float margin=Mathf.Min(10,rect.height*.085f);
         return R(rect.x+margin,rect.y+rect.height*(down?.12f:.05f),
                  rect.width-margin*2,rect.height*.79f);
