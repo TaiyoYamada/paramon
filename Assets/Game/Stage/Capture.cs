@@ -23,11 +23,14 @@ public sealed class Capture : MonoBehaviour
         if (Array.IndexOf(args, "-paramonIcon") >= 0)
         {
             var camera = Camera.main;
-            camera.transform.position = new Vector3(0, 2.32f, -5);
-            camera.transform.LookAt(new Vector3(0, 2.18f, 0));
+            foreach (var surface in FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
+                if (!surface.GetComponentInParent<ActorModel>())
+                    surface.enabled = false;
+            camera.transform.position = new Vector3(0, 1.78f, -2.27f);
+            camera.transform.LookAt(new Vector3(0, 1.69f, 0));
             camera.fieldOfView = 27;
             camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.backgroundColor = new Color32(49, 109, 224, 255);
+            camera.backgroundColor = new Color32(255, 132, 31, 255);
             var target = RenderTexture.GetTemporary(1024, 1024, 24);
             camera.targetTexture = target;
             camera.Render();

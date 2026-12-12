@@ -20,7 +20,7 @@ public static class Harness
         }
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
         PlayerSettings.companyName = "CSEd";
-        PlayerSettings.productName = "Paramon";
+        PlayerSettings.productName = "PARAMON";
         PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.iOS, "jp.csed.paramon");
         PlayerSettings.iOS.targetDevice = iOSTargetDevice.iPadOnly;
         PlayerSettings.iOS.targetOSVersionString = "16.0";
