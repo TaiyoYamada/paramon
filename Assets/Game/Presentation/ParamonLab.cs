@@ -10,6 +10,7 @@ public sealed partial class ParamonGame
     private BattleSettings beforeAdjustment;
     private int lastAdjustedSetting;
     private BattleSettings dragSettings;
+    private int previewShotsPlayed = -1;
     private Texture2D fader;
     private Texture2D wardrobeKeys, fittings, turnArrows;
     private float dressDragX;
@@ -276,6 +277,7 @@ public sealed partial class ParamonGame
                 Text(R(392, center - 21, 15, 42), "▶", 12, ink, true, true);
             if (Press(row))
             {
+                previewShotsPlayed = -1;
                 setting = index;
                 Stage.Preview(setting, shown);
             }
@@ -300,7 +302,10 @@ public sealed partial class ParamonGame
         Text(R(456, 118, 103, 48), example, 17, gold, true, true);
         Text(R(569, 118, 385, 48), Stage.PreviewReadout, 20, white);
         if (Button(R(982, 117, 190, 50), "もう［一度{いちど}］［実演{じつえん}］", null, 20))
+        {
             Stage.Preview(setting, shown, replay: true);
+            previewShotsPlayed = dragSettings == null && (setting == 1 || setting == 2) ? 0 : -1;
+        }
         DemonstrationScale();
         Panel(R(448, 441, 724, 381));
         var current = GameCopy.Settings[setting];
@@ -369,6 +374,7 @@ public sealed partial class ParamonGame
         bool releasedSlider = false;
         if (action == EventType.MouseDown && input.button == 0 && touchArea.Contains(input.mousePosition))
         {
+            previewShotsPlayed = -1;
             GUIUtility.hotControl = slider;
             dragSettings = shown = player.Settings.Clone();
         }
@@ -391,6 +397,7 @@ public sealed partial class ParamonGame
         }
         if (before != after)
         {
+            previewShotsPlayed = -1;
             PlayStepSound(after);
             shown.SetStep(setting, after);
             Stage.Preview(setting, shown);
@@ -419,6 +426,7 @@ public sealed partial class ParamonGame
         if (Button(R(466, 756, 302, 48), "［直前{ちょくぜん}］の［変更{へんこう}］をもどす", null, 20,
                    beforeAdjustment != null))
         {
+            previewShotsPlayed = -1;
             player.Settings = beforeAdjustment;
             beforeAdjustment = null;
             referenceNumber = undoReference ?? referenceNumber;
@@ -429,6 +437,14 @@ public sealed partial class ParamonGame
         }
         if (Button(R(785, 756, 367, 48), "この［設定{せってい}］でバトルへ", orange, 22))
             Go(Page.Enemies);
+
+        if (previewShotsPlayed >= 0 && Event.current.type == EventType.Repaint)
+        {
+            int shots = Stage.PreviewFirstCycleShots;
+            if (shots > previewShotsPlayed && !meter.mute)
+                meter.PlayOneShot(launches[(int)shown.PlayerElement()], .56f);
+            previewShotsPlayed = shots;
+        }
     }
 
     private void Fader(Rect rect, bool pressed)

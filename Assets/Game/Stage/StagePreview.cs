@@ -11,6 +11,9 @@ public sealed partial class Stage
     public static float PreviewLimit => instance.previewLimit;
     public static Vector3 PreviewStart => instance.previewStart;
     public static Vector3 PreviewEnd => instance.previewEnd;
+    // 押し直した直後は、ひとつ前の実演で描いた発射数を使わない。
+    public static int PreviewFirstCycleShots =>
+        instance.drawnPreviewStarted == instance.started ? instance.previewFirstCycleShots : 0;
 
     string previewReadout = "";
     int drawnPreview = -1;
@@ -18,6 +21,8 @@ public sealed partial class Stage
     float previewLimit;
     Vector3 previewStart;
     Vector3 previewEnd;
+    float drawnPreviewStarted;
+    int previewFirstCycleShots;
 
     void Demonstrate(float age)
     {
@@ -31,6 +36,7 @@ public sealed partial class Stage
         float viewMidpoint = 0;
         float value = 0;
         float limit = setting;
+        previewFirstCycleShots = -1;
         var dodgeStart = new Vector3(x, 0, z);
         float Evade(float elapsed)
         {
@@ -93,6 +99,8 @@ public sealed partial class Stage
                          Vector3.one * (.23f + delay * .16f), elements[0], Quaternion.identity);
                 }
             }
+            if (age < total)
+                previewFirstCycleShots = fired;
             value = preview == 1 ? Mathf.Min(time, delay) : fired;
             limit = preview == 1 ? delay : count;
             if (preview == 1)
@@ -237,6 +245,7 @@ public sealed partial class Stage
             previewEnd = lens.WorldToScreenPoint(player);
         }
         drawnPreview = preview;
+        drawnPreviewStarted = started;
     }
 }
 }

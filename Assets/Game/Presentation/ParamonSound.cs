@@ -15,6 +15,7 @@ public sealed partial class ParamonGame
     private AudioClip victory;
     private AudioClip defeat;
     private AudioClip draw;
+    private AudioClip[] launches;
     private AudioClip[] battleSounds;
     private BattleCue lastBattleCue;
     private float lastBattleSoundAt = float.NegativeInfinity;
@@ -78,11 +79,28 @@ public sealed partial class ParamonGame
 
         battleSounds = new AudioClip[(int)BattleCue.Block + 1];
 
-        var launch = SoundBuffer(.178f);
-        AddVoice(launch, 0, .108f, 212, 82, .30f, .64f, .22f);
-        AddVoice(launch, .004f, .149f, 730, 326, .18f, .96f, .27f);
-        AddNoise(launch, 0, .122f, .35f, .29f, .035f);
-        battleSounds[(int)BattleCue.Launch] = CreateSound("Launch", launch);
+        launches = new AudioClip[(int)BattleElement.Lightning + 1];
+
+        var fire = SoundBuffer(.27f);
+        AddVoice(fire, 0, .17f, 204, 88, .28f, .53f, .39f);
+        AddVoice(fire, .014f, .20f, 498, 236, .10f, .58f, .44f);
+        AddNoise(fire, .012f, .25f, .52f, .24f, .032f);
+        launches[(int)BattleElement.Fire] = CreateSound("Fire Launch", fire);
+
+        var ice = SoundBuffer(.31f);
+        AddVoice(ice, 0, .13f, 216, 105, .23f, .40f, .34f);
+        AddVoice(ice, .013f, .27f, 784, 784, .15f, .08f, .47f);
+        AddVoice(ice, .019f, .28f, 1568, 1568, .062f, .06f, .39f);
+        AddVoice(ice, .03f, .23f, 2146, 2136, .032f, .05f, .29f);
+        launches[(int)BattleElement.Ice] = CreateSound("Ice Launch", ice);
+
+        var lightning = SoundBuffer(.24f);
+        AddVoice(lightning, 0, .062f, 232, 125, .27f, .73f, .38f);
+        AddNoise(lightning, 0, .046f, .28f, .48f, .07f);
+        AddVoice(lightning, .052f, .072f, 278, 139, .23f, .83f, .39f);
+        AddNoise(lightning, .052f, .049f, .22f, .48f, .07f);
+        AddVoice(lightning, .06f, .17f, 685, 302, .105f, 1.41f, .42f);
+        launches[(int)BattleElement.Lightning] = CreateSound("Lightning Launch", lightning);
 
         var refill = SoundBuffer(.213f);
         AddVoice(refill, 0, .093f, 228, 362, .24f, .42f, .33f);
@@ -186,6 +204,7 @@ public sealed partial class ParamonGame
 
         var frames = result.Frames;
         BattleCue cue = BattleCue.None;
+        BattleElement element = default;
         // フレーム落ちで過ぎた音が、現在の動きに重なって鳴らないようにする。
         for (int i = Mathf.Max(previousIndex + 1, currentIndex - 1); i <= currentIndex; i++)
         {
@@ -196,9 +215,15 @@ public sealed partial class ParamonGame
             BattleCue enemyCue = ActionCue(previous.EnemyAction, current.EnemyAction, previous.EnemyAmmo,
                                            current.EnemyAmmo, current.EnemyHit);
             if (playerCue > cue)
+            {
                 cue = playerCue;
+                element = current.PlayerElement;
+            }
             if (enemyCue > cue)
+            {
                 cue = enemyCue;
+                element = current.EnemyElement;
+            }
         }
 
         float interval = playbackSpeed > 1 ? .21f : .13f;
@@ -206,7 +231,8 @@ public sealed partial class ParamonGame
             return;
 
         float volume = playbackSpeed > 1 ? .59f : playbackSpeed < 1 ? .67f : .84f;
-        meter.PlayOneShot(battleSounds[(int)cue], volume);
+        AudioClip clip = cue == BattleCue.Launch ? launches[(int)element] : battleSounds[(int)cue];
+        meter.PlayOneShot(clip, volume);
         lastBattleCue = cue;
         lastBattleSoundAt = now;
     }

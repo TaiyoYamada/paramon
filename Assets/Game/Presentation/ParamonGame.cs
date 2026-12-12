@@ -216,6 +216,7 @@ public sealed partial class ParamonGame : MonoBehaviour
     {
         if (!paused)
             return;
+        previewShotsPlayed = -1;
         if (dragSettings != null)
         {
             dragSettings = null;
@@ -233,6 +234,7 @@ public sealed partial class ParamonGame : MonoBehaviour
     private void Go(Page destination)
     {
         dragSettings = null;
+        previewShotsPlayed = -1;
         if (destination == Page.Enemies && (page == Page.Settings || page == Page.Home))
             returnFromEnemies = page;
         if (destination == Page.Conditions)
