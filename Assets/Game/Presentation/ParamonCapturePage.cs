@@ -26,6 +26,13 @@ public sealed partial class ParamonGame
         notebook = new Notebook();
         playerName = player.Name;
         enemy = 1;
+        if (requestedPage.StartsWith("Prompt") && int.TryParse(requestedPage.Substring(6), out int prompt) &&
+            prompt >= 1 && prompt <= GameCopy.Settings.Length)
+        {
+            setting = prompt - 1;
+            Go(Page.Home);
+            return;
+        }
         if (requestedPage.StartsWith("Clothes") && int.TryParse(requestedPage.Substring(7), out int slot) &&
             slot >= 1 && slot <= GameCopy.Slots.Length)
         {

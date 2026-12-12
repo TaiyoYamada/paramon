@@ -74,6 +74,19 @@ internal static class GameCopy
                     "ためている［間{あいだ}］は［守{まも}］れない")
     };
 
+    internal static readonly string[] Questions = {
+        "［相手{あいて}］と どれだけはなれる？",
+        "［攻撃{こうげき}］をためるのは［何秒{なんびょう}］？",
+        "［何回{なんかい}］つづけて［攻撃{こうげき}］する？",
+        "［何{なん}］ダメージ［受{う}］けそうなら［攻撃中断{こうげきちゅうだん}］？",
+        "［何{なん}］ダメージ［受{う}］けそうなら［守{まも}］る？",
+        "どこまで［横{よこ}］によける？",
+        "［何秒{なんびょう}］ガードする？",
+        "［自分{じぶん}］のHPがいくつ［以下{いか}］で［回復{かいふく}］？",
+        "［何秒{なんびょう}］かけて［回復{かいふく}］する？",
+        "エネルギーをためるのは［何秒{なんびょう}］？"
+    };
+
     internal static string SettingConnection(int index, BattleSettings settings)
     {
         string At(int other) => Settings[other].Format(settings.GetValue(other));

@@ -13,7 +13,7 @@ public sealed partial class ParamonGame
     }
 
     private readonly Texture2D[,] wardrobe = new Texture2D[6, 3];
-    private Texture2D moves;
+    private Texture2D moves, balloon;
 
     private void WearPreview(Rect rect, int slot, int option)
     {
@@ -36,8 +36,27 @@ public sealed partial class ParamonGame
     {
         if (Event.current.type == EventType.Repaint)
             GUI.DrawTexture(R(28, 1, 423, 141), wordmark, ScaleMode.ScaleToFit);
-        if (Press(R(412, 125, 370, 556)))
+        if (Press(R(393, 102, 312, 579)))
             Stage.React();
+
+        Rect prompt = R(705, 127, 360, 120);
+        if (Press(prompt))
+            Go(Page.Settings);
+        if (Event.current.type == EventType.Repaint)
+        {
+            balloon ??= Resources.Load<Texture2D>("Balloon");
+            float press = Down(prompt) ? 5 : 0;
+            prompt.y += press;
+            GUI.DrawTexture(prompt, balloon);
+            Text(R(754, 137 + press, 291, 43), GameCopy.Questions[setting], 22, ink, true, true);
+            MoveIcon(R(772, 182 + press, 43, 43), SettingIcons[setting]);
+            string value = GameCopy.Settings[setting].Format(player.Settings.GetValue(setting));
+            if (setting == 3 || setting == 4)
+                value += "［以上{いじょう}］";
+            Text(R(816, 177 + press, 99, 53), value, 27, ink, true, true);
+            Rect edit = Key(R(924, 181 + press, 107, 48), gold, Down(prompt));
+            Text(edit, "かえる", 20, ink, true, true);
+        }
 
         if (HomeTool(R(44, 203, 174, 173), HomeIcon.Style, "きせかえ"))
             Go(Page.Dress);
