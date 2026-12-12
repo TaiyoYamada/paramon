@@ -282,6 +282,45 @@ public sealed partial class Stage
         }
     }
 
+    // 勝者にカメラを寄せる前に、もう一方は光の中から格納庫へ戻す。
+    bool Recall(Transform body, float age)
+    {
+        if (age < .23f)
+            return false;
+        if (age >= .97f)
+            return true;
+        float gather = Mathf.SmoothStep(0, 1, (age - .33f) / .34f);
+        float launch = Mathf.Clamp01((age - .62f) / .35f);
+        var floor = body.position;
+        var up = Vector3.up;
+        var tint = winner == 0 ? GuardLight : Amber;
+        var center = floor + up * (.93f + launch * launch * 4.1f);
+        float light = Mathf.SmoothStep(0, 1, (age - .23f) / .25f) * (1 - launch);
+        if (gather < 1)
+        {
+            body.localScale = Vector3.one * (1 - gather);
+            body.position = Vector3.Lerp(floor, center, gather);
+        }
+        for (int i = 0; i < 3; i++)
+        {
+            float sweep = Mathf.Clamp01((age - .23f - .054f * i) / .44f);
+            float radius = Mathf.Lerp(.97f - .09f * i, .06f, sweep * sweep);
+            var ring = Vector3.Lerp(floor + up * (.05f + i * .88f), center, sweep);
+            FieldRing(ring, Vector3.right, Vector3.forward, radius, .087f, age * 8 + i, 4,
+                      Opacity(tint, light * (1 - sweep)));
+        }
+        float halo = (.38f + .53f * Mathf.Sin(Mathf.PI * gather)) * light;
+        GlowDisc(center, lens.transform.right * halo, lens.transform.up * halo, Opacity(tint, .89f * light));
+        AddPulseLight(center, tint, light * 1.4f);
+        if (launch > 0)
+        {
+            var tail = floor + up * (.93f + launch * launch);
+            Streak(center, tail, .12f, .015f, Opacity(Ivory, light), Opacity(tint, 0), true);
+            DrawOrb(center, up, .12f, tint, null, light);
+        }
+        return gather >= 1;
+    }
+
     void DrawOrb(Vector3 point, Vector3 forward, float radius, Color tint, BattleElement? element,
                  float opacity = 1)
     {

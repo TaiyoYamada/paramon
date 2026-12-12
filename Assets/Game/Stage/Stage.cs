@@ -51,7 +51,7 @@ public sealed partial class Stage : MonoBehaviour
     readonly Quaternion[] nextDirections = new Quaternion[2];
     float motionDuration;
     float orbitStart, orbitEnd;
-    Vector2 marginsStart, marginsEnd;
+    Vector3 marginsStart, marginsEnd;
     readonly Vector3[] bodyOffset = new Vector3[2];
     float lineUp;
     float reacted = -10;
@@ -319,21 +319,28 @@ public sealed partial class Stage : MonoBehaviour
                Mathf.Sin(frames[index].Time * .75f) * 19;
     }
 
-    // サソリの着弾点は回避後も動かない。飛び退いた側の画面に円の端まで残す。
-    static Vector2 LandingMargins(IReadOnlyList<BattleFrame> frames, int index, float orbit)
+    // 左右は回避後も動かない着弾点のための余白。奥行きはジャンプと波紋の前後にカメラを引く量。
+    static Vector3 LandingMargins(IReadOnlyList<BattleFrame> frames, int index, float orbit)
     {
         var current = frames[index];
         var across = Quaternion.Euler(0, orbit, 0) * Vector3.right;
         var a = FieldPoint(current.PlayerX, current.PlayerZ);
         var b = FieldPoint(current.EnemyX, current.EnemyZ);
         float limit = Mathf.Abs(Vector3.Dot(a - b, across)) * .5f + 1.33f;
-        Vector2 extra = Vector2.zero;
-        for (int i = Mathf.Max(0, index - 3); i <= Mathf.Min(frames.Count - 1, index + 3); i++)
+        Vector3 extra = Vector3.zero;
+        for (int i = Mathf.Max(0, index - 5); i <= Mathf.Min(frames.Count - 1, index + 5); i++)
         {
+            float weight = Mathf.SmoothStep(1, 0, Mathf.Abs(index - i) / 6f);
+            extra.z = Mathf.Max(extra.z, frames[i].EnemyHeight * 1.74f * weight);
             var attacks = frames[i].EnemyAttacks;
             for (int j = 0; j < (attacks?.Count ?? 0); j++)
             {
                 var attack = attacks[j];
+                if (attack.ModelIndex == 12)
+                {
+                    extra.y = Mathf.Max(extra.y, 1.36f * weight);
+                    extra.z = Mathf.Max(extra.z, 2.13f * weight);
+                }
                 if (attack.ModelIndex != 14)
                     continue;
                 Vector3 point = FieldPoint(attack.X, attack.Z) - (a + b) * .5f;
@@ -607,13 +614,15 @@ public sealed partial class Stage : MonoBehaviour
             else
                 Aim(new Vector3(.05f, 1.31f, -5.82f), new Vector3(.05f, .976f, 0), 29.6f);
         }
-        bool enemyHidden = frame != null && !finished && frame.EnemyHidden;
-        if (actors[enemySide] && actors[enemySide].gameObject.activeSelf == enemyHidden)
-            actors[enemySide].gameObject.SetActive(!enemyHidden);
+        int hidden = frame != null && !finished && frame.EnemyHidden ? enemySide : -1;
+        if (finished && winner >= 0 && Recall(actors[1 - winner].transform, age))
+            hidden = 1 - winner;
         for (int side = 0; side < 2; side++)
             if (actors[side])
             {
-                if (enemyHidden && side == enemySide)
+                if (actors[side].gameObject.activeSelf == (hidden == side))
+                    actors[side].gameObject.SetActive(hidden != side);
+                if (hidden == side)
                     continue;
                 float impact = ActionTime - lastImpact[side];
                 var actor = actors[side];
@@ -665,8 +674,7 @@ public sealed partial class Stage : MonoBehaviour
             DrawProjectiles();
             DrawEnemyAttacks(motion);
         }
-        landscape.Shadows(lens, enemyHidden ? actors[1 - enemySide] : actors[0],
-                          enemyHidden ? null : actors[1]);
+        landscape.Shadows(lens, hidden == 0 ? actors[1] : actors[0], hidden < 0 ? actors[1] : null);
         PresentEffects();
     }
 
@@ -713,7 +721,7 @@ public sealed partial class Stage : MonoBehaviour
         SeparateSilhouettes(orbit);
         Vector3 a = actors[0].transform.position, b = actors[1].transform.position;
         a.y = b.y = 0;
-        var margins = Vector2.Lerp(marginsStart, marginsEnd, progress);
+        var margins = Vector3.Lerp(marginsStart, marginsEnd, progress);
         var across = Quaternion.Euler(0, orbit, 0) * Vector3.right;
         a -= across * margins.x;
         b += across * margins.y;
@@ -722,6 +730,7 @@ public sealed partial class Stage : MonoBehaviour
         if (!finished)
             focus.y += actors[enemySide].transform.position.y * .32f;
         float distance = Mathf.Max(7.8f + margins.x + margins.y, Vector3.Distance(a, b) * 1.08f + 3.30f);
+        distance += margins.z;
         float settle = finished && !replay && winner == 0 ? Mathf.SmoothStep(0, 1, (age - .94f) / .82f) : 0;
         if (!replay && finished && winner >= 0)
         {
