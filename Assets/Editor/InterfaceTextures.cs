@@ -21,6 +21,22 @@ public sealed class InterfaceTextures : AssetPostprocessor
 
     void OnPreprocessTexture()
     {
+        if (assetPath == "Assets/Game/Stage/Resources/HangarLight.exr")
+        {
+            var probe = (TextureImporter)assetImporter;
+            var settings = new TextureImporterSettings();
+            probe.ReadTextureSettings(settings);
+            settings.textureShape = TextureImporterShape.TextureCube;
+            settings.generateCubemap = TextureImporterGenerateCubemap.AutoCubemap;
+            settings.cubemapConvolution = TextureImporterCubemapConvolution.Specular;
+            probe.SetTextureSettings(settings);
+            probe.sRGBTexture = false;
+            probe.mipmapEnabled = true;
+            probe.maxTextureSize = 256;
+            probe.filterMode = FilterMode.Trilinear;
+            probe.textureCompression = TextureImporterCompression.Uncompressed;
+            return;
+        }
         if (assetPath == "Assets/Game/Stage/Resources/Grassland.png" ||
             assetPath == "Assets/Game/Stage/Resources/Ruins.png" ||
             assetPath == "Assets/Game/Stage/Resources/Falls.png")

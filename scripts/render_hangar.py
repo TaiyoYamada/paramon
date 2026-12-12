@@ -258,7 +258,21 @@ def architecture():
     case(4.32,3.27,0,pale)
 
 
-def light_stage(bench):
+def reflection_back_wall():
+    # 発着口の反対側は背景カメラに写らず、壁がない。
+    part("Rear wall", charcoal, (0, -6.8, 2.65), (12, .24, 5.3))
+    part("Rear kick plate", black, (0, -6.64, .43), (12, .13, .86))
+    for x in (-4, 0, 4):
+        part("Rear wall panel", pale, (x, -6.61, 2.63), (3.76, .19, 3.44), .055)
+        part("Rear wall rail", metal, (x, -6.5, 1.19), (3.79, .12, .17))
+    for x in (-3.66, 3.66):
+        for y in (-5.5, -3.9):
+            part("Rear ceiling rail", metal, (x, y, 4.69), (.21, 1.61, .49))
+            part("Rear ceiling tube", white, (x, y, 4.39), (.09, 1.34, .08))
+    lit("Rear ceiling bounce", (0, -4.7, 4.4), (0, -6.5, 2.4), 140, (4, 1), (1, .88, .75))
+
+
+def light_stage(bench, reflection=False):
     bpy.context.scene.world.color = (.095,.071,.084) if bench else (.38,.43,.53)
     lit("Skylight",(0,1,4.6),(0,.6,0),74 if bench else 420,(4,3),(.82,.88,1))
     lit("Door",(1,6.4,2.99),(0,-2,.1),250 if bench else 680,(4.1,3.5),(1,.74,.52))
@@ -270,6 +284,9 @@ def light_stage(bench):
     sun.data.angle = .084
     sun.data.color = (1,.374,.098) if bench else (1,.75,.47)
     sun.data.energy = 10.8 if bench else 7.2
+    if reflection:
+        sun.data.angle = .15
+        sun.data.energy = 4.8
 
 
 def workshop():
@@ -333,17 +350,23 @@ def workshop():
     links.new(fade.outputs[0],nodes["Material Output"].inputs[0])
 
 
-def render(width,samples,output,bench):
+def render(width,samples,output,bench,reflection,preview):
     position = (1.44,-4.34,.966) if bench else (.05,-5.82,1.31)
     target = Vector((-2.74,3.487,1.32) if bench else (.05,0,.965))
-    bpy.ops.object.camera_add(location=position)
+    bpy.ops.object.camera_add(location=(0, 0, 1.4) if reflection else position)
     camera = bpy.context.object
-    camera.rotation_euler = (target-camera.location).to_track_quat("-Z","Y").to_euler()
-    camera.data.sensor_fit = "VERTICAL"
-    camera.data.angle_y = (43 if bench else 38)*DEGREES
-    camera.data.dof.use_dof = True
-    camera.data.dof.focus_distance = 3.383 if bench else 5.83
-    camera.data.dof.aperture_fstop = .71 if bench else .8
+    if reflection:
+        # Unityの正距円筒図法は中央が+X、左から1/4が+Z（Blenderの+Y）。
+        camera.rotation_euler = (math.pi / 2, 0, -math.pi / 2)
+        camera.data.type = "PANO"
+        camera.data.panorama_type = "EQUIRECTANGULAR"
+    else:
+        camera.rotation_euler = (target-camera.location).to_track_quat("-Z","Y").to_euler()
+        camera.data.sensor_fit = "VERTICAL"
+        camera.data.angle_y = (43 if bench else 38)*DEGREES
+        camera.data.dof.use_dof = True
+        camera.data.dof.focus_distance = 3.383 if bench else 5.83
+        camera.data.dof.aperture_fstop = .71 if bench else .8
     scene=bpy.context.scene
     scene.camera=camera
     scene.render.engine="CYCLES"
@@ -358,17 +381,36 @@ def render(width,samples,output,bench):
     scene.view_settings.exposure = -.96 if bench else 0
     scene.view_settings.view_transform="AgX"
     scene.view_settings.look="AgX - Medium High Contrast"
+    if reflection:
+        scene.render.resolution_y = width // 2
+        scene.render.image_settings.file_format = "OPEN_EXR"
+        scene.render.image_settings.color_mode = "RGB"
+        scene.render.image_settings.color_depth = "16"
     scene.render.filepath=str(output)
     bpy.ops.render.render(write_still=True)
+    if preview:
+        scene.render.image_settings.file_format = "PNG"
+        scene.render.image_settings.color_depth = "8"
+        bpy.data.images["Render Result"].save_render(str(preview), scene=scene)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--width",type=int,default=1024)
     parser.add_argument("--samples",type=int,default=8)
-    parser.add_argument("--workshop",action="store_true")
-    parser.add_argument("--output",type=Path,default=ROOT/"Logs/ArtDirection/Hangar.png")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--workshop",action="store_true")
+    mode.add_argument("--reflection", action="store_true")
+    parser.add_argument("--output",type=Path)
+    parser.add_argument("--preview", type=Path)
     args=parser.parse_args(sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else [])
+    if args.reflection and (args.width < 2 or args.width % 2):
+        parser.error("--reflection requires a positive even --width")
+    if args.preview and not args.reflection:
+        parser.error("--preview requires --reflection")
+    output = args.output
+    if output is None:
+        output = ROOT / "Logs/ArtDirection" / ("Light/Studio.exr" if args.reflection else "Hangar.png")
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.scene.world = bpy.data.worlds.new("Day")
     orange=finish("Marigold","EF5209",.18,.33)
@@ -389,7 +431,9 @@ if __name__ == "__main__":
     outside(args.workshop)
     floor()
     architecture()
-    light_stage(args.workshop)
+    light_stage(args.workshop, args.reflection)
+    if args.reflection:
+        reflection_back_wall()
     if args.workshop:
         workshop()
-    render(args.width,args.samples,args.output,args.workshop)
+    render(args.width, args.samples, output, args.workshop, args.reflection, args.preview)

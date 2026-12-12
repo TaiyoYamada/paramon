@@ -8,6 +8,7 @@ public sealed partial class Stage : MonoBehaviour
 {
     static Stage instance;
     Camera lens;
+    Light sun, rim;
     Landscape landscape;
     readonly ActorModel[] actors = new ActorModel[2];
     readonly string[] poses = { "idle", "idle" };
@@ -55,6 +56,7 @@ public sealed partial class Stage : MonoBehaviour
             instance = new GameObject("Field").AddComponent<Stage>();
         instance.gameObject.SetActive(true);
         instance.landscape.Select(arena, home || dress);
+        instance.LightStage(home || dress);
         if (home || dress)
             instance.cameraReady = false;
         instance.selection = selection;
@@ -105,25 +107,29 @@ public sealed partial class Stage : MonoBehaviour
         lens.clearFlags = CameraClearFlags.Skybox;
         landscape = new Landscape(transform);
         RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
-        RenderSettings.ambientSkyColor = new Color(.86f, .87f, .91f);
-        RenderSettings.ambientEquatorColor = new Color(.68f, .63f, .57f);
-        RenderSettings.ambientGroundColor = new Color(.39f, .35f, .30f);
-        var sun = new GameObject("Late afternoon").AddComponent<Light>();
+        sun = new GameObject("Late afternoon").AddComponent<Light>();
         sun.transform.SetParent(transform, false);
         sun.type = LightType.Directional;
-        sun.color = new Color(1, .91f, .79f);
-        sun.intensity = 1.10f;
         sun.shadows = LightShadows.Soft;
         sun.shadowBias = .04f;
         sun.shadowNormalBias = .2f;
         QualitySettings.shadowDistance = 21;
-        sun.transform.rotation = Quaternion.Euler(43, 26, 0);
-        var rim = new GameObject("Meadow bounce").AddComponent<Light>();
+        rim = new GameObject("Meadow bounce").AddComponent<Light>();
         rim.transform.SetParent(transform, false);
         rim.type = LightType.Directional;
-        rim.color = new Color(.73f, .85f, 1);
-        rim.intensity = .57f;
-        rim.transform.rotation = Quaternion.Euler(25, 213, 0);
+    }
+
+    void LightStage(bool indoor)
+    {
+        RenderSettings.ambientSkyColor = indoor ? new Color(.77f, .80f, .84f) : new Color(.86f, .87f, .91f);
+        RenderSettings.ambientEquatorColor = indoor ? new Color(.59f, .58f, .57f) : new Color(.68f, .63f, .57f);
+        RenderSettings.ambientGroundColor = indoor ? new Color(.37f, .32f, .27f) : new Color(.39f, .35f, .30f);
+        sun.color = indoor ? new Color(1, .94f, .87f) : new Color(1, .91f, .79f);
+        sun.intensity = indoor ? .84f : 1.10f;
+        sun.transform.rotation = indoor ? Quaternion.Euler(34, 41, 0) : Quaternion.Euler(43, 26, 0);
+        rim.color = indoor ? new Color(1, .90f, .78f) : new Color(.73f, .85f, 1);
+        rim.intensity = indoor ? .72f : .57f;
+        rim.transform.rotation = indoor ? Quaternion.Euler(21, 212, 0) : Quaternion.Euler(25, 213, 0);
     }
 
     void Spawn(int side, int model, int[] outfit)

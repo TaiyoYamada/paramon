@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace Paramon
 {
@@ -79,6 +80,9 @@ internal sealed class Landscape
         {
             indoor = inBay;
             edge.SetActive(!indoor);
+            RenderSettings.customReflectionTexture = indoor ? Resources.Load<Cubemap>("HangarLight") : null;
+            RenderSettings.defaultReflectionMode = indoor ? DefaultReflectionMode.Custom : DefaultReflectionMode.Skybox;
+            RenderSettings.reflectionIntensity = indoor ? .98f : 1;
             sky.SetFloat("_Indoor", indoor ? 1 : 0);
             ground.SetFloat("_Indoor", indoor ? 1 : 0);
             if (indoor)

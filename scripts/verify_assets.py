@@ -112,6 +112,7 @@ for relative in (
     "Game/Stage/Resources/Backdrop.shader",
     "Game/Stage/Resources/LaunchBay.cginc",
     "Game/Stage/Resources/LaunchBay.png",
+    "Game/Stage/Resources/HangarLight.exr",
     "Game/Stage/Resources/RiverFlow.png",
     "Game/Stage/Resources/Enamel.shader",
     "Game/Stage/Resources/Pulse.shader",
@@ -148,6 +149,10 @@ for relative in (
                 errors.append("滝の流れは8192×1024の8bit RGBで出力してください")
             if "sRGBTexture: 0" not in importer:
                 errors.append("水の落下時間は色補正せずに読み込んでください")
+    elif resource.name == "HangarLight.exr":
+        importer = Path(f"{resource}.meta").read_text()
+        if not all(entry in importer for entry in ("textureShape: 2", "cubemapConvolution: 1", "sRGBTexture: 0", "enableMipMap: 1")):
+            errors.append("格納庫の反射にはリニアの鏡面反射用キューブマップが必要です")
     elif relative.endswith("_nor_gl_1k.jpg"):
         importer = Path(f"{resource}.meta").read_text()
         if "textureType: 1" not in importer or "sRGBTexture: 0" not in importer:

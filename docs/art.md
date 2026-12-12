@@ -55,6 +55,7 @@ done
 cp Logs/ArtDirection/Controls/{Header,Fader}.png Assets/Game/Presentation/Resources/
 cp Logs/ArtDirection/Keys3D/{Keys,Panel}.png Assets/Game/Presentation/Resources/
 "$blender" -b --python-exit-code 1 --python scripts/render_hangar.py -- --width 4096 --samples 512 --output "$PWD/Logs/ArtDirection/LaunchBay.png"
+"$blender" -b --python-exit-code 1 --python scripts/render_hangar.py -- --reflection --width 2048 --samples 512 --output "$PWD/Assets/Game/Stage/Resources/HangarLight.exr" --preview "$PWD/Logs/ArtDirection/HangarLight.png"
 cp Logs/ArtDirection/LaunchBay.png Assets/Game/Stage/Resources/
 "$blender" -b --python-exit-code 1 --python scripts/render_hangar.py -- --workshop --width 2048 --samples 384 --output "$PWD/Logs/ArtDirection/WorkshopRoom.png"
 cp Logs/ArtDirection/WorkshopRoom.png Assets/Game/Presentation/Resources/Hangar.png
@@ -67,6 +68,10 @@ cp Logs/ArtDirection/WorkshopRoom.png Assets/Game/Presentation/Resources/Hangar.
 設定の保存、結果の数値、一括対戦で選ぶ行には、同じ4段の `Switches.png` を横に3分割して使う。端を5%ずつ残し、中央だけ伸ばす。チェックは `Checks.png` の左が空、右が選択中。
 
 格納庫はホームときせかえで共通。格納庫の戸口から草原の原画が見える。室内をあらかじめ描くため、主人公の足元に落ちる影とキャラクターの動きだけを端末上で計算できる。レンズを変更するときは `LaunchBay.cginc` とホームのカメラ、足元の床の境界を同時に確認する。
+
+反射用には同じ部屋を高さ1.4 mの位置から全方向に撮る。EXRは2対1、RGB各16ビット浮動小数点。確認用のPNGは明るい部分を圧縮しているため代用できない。Unityで[鏡面反射用の処理](https://docs.unity3d.com/6000.3/Documentation/ScriptReference/TextureImporterSettings-cubemapConvolution.html)をして一辺256のキューブマップに変換する。入室時に切り替えるため、動いている間に全方向を撮影し直す必要はない。
+
+屋外と同じ照明では白い胸板に強い光が集まった。格納庫では正面の光を左に寄せ、入口からの暖かい光で縁を照らす。冷たい逆光も試したが、白い顔の下半分が青黒くなった。対戦に移ると空の反射と屋外の2灯に戻す。
 
 設定の保存、対戦成績、通信ルーム、一括対戦では格納庫を整備机の側から撮影した `Hangar.png` を使う。戸口の夕日と床への映り込みを同じ照明で描く。
 
