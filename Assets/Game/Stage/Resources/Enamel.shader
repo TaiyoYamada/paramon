@@ -42,33 +42,47 @@ Shader "PARAMON/Ground"
                 TRANSFER_SHADOW(o)
                 return o;
             }
-            float shadow(float2 d)
+            float castShadow(float2 offset, float2 direction, float reach, float width)
             {
-                float2 longAxis = float2(dot(d,float2(.899,-.438)),dot(d,float2(.438,.899)));
-                float2 cast = (longAxis - float2(0,.94)) * float2(2.45,.94);
-                return .51 * exp(-dot(d,d)*4) + .43 * exp(-dot(cast,cast)*.89);
+                float along = dot(offset, direction);
+                float across = dot(offset, float2(direction.y, -direction.x));
+                float penumbra = width + saturate(along / reach) * .24;
+                float edge = 1 - smoothstep(penumbra * .28, penumbra, abs(across));
+                return edge * smoothstep(-.38, .22, along) * (1 - smoothstep(.22, reach, along));
             }
-            float contact(float2 p, float4 foot)
+            float2 contact(float2 p, float4 foot)
             {
                 float2 d = p - foot.xy;
-                float shade = saturate(1 - dot(d,d)*13.5);
+                float2 shade = saturate(1 - dot(d,d)*float2(20,5.4));
                 return shade * shade * foot.z;
             }
             fixed4 frag(Output i):SV_Target
             {
                 float2 p = i.world.xz;
-                float occlusion = max(shadow(p-_Left.xy), shadow(p-_Right.xy));
-                float shoes = max(max(contact(p,_FootA),contact(p,_FootB)),max(contact(p,_FootC),contact(p,_FootD)));
+                float2 left = p - _Left.xy;
+                float2 right = p - _Right.xy;
+                float2 feet = max(max(contact(p,_FootA),contact(p,_FootB)),max(contact(p,_FootC),contact(p,_FootD)));
+                float center = saturate(1 - min(dot(left,left),dot(right,right))*1.36);
+                center *= center;
                 if (_Indoor > .5)
                 {
                     float2 uv = LaunchBayUV(i.world - _WorldSpaceCameraPos);
                     float3 floorColor = tex2D(_LaunchBay,uv).rgb;
-                    float2 doorShadow = (p - float2(-.41,-.9)) * float2(1.51,.68);
-                    float cast = .26 * exp(-dot(doorShadow,doorShadow));
-                    floorColor *= 1 - float3(1.,.96,.89) * min(.94, occlusion*.82 + cast);
-                    return fixed4(floorColor * (1 - shoes*.89), 1);
+                    // 格納庫背景を焼いた Blender の日差しを床の XZ 平面に合わせる。
+                    float2 direction = float2(-.562,-.827);
+                    float cast = max(castShadow(left,direction,1.46,.50),castShadow(right,direction,1.46,.50));
+                    float contactShade = max(.24 * center, .31 * feet.y);
+                    floorColor *= 1 - float3(.27,.29,.32) * cast;
+                    floorColor *= 1 - contactShade;
+                    floorColor *= 1 - feet.x * .63;
+                    floorColor += float3(.09,.038,.015) * floorColor * feet.x * (1 - feet.x);
+                    return fixed4(floorColor, 1);
                 }
-                shoes = max(shoes,max(contact(p,_RearLeft),contact(p,_RearRight)));
+                feet = max(feet,max(contact(p,_RearLeft),contact(p,_RearRight)));
+                // Stage の太陽光が進む向き（方位26度）へ半影を伸ばし、実影と濃さを重ねない。
+                float2 direction = float2(.438,.899);
+                float cast = max(castShadow(left,direction,2.7,.48),castShadow(right,direction,2.7,.48));
+                float directShadow = 1 - SHADOW_ATTENUATION(i);
                 float2 patches = tex2D(_Noise,p*.038 + .37).rg;
                 float2 grainUV = float2(dot(p,float2(.91,.42)),dot(p,float2(-.42,.91)));
                 float2 grains = tex2D(_Noise,grainUV*float2(.23,.32)).gb;
@@ -96,9 +110,11 @@ Shader "PARAMON/Ground"
                 float canopy = 1 - saturate(abs(_Habitat-1));
                 float sun = lerp(.92,.78,canopy) + shade*lerp(.14,.26,canopy);
                 ground *= sun * lerp(float3(.95,.98,1.02),float3(1.04,1.02,.95),shade);
-                ground *= 1 - float3(1.,.94,.83) * occlusion;
-                ground *= 1 - shoes * .84;
-                ground *= lerp(.59,1.,SHADOW_ATTENUATION(i));
+                float shadowDepth = max(cast * lerp(.17,.27,shade), directShadow * .34);
+                ground *= 1 - float3(1.03,1.,.77) * shadowDepth;
+                float contactShade = max(.34 * center, .39 * feet.y);
+                ground *= 1 - float3(1.,.97,.89) * contactShade;
+                ground *= 1 - feet.x * .64;
                 float haze = smoothstep(7 - 1.5 * _Portrait,22,distance(_WorldSpaceCameraPos,i.world));
                 float falls = saturate(_Habitat-1);
                 float3 horizon = lerp(float3(.69,.67,.51),float3(.65,.68,.51),falls);
