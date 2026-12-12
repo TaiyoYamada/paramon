@@ -4,6 +4,7 @@ import json
 import math
 import re
 import struct
+import wave
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
@@ -56,8 +57,6 @@ atlas_sizes = {
     "Badges.png": (1536, 1536),
     "Balloon.png": (1728, 768),
     "BattleBadges.png": (1536, 768),
-    "Checks.png": (512, 256),
-    "Collectors.png": (2048, 2000),
     "Conditions.png": (1024, 512),
     "Crest.png": (1536, 768),
     "Cup.png": (1254, 1254),
@@ -90,9 +89,8 @@ for relative in (
     "Game/Presentation/Resources/Hangar.png",
     *(f"Game/Presentation/Resources/{name}" for name in atlas_sizes),
     *(
-        f"Game/Presentation/Resources/Portraits/{i}{suffix}.png"
-        for i in range(1, 11)
-        for suffix in ("", "-1", "-2", "-3", "-4")
+        f"Game/Presentation/Resources/Portraits/{i}.png"
+        for i in range(1, 31)
     ),
     *(
         f"Game/Presentation/Resources/Portraits/Head{hat}{face}.png"
@@ -205,23 +203,21 @@ for relative in (
             errors.append(f"{relative} は透過用の512×512 RGBA画像ではありません")
 
 portraits = assets / "Game/Presentation/Resources/Portraits"
-for species in range(1, 11):
-    group = [
-        portraits / f"{species}{suffix}.png" for suffix in ("", "-1", "-2", "-3", "-4")
-    ]
-    if len({file.read_bytes() for file in group if file.is_file()}) != len(group):
-        errors.append(f"相手{species}の5種類の色がそろっていません")
+if len({(portraits / f"{i}.png").read_bytes() for i in range(1,31)}) != 30 or list(portraits.glob("[0-9]*-*.png")):
+    errors.append("相手の顔は重複と色違いを除いて30種類必要です")
+for music in ("BayTheme", "MatchTheme"):
+    with wave.open(str(portraits.parent / (music + ".wav")), "rb") as clip:
+        if (clip.getnchannels(), clip.getframerate(), clip.getsampwidth()) != (2,32000,2) or clip.getnframes() < 30*32000:
+            errors.append(f"{music} の長さか形式が不正です")
 
 models = assets / "Game/Actors/Resources/ParamonActors"
 shapes = set()
-for number in range(11):
+for number in range(31):
     path = models / f"{number:02}.bytes"
     raw = path.read_bytes()
-    if raw in shapes:
-        errors.append(f"{path} と同じ形状のキャラクターが既にあります")
-    shapes.add(raw)
+    positions = bytearray()
     with path.open("rb") as stream:
-        if stream.read(4) != b"PM02":
+        if stream.read(4) != b"PM03":
             errors.append(f"{path} のモデル形式が古いか壊れています")
             continue
         joint_count = int.from_bytes(stream.read(2), "little")
@@ -235,7 +231,7 @@ for number in range(11):
             if not -1 <= parent < joint:
                 errors.append(f"{path} の関節 {joint} の親が不正です")
         materials = int.from_bytes(stream.read(2), "little")
-        palette = stream.read(27 * materials)
+        palette = stream.read(15 * materials)
         if number == 0:
             shared_palette = palette
         elif palette != shared_palette:
@@ -245,16 +241,17 @@ for number in range(11):
         pigments = set()
         polish = set()
         worn = set()
-        used = set()
+
         for part in range(parts):
             joint, material, vertices, count = struct.unpack("<HHHI", stream.read(10))
             if joint >= joint_count or material >= materials or count % 3 or not count:
                 errors.append(f"{path} の部品 {part} の参照か三角形の数が不正です")
                 break
             worn.add(joints[joint][:6])
-            used.add(material)
+
             data = stream.read(21 * vertices)
             for x, y, z, nx, ny, nz in struct.iter_unpack("<fffhhh3x", data):
+                positions.extend(struct.pack("<fff",x,y,z))
                 if (
                     not all(map(math.isfinite, (x, y, z)))
                     or not 32765 <= math.hypot(nx, ny, nz) <= 32769
@@ -274,17 +271,11 @@ for number in range(11):
             errors.append(f"{path} の服や素体に相手用の模様があります")
         if number and (len(pigments) < 2 or len(polish) < 2):
             errors.append(f"{path} の濃淡か光沢が一様です")
-        if number:
-            # 各行は材質3値の後に5型のRGB。使わない材質の色違いを数に含めない。
-            variants = set()
-            for style in range(5):
-                colors = []
-                for index in sorted(used):
-                    start = 27 * index + 12 + 3 * style
-                    colors.append(palette[start : start + 3])
-                variants.add(tuple(colors))
-            if len(variants) != 5:
-                errors.append(f"{path} で5種類の戦い方を色分けできません")
+        if bytes(positions) in shapes:
+            errors.append(f"{path} と同じ形状のキャラクターが既にあります")
+        shapes.add(bytes(positions))
+        if "Body" not in joints or "Head" not in joints:
+            errors.append(f"{path} に胴体か頭がありません")
         if not parts or stream.tell() != len(raw):
             errors.append(f"{path} の部品データの長さが不正です")
         if number == 0:

@@ -27,6 +27,8 @@ Shader "Paramon/ActorSurface"
         sampler2D _Strata;
         sampler2D _ParamonActorNoise;
         half _Visor;
+        float _ParamonIgnition;
+        float _ParamonClothTime;
 
         struct Input
         {
@@ -40,7 +42,16 @@ Shader "Paramon/ActorSurface"
         void actorVertex(inout appdata_full vertex, out Input output)
         {
             UNITY_INITIALIZE_OUTPUT(Input, output);
-            output.localPosition = vertex.vertex.xyz;
+            if (vertex.color.r > .78 && vertex.color.r < .86)
+            {
+                float free = saturate((-vertex.vertex.z - .15) * 1.66);
+                float angle = free * 6.9 - _ParamonClothTime * 3.7;
+                vertex.vertex.y += free * (.068 * sin(angle) + .029 * sin(1.63 * angle - free));
+                vertex.vertex.x += free * (.058 * cos(angle + .78) - .023 * sin(2.3 * angle));
+                vertex.normal.z += free * .24 * cos(angle);
+            }
+            // 織り目は変形前の座標に固定し、腕を曲げたときも布と一緒に動かす。
+            output.localPosition = vertex.texcoord2.y > 0 ? vertex.texcoord2.xyz : vertex.vertex.xyz;
         }
 
         half3 PulseReflection(float3 position, half3 normal, half3 reflected,
@@ -212,9 +223,28 @@ Shader "Paramon/ActorSurface"
             }
             output.Occlusion = openness;
             output.Albedo = _Color.rgb * paint * lerp(.81, 1, skyFacing) * lerp(.40, 1, openness);
+            if (finish > .78 && finish < .86)
+            {
+                output.Albedo *= half3(.93, .47, .51);
+                half band = abs(-position.z + position.y * .19 - .837);
+                half trim = 1 - smoothstep(.003, .008, abs(band - .014));
+                output.Albedo = lerp(output.Albedo, half3(.96,.76,.54), trim);
+            }
             output.Metallic = metallic;
             output.Smoothness = saturate(smoothness);
             half3 glow = _EmissionColor.rgb / (1 + .7 * emissionPeak);
+            UNITY_BRANCH
+            if (_ParamonIgnition > 0)
+            {
+                // 起動音のロックが鳴る頃に左右のセンサーが中心から開く。
+                half age = .8 * (1. - _ParamonIgnition);
+                half ignite = smoothstep(.21, .38, age);
+                glow *= .04 + .96 * ignite;
+                if (emissionPeak > 0)
+                    output.Albedo *= .06 + .94 * ignite;
+                half scan = 1. - smoothstep(.008, .062, abs(abs(position.x) - .74 * (age - .32)));
+                reflection += _Visor * scan * ignite * half3(.51, .25, .047);
+            }
             output.Emission = glow + (bounce + reflection) * openness;
             UNITY_BRANCH
             if (_ParamonPulseA.w + _ParamonPulseB.w > 0)

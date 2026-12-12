@@ -47,7 +47,7 @@ public static class PortraitStudio
                 {
                     var actor = ActorModel.Create(studio.transform, 0, new[] { hat, face, 0, 0, 0, 0 });
                     var head = actor.transform.Find("Body/Head");
-                    foreach (var mesh in actor.GetComponentsInChildren<MeshRenderer>())
+                    foreach (var mesh in actor.GetComponentsInChildren<Renderer>())
                         mesh.enabled = mesh.transform.IsChildOf(head);
                     Frame(camera, head.GetComponentsInChildren<MeshFilter>(), new Vector3(.23f, .11f, 1),
                           false);
@@ -68,7 +68,7 @@ public static class PortraitStudio
                     var parts = Array.FindAll(
                         actor.GetComponentsInChildren<MeshFilter>(),
                         part => part.transform.parent.name.StartsWith(piece, StringComparison.Ordinal));
-                    foreach (var renderer in actor.GetComponentsInChildren<MeshRenderer>())
+                    foreach (var renderer in actor.GetComponentsInChildren<Renderer>())
                         renderer.enabled =
                             renderer.transform.parent.name.StartsWith(piece, StringComparison.Ordinal);
 
@@ -122,22 +122,17 @@ public static class PortraitStudio
             float[] zoom = { 1, .95f, .94f, .89f, .95f, .96f, .95f, .97f, .94f, .98f, .97f };
             var lights = studio.GetComponentsInChildren<Light>();
             float[] exposure = { 0, .66f, .50f, .57f, .49f, .32f, .55f, .52f, .32f, .44f, .53f };
-            for (int species = 1; species <= 10; species++)
+            for (int species = 1; species <= 30; species++)
             {
-                lights[0].intensity = 1.40f * exposure[species];
-                lights[1].intensity = .45f * exposure[species];
-                lights[2].intensity = 1.1f * exposure[species];
-                for (int style = 0; style < ActorModel.Styles; style++)
-                {
-                    int model = 1 + (species - 1) * ActorModel.Styles + style;
-                    var actor = ActorModel.Create(studio.transform, model, null);
+                lights[0].intensity = 1.40f * (species <= 10 ? exposure[species] : .54f);
+                lights[1].intensity = .45f * (species <= 10 ? exposure[species] : .54f);
+                lights[2].intensity = 1.1f * (species <= 10 ? exposure[species] : .54f);
+                    var actor = ActorModel.Create(studio.transform, species, null);
                     var head = actor.transform.Find("Body/Head");
                     var view = new Vector3(species == 6 ? .14f : .30f, species == 9 ? .04f : .14f, 1);
-                    Frame(camera, head.GetComponentsInChildren<MeshFilter>(), view, true, zoom[species]);
-                    Write(camera, target, readback, image,
-                          style == 0 ? species.ToString() : $"{species}-{style}");
-                    Object.DestroyImmediate(actor.gameObject);
-                }
+                    Frame(camera, head.GetComponentsInChildren<MeshFilter>(), view, true, species <= 10 ? zoom[species] : .96f);
+                Write(camera, target, readback, image, species.ToString());
+                Object.DestroyImmediate(actor.gameObject);
             }
         }
         finally

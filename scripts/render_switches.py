@@ -1,4 +1,4 @@
-"""選択キー4種とチェック2種の透過アトラスを焼き込む。"""
+"""選択キー4種の透過アトラスを焼き込む。"""
 
 import argparse
 import sys
@@ -15,7 +15,7 @@ from render_keys import OUTPUT, finish, inlay, render, studio
 
 WIDTH = 300
 HEIGHT = 60
-CHECK = 38
+
 
 
 def bench(width, depth, tilt):
@@ -119,70 +119,6 @@ def switch(selected, pressed):
     return scene
 
 
-def check(selected):
-    scene = bench(CHECK, 5, 1.8)
-    rubber = finish("Carbon rubber", "0D0E12", 0.04, 0.68)
-    rail = finish("Bezel", "5F5F5A", 0.58, 0.36, "B6ABA0", 0.08)
-    slope = finish("Well wall", "262933", 0.14, 0.40)
-    glass = finish("Smoked glass", "0B0C10", 0, 0.72, "171920")
-    glass.node_tree.nodes.get("Principled BSDF").inputs[
-        "Specular IOR Level"
-    ].default_value = 0.15
-    rounded_shell(
-        "Check gasket",
-        0,
-        [
-            (16.4, 16.4, 5.1, 0),
-            (18, 18, 6.4, 1.4),
-            (18, 18, 6.4, 3.1),
-            (17.6, 17.6, 6.1, 4.3),
-        ],
-        [rubber],
-    )
-    rounded_shell(
-        "Check well",
-        0,
-        [
-            (17.6, 17.6, 6.1, 3.3),
-            (17.5, 17.5, 6.0, 5.0),
-            (16.8, 16.8, 5.5, 5.9),
-            (15.8, 15.8, 5.0, 6.1),
-            (14.2, 14.2, 4.0, 5.4),
-            (13.6, 13.6, 3.8, 5.1),
-        ],
-        [rail, slope, glass],
-        [0, 0, 0, 1, 1],
-    )
-
-    if selected:
-        paint = finish("Ivory nickel", "E0D5C3", 0.23, 0.33, "FFF4D3", 0.18)
-        outline = (
-            (-10.2, 0),
-            (-3.4, -7.6),
-            (10.6, 6.1),
-            (7.2, 9.5),
-            (-3.4, -0.9),
-            (-6.9, 3.3),
-        )
-        vertices = [
-            (x * UNIT, y * UNIT, z * UNIT) for z in (5.12, 7.65) for x, y in outline
-        ]
-        count = len(outline)
-        faces = [tuple(reversed(range(count))), tuple(range(count, count * 2))]
-        for index in range(count):
-            next_index = (index + 1) % count
-            faces.append((index, next_index, next_index + count, index + count))
-        mesh = bpy.data.meshes.new("Check mark")
-        mesh.from_pydata(vertices, [], faces)
-        mesh.materials.append(paint)
-        mark = bpy.data.objects.new("Check mark", mesh)
-        bpy.context.collection.objects.link(mark)
-        bevel = mark.modifiers.new("Soft metal edges", "BEVEL")
-        bevel.width = 0.68 * UNIT
-        bevel.segments = 4
-    return scene
-
-
 def save_atlas(name, states, width, height, columns, samples, frames, output):
     rows = len(states) // columns
     atlas = np.zeros((height * rows, width * columns, 4), np.float32)
@@ -224,7 +160,6 @@ def main():
         else frames.parent
     )
     scale = 4 if args.production else 1
-    check_size = 256 if args.production else CHECK
     samples = args.samples or (384 if args.production else 48)
     states = [
         (switch, state)
@@ -233,17 +168,5 @@ def main():
     save_atlas(
         "Switches", states, WIDTH * scale, HEIGHT * scale, 1, samples, frames, output
     )
-    save_atlas(
-        "Checks",
-        [(check, (False,)), (check, (True,))],
-        check_size,
-        check_size,
-        2,
-        samples,
-        frames,
-        output,
-    )
-
-
 if __name__ == "__main__":
     main()

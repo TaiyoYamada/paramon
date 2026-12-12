@@ -1,6 +1,6 @@
 CLANG_SOURCES := $(shell find Assets experiments -name '*.cs' -not -path '*/.venv/*') Assets/Plugins/iOS/ParamonLaunch.mm
 SWIFT := native/Package.swift native/Sources native/Tests
-PYTHON := scripts/stages scripts/encode_motion.py scripts/generate_actors.py scripts/actor_paint.py $(wildcard scripts/render_*.py) scripts/texture_report.py scripts/verify_assets.py scripts/verify_balance.py scripts/verify-ruby experiments/notebooks
+PYTHON := scripts/stages scripts/encode_motion.py scripts/generate_actors.py scripts/actor_paint.py scripts/actors_ocean.py scripts/actors_orbit.py $(wildcard scripts/render_*.py) scripts/texture_report.py scripts/verify_assets.py scripts/verify_balance.py scripts/verify-ruby experiments/notebooks
 RUFF := uvx ruff@0.17.6
 
 .PHONY: verify format lint test
