@@ -300,10 +300,12 @@ internal sealed class Landscape
         Vector3 right = b ? b.transform.position : Vector3.right * 90;
         ground.SetVector("_Left", new Vector4(left.x, left.z, 0, 0));
         ground.SetVector("_Right", new Vector4(right.x, right.z, 0, 0));
-        ground.SetVector("_FootA", a.FootContact(true));
-        ground.SetVector("_FootB", a.FootContact(false));
-        ground.SetVector("_FootC", b ? b.FootContact(true) : Vector4.zero);
-        ground.SetVector("_FootD", b ? b.FootContact(false) : Vector4.zero);
+        ground.SetVector("_FootA", a.FootContact(0));
+        ground.SetVector("_FootB", a.FootContact(1));
+        ground.SetVector("_FootC", b ? b.FootContact(0) : Vector4.zero);
+        ground.SetVector("_FootD", b ? b.FootContact(1) : Vector4.zero);
+        ground.SetVector("_RearLeft", b ? b.FootContact(2) : Vector4.zero);
+        ground.SetVector("_RearRight", b ? b.FootContact(3) : Vector4.zero);
     }
 }
 }

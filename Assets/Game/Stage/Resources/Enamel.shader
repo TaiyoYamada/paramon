@@ -30,7 +30,7 @@ Shader "PARAMON/Ground"
             sampler2D _Noise, _Base, _Detail;
             float4 _Color, _Grass;
             float4 _Left, _Right;
-            float4 _FootA, _FootB, _FootC, _FootD;
+            float4 _FootA, _FootB, _FootC, _FootD, _RearLeft, _RearRight;
             float _Portrait, _Habitat;
             struct Output { float4 pos:SV_POSITION; float3 world:TEXCOORD0; SHADOW_COORDS(1) };
             Output vert(appdata_base v)
@@ -67,6 +67,7 @@ Shader "PARAMON/Ground"
                     floorColor *= 1 - float3(1.,.96,.89) * min(.94, occlusion*.82 + cast);
                     return fixed4(floorColor * (1 - shoes*.89), 1);
                 }
+                shoes = max(shoes,max(contact(p,_RearLeft),contact(p,_RearRight)));
                 float2 patches = tex2D(_Noise,p*.038 + .37).rg;
                 float2 grainUV = float2(dot(p,float2(.91,.42)),dot(p,float2(-.42,.91)));
                 float2 grains = tex2D(_Noise,grainUV*float2(.23,.32)).gb;

@@ -242,11 +242,11 @@ public sealed class ActorModel : MonoBehaviour
         }
     }
 
-    public Vector4 FootContact(bool left)
+    public Vector4 FootContact(int index)
     {
-        if (Airborne)
+        if (Airborne || index >= legs.Length)
             return Vector4.zero;
-        var leg = legs[left ? 0 : 1];
+        var leg = legs[index];
         var sole = leg.Foot.TransformPoint(leg.Sole);
         float height = leg.Foot.TransformPoint(leg.Contact).y;
         return new Vector4(sole.x, sole.z, Mathf.Clamp01(1 - height * 6), 0);
