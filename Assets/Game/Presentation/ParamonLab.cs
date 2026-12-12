@@ -9,6 +9,8 @@ public sealed partial class ParamonGame
     private int lastAdjustedSetting;
     private BattleSettings dragSettings;
     private float dressDragX;
+    private int dressChangedSlot = -1;
+    private float dressChangedAt;
     private static readonly string[,] DressDetails = {
         { "", "つばのある［帽子{ぼうし}］", "［耳{みみ}］を［覆{おお}］う" },
         { "", "［青{あお}］いレンズ", "［口{くち}］を［覆{おお}］う" },
@@ -20,46 +22,70 @@ public sealed partial class ParamonGame
 
     private void Dress()
     {
-        Panel(R(28, 132, 272, 538));
-        Text(R(50, 146, 226, 50), "きせかえるところ", 25, white, false, true);
+        Panel(R(28, 132, 296, 648));
+        Text(R(46, 151, 260, 50), "きせかえるところ", 25, white, false, true);
         for (int slot = 0; slot < GameCopy.Slots.Length; slot++)
         {
-            float y = 207 + slot * 72;
+            float x = 44 + slot % 2 * 137;
+            float y = 212 + slot / 2 * 186;
             bool selected = dressSlot == slot;
-            Rect row = R(44, y, 240, 65);
-            Tile(row, selected);
-            Color label = selected ? ink : white;
-            Text(R(58, y + 2, 86, 59), GameCopy.Slots[slot], 22, label, false, true);
-            Text(R(144, y + 2, 122, 59), GameCopy.Clothes[slot, player.Outfit[slot]], 19,
-                 selected ? ink : muted, true);
-            if (Press(row))
+            int equipped = player.Outfit[slot];
+            Rect card = R(x, y, 127, 174);
+            Plate(card, selected ? orange : ink, 15);
+            Plate(Inset(card, selected ? 2 : 1), Down(card) ? ink : new Color32(48, 56, 64, 255),
+                  13, graphite);
+            Text(R(x + 10, y + 3, 107, 39), GameCopy.Slots[slot], 21, white, true, true);
+            DressThumbnail(R(x + 9, y + 45, 109, 89), slot, equipped);
+            if (selected)
+            {
+                Plate(R(x + 101, y + 50, 21, 21), orange, 10);
+                Beam(new Vector2(x + 110, y + 56), new Vector2(x + 115, y + 60), 2, ink);
+                Beam(new Vector2(x + 115, y + 60), new Vector2(x + 110, y + 64), 2, ink);
+            }
+            Text(R(x + 7, y + 136, 113, 32), GameCopy.Clothes[slot, equipped], 18,
+                 selected ? white : muted, true, true);
+            if (Press(card))
             {
                 dressSlot = slot;
                 Stage.FaceOutfit(dressSlot == 5);
             }
         }
 
-        Panel(R(892, 378, 280, 406));
-        Text(R(914, 390, 234, 54), GameCopy.Slots[dressSlot], 32, white, false, true);
+        Panel(R(876, 132, 296, 648));
+        Text(R(894, 149, 128, 54), GameCopy.Slots[dressSlot], 30, white, false, true);
+        Text(R(1022, 154, 131, 44), "つけるものを［選{えら}］ぶ", 17, muted, true);
+        float change = dressChangedSlot == dressSlot
+                           ? Mathf.Clamp01(1 - (Time.unscaledTime - dressChangedAt) / .32f)
+                           : 0;
         for (int piece = 0; piece < GameCopy.Clothes.GetLength(1); piece++)
         {
-            float y = 456 + piece * 103;
+            float y = 212 + piece * 186;
             bool worn = player.Outfit[dressSlot] == piece;
-            Color label = worn ? ink : white;
-            Rect row = R(908, y, 248, 92);
-            Tile(row, worn);
-            var thumbnail = R(916, y + 8, 77, 76);
-            Plate(thumbnail, new Color32(55, 59, 62, 255), 12);
-            if (piece == 0)
-                Text(thumbnail, "−", 26, muted, true, true);
-            else
-                WearPreview(thumbnail, dressSlot, piece);
-            Text(R(1003, y + 5, 146, 43), GameCopy.Clothes[dressSlot, piece], 23, label, false, true);
-            Text(R(1003, y + 49, 146, 33), worn ? "いまつけている" : DressDetails[dressSlot, piece], 18,
-                 worn ? ink : muted);
-            if (Press(row) && !worn)
+            float pulse = worn ? change * change : 0;
+            Rect card = R(892, y, 264, 174);
+            Plate(card, worn ? Color.Lerp(orange, white, pulse) : ink, 16);
+            Plate(Inset(card, worn ? 2 : 1),
+                  worn ? new Color32(78, 58, 44, 255) :
+                         Down(card) ? ink : new Color32(48, 56, 64, 255),
+                  14, graphite);
+            DressThumbnail(R(902, y + 16, 118, 142), dressSlot, piece, pulse);
+            Text(R(1030, y + 30, 115, 43), GameCopy.Clothes[dressSlot, piece], 22, white, false, true);
+            Text(R(1030, y + 76, 115, 42),
+                 piece == 0 ? "はずす" : DressDetails[dressSlot, piece], 17, muted);
+            if (worn)
+            {
+                float badgeY = y + 127 - 5 * pulse;
+                Plate(R(1028, badgeY, 117, 31), Color.Lerp(orange, white, pulse), 9);
+                Beam(new Vector2(1035, badgeY + 15), new Vector2(1039, badgeY + 19), 2.5f, ink);
+                Beam(new Vector2(1039, badgeY + 19), new Vector2(1046, badgeY + 11), 2.5f, ink);
+                Text(R(1049, badgeY, 92, 31), piece == 0 ? "はずしている" : "つけている", 15,
+                     ink, true, true);
+            }
+            if (Press(card) && !worn)
             {
                 player.Outfit[dressSlot] = piece;
+                dressChangedSlot = dressSlot;
+                dressChangedAt = Time.unscaledTime;
                 PersistPlayer();
                 Stage.Show(0, -1, player.Outfit, dress: true);
                 Stage.FaceOutfit(dressSlot == 5);
@@ -95,6 +121,25 @@ public sealed partial class ParamonGame
         Text(R(477, 704, 246, 35), "［左右{さゆう}］になぞってまわす", 18, white, true);
         if (Button(R(473, 749, 254, 62), "くるっとまわす", null, 24))
             Stage.Turn(90);
+    }
+
+    private void DressThumbnail(Rect tray, int slot, int piece, float pulse = 0)
+    {
+        Plate(tray, new Color32(91, 105, 112, 255), 12, graphite);
+        Plate(Inset(tray, 1), new Color32(76, 85, 89, 255), 11, graphite);
+        if (piece == 0)
+        {
+            float x = tray.center.x;
+            float y = tray.center.y;
+            Plate(R(x - 22, y - 22, 44, 44), muted, 22);
+            Plate(R(x - 20, y - 20, 40, 40), new Color32(51, 61, 69, 255), 20);
+            Plate(R(x - 8, y - 1.5f, 16, 3), muted, 1.5f);
+            return;
+        }
+
+        Rect preview = Inset(tray, 5 - 3 * pulse);
+        preview.y -= 2 * pulse;
+        WearPreview(preview, slot, piece);
     }
 
     private static readonly int[] SettingIcons = { 6, 7, 0, 5, 1, 2, 1, 3, 3, 4 };
