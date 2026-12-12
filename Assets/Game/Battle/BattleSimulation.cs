@@ -1176,8 +1176,6 @@ public static class BattleSimulation
                 displayedStrikes.Add(
                     strike.Snapshot(model, active ? BattleAttackPhase.Active : BattleAttackPhase.Warning));
 
-                if (active && target.Action == BattleAction.Dodge && strike.Covers(target.dodgeOrigin))
-                    strike.Evaded = true;
                 bool highBounce = strike.Motion == StrikeMotion.Bounce && strike.Height > 0.58f;
                 bool hit = active && !highBounce && !target.Hidden && strike.Covers(target.Position);
                 bool expired = ++strike.Age >= strike.Life ||
@@ -1187,6 +1185,10 @@ public static class BattleSimulation
                                             ? (strike.Age - 1 - strike.Delay) % strike.PulseInterval == 0
                                         : strike.ExpireOnHit ? hit || expired
                                                              : strike.Age == strike.Delay + 1);
+                // 移動弾は通過時の回避を覚え、設置技はダメージの出る瞬間だけ数える。
+                if (active && !highBounce && (strike.PulseInterval == 0 || pulse) &&
+                    target.Action == BattleAction.Dodge && strike.Covers(target.dodgeOrigin))
+                    strike.Evaded = true;
                 if (pulse && !strike.Harmless)
                 {
                     Stats.Attacks++;
