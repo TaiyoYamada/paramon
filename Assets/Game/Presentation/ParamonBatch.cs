@@ -63,8 +63,9 @@ public sealed partial class ParamonGame
                 Beam(new Vector2(463, y + 32), new Vector2(471, y + 40), 5, white);
                 Beam(new Vector2(468, y + 40), new Vector2(484, y + 24), 5, white);
             }
-            Text(R(505, y + 1, 336, 35), GameCopy.Styles[style], 23, chosen ? ink : white, false, true);
-            Text(R(505, y + 33, 336, 33), GameCopy.Traits[style], 19, chosen ? ink : muted);
+            Portrait(R(499, y + 5, 56, 57), batchModel + 1, style);
+            Text(R(565, y + 1, 277, 35), GameCopy.Styles[style], 23, chosen ? ink : white, false, true);
+            Text(R(565, y + 33, 277, 33), GameCopy.Traits[style], 19, chosen ? ink : muted);
             if (Press(card))
                 batchEnemies[opponent] = !chosen;
         }
@@ -206,7 +207,7 @@ public sealed partial class ParamonGame
             Plate(R(373, top, 775, rowHeight), ink, 8);
             int model = record.Enemy / GameCopy.Styles.Length;
             int style = record.Enemy % GameCopy.Styles.Length;
-            Portrait(R(379, top + 1, 57, rowHeight - 2), model + 1);
+            Portrait(R(379, top + 1, 57, rowHeight - 2), model + 1, style);
             Text(R(438, y, 145, 43), GameCopy.Models[model], 19, white, false, true);
             Text(R(589, y, 107, 43), GameCopy.Styles[style], 18, muted);
             BatchResultValue(701, y, record, maximum, orange);

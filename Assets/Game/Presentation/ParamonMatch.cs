@@ -41,7 +41,7 @@ public sealed partial class ParamonGame
             Rect face = R(tile.x, tile.y + (down ? 3 : 0), tile.width, tile.height);
             Plate(face, edge, 13);
             Plate(Inset(face, 2), Color.Lerp(tint, white, down ? .3f : .16f), 11, enamel);
-            Portrait(R(face.center.x - 48, face.y + 1, 96, 96), model + 1);
+            Portrait(R(face.center.x - 48, face.y + 1, 96, 96), model + 1, selectedStyle);
 
             Rect name = R(face.x + 2, face.yMax - 32, face.width - 4, 30);
             Plate(name, selected ? gold : Color.Lerp(ink, tint, .47f), 9, graphite);
@@ -251,7 +251,7 @@ public sealed partial class ParamonGame
         if (left || latest.Multiplayer)
             Head(face, left ? player.Outfit : recordedPeerOutfit);
         else
-            Portrait(face, latest.Enemy / GameCopy.Styles.Length + 1);
+            Portrait(face, latest.Enemy / GameCopy.Styles.Length + 1, latest.Enemy % GameCopy.Styles.Length);
         Plate(R(area.x + 12, area.yMax - 8, area.width - 24, 3), team, 1.5f);
     }
 

@@ -6,7 +6,7 @@ public sealed partial class ParamonGame
 {
     private readonly Texture2D[,] heads = new Texture2D[3, 3];
     private Texture2D navigation, badges, wordmark, hangar, shade, enamel, graphite, keys, cup, racing, panel;
-    private readonly Texture2D[] faces = new Texture2D[11];
+    private readonly Texture2D[,] faces = new Texture2D[11, ActorModel.Styles];
     private Rect held;
     private float tapTime = -1;
     private Vector2 tapPoint;
@@ -224,11 +224,12 @@ public sealed partial class ParamonGame
         GUI.DrawTexture(rect, image, ScaleMode.ScaleToFit);
     }
 
-    private void Portrait(Rect rect, int model)
+    private void Portrait(Rect rect, int model, int style = 0)
     {
         if (Event.current.type != EventType.Repaint)
             return;
-        var image = faces[model] ??= Resources.Load<Texture2D>("Portraits/" + model);
+        var image = faces[model, style] ??= Resources.Load<Texture2D>(
+            style == 0 ? $"Portraits/{model}" : $"Portraits/{model}-{style}");
         if (image)
             GUI.DrawTexture(rect, image, ScaleMode.ScaleToFit);
     }
