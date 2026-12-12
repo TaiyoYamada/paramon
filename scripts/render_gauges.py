@@ -1,240 +1,172 @@
-"""対戦とリプレイの表示枠を、オレンジ・ミントの順に撮影する。"""
+"""対戦とリプレイの計器を、上段オレンジ・下段ミントの透過画像に焼く。"""
 
 import argparse
 import sys
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import bpy
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from render_keys import finish, render, studio
+from render_chassis import finish, light, linear, shell
+from render_keys import render
 
-ROOT = Path(__file__).resolve().parents[1]
-PREVIEW = ROOT / "Logs/ArtDirection/Gauges"
-RESOURCE = ROOT / "Assets/Game/Presentation/Resources/Gauges.png"
 WIDTH = 450
 HEIGHT = 144
 UNIT = 0.013
 PALETTES = (
-    ("Orange", False, "56331F", "BC551E", "FFAD55"),
-    ("Mint", True, "23473D", "298571", "77E2C4"),
+    (False, "AB5735", "BF7047", "422824"),
+    (True, "2A786D", "4E9487", "1B3634"),
 )
 
 
-def octagon(x, y, width, height, cut):
-    return [
-        (x + cut, y),
-        (x + width - cut, y),
-        (x + width, y + cut),
-        (x + width, y + height - cut),
-        (x + width - cut, y + height),
-        (x + cut, y + height),
-        (x, y + height - cut),
-        (x, y + cut),
+def outline(points, mirrored):
+    contour = [
+        ((WIDTH / 2 - x if mirrored else x - WIDTH / 2) * UNIT, (HEIGHT / 2 - y) * UNIT)
+        for x, y in points
     ]
+    return contour if mirrored else contour[::-1]
 
 
-def machined_part(name, outline, profile, materials, mirrored):
-    xs, ys = zip(*outline)
-    half_width = (max(xs) - min(xs)) / 2
-    half_height = (max(ys) - min(ys)) / 2
-    center_x = min(xs) + half_width
-    center_y = min(ys) + half_height
-    # 左右で鏡像になるよう座標を動かし、上面の法線はどちらも上へ向ける。
-    contour = outline if mirrored else list(reversed(outline))
-    vertices = []
-    for inset, depth, _ in profile:
-        for x, y in contour:
-            x = center_x + (x - center_x) * (half_width - inset) / half_width
-            y = center_y + (y - center_y) * (half_height - inset) / half_height
-            x = WIDTH - x if mirrored else x
-            vertices.append(
-                ((x - WIDTH / 2) * UNIT, (HEIGHT / 2 - y) * UNIT, depth * UNIT)
-            )
-
-    count = len(contour)
-    faces = [tuple(reversed(range(count)))]
-    for ring in range(len(profile) - 1):
-        for index in range(count):
-            a = ring * count + index
-            b = ring * count + (index + 1) % count
-            faces.append((a, b, b + count, a + count))
-    faces.append(tuple(range(len(vertices) - count, len(vertices))))
-
-    mesh = bpy.data.meshes.new(name)
-    mesh.from_pydata(vertices, [], faces)
-    for material in materials:
-        mesh.materials.append(material)
-    for face in mesh.polygons[1:-1]:
-        face.material_index = profile[(face.index - 1) // count][2]
-    mesh.polygons[-1].material_index = profile[-1][2]
-    obj = bpy.data.objects.new(name, mesh)
-    bpy.context.collection.objects.link(obj)
-    return obj
-
-
-def cut(part, name, outline, profile, materials, mirrored):
-    tool = machined_part(name, outline, profile, materials, mirrored)
-    carve = part.modifiers.new(name, "BOOLEAN")
-    carve.operation = "DIFFERENCE"
-    carve.material_mode = "TRANSFER"
-    carve.object = tool
-    tool.hide_render = True
+def part(name, points, radius, sections, materials, mirrored):
+    return shell(
+        name,
+        outline(points, mirrored),
+        radius * UNIT,
+        [(inset * UNIT, height * UNIT, material) for inset, height, material in sections],
+        materials,
+    )
 
 
 def gauge(palette):
-    name, mirrored, tint, painted, bright = palette
+    mirrored, team, bright, tint = palette
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
-    scene.world = bpy.data.worlds.new("Workshop")
-    scene.world.color = (0.09, 0.105, 0.12)
-    studio(scene, False)
-    scene.render.threads_mode = "FIXED"
-    scene.render.threads = 3
-    # 真上から撮り、Unityの文字と顔を指定の画素位置に重ねる。
-    scene.camera.location = (0, 0, 10)
-    scene.camera.rotation_euler = (0, 0, 0)
-    scene.camera.data.ortho_scale = WIDTH * UNIT
 
-    rubber = finish("Gasket", "121319", 0.06, 0.62)
-    metal = finish("Brushed case", "535455", 0.57, 0.35)
-    dark_metal = finish("Dark sidewall", "33343A", 0.41, 0.46)
-    graphite = finish("Matte graphite", "2B2D32", 0.06, 0.73)
-    bezel = finish("Bead blasted bevel", "414246", 0.37, 0.44)
-    enamel = finish(name, painted, 0.36, 0.34, bright, 0.22)
-    well = finish("Portrait well", tint, 0.08, 0.65)
-    slot = finish("HP rail floor", "15171C", 0.07, 0.66)
-    outline = [
-        (18, 1),
-        (430, 1),
-        (448, 17),
-        (448, 121),
-        (435, 143),
-        (16, 143),
-        (1, 129),
-        (1, 21),
+    rubber = finish("防振ゴム", "151C27", 0.78)
+    cast = finish("チタン鋳物", "353E4B", 0.39, 0.65, 0.08)
+    steel = finish("研削したチタンの稜線", "728795", 0.30, 0.73, 0.10, 0.27)
+    ceramic = finish("半艶の焼付塗装", team, 0.34, 0.28, 0.22)
+    enamel = finish("面取りに見える識別色", bright, 0.31, 0.32, 0.15)
+    portrait = finish("肖像窓の裏面塗装", tint, 0.56, 0.10, 0.11)
+    rail = finish("HP表示の遮光溝", "101823", 0.57, 0.22)
+    glass = finish("反射を抑えた煙色の風防", "222E3B", 0.49, 0.15, 0.08)
+    nodes = glass.node_tree.nodes
+    links = glass.node_tree.links
+    coords = nodes.new("ShaderNodeTexCoord")
+    axis = nodes.new("ShaderNodeSeparateXYZ")
+    shear = nodes.new("ShaderNodeMath")
+    shear.operation = "MULTIPLY_ADD"
+    shear.inputs[1].default_value = -0.13 if mirrored else 0.13
+    gradient = nodes.new("ShaderNodeValToRGB")
+    gradient.color_ramp.interpolation = "B_SPLINE"
+    gradient.color_ramp.elements[0].color = linear("121B28")
+    gradient.color_ramp.elements[1].color = linear("30353B")
+    gradient.color_ramp.elements.new(0.50).color = linear("202C38")
+    links.new(coords.outputs["Generated"], axis.inputs[0])
+    links.new(axis.outputs["X"], shear.inputs[0])
+    links.new(axis.outputs["Y"], shear.inputs[2])
+    links.new(shear.outputs[0], gradient.inputs["Fac"])
+    links.new(gradient.outputs["Color"], nodes["Principled BSDF"].inputs["Base Color"])
+
+    # 肖像側の張り出しと表示側の薄い先端を、ひとつの鋳物でつなぐ。
+    housing = [
+        (23, 1.5), (94, 1.5), (116, 5), (425, 5), (447, 22), (448.5, 88),
+        (440, 117), (428, 141), (115, 141), (97, 142.5), (20, 142.5),
+        (4, 129), (1.5, 104), (1.5, 25), (6, 14),
     ]
-    machined_part(
-        "Seal",
-        outline,
-        [
-            (1.3, 0, 0),
-            (0, 1.2, 0),
-            (0, 5.6, 0),
-            (1.2, 6.3, 0),
-        ],
-        [rubber],
-        mirrored,
-    )
-    case = machined_part(
-        "Milled case",
-        outline,
-        [
-            (1.8, 4, 0),
-            (1.4, 5, 0),
-            (1.4, 9.6, 0),
-            (2.6, 11.8, 1),
-            (4.5, 13, 1),
-            (6.5, 13.2, 2),
-        ],
-        [dark_metal, metal, graphite],
-        mirrored,
-    )
+    part("底の防振層", housing, 10, [
+        (1.6, 0, 0), (0, 1.9, 0), (0, 3.9, 0), (1.2, 5.4, 0),
+    ], [rubber], mirrored)
+    part("風防を受けるチタンの筐体", housing, 10, [
+        (2.5, 3.8, 0), (0.9, 5.6, 0), (1.2, 8.0, 0), (2.4, 10.1, 0),
+        (3.0, 11.1, 1), (4.0, 11.8, 1), (5.7, 11.6, 0), (6.5, 10.2, 0),
+        (7.4, 8.9, 2), (8.0, 8.6, 2),
+    ], [cast, steel, rubber], mirrored)
 
-    cut(
-        case,
-        "Portrait cavity",
-        octagon(11, 11, 92, 122, 10),
-        [
-            (4.3, 7.1, 0),
-            (3.4, 8.1, 1),
-            (2, 11, 2),
-            (0, 13.4, 2),
-            (0, 14, 2),
-        ],
-        [well, enamel, bezel],
-        mirrored,
-    )
-    cut(
-        case,
-        "HP rail",
-        octagon(112, 47, 321, 18, 4),
-        [
-            (2, 10.7, 0),
-            (1.3, 11.3, 1),
-            (0, 13.4, 1),
-            (0, 14, 1),
-        ],
-        [slot, bezel],
-        mirrored,
-    )
+    screen = [
+        (113, 10.5), (425, 10.5), (442, 21), (443, 96), (429, 133),
+        (420, 138.5), (114, 138.5), (105, 130), (105, 21),
+    ]
+    part("奥まった煙色の風防", screen, 9, [
+        (1.0, 8.4, 0), (0, 9.0, 0), (0.7, 9.9, 1), (2.4, 10.6, 1),
+    ], [rubber, glass], mirrored)
 
-    # 側面の溝を低い位置で止め、顔窓と文字に色が入り込まないようにする。
-    for offset in (0, 3.8):
-        groove = [
-            (5 + offset, 33),
-            (7 + offset, 29),
-            (7 + offset, 109),
-            (5 + offset, 113),
-        ]
-        cut(
-            case,
-            "Anodized groove",
-            groove,
-            [
-                (0.25, 11.6, 0),
-                (0.16, 12.2, 0),
-                (0, 14, 1),
-            ],
-            [enamel, dark_metal],
-            mirrored,
-        )
-    signal = [(27, 136), (83, 136), (87, 134), (31, 134)]
-    cut(
-        case,
-        "Anodized lip",
-        signal,
-        [
-            (0.3, 12.6, 0),
-            (0, 14, 1),
-        ],
-        [enamel, dark_metal],
-        mirrored,
-    )
+    portrait_frame = [
+        (25, 6), (83, 6), (103, 15), (106, 37), (104, 111), (96, 126),
+        (83, 138), (23, 138), (7, 123), (7, 32), (12, 19),
+    ]
+    part("肖像窓を固定する塗装済みの座金", portrait_frame, 6.5, [
+        (1.3, 8.4, 0), (0, 10.1, 0), (1.1, 12.5, 1),
+        (2.4, 14.2, 1), (3.7, 14.6, 1), (5.1, 14.3, 1),
+        (5.8, 13.7, 2), (6.3, 12.6, 0), (7.6, 10.0, 3),
+    ], [cast, ceramic, enamel, portrait], mirrored)
+
+    # 窓の上肩にかぶせ、筐体との合わせ目を押さえる。
+    keeper = [(81, 4.2), (94, 4.2), (111, 10.2), (109, 17.8), (102, 19.5), (95, 12.7)]
+    part("肖像窓の上肩を留めるチタン金具", keeper, 3, [
+        (0.5, 12.3, 0), (0, 13.8, 0), (0.6, 15.7, 0),
+        (1.4, 16.6, 1), (2.1, 16.7, 0),
+    ], [cast, steel], mirrored)
+
+    # Unityの321×14の帯と一致させ、わずかに外に金属の溝を残す。
+    health = [
+        (116, 46), (430, 46), (436, 50), (436, 62), (431, 66),
+        (116, 66), (109, 62), (109, 50),
+    ]
+    part("HP表示を収める遮光溝", health, 4.5, [
+        (0.9, 10.2, 0), (0.0, 10.8, 0), (1.2, 12.1, 1),
+        (2.2, 12.1, 1), (2.9, 10.9, 0), (4.0, 10.85, 2),
+    ], [rubber, cast, rail], mirrored)
+
+    scene.world = bpy.data.worlds.new("舞台からの環境光")
+    ambient = scene.world.node_tree.nodes["Background"]
+    ambient.inputs["Color"].default_value = (0.44, 0.50, 0.58, 1)
+    ambient.inputs["Strength"].default_value = 0.34
+    light("天井の白い反射", (0, 1.7, 5.5), (0, 0, 0), 164, 7.4, 2.5, (1, 0.94, 0.85))
+    light("上辺をなぞる窓", (0, 4.8, 1.6), (0, 0, 0), 179, 7.3, 0.48, (1, 0.92, 0.84))
+    light("舞台床からの反射", (0, -4.7, 1.9), (0, 0, 0), 68, 7.2, 1.6, (0.71, 0.86, 1))
+    light("左端の縁に映る天井灯", (-4.8, 0.3, 2.9), (-2.6, 0, 0), 61, 1.9, 2.7, (0.79, 0.90, 1))
+    light("右端の縁に映る天井灯", (4.8, 0.3, 2.9), (2.6, 0, 0), 61, 1.9, 2.7, (0.79, 0.90, 1))
+    camera_data = bpy.data.cameras.new("表示位置を合わせる正射影カメラ")
+    camera_data.type = "ORTHO"
+    camera_data.ortho_scale = WIDTH * UNIT
+    camera = bpy.data.objects.new(camera_data.name, camera_data)
+    bpy.context.collection.objects.link(camera)
+    camera.location = (0, 0, 10)
+    scene.camera = camera
     return scene
 
 
 def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--preview", action="store_true")
-    parser.add_argument("--samples", type=int)
-    args = parser.parse_args(
-        sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
-    )
-    scale = 1 if args.preview else 4
-    samples = args.samples if args.samples else (32 if args.preview else 512)
-    width, height = WIDTH * scale, HEIGHT * scale
-    PREVIEW.mkdir(parents=True, exist_ok=True)
-    atlas = np.empty((height * len(PALETTES), width, 4), dtype=np.float32)
-    for row, palette in enumerate(PALETTES):
-        path = PREVIEW / f"{palette[0]}-{'Preview' if args.preview else 'Final'}.png"
-        render(gauge(palette), width, height, samples, path)
-        image = bpy.data.images.load(str(path))
-        pixels = np.empty(width * height * 4, dtype=np.float32)
-        image.pixels.foreach_get(pixels)
-        # Blenderは下から並べるので、左側のオレンジを後半へ入れる。
-        bottom = (len(PALETTES) - row - 1) * height
-        atlas[bottom : bottom + height] = pixels.reshape(height, width, 4)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--samples", type=int, default=256)
+    parser.add_argument("--scale", type=int, default=4)
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else [])
+    output = args.output.resolve()
+    output.parent.mkdir(parents=True, exist_ok=True)
+    width, height = WIDTH * args.scale, HEIGHT * args.scale
+    atlas = np.empty((2 * height, width, 4), dtype=np.float32)
+    with TemporaryDirectory(dir=output.parent) as folder:
+        for row, palette in enumerate(PALETTES):
+            path = Path(folder) / f"{row}.png"
+            render(gauge(palette), width, height, args.samples, path)
+            image = bpy.data.images.load(str(path))
+            pixels = np.empty(width * height * 4, dtype=np.float32)
+            image.pixels.foreach_get(pixels)
+            bottom = (1 - row) * height
+            atlas[bottom : bottom + height] = pixels.reshape(height, width, 4)
 
-    image = bpy.data.images.new(
-        "Gauges", width=width, height=height * len(PALETTES), alpha=True
-    )
-    image.pixels.foreach_set(atlas.ravel())
-    image.filepath_raw = str(PREVIEW / "Gauges.png" if args.preview else RESOURCE)
-    image.file_format = "PNG"
-    image.save()
+        path = Path(folder) / "Gauges.png"
+        image = bpy.data.images.new("Gauges", width=width, height=2 * height, alpha=True)
+        image.pixels.foreach_set(atlas.ravel())
+        image.filepath_raw = str(path)
+        image.file_format = "PNG"
+        image.save()
+        path.replace(output)
 
 
 if __name__ == "__main__":
