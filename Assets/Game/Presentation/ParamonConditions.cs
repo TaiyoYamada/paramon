@@ -44,8 +44,8 @@ public sealed partial class ParamonGame
             ConditionRecord(610, secondRecord, "B", aqua);
             bool sameOpponent = a.Enemy == b.Enemy && a.Opponent == b.Opponent;
             Text(R(28, 617, 1144, 69), sameOpponent && a.Seed == b.Seed
-                     ? "［相手{あいて}］もシードも［同{おな}］じだよ。2つの［設定{せってい}］はどうかな？"
-                     : "［相手{あいて}］、シード、［設定{せってい}］。どこが［違{ちが}］うか［見{み}］てみよう。",
+                     ? "［相手{あいて}］もシードも［同{おな}］じ。［対戦成績{たいせんせいせき}］で［設定{せってい}］も［比{くら}］べよう。"
+                     : "［相手{あいて}］とシードを［見{み}］たら、［対戦成績{たいせんせいせき}］で［設定{せってい}］も［比{くら}］べよう。",
                  26, white, true, true);
             if (Button(R(361, 708, 478, 94), "［対戦成績{たいせんせいせき}］にもどる", orange, 27))
                 Go(Page.History);
