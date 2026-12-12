@@ -1,6 +1,6 @@
 """海辺と森に住む対戦相手（モデル11〜20）の造形。"""
 
-from math import cos, pi, sin, tau
+from math import cos, pi, radians, sin, tau
 
 from __main__ import ellipse, joint, mesh, ocean_skin
 
@@ -23,38 +23,13 @@ def sweep(name, group, material, sections, side=1, guide=(1, 0, 0), sides=32):
     )
 
 
-def radial(name, group, material, rings, lobes=0, ripple=0, segments=96):
+def radial(name, group, material, rings, lobes=0, ripple=0, segments=96, drape=0):
     vertices = []
     for index in range(len(rings) - 1):
-        a, b = rings[index : index + 2]
-        before = rings[max(index - 1, 0)]
-        after = rings[min(index + 2, len(rings) - 1)]
         for step in range(4):
-            t = step / 4
-            vertices.extend(
-                radial_ring(
-                    tuple(
-                        q
-                        + t
-                        * (
-                            (r - p) / 2
-                            + t
-                            * (
-                                p
-                                - 2.5 * q
-                                + 2 * r
-                                - s / 2
-                                + t * (-p + 3 * q - 3 * r + s) / 2
-                            )
-                        )
-                        for p, q, r, s in zip(before, a, b, after)
-                    ),
-                    lobes,
-                    ripple,
-                    segments,
-                )
-            )
-    vertices.extend(radial_ring(rings[-1], lobes, ripple, segments))
+            profile = radial_profile(rings, index, step / 4)
+            vertices.extend(radial_ring(profile, lobes, ripple, segments, drape))
+    vertices.extend(radial_ring(rings[-1], lobes, ripple, segments, drape))
     faces = [tuple(range(segments))]
     for offset in range(0, len(vertices) - segments, segments):
         for i in range(segments):
@@ -65,55 +40,140 @@ def radial(name, group, material, rings, lobes=0, ripple=0, segments=96):
     mesh(name, group, material, vertices, faces, True)
 
 
-def radial_ring(ring, lobes, ripple, segments):
+def radial_profile(rings, index, t):
+    start, end = rings[index : index + 2]
+    before = rings[max(index - 1, 0)]
+    after = rings[min(index + 2, len(rings) - 1)]
+    profile = []
+    for a, b, c, d in zip(before, start, end, after):
+        first = (c - a) / 2
+        second = a - 2.5 * b + 2 * c - d / 2
+        third = (-a + 3 * b - 3 * c + d) / 2
+        profile.append(b + t * (first + t * (second + t * third)))
+    return tuple(profile)
+
+
+def radial_ring(ring, lobes, ripple, segments, drape):
+    return [
+        radial_point(ring, lobes, ripple, drape, index * tau / segments)
+        for index in range(segments)
+    ]
+
+
+def radial_point(ring, lobes, ripple, drape, angle):
     y, rx, rz, z = ring
-    points = []
-    for i in range(segments):
-        angle = i * tau / segments
-        radius = 1 + ripple * cos(lobes * angle)
-        points.append((rx * radius * cos(angle), y, z + rz * radius * sin(angle)))
-    return points
+    radius = 1 + ripple * cos(lobes * angle)
+    fold = 0.51 * cos(angle + 0.19) + 0.31 * sin(3 * angle + 0.65)
+    fold += 0.18 * cos(5 * angle)
+    return (
+        rx * radius * cos(angle),
+        y + drape * min(rx / 0.72, 1) ** 2 * fold,
+        z + rz * radius * sin(angle),
+    )
 
 
-def eyes(x, y, z, size, rim, iris, angle=0):
-    for side, tag in SIDES:
-        ellipse(
-            tag + " eye socket",
-            "Head",
-            rim,
-            (side * x, y, z),
-            (size * 1.25, size * 0.98, size * 0.66),
-            side * angle,
+def eye_surface(name, material, center, shape, yaw, slope, pinch):
+    x, y, z = center
+    width, height, depth = shape
+    outward_x, outward_z = cos(yaw), -sin(yaw)
+    forward_x, forward_z = sin(yaw), cos(yaw)
+    vertices = []
+    segments = 24
+    for radius, rise in ((1, 0), (0.92, 0.45), (0.70, 0.77), (0.38, 0.94)):
+        for index in range(segments):
+            angle = index * tau / segments
+            across = width * radius * cos(angle)
+            vertical = height * radius * sin(angle)
+            vertical *= 1 - pinch + pinch * abs(sin(angle))
+            vertices.append(
+                (
+                    x + outward_x * across + forward_x * depth * rise,
+                    y + vertical + slope * across,
+                    z + outward_z * across + forward_z * depth * rise,
+                )
+            )
+    vertices.append((x + forward_x * depth, y, z + forward_z * depth))
+    faces = [tuple(reversed(range(segments)))]
+    for row in range(3):
+        for index in range(segments):
+            a = row * segments + index
+            b = row * segments + (index + 1) % segments
+            faces.append((a, b, b + segments, a + segments))
+    for index in range(segments):
+        faces.append(
+            (3 * segments + index, 3 * segments + (index + 1) % segments, 4 * segments)
         )
-        ellipse(
-            tag + " sclera",
-            "Head",
-            "porcelain",
-            (side * x, y, z + size * 0.097),
-            (size, size * 0.74, size * 0.58),
-            side * angle,
-        )
-        ellipse(
-            tag + " iris",
-            "Head",
-            "iris_" + iris,
-            (side * (x - size * 0.08), y - size * 0.028, z + size * 0.345),
-            (size * 0.51, size * 0.58, size * 0.23),
-        )
-        ellipse(
-            tag + " pupil",
-            "Head",
-            "visor",
-            (side * (x - size * 0.10), y - size * 0.03, z + size * 0.439),
-            (size * 0.29, size * 0.43, size * 0.115),
-        )
-        ellipse(
-            tag + " reflection",
-            "Head",
-            "porcelain",
-            (side * (x - size * 0.15), y + size * 0.075, z + size * 0.49),
-            (size * 0.12, size * 0.13, size * 0.065),
-        )
+    mesh(name, "Head", material, vertices, faces, True)
+
+
+def eye(
+    side,
+    center,
+    size,
+    rim,
+    iris,
+    *,
+    yaw=12,
+    slope=0,
+    pinch=0.4,
+    pupil=(0.54, 0.73),
+    white="porcelain",
+    lower=0,
+):
+    x, y, z = center
+    width, height, depth = size
+    yaw = side * radians(yaw)
+    slope *= side
+    eye_surface(
+        "Orbital fold",
+        rim,
+        (side * x, y - height * lower, z),
+        (width * 1.20, height * 1.22, depth * 0.67),
+        yaw,
+        slope,
+        pinch,
+    )
+    eye_surface(
+        "Eye surface",
+        white,
+        (side * x, y, z),
+        size,
+        yaw,
+        slope,
+        pinch,
+    )
+    iris_x = side * (x - width * 0.10) + sin(yaw) * depth * 0.81
+    iris_y = y - height * 0.043
+    iris_z = z + cos(yaw) * depth * 0.81
+    eye_surface(
+        "Iris",
+        "iris_" + iris,
+        (iris_x, iris_y, iris_z),
+        (width * 0.74, height * 0.90, depth * 0.32),
+        yaw,
+        slope * 0.30,
+        0.09,
+    )
+    eye_surface(
+        "Pupil",
+        "visor",
+        (iris_x + sin(yaw) * depth * 0.28, iris_y, iris_z + cos(yaw) * depth * 0.28),
+        (width * pupil[0], height * pupil[1], depth * 0.16),
+        yaw,
+        slope * 0.24,
+        0.05,
+    )
+    ellipse(
+        "Corneal highlight",
+        "Head",
+        "porcelain",
+        (
+            iris_x + sin(yaw) * depth * 1.1 - width * 0.18,
+            iris_y + height * 0.38,
+            iris_z + cos(yaw) * depth * 0.48,
+        ),
+        (width * 0.30, height * 0.32, depth * 0.24),
+    )
 
 
 def armored_legs(hip, knee, foot, main, edge, toes):
@@ -247,17 +307,38 @@ def crab():
             (0, 1.06, 0.32, 0.10, 0.04),
         ],
     )
+    sweep(
+        "Mandible seam",
+        "Head",
+        "wine",
+        [
+            (-0.13, 0.95, 0.452, 0.012, 0.009),
+            (-0.061, 0.93, 0.474, 0.017, 0.013),
+            (0, 0.921, 0.476, 0.017, 0.012),
+            (0.072, 0.931, 0.468, 0.016, 0.011),
+            (0.13, 0.96, 0.453, 0.009, 0.008),
+        ],
+        guide=(0, 1, 0),
+        sides=16,
+    )
     for side, tag in SIDES:
+        eye_y = 1.52 + side * 0.032
         sweep(
             "Eyestalk",
             "Head",
             "gold",
             [
-                (0.17, 0.95, 0.39, 0.065, 0.07),
-                (0.23, 1.16, 0.43, 0.061, 0.067),
-                (0.28, 1.32, 0.45, 0.086, 0.076),
+                (0.16, 0.99, 0.37, 0.083, 0.074),
+                (0.19, 1.17, 0.42, 0.070, 0.057),
+                (0.23, 1.36, 0.48, 0.058, 0.056),
+                (0.257, eye_y - 0.04, 0.525, 0.079, 0.064),
+                (0.266, eye_y + 0.040, 0.557, 0.056, 0.047),
             ],
             side,
+        )
+        eye(
+            side, (0.266, eye_y, 0.573), (0.075, 0.069, 0.041),
+            "ruby", "gold", yaw=18, slope=-0.19, pinch=0.16, pupil=(0.43, 0.78),
         )
         claw = tag + "Arm"
         joint(claw, "Body", (side * 0.44, 0.82, 0.24))
@@ -268,8 +349,8 @@ def crab():
             [
                 (0.43, 0.81, 0.25, 0.103, 0.108),
                 (0.69, 0.88, 0.36, 0.124, 0.113),
-                (0.72, 1.06, 0.48, 0.111, 0.106),
-                (0.69, 1.16, 0.57, 0.12, 0.131),
+                (0.75, 1.06, 0.42, 0.111, 0.106),
+                (0.77, 1.16, 0.47, 0.12, 0.131),
             ],
             side,
         )
@@ -278,23 +359,23 @@ def crab():
             claw,
             "orange",
             [
-                (0.69, 1.05, 0.53, 0.095, 0.104),
-                (0.70, 1.29, 0.63, 0.22, 0.194),
-                (0.69, 1.47, 0.67, 0.204, 0.151),
-                (0.67, 1.55, 0.69, 0.143, 0.128),
+                (0.75, 1.05, 0.44, 0.095, 0.104),
+                (0.79, 1.29, 0.51, 0.22, 0.179),
+                (0.79, 1.47, 0.55, 0.204, 0.151),
+                (0.775, 1.55, 0.57, 0.143, 0.128),
             ],
             side,
         )
-        for x, end, color in ((0.83, 0.67, "orange"), (0.53, 0.62, "ruby")):
+        for x, end, color in ((0.925, 0.755, "orange"), (0.626, 0.738, "ruby")):
             sweep(
                 "Hooked pincer finger",
                 claw,
                 color,
                 [
-                    (x, 1.41, 0.67, 0.126, 0.129),
-                    (x, 1.61, 0.69, 0.108, 0.10),
-                    ((2 * x + end) / 3, 1.76, 0.73, 0.069, 0.064),
-                    (end, 1.83 if x > 0.7 else 1.73, 0.78, 0.010, 0.012),
+                    (x, 1.41, 0.55, 0.126, 0.129),
+                    (x, 1.61, 0.57, 0.108, 0.10),
+                    ((2 * x + end) / 3, 1.76, 0.61, 0.069, 0.064),
+                    (end, 1.83 if x > 0.7 else 1.73, 0.66, 0.010, 0.012),
                 ],
                 side,
             )
@@ -304,11 +385,11 @@ def crab():
                     claw,
                     "gold",
                     [
-                        (x, 1.52 + i * 0.064, 0.76, 0.042, 0.041),
+                        (x, 1.52 + i * 0.064, 0.64, 0.042, 0.041),
                         (
                             x + (0.066 if x < 0.7 else -0.073),
                             1.56 + i * 0.061,
-                            0.77,
+                            0.65,
                             0.008,
                             0.010,
                         ),
@@ -317,7 +398,6 @@ def crab():
                     guide=(0, 0, 1),
                     sides=16,
                 )
-    eyes(0.28, 1.32, 0.46, 0.157, "wine", "gold", -9)
 
 
 def jellyfish():
@@ -328,15 +408,16 @@ def jellyfish():
         "violet",
         [
             (1.30, 0.44, 0.43, 0),
-            (1.33, 0.62, 0.52, 0),
+            (1.33, 0.58, 0.49, 0),
             (1.42, 0.65, 0.55, 0),
-            (1.63, 0.57, 0.47, -0.015),
-            (1.83, 0.41, 0.33, -0.034),
-            (1.95, 0.24, 0.20, -0.03),
-            (1.98, 0.028, 0.024, -0.02),
+            (1.61, 0.61, 0.495, -0.015),
+            (1.77, 0.49, 0.394, -0.034),
+            (1.89, 0.26, 0.218, -0.06),
+            (1.934, 0.035, 0.027, -0.065),
         ],
-        12,
-        0.045,
+        8,
+        0.047,
+        drape=0.018,
     )
     radial(
         "Charged rim",
@@ -348,8 +429,9 @@ def jellyfish():
             (1.39, 0.66, 0.555, 0.0),
             (1.42, 0.63, 0.53, 0),
         ],
-        12,
-        0.046,
+        8,
+        0.048,
+        drape=0.018,
     )
     radial(
         "Gill crown",
@@ -361,12 +443,18 @@ def jellyfish():
             (1.34, 0.47, 0.44, 0),
             (1.39, 0.30, 0.30, 0),
         ],
-        12,
+        8,
         0.105,
+        drape=0.013,
     )
     for side, tag in SIDES:
         group = tag + "Arm"
         joint(group, "Body", (side * 0.24, 1.30, 0))
+        eye(
+            side, (0.228, 1.621, 0.451), (0.077, 0.060, 0.042),
+            "wine", "violet", yaw=22, slope=0.14, pinch=0.24,
+            pupil=(0.49, 0.72),
+        )
         for i in range(6):
             angle = (i + 0.5) * pi / 6
             x, z = 0.42 * sin(angle), 0.37 * cos(angle)
@@ -377,16 +465,16 @@ def jellyfish():
                 "ocean" if i % 2 else "lavender",
                 [
                     (x, 1.34, z, 0.054, 0.033),
-                    (x + 0.064, 1.18, z + 0.062, 0.066, 0.031),
+                    (x + 0.064, 1.18, z + 0.062, 0.077, 0.028),
                     (x + 0.023, 1.02, z + 0.089, 0.052, 0.021),
-                    (x - 0.050, 1.28 - length * 0.55, z + 0.04, 0.044, 0.017),
+                    (x - 0.080, 1.28 - length * 0.55, z + 0.04, 0.047, 0.014),
                     (x + 0.01, 1.28 - length * 0.82, z - 0.045, 0.024, 0.014),
                     (x + 0.10, 1.28 - length, z - 0.12, 0.006, 0.005),
                 ],
                 side,
             )
-    for i in range(12):
-        angle = i * tau / 12
+    for i in range(8):
+        angle = i * tau / 8
         wave = cos(angle)
         crest = sin(angle)
         sweep(
@@ -394,22 +482,21 @@ def jellyfish():
             "Head",
             "lavender",
             [
-                (0.56 * wave, 1.55, 0.48 * crest - 0.014, 0.026, 0.017),
-                (0.45 * wave, 1.73, 0.39 * crest - 0.029, 0.024, 0.015),
-                (0.32 * wave, 1.87, 0.273 * crest - 0.030, 0.013, 0.009),
-                (0.18 * wave, 1.95, 0.15 * crest - 0.025, 0.005, 0.004),
+                (0.635 * wave, 1.46, 0.539 * crest - 0.014, 0.019, 0.013),
+                (0.575 * wave, 1.60, 0.477 * crest - 0.018, 0.019, 0.010),
+                (0.465 * wave, 1.75, 0.395 * crest - 0.035, 0.014, 0.009),
+                (0.241 * wave, 1.88, 0.192 * crest - 0.055, 0.006, 0.004),
             ],
             sides=20,
         )
-    eyes(0.23, 1.63, 0.43, 0.175, "wine", "violet", -7)
     sweep(
         "Bell smile",
         "Head",
         "wine",
         [
-            (-0.10, 1.53, 0.508, 0.014, 0.014),
-            (0, 1.50, 0.521, 0.019, 0.017),
-            (0.10, 1.53, 0.508, 0.014, 0.014),
+            (-0.080, 1.529, 0.518, 0.010, 0.010),
+            (0.008, 1.493, 0.549, 0.014, 0.015),
+            (0.091, 1.534, 0.510, 0.009, 0.010),
         ],
         guide=(0, 1, 0),
     )
@@ -458,6 +545,33 @@ def manta():
             (0.40, 1.56, -1.08, 0.008, 0.009),
         ],
     )
+    sweep(
+        "Broad upper lip",
+        "Head",
+        "ocean",
+        [
+            (-0.248, 1.35, 0.57, 0.029, 0.044),
+            (-0.15, 1.34, 0.678, 0.045, 0.049),
+            (0, 1.33, 0.725, 0.039, 0.034),
+            (0.15, 1.34, 0.678, 0.045, 0.049),
+            (0.248, 1.35, 0.57, 0.029, 0.044),
+        ],
+        guide=(0, 1, 0),
+    )
+    sweep(
+        "Grazing mouth",
+        "Head",
+        "teal",
+        [
+            (-0.196, 1.304, 0.652, 0.011, 0.014),
+            (-0.107, 1.295, 0.715, 0.020, 0.015),
+            (0, 1.29, 0.735, 0.023, 0.017),
+            (0.106, 1.296, 0.713, 0.020, 0.014),
+            (0.196, 1.307, 0.654, 0.011, 0.012),
+        ],
+        guide=(0, 1, 0),
+        sides=18,
+    )
     for side, tag in SIDES:
         wing = tag + "Wing"
         joint(wing, "Body", (side * 0.26, 1.28, 0.07))
@@ -500,10 +614,42 @@ def manta():
             [
                 (0.24, 1.30, 0.52, 0.073, 0.096),
                 (0.33, 1.32, 0.65, 0.085, 0.072),
-                (0.34, 1.37, 0.77, 0.058, 0.056),
-                (0.27, 1.47, 0.81, 0.023, 0.025),
+                (0.36, 1.35, 0.771, 0.052, 0.052),
+                (0.304, 1.413, 0.823, 0.023, 0.025),
             ],
             side,
+        )
+        sweep(
+            "Jugal ridge",
+            "Head",
+            "ocean",
+            [
+                (0.139, 1.425, 0.452, 0.062, 0.055),
+                (0.203, 1.485, 0.526, 0.079, 0.073),
+                (0.254, 1.490, 0.581, 0.067, 0.063),
+                (0.330, 1.405, 0.588, 0.044, 0.031),
+            ],
+            side,
+            guide=(0, 1, 0),
+        )
+        eye(
+            side, (0.234, 1.514, 0.618), (0.086, 0.053, 0.039),
+            "ocean", "blue", yaw=28, slope=-0.29, pinch=0.58,
+            pupil=(0.41, 0.63),
+        )
+        sweep(
+            "Leading edge ray",
+            wing,
+            "ocean",
+            [
+                (0.369, 1.39, 0.359, 0.024, 0.032),
+                (0.539, 1.47, 0.239, 0.033, 0.026),
+                (0.705, 1.60, 0.071, 0.021, 0.018),
+                (0.846, 1.747, -0.194, 0.007, 0.009),
+            ],
+            side,
+            guide=(0, 0, 1),
+            sides=22,
         )
         for i in range(4):
             z = 0.13 + i * 0.097
@@ -520,7 +666,6 @@ def manta():
                 guide=(0, 1, 0),
                 sides=16,
             )
-    eyes(0.21, 1.44, 0.60, 0.148, "teal", "blue", 9)
 
 
 def scorpion():
@@ -605,17 +750,49 @@ def scorpion():
         ],
     )
     sweep(
-        "Visored head",
+        "Front carapace",
         "Head",
         "sand",
         [
-            (0, 0.69, 0.30, 0.22, 0.12),
-            (0, 0.81, 0.43, 0.256, 0.17),
-            (0, 0.81, 0.58, 0.19, 0.105),
-            (0, 0.73, 0.63, 0.105, 0.03),
+            (0, 0.71, 0.29, 0.233, 0.138),
+            (0, 0.80, 0.43, 0.267, 0.175),
+            (0, 0.788, 0.55, 0.224, 0.124),
+            (0, 0.749, 0.668, 0.132, 0.066),
+            (0, 0.736, 0.704, 0.055, 0.026),
         ],
     )
     for side, tag in SIDES:
+        sweep(
+            "Raised median carapace",
+            "Head",
+            "wine",
+            [
+                (0.047, 0.899, 0.459, 0.025, 0.026),
+                (0.092, 0.937, 0.531, 0.056, 0.046),
+                (0.149, 0.923, 0.588, 0.065, 0.054),
+                (0.191, 0.850, 0.623, 0.037, 0.038),
+            ],
+            side,
+            guide=(0, 1, 0),
+        )
+        eye(
+            side, (0.136, 0.897, 0.630), (0.068, 0.044, 0.036),
+            "wine", "amber", yaw=22, slope=0.37, pinch=0.57,
+            pupil=(0.42, 0.67), white="sand",
+        )
+        sweep(
+            "Chelicera",
+            "Head",
+            "wine",
+            [
+                (0.141, 0.772, 0.594, 0.046, 0.043),
+                (0.102, 0.736, 0.644, 0.045, 0.035),
+                (0.074, 0.697, 0.698, 0.039, 0.028),
+                (0.045, 0.682, 0.714, 0.015, 0.012),
+            ],
+            side,
+            sides=20,
+        )
         claw = tag + "Arm"
         joint(claw, "Body", (side * 0.25, 0.68, 0.27))
         sweep(
@@ -644,7 +821,6 @@ def scorpion():
                 ],
                 side,
             )
-    eyes(0.118, 0.875, 0.57, 0.129, "wine", "amber", 19)
 
 
 def mushroom():
@@ -670,47 +846,75 @@ def mushroom():
         "Head",
         "lavender",
         [
-            (1.29, 0.27, 0.25, 0.07),
-            (1.34, 0.45, 0.36, 0.02),
-            (1.41, 0.68, 0.54, -0.01),
-            (1.46, 0.79, 0.65, -0.02),
-            (1.53, 0.76, 0.62, -0.012),
+            (1.344, 0.247, 0.263, 0.065),
+            (1.358, 0.398, 0.357, 0.048),
+            (1.405, 0.62, 0.499, 0.012),
+            (1.451, 0.75, 0.628, -0.024),
+            (1.496, 0.78, 0.659, -0.031),
         ],
-        32,
-        0.051,
+        24,
+        0.047,
+        drape=0.15,
     )
-    radial(
-        "Fly agaric cap",
-        "Head",
-        "ruby",
-        [
-            (1.43, 0.704, 0.58, -0.02),
-            (1.50, 0.80, 0.66, -0.02),
-            (1.62, 0.82, 0.67, -0.04),
-            (1.77, 0.74, 0.61, -0.08),
-            (1.94, 0.55, 0.47, -0.14),
-            (2.05, 0.31, 0.30, -0.19),
-            (2.10, 0.026, 0.028, -0.23),
-        ],
-        5,
-        0.065,
-    )
-    for i in range(17):
-        angle = i * 2.39996
-        level = (i % 3) / 2
-        x = (0.62 - 0.32 * level) * cos(angle)
-        z = -0.08 - 0.10 * level + (0.5 - 0.26 * level) * sin(angle)
-        y = 1.835 + 0.182 * level
-        size = 0.095 + 0.073 * sin(i * 3.3) ** 2
-        ellipse(
-            "Cap scale",
+    rings = [
+        (1.456, 0.737, 0.619, -0.021),
+        (1.505, 0.811, 0.682, -0.046),
+        (1.586, 0.808, 0.688, -0.074),
+        (1.704, 0.718, 0.644, -0.11),
+        (1.818, 0.576, 0.548, -0.156),
+        (1.927, 0.421, 0.403, -0.20),
+        (2.018, 0.245, 0.256, -0.228),
+        (2.05, 0.028, 0.028, -0.245),
+    ]
+    radial("Wind-shaped cap", "Head", "ruby", rings, 5, 0.035, drape=0.15)
+    for ring, angle, span, rises in (
+        (2, 0.70, 0.14, 0.031),
+        (2, 2.40, 0.095, 0.025),
+        (2, 3.13, 0.113, 0.021),
+        (3, 1.45, 0.135, 0.039),
+        (3, 4.39, 0.16, 0.033),
+        (3, 5.38, 0.12, 0.024),
+        (4, 0.22, 0.103, 0.029),
+        (4, 2.03, 0.185, 0.038),
+        (4, 3.24, 0.116, 0.030),
+        (5, 1.05, 0.14, 0.031),
+        (5, 4.09, 0.095, 0.023),
+        (5, 5.72, 0.182, 0.039),
+        (6, 2.72, 0.16, 0.026),
+    ):
+        sections = []
+        flake_profile = (
+            (-1, 0.22, 0.37),
+            (-0.38, 1, 1),
+            (0.38, 0.72, 0.84),
+            (1, 0.16, 0.32),
+        )
+        for delta, width, height in flake_profile:
+            theta = angle + delta * span
+            x, y, z = radial_point(rings[ring], 5, 0.035, 0.15, theta)
+            sections.append(
+                (
+                    x + rises * cos(theta) * 0.32,
+                    y + rises * 0.30,
+                    z + rises * sin(theta) * 0.32,
+                    rises * width,
+                    rises * height,
+                )
+            )
+        sweep(
+            "Weathered cap flake",
             "Head",
             "sand",
-            (x, y, z),
-            (size, size * 0.40, size * 0.80),
-            19 * cos(angle),
+            sections,
+            guide=(0, 1, 0),
+            sides=16,
         )
     for side, tag in SIDES:
+        eye(
+            side, (0.143, 1.249 + side * 0.016, 0.303), (0.072, 0.061, 0.039),
+            "sand", "leaf", yaw=22, slope=-0.17, pinch=0.14,
+            pupil=(0.49, 0.75), white="sand",
+        )
         arm = tag + "Arm"
         joint(arm, "Body", (side * 0.22, 0.88, 0.01))
         sweep(
@@ -740,7 +944,6 @@ def mushroom():
                 side,
                 sides=18,
             )
-    eyes(0.142, 1.24, 0.315, 0.167, "wine", "leaf", -6)
     sweep(
         "Stem smile",
         "Head",
@@ -812,17 +1015,18 @@ def cobra():
             guide=(0, 1, 0),
             sides=64,
         )
-        for i in range(11):
-            t = i / 10
+        for i in range(8):
+            t = i / 7
             y = 1.04 + 0.68 * t
+            bow = sin(pi * t)
             sweep(
                 "Hood scale rib",
                 hood,
                 "leaf",
                 [
-                    (0.19, y, 0.30, 0.019, 0.017),
-                    (0.38 + 0.12 * sin(pi * t), y + 0.05, 0.31, 0.02, 0.019),
-                    (0.40 + 0.22 * sin(pi * t), y + 0.092, 0.285, 0.009, 0.009),
+                    (0.168, y - 0.015, 0.272 + 0.030 * bow, 0.022, 0.012),
+                    (0.36 + 0.103 * bow, y + 0.035, 0.262 + 0.045 * bow, 0.027, 0.012),
+                    (0.39 + 0.22 * bow, y + 0.105, 0.245 + 0.035 * bow, 0.008, 0.006),
                 ],
                 side,
                 guide=(0, 0, 1),
@@ -861,10 +1065,11 @@ def cobra():
         "Head",
         "leaf",
         [
-            (0, 1.76, 0.22, 0.172, 0.154),
-            (0, 1.76, 0.37, 0.253, 0.167),
-            (0, 1.70, 0.55, 0.208, 0.10),
-            (0, 1.67, 0.64, 0.134, 0.055),
+            (0, 1.75, 0.23, 0.17, 0.151),
+            (0, 1.767, 0.395, 0.237, 0.139),
+            (0, 1.717, 0.548, 0.204, 0.096),
+            (0, 1.673, 0.658, 0.154, 0.054),
+            (0, 1.66, 0.692, 0.095, 0.031),
         ],
         sides=52,
     )
@@ -874,18 +1079,49 @@ def cobra():
         "sand",
         [
             (0, 1.61, 0.32, 0.17, 0.079),
-            (0, 1.59, 0.51, 0.197, 0.056),
-            (0, 1.62, 0.64, 0.126, 0.034),
+            (0, 1.606, 0.521, 0.190, 0.047),
+            (0, 1.624, 0.664, 0.137, 0.032),
+            (0, 1.639, 0.695, 0.079, 0.018),
         ],
     )
-    eyes(0.135, 1.75, 0.555, 0.145, "moss", "amber", 18)
     for side, _ in SIDES:
+        sweep(
+            "Supraocular scale",
+            "Head",
+            "moss",
+            [
+                (0.113, 1.826, 0.555, 0.029, 0.027),
+                (0.169, 1.850, 0.530, 0.035, 0.031),
+                (0.227, 1.823, 0.465, 0.038, 0.029),
+            ],
+            side,
+            guide=(0, 1, 0),
+            sides=22,
+        )
+        eye(
+            side, (0.184, 1.789, 0.569), (0.084, 0.057, 0.044),
+            "leaf", "amber", yaw=46, slope=0.28, pinch=0.48,
+            pupil=(0.20, 0.82), white="leaf",
+        )
+        sweep(
+            "Folded fang",
+            "Head",
+            "sand",
+            [
+                (0.112, 1.663, 0.624, 0.021, 0.020),
+                (0.115, 1.637, 0.645, 0.019, 0.016),
+                (0.109, 1.604, 0.646, 0.011, 0.012),
+                (0.099, 1.592, 0.617, 0.005, 0.005),
+            ],
+            side,
+            sides=16,
+        )
         ellipse(
             "Nostril",
             "Head",
             "moss",
-            (side * 0.069, 1.706, 0.64),
-            (0.033, 0.024, 0.025),
+            (side * 0.084, 1.699, 0.678),
+            (0.034, 0.023, 0.026),
         )
 
 
@@ -908,22 +1144,54 @@ def turtle():
         8,
         0.019,
     )
-    radial(
-        "Carapace",
-        "Body",
-        "moss",
-        [
-            (0.68, 0.59, 0.73, -0.08),
-            (0.77, 0.67, 0.80, -0.08),
-            (0.88, 0.67, 0.79, -0.105),
-            (1.17, 0.60, 0.70, -0.137),
-            (1.44, 0.44, 0.55, -0.153),
-            (1.62, 0.25, 0.34, -0.16),
-            (1.69, 0.042, 0.041, -0.149),
-        ],
-        8,
-        0.024,
+    shell = [
+        (0.68, 0.59, 0.73, -0.08),
+        (0.77, 0.67, 0.80, -0.08),
+        (0.88, 0.67, 0.79, -0.105),
+        (1.17, 0.60, 0.70, -0.137),
+        (1.44, 0.44, 0.55, -0.153),
+        (1.62, 0.25, 0.34, -0.16),
+        (1.69, 0.042, 0.041, -0.149),
+    ]
+    radial("Carapace under the scutes", "Body", "moss", shell, 8, 0.024)
+    corners = (
+        (-0.79, -0.66),
+        (-0.23, -1.00),
+        (0.58, -0.88),
+        (1.00, -0.28),
+        (0.72, 0.68),
+        (0.22, 1.00),
+        (-0.64, 0.87),
+        (-0.94, 0.29),
     )
+    for count, middle, height, rotation in (
+        (10, 2.73, 0.84, 0.06),
+        (8, 4.08, 0.83, 0.23),
+        (5, 5.29, 0.66, 0.4),
+    ):
+        for index in range(count):
+            theta = (index + rotation) * tau / count
+            tile_width = pi * 1.14 / count
+            vertices = []
+            for scale, lift in ((1.02, -0.005), (0.84, 0.020), (0.43, 0.032)):
+                for u, v in corners:
+                    level = middle + height * v * scale
+                    station = int(level)
+                    profile = radial_profile(shell, station, level - station)
+                    angle = theta + (u + 0.15 * v) * tile_width * scale
+                    x, y, z = radial_point(profile, 8, 0.024, 0, angle)
+                    vertices.append(
+                        (x + lift * cos(angle), y + lift * 0.55, z + lift * sin(angle))
+                    )
+            size = len(corners)
+            faces = []
+            for row in range(2):
+                for corner in range(size):
+                    a = row * size + corner
+                    b = row * size + (corner + 1) % size
+                    faces.append((a, a + size, b + size, b))
+            faces.append(tuple(reversed(range(2 * size, 3 * size))))
+            mesh("Contoured shell scute", "Body", "moss", vertices, faces, True)
     radial(
         "Shell lip",
         "Body",
@@ -937,37 +1205,6 @@ def turtle():
         8,
         0.027,
     )
-    for i in range(10):
-        angle = i * tau / 10
-        x, z = cos(angle), sin(angle)
-        sweep(
-            "Shell seam",
-            "Body",
-            "teal",
-            [
-                (0.661 * x, 0.860, -0.105 + 0.79 * z, 0.019, 0.013),
-                (0.611 * x, 1.163, -0.137 + 0.704 * z, 0.020, 0.018),
-                (0.457 * x, 1.444, -0.157 + 0.562 * z, 0.024, 0.013),
-                (0.238 * x, 1.634, -0.164 + 0.326 * z, 0.016, 0.013),
-                (0.123 * x, 1.680, -0.153 + 0.143 * z, 0.010, 0.008),
-            ],
-            guide=(0, 1, 0),
-            sides=24,
-        )
-        x, z = cos(angle + 0.21), sin(angle + 0.21)
-        sweep(
-            "Raised scute",
-            "Body",
-            "leaf",
-            [
-                (0.542 * x, 1.14, -0.141 + 0.649 * z, 0.025, 0.019),
-                (0.505 * x, 1.295, -0.148 + 0.607 * z, 0.081, 0.052),
-                (0.405 * x, 1.460, -0.155 + 0.473 * z, 0.073, 0.046),
-                (0.282 * x, 1.584, -0.162 + 0.368 * z, 0.013, 0.009),
-            ],
-            guide=(-z, 0, x),
-            sides=34,
-        )
     joint("Jaw", "Head", (0, 0.93, 0.77))
     sweep(
         "Wrinkled neck",
@@ -976,8 +1213,8 @@ def turtle():
         [
             (0, 0.63, 0.50, 0.227, 0.186),
             (0, 0.75, 0.63, 0.194, 0.207),
-            (0, 0.99, 0.73, 0.192, 0.168),
-            (0, 1.11, 0.80, 0.154, 0.128),
+            (0, 0.981, 0.76, 0.178, 0.161),
+            (0, 1.13, 0.82, 0.177, 0.125),
         ],
     )
     sweep(
@@ -985,11 +1222,11 @@ def turtle():
         "Head",
         "leaf",
         [
-            (0, 1.13, 0.63, 0.153, 0.138),
-            (0, 1.14, 0.79, 0.241, 0.185),
-            (0, 1.12, 0.94, 0.224, 0.137),
-            (0, 1.08, 1.07, 0.159, 0.078),
-            (0, 1.025, 1.12, 0.052, 0.032),
+            (0, 1.126, 0.627, 0.151, 0.140),
+            (0, 1.166, 0.795, 0.238, 0.174),
+            (0, 1.132, 0.956, 0.203, 0.112),
+            (0, 1.083, 1.062, 0.145, 0.061),
+            (0, 1.026, 1.123, 0.064, 0.026),
         ],
         sides=52,
     )
@@ -1003,7 +1240,33 @@ def turtle():
             (0, 1.015, 1.095, 0.103, 0.03),
         ],
     )
-    eyes(0.158, 1.173, 0.945, 0.144, "moss", "gold", 14)
+    for side, _ in SIDES:
+        sweep(
+            "Orbital ridge",
+            "Head",
+            "moss",
+            [
+                (0.129, 1.252, 0.879, 0.037, 0.031),
+                (0.182, 1.287, 0.896, 0.059, 0.059),
+                (0.224, 1.259, 0.883, 0.056, 0.045),
+                (0.229, 1.211, 0.834, 0.030, 0.027),
+            ],
+            side,
+            guide=(0, 1, 0),
+        )
+        eye(
+            side, (0.189, 1.246, 0.934), (0.078, 0.064, 0.046),
+            "leaf", "gold", yaw=45, slope=-0.19, pinch=0.37,
+            pupil=(0.48, 0.63), white="sand", lower=0.18,
+        )
+        ellipse(
+            "Beak nostril",
+            "Head",
+            "moss",
+            (side * 0.068, 1.127, 1.063),
+            (0.044, 0.018, 0.021),
+            side * 15,
+        )
     joint("Tail", "Body", (0, 0.54, -0.66))
     sweep(
         "Turtle tail",
@@ -1019,79 +1282,126 @@ def turtle():
 
 
 def bat_membrane(group, side):
-    # 指先の間で後縁が食い込み、各指の輪郭が残る。
-    edges = [
-        (0.19, 1.47, 0.84, 0.11),
-        (0.36, 1.68, 0.72, 0.23),
-        (0.47, 1.88, 1.03, 0.20),
-        (0.58, 2.01, 0.94, 0.13),
-        (0.69, 1.94, 1.36, 0.14),
-        (0.80, 1.86, 1.24, 0.10),
-        (0.88, 1.77, 1.56, 0.035),
-        (0.96, 1.643, 1.627, -0.015),
+    wx, wy, wz = 0.52, 1.89, 0.11
+    # 指先に張った翼膜が、指の間で手首側へたわむ。
+    boundary = [
+        (0.190, 1.443, 0.089),
+        (0.323, 1.625, 0.166),
+        (0.426, 1.790, 0.153),
+        (0.523, 1.987, 0.115),
+        (0.653, 1.906, 0.090),
+        (0.827, 1.866, 0.048),
+        (0.981, 1.728, -0.030),
+        (0.855, 1.693, 0.013),
+        (0.786, 1.617, 0.073),
+        (0.881, 1.442, 0.077),
+        (0.741, 1.504, 0.072),
+        (0.638, 1.382, 0.120),
+        (0.687, 1.157, 0.110),
+        (0.548, 1.258, 0.133),
+        (0.449, 1.096, 0.148),
+        (0.455, 0.835, 0.165),
+        (0.348, 0.979, 0.120),
+        (0.251, 1.030, 0.089),
+        (0.190, 1.204, 0.086),
     ]
-    vertices = []
-    for x, leading, trailing, z in edges:
-        vertices.extend(
-            (side * x, y, z + inset)
-            for y, inset in (
-                (leading, 0),
-                ((leading + trailing) / 2, 0.080),
-                (trailing, 0),
-                (trailing, -0.014),
-                ((leading + trailing) / 2, 0.054),
-                (leading, -0.015),
+    edge = []
+    segments = len(boundary)
+    for index, point in enumerate(boundary):
+        before = boundary[index - 1]
+        following = boundary[(index + 1) % segments]
+        after = boundary[(index + 2) % segments]
+        edge.append(point)
+        edge.append(
+            tuple(
+                (9 * (b + c) - a - d) / 16
+                for a, b, c, d in zip(before, point, following, after)
             )
         )
-    faces = [tuple(reversed(range(6)))]
-    for offset in range(0, len(vertices) - 6, 6):
-        for i in range(6):
-            a = offset + i
-            b = offset + (i + 1) % 6
-            faces.append((a, b, b + 6, a + 6))
-    faces.append(tuple(range(len(vertices) - 6, len(vertices))))
-    if side < 0:
-        faces = [tuple(reversed(face)) for face in faces]
-    mesh("Scalloped flight membrane", group, "wine", vertices, faces, True)
-    for finger in (1, 3, 5, 7):
-        x, leading, trailing, z = edges[finger]
-        sweep(
-            "Wing finger",
-            group,
-            "violet",
-            [
-                (0.23, 1.44, 0.166, 0.043, 0.036),
-                (
-                    0.23 + (x - 0.23) * 0.55,
-                    (leading + trailing) / 2 + 0.13,
-                    z + 0.075,
-                    0.030,
-                    0.027,
-                ),
-                (x * 0.93, trailing + 0.115, z + 0.073, 0.019, 0.019),
-                (
-                    x,
-                    trailing,
-                    z,
-                    0.007 if finger == 7 else 0.014,
-                    0.008 if finger == 7 else 0.014,
-                ),
-            ],
-            side,
-            guide=(0, 0, 1),
-            sides=24,
-        )
+
+    vertices, faces = [], []
+    size = len(edge)
+    radii = (0.24, 0.49, 0.74, 1.0)
+    for surface in (1, -1):
+        center = len(vertices)
+        vertices.append((side * wx, wy, wz + surface * 0.027))
+        for radius in radii:
+            for x, y, z in edge:
+                tension = (0.031 + 0.050 * (wx - x)) * sin(radius * pi)
+                thickness = 0.007 + 0.020 * (1 - radius)
+                vertices.append(
+                    (
+                        side * (wx + radius * (x - wx)),
+                        wy + radius * (y - wy),
+                        wz + radius * (z - wz) + tension + surface * thickness,
+                    )
+                )
+        front = surface * side > 0
+        for index in range(size):
+            offset = (index + 1) % size
+            fan = (center, center + 1 + offset, center + 1 + index)
+            faces.append(fan if front else fan[::-1])
+            for ring in range(len(radii) - 1):
+                base = center + 1 + ring * size
+                band = (
+                    base + index,
+                    base + offset,
+                    base + size + offset,
+                    base + size + index,
+                )
+                faces.append(band if front else band[::-1])
+    span = 1 + len(radii) * size
+    outer = span - size
+    for index in range(size):
+        a = outer + index
+        b = outer + (index + 1) % size
+        rim = (a, b, b + span, a + span)
+        faces.append(rim if side > 0 else rim[::-1])
+    mesh("Tensioned flight membrane", group, "wine", vertices, faces, True)
+
     sweep(
-        "Wing leading tendon",
+        "Wing forearm",
         group,
-        "lavender",
+        "violet",
         [
-            (x, y, z, 0.049 - i * 0.006, 0.048 - i * 0.005)
-            for i, (x, y, _, z) in enumerate(edges)
+            (0.19, 1.36, 0.103, 0.067, 0.060),
+            (0.32, 1.58, 0.177, 0.049, 0.049),
+            (0.43, 1.744, 0.160, 0.045, 0.041),
+            (0.52, 1.889, 0.141, 0.050, 0.044),
+            (0.52, 1.98, 0.124, 0.011, 0.015),
         ],
         side,
         guide=(0, 0, 1),
+        sides=26,
     )
+    for index in (6, 9, 12, 15):
+        x, y, z = boundary[index]
+        sweep(
+            "Wing phalanges",
+            group,
+            "violet",
+            [
+                (0.518, 1.888, 0.145, 0.030, 0.033),
+                (
+                    wx + (x - wx) * 0.29,
+                    wy + (y - wy) * 0.28,
+                    (wz + z) / 2 + 0.052,
+                    0.025,
+                    0.026,
+                ),
+                (
+                    wx + (x - wx) * 0.68,
+                    wy + (y - wy) * 0.68,
+                    wz + 0.68 * (z - wz) + 0.038,
+                    0.017,
+                    0.020,
+                ),
+                (x, y, z + 0.010, 0.006, 0.008),
+            ],
+            side,
+            guide=(0, 0, 1),
+            sides=20,
+        )
 
 
 def bat():
@@ -1181,6 +1491,36 @@ def bat():
             side,
         )
         sweep(
+            "Tucked ankle",
+            "Body",
+            "slate",
+            [
+                (0.098, 0.822, -0.010, 0.048, 0.046),
+                (0.124, 0.717, 0.047, 0.051, 0.055),
+                (0.102, 0.644, 0.112, 0.037, 0.037),
+            ],
+            side,
+            sides=20,
+        )
+        for spread in (-0.020, 0.020):
+            sweep(
+                "Hooked toe",
+                "Body",
+                "slate",
+                [
+                    (0.102 + spread, 0.658, 0.107, 0.020, 0.021),
+                    (0.112 + spread, 0.618, 0.151, 0.018, 0.019),
+                    (0.102 + spread, 0.639, 0.179, 0.006, 0.007),
+                ],
+                side,
+                sides=14,
+            )
+        eye(
+            side, (0.153, 1.577, 0.405), (0.084, 0.076, 0.042),
+            "slate", "violet", yaw=25, slope=0.17, pinch=0.30,
+            pupil=(0.51, 0.77),
+        )
+        sweep(
             "Bat fang",
             "Head",
             "porcelain",
@@ -1192,8 +1532,18 @@ def bat():
             side,
             sides=20,
         )
-    eyes(0.150, 1.570, 0.410, 0.181, "slate", "violet", 8)
-    ellipse("Nose", "Head", "wine", (0, 1.477, 0.493), (0.122, 0.089, 0.053))
+    sweep(
+        "Leaf nose",
+        "Head",
+        "wine",
+        [
+            (0, 1.432, 0.457, 0.031, 0.027),
+            (0, 1.467, 0.490, 0.064, 0.035),
+            (0, 1.506, 0.505, 0.046, 0.029),
+            (0, 1.532, 0.472, 0.021, 0.017),
+        ],
+        sides=22,
+    )
 
 
 def squid():
@@ -1227,7 +1577,39 @@ def squid():
         ],
         sides=60,
     )
+    sweep(
+        "Ink siphon",
+        "Head",
+        "ruby",
+        [
+            (0, 1.161, 0.365, 0.098, 0.094),
+            (0, 1.116, 0.453, 0.093, 0.075),
+            (0, 1.101, 0.558, 0.069, 0.045),
+            (0, 1.097, 0.602, 0.053, 0.037),
+        ],
+        sides=28,
+    )
+    ellipse("Siphon opening", "Head", "visor", (0, 1.098, 0.604), (0.085, 0.056, 0.031))
     for side, tag in SIDES:
+        sweep(
+            "Ocular mantle",
+            "Head",
+            "ruby",
+            [
+                (0.149, 1.225, 0.486, 0.037, 0.033),
+                (0.258, 1.267, 0.425, 0.069, 0.058),
+                (0.259, 1.338, 0.373, 0.063, 0.065),
+                (0.161, 1.378, 0.313, 0.037, 0.041),
+            ],
+            side,
+            guide=(0, 1, 0),
+            sides=26,
+        )
+        eye(
+            side, (0.193, 1.302, 0.468), (0.088, 0.085, 0.054),
+            "wine", "amber", yaw=38, slope=0.02, pinch=0.17,
+            pupil=(0.48, 0.57), white="sand",
+        )
         wing = tag + "Wing"
         joint(wing, "Body", (side * 0.16, 1.80, -0.25))
         sweep(
@@ -1252,35 +1634,35 @@ def squid():
             sweep(
                 "Short recurved arm",
                 arm,
-                "ruby" if i % 2 else "gold",
+                "ruby" if i < 3 else "wine",
                 [
                     (0.058 + 0.053 * i, 1.17, 0.31 - 0.113 * i, 0.066, 0.069),
-                    (0.10 + 0.067 * i, 0.963, 0.426 - 0.123 * i, 0.075, 0.069),
+                    (0.10 + 0.067 * i, 0.963, 0.369 - 0.116 * i, 0.075, 0.069),
                     (
                         0.19 + 0.077 * i,
                         0.712 + 0.028 * i,
-                        0.496 - 0.126 * i,
+                        0.355 - 0.106 * i,
                         0.056,
                         0.058,
                     ),
                     (
                         0.31 + 0.070 * i,
                         0.580 + 0.051 * i,
-                        0.489 - 0.133 * i,
+                        0.343 - 0.111 * i,
                         0.034,
                         0.032,
                     ),
                     (
                         0.43 + 0.051 * i,
                         0.610 + 0.073 * i,
-                        0.445 - 0.14 * i,
+                        0.307 - 0.112 * i,
                         0.016,
                         0.014,
                     ),
                     (
                         0.47 + 0.056 * i,
                         0.703 + 0.076 * i,
-                        0.394 - 0.149 * i,
+                        0.276 - 0.113 * i,
                         0.006,
                         0.007,
                     ),
@@ -1302,20 +1684,35 @@ def squid():
             ],
             side,
         )
-        for i in range(5):
-            ellipse(
-                "Hunting cup",
-                arm,
-                "sand",
-                (
-                    side * (0.849 + 0.031 * sin(i * 0.62)),
-                    0.623 + 0.048 * i,
-                    0.748 + 0.009 * i,
-                ),
-                (0.061, 0.043, 0.032),
-                side * 28,
-            )
-    eyes(0.145, 1.312, 0.465, 0.218, "wine", "amber", 12)
+        cups, rims = [], []
+        segments = 16
+        for i in range(4):
+            x = 0.846 + 0.040 * sin(i * 0.54)
+            y = 0.622 + 0.057 * i
+            z = 0.742 + 0.012 * i
+            width = 0.041 - 0.003 * i
+            base = len(cups)
+            profile = ((1, -0.013), (1.02, 0.008), (0.72, 0.022), (0.41, -0.011))
+            for radius, depth in profile:
+                for point in range(segments):
+                    angle = point * tau / segments
+                    u = radius * width * cos(angle)
+                    v = radius * 0.028 * sin(angle)
+                    cups.append(
+                        (
+                            side * (x + 0.87 * u - 0.49 * v),
+                            y + 0.49 * u + 0.87 * v,
+                            z + depth,
+                        )
+                    )
+            for row in range(3):
+                for point in range(segments):
+                    start = base + row * segments
+                    a = start + point
+                    b = start + (point + 1) % segments
+                    face = (a, b, b + segments, a + segments)
+                    rims.append(face if side > 0 else face[::-1])
+        mesh("Recessed hunting suckers", arm, "sand", cups, rims, True)
     sweep(
         "Beaked mouth",
         "Head",
@@ -1368,9 +1765,9 @@ def shark():
         "ocean",
         [
             (0, 1.27, 0.29, 0.339, 0.278),
-            (0, 1.25, 0.54, 0.318, 0.218),
-            (0, 1.23, 0.67, 0.303, 0.156),
-            (0, 1.235, 0.83, 0.243, 0.103),
+            (0, 1.242, 0.54, 0.318, 0.203),
+            (0, 1.22, 0.675, 0.288, 0.149),
+            (0, 1.215, 0.824, 0.216, 0.088),
             (0, 1.218, 0.932, 0.112, 0.059),
             (0, 1.216, 0.942, 0.025, 0.020),
         ],
@@ -1458,6 +1855,33 @@ def shark():
             sides=48,
         )
     for side, tag in SIDES:
+        sweep(
+            "Brow to cheek",
+            "Head",
+            "ocean",
+            [
+                (0.198, 1.339, 0.737, 0.039, 0.046),
+                (0.264, 1.367, 0.659, 0.057, 0.077),
+                (0.309, 1.329, 0.572, 0.076, 0.062),
+                (0.324, 1.229, 0.460, 0.056, 0.049),
+            ],
+            side,
+            guide=(0, 1, 0),
+            sides=31,
+        )
+        eye(
+            side, (0.265, 1.327, 0.680), (0.079, 0.050, 0.038),
+            "teal", "blue", yaw=49, slope=0.28, pinch=0.64,
+            pupil=(0.48, 0.70), white="teal",
+        )
+        ellipse(
+            "Shark nostril",
+            "Head",
+            "teal",
+            (side * 0.109, 1.214, 0.908),
+            (0.057, 0.024, 0.025),
+            side * 18,
+        )
         wing = tag + "Wing"
         joint(wing, "Body", (side * 0.259, 1.10, 0.16))
         sweep(
@@ -1489,7 +1913,6 @@ def shark():
                 side,
                 sides=20,
             )
-    eyes(0.221, 1.28, 0.715, 0.154, "teal", "blue", 19)
 
 
 MODELS = (crab, jellyfish, manta, scorpion, mushroom, cobra, turtle, bat, squid, shark)
