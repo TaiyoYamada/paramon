@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace Paramon
 {
-public sealed class Stage : MonoBehaviour
+public sealed partial class Stage : MonoBehaviour
 {
     static Stage instance;
     Camera lens;
@@ -18,39 +18,82 @@ public sealed class Stage : MonoBehaviour
     readonly List<Material> colors = new List<Material>();
     readonly float[] lastImpact = { -10, -10 };
     readonly int[] elements = { 0, 1 };
+    readonly List<Vector3> projectileOrigins = new List<Vector3>();
+    readonly HashSet<int> matchedProjectiles = new HashSet<int>();
     int used;
     bool selection;
+    bool dress;
+    bool replay;
+    float replayClock;
+    float ActionTime => replay ? replayClock : Time.time;
+    bool celebration;
+    int outcome;
+    Mesh confetti;
+    GameObject ribbons;
+    const int RibbonCount = 64;
+    readonly Vector3[] ribbonVertices = new Vector3[RibbonCount * 4];
     BattleFrame frame;
+    float frameStarted;
+    float frameDuration;
     int preview = -1;
     float setting;
+    const float ShowcaseFacing = 151;
     float turn;
     BattleSettings demonstration;
     float started;
     bool finished;
     int winner;
     float orbit;
+    float reacted = -10;
+    bool cameraReady;
+    float atmosphere;
 
     public static void Show(int leftModel, int rightModel, int[] outfit, int[] otherOutfit = null,
-                            int arena = 0, bool selection = false)
+                            int arena = 0, bool selection = false, bool dress = false, bool replay = false)
     {
         if (!instance)
             instance = new GameObject("Field").AddComponent<Stage>();
         instance.gameObject.SetActive(true);
         instance.landscape.Select(arena);
         instance.selection = selection;
+        instance.dress = dress;
+        instance.replay = replay;
+        instance.replayClock = 0;
+        instance.celebration = false;
+        if (replay)
+            instance.cameraReady = false;
+        if (instance.ribbons)
+            instance.ribbons.SetActive(false);
         instance.preview = -1;
         instance.frame = null;
         instance.finished = false;
         instance.started = Time.time;
         instance.orbit = 0;
-        instance.turn = 0;
+        if (!dress)
+            instance.turn = 0;
+        instance.reacted = -10;
         instance.Spawn(0, leftModel, outfit);
         instance.Spawn(1, rightModel, otherOutfit ?? new int[6]);
         instance.lens.rect = new Rect(0, 0, 1, 1);
     }
+
+    public static void Celebrate(int[] outfit, int outcome, int arena)
+    {
+        Show(0, -1, outfit, arena: arena);
+        var stage = instance;
+        stage.celebration = true;
+        stage.outcome = outcome;
+        stage.cameraReady = false;
+        if (outcome <= 0)
+            return;
+        if (!stage.ribbons)
+            stage.MakeConfetti();
+        stage.ribbons.SetActive(true);
+    }
     void Awake()
     {
         Application.targetFrameRate = 60;
+        QualitySettings.antiAliasing = Application.isMobilePlatform ? 2 : 4;
         lens = new GameObject("Field camera").AddComponent<Camera>();
         lens.tag = "MainCamera";
         lens.gameObject.AddComponent<AudioListener>();
@@ -63,28 +106,41 @@ public sealed class Stage : MonoBehaviour
         RenderSettings.ambientEquatorColor = new Color(.68f, .63f, .57f);
         RenderSettings.ambientGroundColor = new Color(.39f, .35f, .30f);
         var sun = new GameObject("Late afternoon").AddComponent<Light>();
+        sun.transform.SetParent(transform, false);
         sun.type = LightType.Directional;
-        sun.color = new Color(1, .91f, .81f);
-        sun.intensity = 1.17f;
+        sun.color = new Color(1, .91f, .79f);
+        sun.intensity = 1.10f;
         sun.shadows = LightShadows.Soft;
         sun.shadowBias = .04f;
         sun.shadowNormalBias = .2f;
         QualitySettings.shadowDistance = 21;
-        sun.transform.rotation = Quaternion.Euler(43, 34, 0);
+        sun.transform.rotation = Quaternion.Euler(43, 26, 0);
+        var rim = new GameObject("Meadow bounce").AddComponent<Light>();
+        rim.transform.SetParent(transform, false);
+        rim.type = LightType.Directional;
+        rim.color = new Color(.73f, .85f, 1);
+        rim.intensity = .57f;
+        rim.transform.rotation = Quaternion.Euler(25, 213, 0);
         var shader = Resources.Load<Shader>("Pulse");
         foreach (Color color in new[] { new Color(1, .26f, .035f), new Color(.14f, .75f, 1),
                                         new Color(.8f, .35f, 1), new Color(.1f, 1, .42f),
-                                        new Color(1, .79f, .08f), new Color(.22f, .85f, 1, .34f) })
+                                        new Color(1, .79f, .08f), new Color(.22f, .85f, 1, .34f),
+                                        new Color(1, .67f, .32f, .28f) })
             colors.Add(new Material(shader) { color = color });
     }
 
     void Spawn(int side, int model, int[] outfit)
     {
+        var rotation = Quaternion.Euler(0, 160 + turn, 0);
+        if (dress && actors[side])
+            rotation = actors[side].transform.rotation;
         if (actors[side])
             Destroy(actors[side].gameObject);
         actors[side] = model < 0 ? null : ActorModel.Create(transform, model, outfit);
+        if (actors[side])
+            actors[side].transform.rotation = rotation;
         poses[side] = "idle";
-        posesSince[side] = Time.time;
+        posesSince[side] = ActionTime;
         lastImpact[side] = -10;
     }
 
@@ -95,21 +151,42 @@ public sealed class Stage : MonoBehaviour
         instance.lens.rect = new Rect(0, 0, 1, 1);
         instance.lens.transform.rotation = Quaternion.identity;
         instance.lens.fieldOfView = 30;
+        instance.cameraReady = false;
         instance.gameObject.SetActive(false);
     }
 
+    public static void FaceOutfit(bool back) => instance.turn = (back ? 0 : 180) - ShowcaseFacing;
+
     public static void Turn(float degrees) => instance.turn += degrees;
 
-    public static void Preview(int index, BattleSettings settings)
+    public static void React() => instance.reacted = Time.time;
+
+    public static void Preview(int index, BattleSettings settings, bool replay = false)
     {
         instance.demonstration = settings;
         instance.elements[0] = (int)settings.PlayerElement();
         float value = settings.GetValue(index);
-        if (instance.preview == index && instance.setting == value)
+        if (!replay && instance.preview == index && instance.setting == value)
             return;
         instance.preview = index;
         instance.setting = value;
         instance.started = Time.time;
+    }
+
+    public static void Review(BattleFrame current, bool localSecond, float clock, bool seek)
+    {
+        var stage = instance;
+        stage.replayClock = clock;
+        if (seek)
+        {
+            stage.frame = null;
+            for (int side = 0; side < 2; side++)
+            {
+                stage.lastImpact[side] = -10;
+                stage.posesSince[side] = clock;
+            }
+        }
+        Play(current, localSecond);
     }
 
     public static void Play(BattleFrame current, bool localSecond)
@@ -118,11 +195,46 @@ public sealed class Stage : MonoBehaviour
         if (stage.frame == current)
             return;
         bool first = stage.frame == null;
+        stage.MatchProjectiles(current);
         stage.frame = current;
         stage.Sync(localSecond ? 1 : 0, current.PlayerX, current.PlayerZ, current.PlayerFacing,
                    current.PlayerAction, current.PlayerHit, current.PlayerElement, first);
         stage.Sync(localSecond ? 0 : 1, current.EnemyX, current.EnemyZ, current.EnemyFacing,
                    current.EnemyAction, current.EnemyHit, current.EnemyElement, first);
+    }
+
+    void MatchProjectiles(BattleFrame current)
+    {
+        frameStarted = ActionTime;
+        frameDuration = frame == null ? .1f : Mathf.Max(.1f, current.Time - frame.Time);
+        projectileOrigins.Clear();
+        matchedProjectiles.Clear();
+        foreach (var projectile in current.Projectiles)
+        {
+            var end = new Vector3(projectile.X, 1.06f, projectile.Z);
+            Vector3 origin = end;
+            float closest = Mathf.Pow(19 * frameDuration, 2);
+            int match = -1;
+            if (frame != null)
+                for (int i = 0; i < frame.Projectiles.Count; i++)
+                {
+                    var previous = frame.Projectiles[i];
+                    if (matchedProjectiles.Contains(i) || projectile.PlayerOwned != previous.PlayerOwned ||
+                        projectile.Element != previous.Element)
+                        continue;
+                    var point = new Vector3(previous.X, 1.06f, previous.Z);
+                    float distance = (point - end).sqrMagnitude;
+                    if (distance < closest)
+                    {
+                        closest = distance;
+                        match = i;
+                        origin = point;
+                    }
+                }
+            if (match >= 0)
+                matchedProjectiles.Add(match);
+            projectileOrigins.Add(origin);
+        }
     }
 
     void Sync(int side, float x, float z, float bearing, BattleAction action, bool hit, BattleElement element,
@@ -134,7 +246,7 @@ public sealed class Stage : MonoBehaviour
         if (first)
             actors[side].transform.SetPositionAndRotation(targets[side], directions[side]);
         if (hit)
-            lastImpact[side] = Time.time;
+            lastImpact[side] = ActionTime;
         SetPose(side, action == BattleAction.Move ? "run" : action.ToString().ToLowerInvariant());
     }
 
@@ -152,7 +264,7 @@ public sealed class Stage : MonoBehaviour
         if (poses[side] == action)
             return;
         poses[side] = action;
-        posesSince[side] = Time.time;
+        posesSince[side] = ActionTime;
     }
 
     void Glow(Vector3 point, Vector3 scale, int tint, Quaternion rotation)
@@ -162,6 +274,9 @@ public sealed class Stage : MonoBehaviour
             var pulse = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             Destroy(pulse.GetComponent<Collider>());
             pulse.transform.SetParent(transform, false);
+            var renderer = pulse.GetComponent<Renderer>();
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
             lights.Add(pulse.transform);
         }
         var effect = lights[used++];
@@ -171,60 +286,154 @@ public sealed class Stage : MonoBehaviour
         effect.GetComponent<Renderer>().sharedMaterial = colors[tint];
     }
 
+    void Aim(Vector3 position, Vector3 focus, float fieldOfView, float speed = 8)
+    {
+        float blend = cameraReady ? 1 - Mathf.Exp(-Time.deltaTime * speed) : 1;
+        lens.transform.position = Vector3.Lerp(lens.transform.position, position, blend);
+        var direction = Quaternion.LookRotation(focus - position);
+        lens.transform.rotation = Quaternion.Slerp(lens.transform.rotation, direction, blend);
+        lens.fieldOfView = Mathf.Lerp(lens.fieldOfView, fieldOfView, blend);
+        cameraReady = true;
+    }
+
+    void MakeConfetti()
+    {
+        ribbons = new GameObject("Paper confetti");
+        ribbons.transform.SetParent(transform, false);
+        confetti = ribbons.AddComponent<MeshFilter>().mesh;
+        confetti.MarkDynamic();
+        confetti.vertices = ribbonVertices;
+        var paper = new Color32[ribbonVertices.Length];
+        var shades =
+            new[] { new Color32(255, 199, 38, 0), new Color32(255, 131, 30, 0), new Color32(80, 206, 221, 0),
+                    new Color32(255, 237, 174, 0), new Color32(239, 100, 73, 0) };
+        var triangles = new List<int>();
+        for (int i = 0; i < RibbonCount; i++)
+        {
+            int start = i * 4;
+            for (int corner = 0; corner < 4; corner++)
+                paper[start + corner] = shades[i % shades.Length];
+            triangles.AddRange(new[] { start, start + 1, start + 2, start, start + 2, start + 3 });
+        }
+        confetti.colors32 = paper;
+        confetti.SetTriangles(triangles, 0);
+        var renderer = ribbons.AddComponent<MeshRenderer>();
+        renderer.sharedMaterial = new Material(Resources.Load<Shader>("Wild"));
+        renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        renderer.receiveShadows = false;
+    }
+
+    void PresentResult(float age)
+    {
+        float distance = Mathf.Lerp(5.97f, 5.78f, Mathf.SmoothStep(0, 1, age / .9f));
+        float center = .54f * distance * Mathf.Tan(16 * Mathf.Deg2Rad) * lens.aspect;
+        actors[0].transform.SetPositionAndRotation(Vector3.zero, Quaternion.Euler(0, 168, 0));
+        Aim(new Vector3(center, 1.34f, -distance), new Vector3(center, .97f, 0), 32);
+        if (outcome <= 0)
+            return;
+        ribbons.SetActive(age < 6.2f);
+        if (!ribbons.activeSelf)
+            return;
+        for (int i = 0; i < RibbonCount; i++)
+        {
+            float fall = age - .10f - (i % 17) * .125f;
+            int start = i * 4;
+            float angle = i * 2.39996f;
+            float spread = .21f + Mathf.Min(1.2f, fall * .73f);
+            float y = 2.67f + .42f * Mathf.Cos(angle) - fall * (.57f + (i % 7) * .072f);
+            var point = new Vector3(.24f + Mathf.Sin(angle) * spread + .13f * Mathf.Sin(fall * 3 + angle), y,
+                                    -.18f + Mathf.Cos(angle) * spread);
+            var turn = Quaternion.Euler(fall * 187 + i * 19, fall * 97 + i * 52, fall * 124 + i * 31);
+            float size = fall >= 0 && y > .06f ? .020f + (i % 5) * .003f : 0;
+            Vector3 side = turn * Vector3.right * size;
+            Vector3 end = turn * Vector3.up * (size * 1.6f);
+            ribbonVertices[start] = point - side - end;
+            ribbonVertices[start + 1] = point + side - end;
+            ribbonVertices[start + 2] = point + side + end;
+            ribbonVertices[start + 3] = point - side + end;
+        }
+        confetti.vertices = ribbonVertices;
+        confetti.RecalculateBounds();
+    }
+
     void LateUpdate()
     {
         used = 0;
         float age = Time.time - started;
-        if (preview >= 0)
+        bool home = !actors[1] && !dress && !celebration;
+        atmosphere = Mathf.MoveTowards(atmosphere, home || celebration ? 1 : 0, Time.deltaTime * 3);
+        landscape.Atmosphere(atmosphere);
+        if (celebration)
+            PresentResult(age);
+        else if (preview >= 0)
             Demonstrate(age);
         else if (frame != null)
             Follow(age);
         else if (actors[1])
         {
-            actors[0].transform.SetPositionAndRotation(Vector3.left * 1.35f, Quaternion.Euler(0, 133, 0));
-            actors[1].transform.SetPositionAndRotation(Vector3.right * .49f, Quaternion.Euler(0, 233, 0));
-            lens.fieldOfView = selection ? 45 : 34;
-            lens.transform.position = new Vector3(0, 1.73f, -7.3f);
-            lens.transform.LookAt(new Vector3(0, selection ? .13f : 1.02f, 0));
+            actors[0].transform.SetPositionAndRotation(Vector3.left * 1.29f, Quaternion.Euler(0, 133, 0));
+            actors[1].transform.SetPositionAndRotation(Vector3.right * .58f, Quaternion.Euler(0, 227, 0));
+            Aim(new Vector3(0, 1.70f, -7.0f), new Vector3(0, selection ? .14f : 1.02f, 0),
+                selection ? 46 : 34);
         }
         else
         {
-            actors[0].transform.SetPositionAndRotation(
-                Vector3.zero, Quaternion.Euler(0, 154 + turn + Mathf.Sin(age * .55f) * 6, 0));
-            lens.fieldOfView = 35;
-            lens.transform.position = new Vector3(.27f * Mathf.Sin(age * .27f), 1.32f, -5.56f);
-            lens.transform.LookAt(new Vector3(0, .97f, 0));
+            float greeting = Mathf.Sin(Mathf.PI * Mathf.Clamp01((Time.time - reacted) / .65f));
+            float glance = Mathf.Sin(age * .7f) * 7 + Mathf.Sin(age * .42f) * 5;
+            var facing =
+                Quaternion.Euler(0, ShowcaseFacing + turn + (home ? glance * .58f + 16 * greeting : 0), 0);
+            var actor = actors[0].transform;
+            actor.position = Vector3.zero;
+            actor.rotation = Quaternion.Slerp(actor.rotation, facing, 1 - Mathf.Exp(-Time.deltaTime * 11));
+            float sway = home ? .22f * Mathf.Sin(age * .26f) : 0;
+            if (dress)
+                Aim(new Vector3(0, 1.37f, -5.82f), new Vector3(0, 1.02f, 0), 35);
+            else
+                Aim(new Vector3(.05f + sway, 1.31f, -5.82f), new Vector3(.05f, .965f, 0), 32);
         }
         landscape.Shadows(actors[0].transform.position,
                           actors[1] ? actors[1].transform.position : Vector3.right * 90);
         for (int side = 0; side < 2; side++)
             if (actors[side])
             {
-                float impact = Time.time - lastImpact[side];
+                float impact = ActionTime - lastImpact[side];
                 var actor = actors[side];
                 var pose = poses[side];
-                float phase = Time.time - posesSince[side];
-                bool reacting = impact < .13f && !finished;
-                actor.Pose(reacting ? "hit" : pose, reacting ? impact : phase);
-                var center = actor.transform.position + Vector3.up * 1.02f;
-                if (impact < .25f)
+                float phase = ActionTime - posesSince[side];
+                bool reacting = impact < .31f && !finished;
+                if (celebration)
+                    actor.Pose(outcome > 0 ? "award" : outcome < 0 ? "tryAgain" : "draw", age);
+                else if (home)
                 {
-                    for (int i = 0; i < 10; i++)
+                    float greeting = Time.time - reacted;
+                    actor.Pose(greeting < .91f ? "greet" : "home", greeting < .91f ? greeting : age);
+                }
+                else
+                    actor.Pose(reacting ? "hit" : pose, reacting ? impact : phase);
+                var center = actor.transform.position + Vector3.up * 1.02f;
+                if (impact < .31f)
+                {
+                    var forward = actor.transform.forward;
+                    var strike = center + .27f * forward;
+                    float fade = 1 - impact / .31f;
+                    if (impact < .11f)
+                        Glow(strike, Vector3.one * (.54f + impact * 2) * fade, 4, Quaternion.identity);
+                    for (int i = 0; i < 8; i++)
                     {
-                        var axis = Quaternion.Euler(0, i * 67, i * 107) * Vector3.up;
-                        Glow(center + axis * (.3f + impact * 3.2f),
-                             new Vector3(.025f, .025f, .2f) * (1 - impact * 4), 4,
-                             Quaternion.LookRotation(axis));
+                        var axis = Quaternion.Euler(0, i * 67, i * 107) * Vector3.up + forward * .45f;
+                        var spark =
+                            strike + axis * (.18f + impact * 2.8f) + Vector3.down * (impact * impact * 2);
+                        Glow(spark, new Vector3(.04f, .04f, .24f) * fade, 4, Quaternion.LookRotation(axis));
                     }
                 }
                 if (impact < .32f)
                 {
                     float radius = .28f + 1.17f * Mathf.Sqrt(impact / .32f);
-                    for (int i = 0; i < 18; i++)
+                    for (int i = 0; i < 10; i++)
                     {
-                        var yaw = Quaternion.Euler(0, i * 20, 0);
+                        var yaw = Quaternion.Euler(0, i * 36, 0);
                         Glow(actor.transform.position + Vector3.up * .06f + yaw * Vector3.forward * radius,
-                             new Vector3(radius * .38f, .04f, .11f) * (1 - impact * 2.9f), 4, yaw);
+                             new Vector3(radius * .30f, .045f, .14f) * (1 - impact / .32f), 6, yaw);
                     }
                 }
                 if (pose == "charge" || pose == "ability")
@@ -266,73 +475,42 @@ public sealed class Stage : MonoBehaviour
         orbit =
             frame.Time <= .1f ? desired : Mathf.LerpAngle(orbit, desired, 1 - Mathf.Exp(-Time.deltaTime * 6));
         float distance = Mathf.Max(7.8f, Vector3.Distance(a, b) * 1.08f + 3.30f);
-        if (finished && winner >= 0)
+        if (!replay && finished && winner >= 0)
         {
             float zoom = Mathf.SmoothStep(0, 1, age / .95f);
             focus = Vector3.Lerp(focus, actors[winner].transform.position + Vector3.up, zoom);
             distance = Mathf.Lerp(distance, 4.76f, zoom);
         }
-        lens.fieldOfView = 36;
-        float hitTime = Time.time - Mathf.Max(lastImpact[0], lastImpact[1]);
-        float shake = Mathf.Clamp01(1 - hitTime / .19f) * .085f;
-        lens.transform.position = focus + Quaternion.Euler(9, orbit, 0) * Vector3.back * distance +
-                                  Vector3.up * (shake * Mathf.Sin(Time.time * 133));
-        lens.transform.LookAt(focus);
+        float hitTime = ActionTime - Mathf.Max(lastImpact[0], lastImpact[1]);
+        float shake = Mathf.Clamp01(1 - hitTime / .22f) * .12f;
+        var offset = Vector3.up * (shake * Mathf.Sin(hitTime * 63));
+        if (replay)
+            distance = Mathf.Max(distance, 8.6f);
+        Quaternion angle = Quaternion.Euler(9, orbit, 0);
+        if (replay)
+            focus -= angle * Vector3.up * (distance * .049f);
+        Aim(focus + angle * Vector3.back * distance + offset, focus + offset, 36, 13);
         if (!finished)
-            foreach (var orb in frame.Projectiles)
-                Glow(new Vector3(orb.X, 1.06f, orb.Z), Vector3.one * .39f, (int)orb.Element,
-                     Quaternion.identity);
-    }
-
-    void Demonstrate(float age)
-    {
-        float x = -1.1f;
-        float z = 0;
-        float t = age % 3;
-        string pose = "idle";
-        if (preview == 0)
-            x = 1.1f - setting;
-        if (preview == 1 || preview == 2)
         {
-            float delay = preview == 1 ? setting : .35f;
-            float duration = preview == 2 ? setting * .19f : .25f;
-            pose = t < delay ? "charge" : t < delay + duration ? "attack" : "idle";
-            if (t >= delay && t < delay + duration)
-                Glow(new Vector3(Mathf.Lerp(x, 1.1f, Mathf.Repeat(t - delay, .19f) / .19f), 1, 0),
-                     Vector3.one * (.18f + delay * .22f), elements[0], Quaternion.identity);
+            float travel = Mathf.Clamp01((ActionTime - frameStarted) / frameDuration);
+            for (int i = 0; i < frame.Projectiles.Count; i++)
+            {
+                var orb = frame.Projectiles[i];
+                var end = new Vector3(orb.X, 1.06f, orb.Z);
+                var origin = projectileOrigins[i];
+                Vector3 point = Vector3.Lerp(origin, end, travel);
+                int tint = (int)orb.Element;
+                Glow(point, Vector3.one * .36f, tint, Quaternion.identity);
+                Vector3 velocity = end - origin;
+                if (velocity.sqrMagnitude > .01f)
+                {
+                    Vector3 direction = velocity.normalized;
+                    var rotation = Quaternion.LookRotation(direction);
+                    Glow(point - direction * .20f, new Vector3(.18f, .14f, .55f), tint, rotation);
+                    Glow(point - direction * .49f, new Vector3(.07f, .07f, .29f), tint, rotation);
+                }
+            }
         }
-        if (preview == 3 || preview == 4)
-        {
-            float damage = 3 + Mathf.Floor(t) * 9.5f;
-            bool react = damage >= demonstration.GuardThreshold &&
-                         (preview == 4 || damage >= demonstration.InterruptThreshold);
-            pose = react ? "guard" : preview == 3 ? "charge" : "idle";
-            Glow(new Vector3(Mathf.Lerp(1.1f, x, t % 1), 1, 0), Vector3.one * (damage * .023f), 1,
-                 Quaternion.identity);
-        }
-        if (preview == 5)
-        {
-            z = -setting * Mathf.Sin(Mathf.PI * Mathf.Min(1, t / 1.4f));
-            pose = t < 1.4f ? "dodge" : "idle";
-        }
-        if (preview == 6 && t < setting)
-            pose = "guard";
-        if (preview == 7 && 100 - t * 40 <= setting)
-            pose = "heal";
-        if (preview == 8 && t < setting)
-            pose = "heal";
-        if (preview == 9 && t < setting)
-            pose = "refill";
-        SetPose(0, pose);
-        actors[0].transform.SetPositionAndRotation(new Vector3(x, 0, z),
-                                                   Quaternion.Euler(0, 108 + 20 * z, 0));
-        actors[1].transform.SetPositionAndRotation(Vector3.right * 1.1f, Quaternion.Euler(0, 242, 0));
-        lens.fieldOfView = 35;
-
-        float distance = Mathf.Max(9.65f, (1.1f - x + 1.4f) * 2.45f);
-        float center = (x + 1.1f) * .5f - distance * .107f;
-        lens.transform.position = new Vector3(center, 1.7f, -distance);
-        lens.transform.LookAt(new Vector3(center, 1 - distance * .085f, 0));
     }
 }
 }
