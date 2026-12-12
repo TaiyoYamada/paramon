@@ -9,6 +9,8 @@ literal = re.compile(
 kanji = re.compile("[㐀-䶿一-鿿豈-﫿々〆〇]")
 ruby = re.compile(r"［([^［］{}]+)\{([ぁ-ゖァ-ヺー]+)\}］")
 
+interpolated_ruby = re.compile(r"［([^［］{}]+)\{\{([ぁ-ゖァ-ヺー]+)\}\}］")
+
 violations = []
 checked = 0
 for file in sorted(
@@ -20,9 +22,9 @@ for file in sorted(
         if not kanji.search(text):
             continue
         checked += 1
-        if match["interpolated"]:
-            text = text.replace("{{", "{").replace("}}", "}")
-        outside_ruby = ruby.sub("", text)
+        # 補間文字列では二重の波括弧だけが読みとして画面に渡る。
+        markup = interpolated_ruby if match["interpolated"] else ruby
+        outside_ruby = markup.sub("", text)
         if kanji.search(outside_ruby):
             number = source.count("\n", 0, match.start()) + 1
             violations.append(f"{file.name}:{number} {text}")
