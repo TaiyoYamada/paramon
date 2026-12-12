@@ -24,19 +24,18 @@ public sealed partial class ParamonGame
             float y = 183 + model / 2 * 111;
             bool active = batchModel == model;
             Rect card = R(x, y, 163, 103);
-            Tile(card, active);
-            Portrait(R(x + 10, y + 5, 69, 60), model + 1);
+            Rect face = ModelCard(card, model, active);
+            Portrait(R(face.x + 6, face.y + 4, 74, 59), model + 1, crop: true);
+            Plate(R(face.x + 80, face.y + 9, 72, 49), ink, 8);
             int picked = 0;
             for (int style = 0; style < styles; style++)
             {
                 bool chosen = batchEnemies[model * styles + style];
                 if (chosen)
                     picked++;
-                Plate(R(x + 84 + style * 13, y + 47, 10, 7),
-                      chosen ? (active ? ink : orange) : (active ? slate : muted * .42f), 2);
+                Plate(R(face.x + 85 + style * 13, face.y + 46, 10, 7), chosen ? orange : slate, 2);
             }
-            Text(R(x + 82, y + 10, 66, 36), $"{picked}/{styles}", 24, active ? ink : white, true, true);
-            Text(R(x + 5, y + 63, 153, 36), GameCopy.Models[model], 20, active ? ink : white, true, true);
+            Text(R(face.x + 82, face.y + 9, 68, 36), $"{picked}/{styles}", 23, picked > 0 ? gold : muted, true, true);
             if (Press(card))
                 batchModel = model;
         }

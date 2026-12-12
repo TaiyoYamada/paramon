@@ -50,13 +50,13 @@ if not any(
 ):
     errors.append("Dock.unity が有効なシーンとして登録されていません")
 
-atlas_sizes = {"Adjusters.png": (1472, 928), "Lineup.png": (1800, 800), "Versus.png": (1200, 800), "Balloon.png": (1440, 480), "Crest.png": (1536, 768), "BattleBadges.png": (1536, 768), "Workshop.png": (1024, 1024), "Conditions.png": (1024, 512), "Finish.png": (1792, 1344), "Elements.png": (1536, 512), "Fader.png": (512, 256), "Header.png": (1920, 320)}
+atlas_sizes = {"Collectors.png": (2048, 2000), "Venues.png": (972, 1168), "Adjusters.png": (1472, 928), "Lineup.png": (1800, 800), "Versus.png": (1200, 800), "Balloon.png": (1440, 480), "Crest.png": (1536, 768), "BattleBadges.png": (1536, 768), "Workshop.png": (1024, 1024), "Conditions.png": (1024, 512), "Finish.png": (1792, 1344), "Elements.png": (1536, 512), "Fader.png": (512, 256), "Header.png": (1920, 320)}
 for relative in (
     "Game/Presentation/Resources/ParamonJapanese.ttf",
     "Game/Presentation/Resources/ParamonHeavy.ttf",
     *(
         f"Game/Presentation/Resources/{name}.png"
-        for name in ("Adjusters", "Badges", "Balloon", "BattleBadges", "Crest", "Conditions", "Cup", "Elements", "Fader", "Finish", "Gauges", "Hangar", "Header", "Keys", "Lineup", "Mark", "Moves", "Navigation", "Panel", "Versus", "Workshop")
+        for name in ("Adjusters", "Badges", "Balloon", "BattleBadges", "Crest", "Collectors", "Conditions", "Cup", "Elements", "Fader", "Finish", "Gauges", "Hangar", "Header", "Keys", "Lineup", "Mark", "Moves", "Navigation", "Panel", "Venues", "Versus", "Workshop")
     ),
     *(
         f"Game/Presentation/Resources/Portraits/{i}{suffix}.png"

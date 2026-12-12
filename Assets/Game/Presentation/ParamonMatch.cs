@@ -8,12 +8,8 @@ public sealed partial class ParamonGame
     private Texture2D[] arenaThumbnails;
     private Texture2D elements;
     private Texture2D gauges;
-    private static readonly Color32[] EnemyTints = {
-        new Color32(105, 99, 151, 255), new Color32(52, 112, 143, 255), new Color32(166, 70, 61, 255),
-        new Color32(62, 116, 76, 255),  new Color32(121, 111, 66, 255), new Color32(112, 69, 130, 255),
-        new Color32(40, 113, 126, 255), new Color32(63, 105, 163, 255), new Color32(132, 82, 56, 255),
-        new Color32(107, 69, 153, 255)
-    };
+    private Texture2D collectors;
+    private Texture2D venues;
 
     private static readonly BattleAction[] StyleActions = {
         BattleAction.Attack, BattleAction.Charge, BattleAction.Guard, BattleAction.Dodge, BattleAction.Heal
@@ -31,18 +27,8 @@ public sealed partial class ParamonGame
             Rect tile = R(44 + model % 2 * 137, 176 + model / 2 * 108, 129, 101);
             bool selected = selectedModel == model;
             bool pressed = Press(tile);
-            bool down = Down(tile);
-            Color tint = EnemyTints[model];
-            Color edge = selected ? gold : Color.Lerp(tint, white, .29f);
-            Plate(R(tile.x, tile.y + 4, tile.width, tile.height), ink, 13);
-            Rect face = R(tile.x, tile.y + (down ? 3 : 0), tile.width, tile.height);
-            Plate(face, edge, 13);
-            Plate(Inset(face, 2), Color.Lerp(tint, white, down ? .3f : .16f), 11, enamel);
-            Portrait(R(face.center.x - 48, face.y + 1, 96, 96), model + 1, selectedStyle);
-
-            Rect name = R(face.x + 2, face.yMax - 32, face.width - 4, 30);
-            Plate(name, selected ? gold : Color.Lerp(ink, tint, .47f), 9, graphite);
-            Text(Inset(name, 1), GameCopy.Models[model], 17, selected ? ink : white, true, true);
+            Rect face = ModelCard(tile, model, selected);
+            Portrait(R(face.center.x - 46, face.y + 2, 92, 61), model + 1, selectedStyle, crop: true);
             if (selected)
                 SelectionTick(new Vector2(face.xMax - 16, face.y + 16));
             if (pressed)
@@ -102,6 +88,23 @@ public sealed partial class ParamonGame
         NavigationIcon(R(start.xMax - 62, start.y + 13 + (Down(start) ? 5 : 0), 39, 39), 3, ink);
     }
 
+    private Rect ModelCard(Rect area, int model, bool selected)
+    {
+        bool down = Down(area);
+        Rect face = down ? Inset(area, 1.5f) : area;
+        if (down)
+            face.y += 2;
+        if (Event.current.type == EventType.Repaint)
+        {
+            collectors ??= Resources.Load<Texture2D>("Collectors");
+            int frame = model + (selected ? GameCopy.Models.Length : 0);
+            GUI.DrawTextureWithTexCoords(face, collectors, R(frame % 4 * .25f, .8f - frame / 4 * .2f, .25f, .2f));
+        }
+        Text(R(face.x + 5, face.yMax - 37, face.width - 10, 31), GameCopy.Models[model],
+             face.width > 140 ? 20 : 17, selected ? ink : white, true, true);
+        return face;
+    }
+
     private void OpponentTag(Rect tag, string label, Color tint)
     {
         if (Event.current.type != EventType.Repaint)
@@ -130,10 +133,9 @@ public sealed partial class ParamonGame
             Rect card = R(911, 181 + index * 80, 243, 73);
             bool pressed = Press(card);
             bool selected = arena == index;
-            Rect face = R(card.x, card.y + (Down(card) ? 3 : 0), card.width, card.height);
-            Plate(R(card.x, card.y + 3, card.width, card.height), ink, 10);
-            Plate(face, selected ? gold : slate, 10);
-            Plate(Inset(face, selected ? 3 : 1), ink, 8);
+            venues ??= Resources.Load<Texture2D>("Venues");
+            Rect face = card;
+            face.y += InstrumentKey(card, venues, selected);
             if (Event.current.type == EventType.Repaint)
             {
                 Color previous = GUI.color;

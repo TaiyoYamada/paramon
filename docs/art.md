@@ -43,6 +43,8 @@ done
 "$blender" -b --python-exit-code 1 --python scripts/render_fader.py -- --size 256 --samples 128
 "$blender" -b --python-exit-code 1 --python scripts/render_adjusters.py -- --scale 4 --samples 384 --output "$PWD/Assets/Game/Presentation/Resources/Adjusters.png"
 "$blender" -b --python-exit-code 1 --python scripts/render_gauges.py -- --samples 512
+"$blender" -b --python-exit-code 1 --python scripts/render_collectors.py -- --scale 4 --samples 384 --output "$PWD/Assets/Game/Presentation/Resources/Collectors.png"
+"$blender" -b --python-exit-code 1 --python scripts/render_venues.py -- --scale 4 --samples 384
 cp Logs/ArtDirection/Controls/{Header,Fader}.png Assets/Game/Presentation/Resources/
 cp Logs/ArtDirection/Keys3D/{Keys,Panel}.png Assets/Game/Presentation/Resources/
 "$blender" -b --python-exit-code 1 --python scripts/render_hangar.py -- --width 4096 --samples 512 --output "$PWD/Logs/ArtDirection/LaunchBay.png"
@@ -52,6 +54,8 @@ cp Logs/ArtDirection/WorkshopRoom.png Assets/Game/Presentation/Resources/Hangar.
 ```
 
 調整キーは上から通常、選択中、通常の押下、選択中の押下の4段を撮る。値の窓とアイコン用のくぼみを彫り、天板が沈むときも金属枠に埋もれない高さにしている。Unityでは押下しても当たり判定を動かさず、天板上の文字と値だけを2ポイント下げる。
+
+相手のカードは4列5行に、通常10種、選択中10種の順に並べる。左上を0番とし、右へ進む。顔は相手の戦い方に合わせて差し替え、名前の札の手前で切る。「まとめて対戦」では、黄色の枠は今見ている種類、右上の数字と5つの印は選んだ数と戦い方を表す。会場ボタンは調整キーと同じ4段を使い、押すと会場の写真と名前が一緒に沈む。
 
 格納庫はホームときせかえで共通。格納庫の戸口から草原の原画が見える。室内をあらかじめ描くため、主人公の足元に落ちる影とキャラクターの動きだけを端末上で計算できる。レンズを変更するときは `LaunchBay.cginc` とホームのカメラ、足元の床の境界を同時に確認する。
 

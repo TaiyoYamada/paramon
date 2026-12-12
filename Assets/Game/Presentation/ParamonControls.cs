@@ -181,16 +181,15 @@ public sealed partial class ParamonGame
         Plate(face, down ? new Color(.9f, .89f, .82f) : Color.white, 12, racing);
     }
 
-    private float Adjuster(Rect area, bool selected)
+    private float InstrumentKey(Rect area, Texture2D sheet, bool selected)
     {
         bool pressed = Down(area);
         if (Event.current.type == EventType.Repaint)
         {
-            adjusters ??= Resources.Load<Texture2D>("Adjusters");
             int frame = (selected ? 1 : 0) + (pressed ? 2 : 0);
-            GUI.DrawTextureWithTexCoords(area, adjusters, R(0, .75f - .25f * frame, 1, .25f));
+            GUI.DrawTextureWithTexCoords(area, sheet, R(0, .75f - .25f * frame, 1, .25f));
         }
-        return area.center.y + (pressed ? 1 : -1);
+        return pressed ? 2 : 0;
     }
 
     private bool Press(Rect rect, bool primary = false, bool playSound = true)
@@ -300,13 +299,20 @@ public sealed partial class ParamonGame
         GUI.DrawTexture(rect, image, ScaleMode.ScaleToFit);
     }
 
-    private void Portrait(Rect rect, int model, int style = 0)
+    private void Portrait(Rect rect, int model, int style = 0, bool crop = false)
     {
         if (Event.current.type != EventType.Repaint)
             return;
         var image = faces[model, style] ??= Resources.Load<Texture2D>(
             style == 0 ? $"Portraits/{model}" : $"Portraits/{model}-{style}");
-        if (image)
+        if (!image)
+            return;
+        if (crop)
+        {
+            float visible = rect.height / rect.width;
+            GUI.DrawTextureWithTexCoords(rect, image, R(0, 1 - visible, 1, visible));
+        }
+        else
             GUI.DrawTexture(rect, image, ScaleMode.ScaleToFit);
     }
 }

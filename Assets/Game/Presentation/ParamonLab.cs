@@ -252,7 +252,8 @@ public sealed partial class ParamonGame
             float y = comparing ? 193 + index * 61 : 144 + index * 65;
             bool selected = setting == index;
             Rect row = R(44, y, 368, comparing ? 56 : 58);
-            float center = Adjuster(row, selected);
+            adjusters ??= Resources.Load<Texture2D>("Adjusters");
+            float center = row.center.y - 1 + InstrumentKey(row, adjusters, selected);
             MoveIcon(R(53, center - 20, 40, 40), SettingIcons[index]);
             Text(R(100, center - 24, 211, 48), item.Name, 19, selected ? ink : white, false, selected);
             Text(R(316, center - 21, 74, 42), item.Format(shown.GetValue(index)), 22, selected ? gold : white, true, true);
