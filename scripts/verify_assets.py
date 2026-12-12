@@ -223,7 +223,8 @@ for music in ("BayTheme", "MatchTheme"):
 
 models = assets / "Game/Actors/Resources/ParamonActors"
 shapes = set()
-for number in range(31):
+# 主人公、対戦相手30体、動きの例で使う練習用の的。
+for number in range(32):
     path = models / f"{number:02}.bytes"
     raw = path.read_bytes()
     positions = bytearray()

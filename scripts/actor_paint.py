@@ -1,4 +1,4 @@
-"""対戦相手の色と光沢の変化を頂点に焼き込む。"""
+"""対戦相手と練習用の的の色と光沢の変化を頂点に焼き込む。"""
 
 from math import atan2, cos, sin
 
@@ -9,7 +9,7 @@ def coating(species, group, mat, position, normal):
         species == 0
         or mat in ("amber", "blue", "lime", "pink", "black", "carbon", "visor")
         or mat.startswith("iris_")
-        or (group in ("Head", "ScreenLenses") and mat == "porcelain")
+        or (species != 31 and group in ("Head", "ScreenLenses") and mat == "porcelain")
     ):
         return 0.0, 0.0
 
@@ -20,6 +20,18 @@ def coating(species, group, mat, position, normal):
     mottling = 0.56 * sin(18 * x - 14 * y + 19 * z + sin(9 * y + 8 * z)) + 0.44 * sin(
         28 * x + 19 * y - 12 * z
     )
+
+    if species == 31:
+        if group == "Head" and z > 0.16 and mat in ("orange", "porcelain"):
+            # 正面の柔らかいパッドでは、光沢よりも押し跡の淡い濃淡を残す。
+            rubbed = max(0.0, mottling + 0.15)
+            return 0.018 * ny + 0.041 * mottling, -0.17 - 0.065 * rubbed
+        if mat == "aluminum":
+            # 角から先に曇る留め具と、奥に残る磨きの差。
+            corner = 1 - max(side, abs(ny), abs(nz))
+            abrasion = max(0.0, mottling + 0.20) * min(1.0, 4 * corner)
+            return 0.045 * mottling + 0.095 * abrasion, 0.030 - 0.18 * abrasion
+        return 0.045 * mottling + 0.025 * ny, 0.052 * mottling - 0.041
 
     if species == 5:
         # 曲面で斜めを向く面に、塗装が薄くなった領域を広く焼く。
