@@ -5,7 +5,6 @@ namespace Paramon.Presentation
 {
 public sealed partial class ParamonGame
 {
-    private GUIStyle nameFieldStyle;
     private bool lobbyNameSuggested;
     private string activeRoomName;
     private Record lobbyRecordAtEntry;
@@ -61,7 +60,8 @@ public sealed partial class ParamonGame
         {
             Badge(R(47, 139, 149, 163), HomeIcon.Players);
             Text(R(217, 151, 449, 62), "ふたりでペアになろう", 34, white, false, true);
-            Text(R(217, 219, 449, 67), "［同{おな}］じWi-Fiにつないでね。", 24, muted);
+            Text(R(217, 217, 449, 72), "［同{おな}］じWi-Fiにつないで、\nどちらかひとりがルームを［作{つく}］ろう。", 22,
+                 muted);
         }
         else
         {
@@ -75,14 +75,16 @@ public sealed partial class ParamonGame
 
         Text(R(698, 146, 438, 45), "じぶんのニックネーム", 24, white, false, true);
         playerName = NameField(R(698, 194, 438, 54), "nickname", playerName);
-        Text(R(698, 249, 438, 49), "かな・ローマ［字{じ}］・［数字{すうじ}］", 20, muted);
+        Text(R(698, 249, 438, 65),
+             "つながると［相手{あいて}］の［画面{がめん}］に［出{で}］るよ。\nかな・ローマ［字{じ}］・［数字{すうじ}］", 20, muted);
 
         Panel(R(28, 350, 556, 451));
-        Plate(R(53, 387, 6, 47), orange, 3);
-        Text(R(75, 368, 477, 76), "ルームを［作{つく}］る［人{ひと}］", 35, white, false, true);
-        Text(R(54, 459, 504, 58), "ペアのどちらかひとりが［作{つく}］るよ。", 24, muted);
-        Text(R(54, 558, 504, 40), "ルームの［名前{なまえ}］", 24, white, false, true);
-        roomName = NameField(R(54, 604, 504, 54), "room", roomName);
+        Plate(R(54, 374, 504, 156), Color.Lerp(ink, orange, .17f), 18, graphite);
+        WorkshopIcon(R(57, 376, 152, 152), 0);
+        Text(R(221, 390, 320, 61), "ルームを［作{つく}］る［人{ひと}］", 30, orange, false, true);
+        Text(R(221, 442, 320, 77), "［作{つく}］ったルームの［名前{なまえ}］を\n［相手{あいて}］に［教{おし}］えてね。", 22, white);
+        Text(R(54, 546, 504, 49), "ルームの［名前{なまえ}］", 24, white, false, true);
+        roomName = NameField(R(54, 603, 504, 55), "room", roomName);
         if (Button(R(54, 690, 504, 84), "ルームを［作{つく}］る", orange, 30))
         {
             PersistPlayer();
@@ -93,15 +95,14 @@ public sealed partial class ParamonGame
         }
 
         Panel(R(616, 350, 556, 451));
-        Plate(R(642, 387, 6, 47), aqua, 3);
-        Text(R(664, 368, 477, 76), "ルームに［参加{さんか}］する［人{ひと}］", 35, white, false, true);
-        Text(R(642, 459, 504, 76),
-             "［相手{あいて}］がルームを［作{つく}］ったら\n「ルームを［探{さが}］す」をおしてね。", 24,
-             muted);
-        Plate(R(642, 566, 504, 92), Color.Lerp(ink, aqua, .13f), 14);
-        Text(R(660, 572, 468, 79),
-             "［相手{あいて}］の［画面{がめん}］と\nおなじ［名前{なまえ}］を［選{えら}］ぼう。", 24, white,
-             true, true);
+        Plate(R(642, 374, 504, 156), Color.Lerp(ink, aqua, .17f), 18, graphite);
+        WorkshopIcon(R(645, 376, 152, 152), 1);
+        Text(R(809, 390, 320, 61), "ルームを［探{さが}］す［人{ひと}］", 30, aqua, false, true);
+        Text(R(809, 442, 320, 77), "［相手{あいて}］がルームを［作{つく}］ったら\nしたのボタンをおそう。", 22, white);
+        Plate(R(642, 547, 504, 111), Color.Lerp(ink, aqua, .10f), 14, graphite);
+        Text(R(664, 558, 460, 89),
+             "［相手{あいて}］にルームの［名前{なまえ}］を［聞{き}］いて、\nおなじ［名前{なまえ}］を［選{えら}］ぼう。", 24, white, true,
+             true);
         if (Button(R(642, 690, 504, 84), "ルームを［探{さが}］す", aqua, 30))
             BrowseLobby();
 
@@ -134,14 +135,17 @@ public sealed partial class ParamonGame
 
     private void LobbyRooms()
     {
-        Panel(R(28, 126, 352, 564));
-        Text(R(54, 149, 300, 56), "［参加{さんか}］する［人{ひと}］", 30, white, true, true);
-        Head(R(90, 216, 228, 218), player.Outfit);
-        Text(R(54, 426, 300, 54), player.Name, 26, white, true, true);
-        Text(R(54, 488, 300, 83),
-             "［相手{あいて}］の［画面{がめん}］と\nおなじ［名前{なまえ}］を［選{えら}］んでね。", 22, muted,
+        Panel(R(28, 126, 352, 675));
+        Plate(R(54, 152, 300, 272), Color.Lerp(ink, aqua, .17f), 18, graphite);
+        WorkshopIcon(R(105, 168, 198, 198), 1);
+        Text(R(62, 358, 284, 56), "ルームを［探{さが}］す［人{ひと}］", 27, aqua, true, true);
+        Head(R(60, 443, 87, 83), player.Outfit);
+        Text(R(153, 461, 201, 49), "じぶんのニックネーム", 18, muted);
+        Text(R(55, 524, 300, 53), player.Name, 25, white, true, true);
+        Text(R(55, 590, 300, 88),
+             "［相手{あいて}］にルームの［名前{なまえ}］を\n［聞{き}］いて、［右{みぎ}］から［選{えら}］んでね。", 22, white,
              true);
-        if (Button(R(55, 601, 298, 63), "もう［一度{いちど}］［探{さが}］す", null, 22))
+        if (Button(R(55, 713, 298, 59), "もう［一度{いちど}］［探{さが}］す", aqua, 22))
             BrowseLobby();
 
         Panel(R(406, 126, 766, 675));
@@ -151,10 +155,11 @@ public sealed partial class ParamonGame
         roomOffset = Mathf.Min(roomOffset, (Mathf.Max(0, rooms.Count - 1) / 5) * 5);
         if (rooms.Count == 0)
         {
-            Badge(R(688, 240, 202, 180), HomeIcon.Players);
-            LobbySignal(R(603, 427, 540, 65), "ルームを［探{さが}］しています", aqua, true);
-            Text(R(446, 518, 686, 79),
-                 "［相手{あいて}］の［端末{たんまつ}］で「ルームを［作{つく}］る」をおしてもらおう。", 25,
+            Plate(R(434, 230, 708, 401), Color.Lerp(ink, aqua, .10f), 18, graphite);
+            WorkshopIcon(R(690, 247, 198, 198), 0);
+            LobbySignal(R(607, 446, 532, 62), "ルームを［探{さが}］しています", aqua, true);
+            Text(R(454, 513, 668, 95),
+                 "［相手{あいて}］の［端末{たんまつ}］で\n「ルームを［作{つく}］る」をおしてもらおう。", 25,
                  muted, true);
         }
 
@@ -188,8 +193,9 @@ public sealed partial class ParamonGame
             if (room == null)
                 continue;
             Rect content = Key(row, slate, Down(row));
-            Text(R(content.x + 21, content.y, content.width - 162, content.height),
-                 RubyText.ExternalName(room.Name), 26, white, false, true);
+            WorkshopIcon(R(content.x + 15, content.center.y - 28, 56, 56), 0);
+            Text(R(content.x + 83, content.y, content.width - 222, content.height),
+                 RubyText.ExternalName(room.Name), 28, white, false, true);
             Text(R(content.xMax - 133, content.y, 115, content.height), "［参加{さんか}］ 〉", 23, aqua, true,
                  true);
         }
@@ -216,13 +222,15 @@ public sealed partial class ParamonGame
         bool canStart = host && connected && peerReady;
         bool rematch =
             connected && saved && latest != null && latest.Multiplayer && latest != lobbyRecordAtEntry;
+        Color roleColor = host ? orange : aqua;
         Panel(R(28, 126, 1144, 122));
-        Text(R(53, 143, 696, 36), "ルームの［名前{なまえ}］", 20, muted, false, true);
-        Text(R(53, 178, 696, 53), activeRoomName, 35, white, false, true);
-        Text(R(773, 152, 369, 71),
-             host ? "この［端末{たんまつ}］がルームを［作{つく}］ったよ"
-                  : "［参加{さんか}］する［人{ひと}］の［端末{たんまつ}］",
-             22, host ? orange : aqua, true, true);
+        Plate(R(53, 143, 692, 88), white, 12, graphite);
+        Text(R(72, 148, 653, 34), "ルームの［名前{なまえ}］", 19, slate, false, true);
+        Text(R(72, 176, 653, 50), activeRoomName, 34, ink, false, true);
+        Plate(R(769, 143, 376, 88), Color.Lerp(ink, roleColor, .18f), 14, graphite);
+        WorkshopIcon(R(776, 144, 86, 86), host ? 0 : 1);
+        Text(R(874, 145, 254, 84), host ? "ルームを［作{つく}］る［人{ひと}］" : "ルームを［探{さが}］す［人{ひと}］", 25,
+             roleColor, false, true);
 
         LobbySeat(R(28, 269, 556, 319), "じぶん", player.Name, orange, player.Outfit);
         string partnerName = connected ? RubyText.ExternalName(multiplayer.PeerName)
@@ -237,7 +245,7 @@ public sealed partial class ParamonGame
         if (state == SessionState.Hosting)
         {
             status = "［相手{あいて}］を［待{ま}］っています";
-            instruction = "［相手{あいて}］の［端末{たんまつ}］で「ルームを［探{さが}］す」をおしてね。";
+            instruction = "［相手{あいて}］の［端末{たんまつ}］で「ルームを［探{さが}］す」をおして、\nこのルームの［名前{なまえ}］を［選{えら}］んでもらおう。";
         }
         else if (state == SessionState.Connecting)
         {
@@ -263,7 +271,7 @@ public sealed partial class ParamonGame
             instruction = "ルームを［作{つく}］った［人{ひと}］がバトルを［始{はじ}］めるよ。";
         }
 
-        LobbySignal(R(53, 626, 750, 53), status, canStart ? orange : aqua, !connected || host && !peerReady);
+        LobbySignal(R(53, 626, 750, 53), status, roleColor, !connected || host && !peerReady);
         Text(R(77, 682, 705, 78), instruction, 23, muted);
         if (rematch)
         {
@@ -308,29 +316,6 @@ public sealed partial class ParamonGame
             peerReady = false;
             previousSessionState = SessionState.Idle;
         }
-    }
-
-    private string NameField(Rect area, string control, string name)
-    {
-        bool focused = GUI.GetNameOfFocusedControl() == control;
-        Color rim = focused ? aqua : new Color32(113, 133, 151, 255);
-        Plate(R(area.x, area.y + 4, area.width, area.height), new Color32(7, 10, 18, 181), 13);
-        Plate(area, rim, 13);
-        Rect input = Inset(area, focused ? 2 : 1);
-        Plate(input, new Color32(24, 34, 47, 255), 11);
-        Plate(R(input.x + 7, input.y + 2, input.width - 14, 4), ink, 2);
-        if (nameFieldStyle == null)
-        {
-            nameFieldStyle = new GUIStyle(
-                GUIStyle.none) { font = RubyText.Font, fontSize = 20, alignment = TextAnchor.MiddleLeft,
-                                 clipping = TextClipping.Clip, padding = new RectOffset(16, 16, 0, 0) };
-            nameFieldStyle.normal.textColor = white;
-            nameFieldStyle.focused.textColor = white;
-            nameFieldStyle.hover.textColor = white;
-            nameFieldStyle.active.textColor = white;
-        }
-        GUI.SetNextControlName(control);
-        return RubyText.ExternalName(GUI.TextField(input, name, 20, nameFieldStyle), true);
     }
 }
 }

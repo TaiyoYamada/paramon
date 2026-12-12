@@ -7,6 +7,8 @@ public sealed partial class ParamonGame
     private readonly Texture2D[,] heads = new Texture2D[3, 3];
     private Texture2D navigation, badges, wordmark, hangar, shade, enamel, graphite, keys, cup, finishBoard, racing, panel, header;
     private readonly Texture2D[,] faces = new Texture2D[11, ActorModel.Styles];
+    private Texture2D workshop;
+    private GUIStyle nameFieldStyle;
     private Rect held;
     private Rect released;
     private Page releasedOn;
@@ -56,6 +58,48 @@ public sealed partial class ParamonGame
         header = Resources.Load<Texture2D>("Header");
     }
 
+    private void WorkshopIcon(Rect rect, int index)
+    {
+        if (Event.current.type != EventType.Repaint)
+            return;
+        workshop ??= Resources.Load<Texture2D>("Workshop");
+        GUI.DrawTextureWithTexCoords(rect, workshop, R(index % 2 * .5f, index < 2 ? .5f : 0, .5f, .5f));
+    }
+
+    private string NameField(Rect area, string control, string name, bool readOnly = false)
+    {
+        bool focused = !readOnly && GUI.GetNameOfFocusedControl() == control;
+        Color rim = focused ? aqua : new Color32(102, 118, 132, 255);
+        Plate(R(area.x, area.y + 3, area.width, area.height), new Color32(10, 15, 22, 209), 12);
+        Plate(area, rim, 12, graphite);
+        Plate(Inset(area, 2), ink, 10);
+        Rect input = Inset(area, 4);
+        Plate(input, new Color32(35, 45, 58, 255), 9, graphite);
+        Plate(R(input.x + 4, input.y + 1, input.width - 8, 4), new Color32(8, 13, 22, 142), 2);
+        WorkshopIcon(R(input.x + 7, input.center.y - 17, 34, 34), 3);
+        Plate(R(input.x + 47, input.y + 8, 2, input.height - 16), rim, 1);
+        if (readOnly)
+        {
+            input.xMin += 62;
+            input.xMax -= 9;
+            Text(input, name, 20, muted);
+            return name;
+        }
+        if (nameFieldStyle == null)
+        {
+            nameFieldStyle = new GUIStyle(GUIStyle.none) {
+                font = RubyText.Font, fontSize = 20, alignment = TextAnchor.MiddleLeft,
+                clipping = TextClipping.Clip, padding = new RectOffset(62, 9, 0, 0)
+            };
+            nameFieldStyle.normal.textColor = white;
+            nameFieldStyle.focused.textColor = white;
+            nameFieldStyle.hover.textColor = white;
+            nameFieldStyle.active.textColor = white;
+        }
+        GUI.SetNextControlName(control);
+        return RubyText.ExternalName(GUI.TextField(input, name, 20, nameFieldStyle), true);
+    }
+
     private static Texture2D Ramp(Color top, Color bottom)
     {
         var tex = new Texture2D(1, 64, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
@@ -91,15 +135,9 @@ public sealed partial class ParamonGame
         if (Event.current.type != EventType.Repaint)
             return;
         Plate(R(rect.x + 1,rect.y + 6,rect.width - 2,rect.height), new Color32(9,12,22,104),21);
-        if (rect.height < 210)
-        {
-            Plate(rect, new Color32(10,14,24,254),18);
-            Plate(Inset(rect,2), new Color32(47,57,74,255),16,graphite);
-            return;
-        }
         Matrix4x4 saved=GUI.matrix;
         var screen = PixelBounds(rect,saved);
-        float cap = Mathf.Round(39*saved.m00);
+        float cap = Mathf.Round(Mathf.Min(39, rect.height * .235f) * saved.m00);
         const float edge=39f/256;
         GUI.matrix=Matrix4x4.identity;
         for(int row=0;row<3;row++)
