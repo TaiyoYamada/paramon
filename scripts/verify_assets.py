@@ -55,7 +55,7 @@ for relative in (
     "Game/Presentation/Resources/ParamonHeavy.ttf",
     *(
         f"Game/Presentation/Resources/{name}.png"
-        for name in ("Badges", "Cup", "Hangar", "Keys", "Mark", "Moves", "Navigation", "Panel")
+        for name in ("Badges", "Cup", "Fader", "Hangar", "Header", "Keys", "Mark", "Moves", "Navigation", "Panel")
     ),
     *(
         f"Game/Presentation/Resources/Portraits/{i}{suffix}.png"
@@ -94,6 +94,14 @@ for relative in (
     resource = assets / relative
     if not resource.is_file() or not resource.stat().st_size:
         errors.append(f"{relative} が空か、見つかりません")
+    elif resource.name in ("Fader.png", "Header.png"):
+        width, height = (512, 256) if resource.name == "Fader.png" else (1920, 320)
+        with resource.open("rb") as stream:
+            header = stream.read(26)
+        if header[:8] != b"\x89PNG\r\n\x1a\n" or struct.unpack(
+            ">IIBB", header[16:26]
+        ) != (width, height, 8, 6):
+            errors.append(f"{relative} は{width}×{height}のRGBA画像ではありません")
     elif relative.endswith("Sky.png"):
         with resource.open("rb") as stream:
             header = stream.read(26)
