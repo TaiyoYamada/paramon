@@ -85,6 +85,12 @@ public sealed partial class ParamonGame
         case "Enemies":
             Go(Page.Enemies);
             break;
+        case "FinishWin":
+        case "FinishLoss":
+            enemy = requestedPage == "FinishWin" ? 0 : 1;
+            StartSolo(SoloSeed(enemy));
+            motionStart = result.Duration - .6f;
+            break;
         case "FullWin":
             enemy = 0;
             StartSolo(SoloSeed(enemy));
@@ -142,6 +148,16 @@ public sealed partial class ParamonGame
         case "Result":
             StartSolo(23088);
             Go(Page.Result);
+            break;
+        case "RecordDiff":
+            StartSolo(23088);
+            SaveResult();
+            LoadSettings(latest.Settings, notebook.Entries.Count);
+            player.Settings.SetStep(2, 6);
+            setting = 1;
+            RememberAdjustment();
+            player.Settings.SetStep(setting, 7);
+            Stage.Preview(setting, player.Settings);
             break;
         case "Repeat":
         case "Expanded":

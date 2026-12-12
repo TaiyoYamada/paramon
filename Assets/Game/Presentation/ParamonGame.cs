@@ -104,7 +104,7 @@ public sealed partial class ParamonGame : MonoBehaviour
     private bool randomSeed;
     private bool finishing;
     private const float FinishDuration = 1.8f;
-    private float finishedAt;
+    private float finishStarted;
     private readonly bool[] batchEnemies = new bool[50];
     private readonly List<Record> batchRecords = new List<Record>();
     private List<Record> previousBatch;
@@ -228,6 +228,13 @@ public sealed partial class ParamonGame : MonoBehaviour
             returnFromHistory = page;
         if (destination == Page.Result)
             SaveResult();
+        if (destination == Page.Settings && (page == Page.Result || page == Page.BatchResult))
+        {
+            referenceNumber = notebook.Entries.Count;
+            referenceSettings = page == Page.Result ? latest.Settings : batchRecords[0].Settings;
+        }
+        if (destination == Page.Home || destination == Page.Battle)
+            referenceSettings = null;
         if (destination == Page.Presets)
             pendingPresetAction = PresetAction.None;
         page = destination;
@@ -319,7 +326,7 @@ public sealed partial class ParamonGame : MonoBehaviour
         float now = Time.unscaledTime;
         if (finishing)
         {
-            if (now >= finishedAt)
+            if (Time.time - finishStarted >= FinishDuration)
                 Go(Page.Result);
             return;
         }
@@ -347,7 +354,7 @@ public sealed partial class ParamonGame : MonoBehaviour
         Stage.Finish(latest.Outcome == 0 ? -1 : latest.Outcome == 1 ? 0 : 1);
         PlayOutcomeSound(latest.Outcome);
         finishing = true;
-        finishedAt = Time.unscaledTime + FinishDuration;
+        finishStarted = Time.time;
     }
 
     private int SoloSeed(int opponent) => randomSeed ? UnityEngine.Random.Range(1, 999999999)

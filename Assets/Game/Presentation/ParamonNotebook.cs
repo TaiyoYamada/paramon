@@ -134,10 +134,10 @@ public sealed partial class ParamonGame
         {
             if (Button(R(569, 30, 293, 68), "Aの［設定{せってい}］で［調整{ちょうせい}］", orange, 23,
                        first.Version == ProfileVersion))
-                LoadSettings(first.Settings);
+                LoadSettings(first.Settings, records.Count - firstRecord);
             if (Button(R(878, 30, 293, 68), "Bの［設定{せってい}］で［調整{ちょうせい}］", aqua, 23,
                        second?.Version == ProfileVersion))
-                LoadSettings(second.Settings);
+                LoadSettings(second.Settings, records.Count - secondRecord);
         }
         Text(R(409, 140, 239, 39), "バトルの［結果{けっか}］", 25, white, false, true);
         Text(R(409, 177, 244, 51), HistoryConditions(first, second), 17, muted);

@@ -144,12 +144,13 @@ public sealed partial class ParamonGame
 
     private void Battle()
     {
-        float finishAge = finishing ? Time.unscaledTime - finishedAt + FinishDuration : 0;
+        float finishAge = finishing ? Time.time - finishStarted : 0;
         float lift = Mathf.SmoothStep(0, 1, (finishAge - .35f) / .38f);
         if (lift < 1)
         {
             var resting = GUI.matrix;
-            GUI.matrix *= Matrix4x4.Translate(Vector3.down * (-lift * 182));
+            float travel = 182 + Mathf.Max(0, resting.m13 / resting.m11);
+            GUI.matrix *= Matrix4x4.Translate(Vector3.down * (lift * travel));
             CombatHud(frameIndex, elapsed);
             Panel(R(508, 28, 184, 69));
             Text(R(520, 31, 160, 60), $"{elapsed:0.0}［秒{{びょう}}］", 30, white, true, true);

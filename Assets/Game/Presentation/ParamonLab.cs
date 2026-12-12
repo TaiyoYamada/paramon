@@ -5,6 +5,8 @@ namespace Paramon.Presentation
 {
 public sealed partial class ParamonGame
 {
+    private BattleSettings referenceSettings;
+    private int referenceNumber;
     private BattleSettings beforeAdjustment;
     private int lastAdjustedSetting;
     private BattleSettings dragSettings;
@@ -149,24 +151,39 @@ public sealed partial class ParamonGame
     {
         BattleSettings shown = dragSettings ?? player.Settings;
         Panel(R(28, 124, 400, 698));
+        bool comparing = referenceSettings != null;
+        int changed = 0;
         for (int index = 0; index < GameCopy.Settings.Length; index++)
         {
             var item = GameCopy.Settings[index];
-            float y = 144 + index * 65;
+            float y = comparing ? 193 + index * 61 : 144 + index * 65;
             bool selected = setting == index;
-            Rect row = R(44, y, 368, 58);
+            Rect row = R(44, y, 368, comparing ? 56 : 58);
             Tile(row, selected);
             MoveIcon(R(51, y + 7, 43, 43), SettingIcons[index]);
             Text(R(100, y, 213, 56), item.Name, 19, selected ? ink : white, false, selected);
             Text(R(316, y + 5, 74, 46), item.Format(shown.GetValue(index)), 22, selected ? ink : white, true,
                  true);
-            if (selected)
+            if (comparing && referenceSettings.GetStep(index) != shown.GetStep(index))
+            {
+                changed++;
+                Plate(R(46, y + 8, 5, 40), selected ? ink : aqua, 2.5f);
+                Plate(R(394, y + 22, 11, 11), selected ? ink : aqua, 5.5f);
+            }
+            else if (selected)
                 Text(R(391, y + 4, 15, 47), "▶", 12, ink, true, true);
             if (Press(row))
             {
                 setting = index;
                 Stage.Preview(setting, shown);
             }
+        }
+
+        if (comparing)
+        {
+            Plate(R(44, 141, 368, 45), ink, 10);
+            Text(R(56, 141, 194, 45), $"［記録{{きろく}}］ #{referenceNumber} から", 21, white, false, true);
+            Text(R(249, 141, 154, 45), $"{changed} か［所{{しょ}}］［変更{{へんこう}}］", 21, aqua, true, true);
         }
 
         if (batchRecords.Count > 0 && Button(R(535, 34, 203, 57), "まとめて［対戦{たいせん}］へ", null, 20))
@@ -184,14 +201,15 @@ public sealed partial class ParamonGame
         var current = GameCopy.Settings[setting];
         const int lastStep = BattleSettings.StepCount - 1;
         int before = shown.GetStep(setting);
-        BattleSettings previousSettings = dragSettings != null ? player.Settings : beforeAdjustment;
+        BattleSettings previousSettings = referenceSettings ?? (dragSettings != null ? player.Settings : beforeAdjustment);
         int previous = previousSettings?.GetStep(setting) ?? before;
         bool showPrevious = previous != before;
 
         Text(R(468, 454, 341, 47), current.Name, 27, white, false, true);
         if (showPrevious)
         {
-            Text(R(814, 453, 80, 48), "［変更前{へんこうまえ}］", 20, muted, true, true);
+            Text(R(814, 453, 80, 48), comparing ? "［記録{きろく}］" : "［変更前{へんこうまえ}］",
+                 20, comparing ? aqua : muted, true, true);
             Text(R(895, 453, 78, 48), current.Format(previousSettings.GetValue(setting)), 22, white, true, true);
             Text(R(974, 456, 26, 45), "→", 21, muted, true, true);
         }
@@ -230,8 +248,8 @@ public sealed partial class ParamonGame
         if (showPrevious)
         {
             float mark = track.x + previous * track.width / lastStep;
-            Plate(R(mark - 1, track.center.y + 16, 2, 8), muted, 1);
-            Plate(R(mark - 7, track.center.y + 21, 14, 5), muted, 2.5f);
+            Plate(R(mark - 1, track.center.y + 16, 2, 8), comparing ? aqua : muted, 1);
+            Plate(R(mark - 7, track.center.y + 21, 14, 5), comparing ? aqua : muted, 2.5f);
             Plate(R(mark - 5, track.center.y + 23, 10, 1), ink, .5f);
         }
         Fader(R(position - 23.5f, track.center.y - 25, 47, 50), dragSettings != null);
@@ -314,8 +332,10 @@ public sealed partial class ParamonGame
         GUI.DrawTextureWithTexCoords(rect, fader, R(pressed ? .5f : 0, 0, .5f, 1));
     }
 
-    private void LoadSettings(BattleSettings source)
+    private void LoadSettings(BattleSettings source, int recordNumber = 0)
     {
+        referenceSettings = recordNumber > 0 ? source : null;
+        referenceNumber = recordNumber;
         RememberAdjustment();
         player.Settings = source.Clone();
         PersistPlayer();
