@@ -29,7 +29,7 @@ public sealed partial class ParamonGame : MonoBehaviour
         public string Name = "プレイヤー";
         public BattleSettings Settings = BattleSettings.Default();
         public int Version;
-        public int[] Outfit = new int[6];
+        public int[] Outfit = { 1, 0, 1, 1, 1, 0 };
         public List<Preset> Presets = new List<Preset>();
     }
 
@@ -79,6 +79,8 @@ public sealed partial class ParamonGame : MonoBehaviour
     private readonly Color aqua = new Color32(94, 234, 210, 255);
     private Page page;
     private Page returnFromHistory;
+    private Page returnFromEnemies;
+    private Page returnFromBatch;
     private Player player;
     private MatchProfile peer;
     private Notebook notebook;
@@ -97,7 +99,6 @@ public sealed partial class ParamonGame : MonoBehaviour
     private int presetOffset;
     private int presetIndex = -1;
     private string presetName = "";
-    private bool confirmDelete;
     private bool randomSeed;
     private bool finishing;
     private float finishedAt;
@@ -203,18 +204,31 @@ public sealed partial class ParamonGame : MonoBehaviour
 
     private void OnApplicationPause(bool paused)
     {
-        if (paused)
-            PersistPlayer();
+        if (!paused)
+            return;
+        if (dragSettings != null)
+        {
+            dragSettings = null;
+            Stage.Preview(setting, player.Settings, true);
+        }
+        PersistPlayer();
     }
 
     private void OnDestroy() => multiplayer?.Dispose();
 
     private void Go(Page destination)
     {
+        dragSettings = null;
+        if (destination == Page.Enemies && (page == Page.Settings || page == Page.Home))
+            returnFromEnemies = page;
+        if (destination == Page.Batch && page != Page.BatchResult)
+            returnFromBatch = page;
         if (destination == Page.History)
             returnFromHistory = page;
         if (destination == Page.Result)
             SaveResult();
+        if (destination == Page.Presets)
+            pendingPresetAction = PresetAction.None;
         page = destination;
         entered = Time.unscaledTime;
         if (destination == Page.Multiplayer && multiplayer?.State == SessionState.Connected)
@@ -223,7 +237,9 @@ public sealed partial class ParamonGame : MonoBehaviour
         {
         case Page.Home:
         case Page.Dress:
-            Stage.Show(0, -1, player.Outfit);
+            Stage.Show(0, -1, player.Outfit, dress: page == Page.Dress);
+            if (page == Page.Dress)
+                Stage.FaceOutfit(dressSlot == 5);
             break;
         case Page.Settings:
             Stage.Show(0, 1, player.Outfit, arena: arena);

@@ -64,6 +64,46 @@ internal static class GameCopy
                     "［満{まん}］タンまでたくさんたまる", "［相手{あいて}］に［狙{ねら}］われやすい")
     };
 
+    internal static string SettingConnection(int index, BattleSettings settings)
+    {
+        string At(int other) => Settings[other].Format(settings.GetValue(other));
+        switch (index)
+        {
+        case 0:
+            return At(1) +
+                   " ためて、［近{ちか}］くなら［直接攻撃{ちょくせつこうげき}］、［遠{とお}］くなら［弾{たま}］を［撃{う}］つ。";
+        case 1:
+            return "［距離{きょり}］の［目安{めやす}］は " + At(0) +
+                   "。［近{ちか}］くでも［遠{とお}］くでも、［長{なが}］くためるほど［強{つよ}］い。";
+        case 2:
+            return At(1) +
+                   " ためたあと、エネルギーが［続{つづ}］く［間{あいだ}］に［連続{れんぞく}］で［攻撃{こうげき}］する。";
+        case 3:
+            return "ためや［連射{れんしゃ}］をやめて［守{まも}］るには、ガードの［目安{めやす}］ " + At(4) +
+                   " にも［届{とど}］く［必要{ひつよう}］がある。";
+        case 4:
+            return "ためや［連射{れんしゃ}］の［途中{とちゅう}］では、［中断{ちゅうだん}］の［目安{めやす}］ " +
+                   At(3) + " にも［届{とど}］くと［守{まも}］ることがある。";
+        case 5:
+            return "ガードの［目安{めやす}］ " + At(4) +
+                   " に［届{とど}］くと、1.8 m［以上{いじょう}］なら［先{さき}］によけることがある。";
+        case 6:
+            return "［予想{よそう}］ダメージがガードの［目安{めやす}］ " + At(4) +
+                   " に［届{とど}］いてガードすると、この［時間{じかん}］だけ［守{まも}］る。";
+        case 7:
+            return "エネルギーを2［使{つか}］い、" + At(8) +
+                   " かけて［回復{かいふく}］。1バトルに2［回{かい}］まで。";
+        case 8:
+            return "HPが " + At(7) +
+                   " ［以下{いか}］で［回復{かいふく}］できる。［長{なが}］くかけるほどHPが［戻{もど}］る。";
+        case 9:
+            return "［連続攻撃{れんぞくこうげき}］は［最大{さいだい}］ " + At(2) +
+                   "。エネルギーが2［以下{いか}］になるとためられる。";
+        default:
+            throw new System.ArgumentOutOfRangeException(nameof(index));
+        }
+    }
+
     internal static readonly string[] Models = { "［岩{いわ}］の［巨人{きょじん}］",
                                                  "マシンウルフ",
                                                  "ドラゴン",

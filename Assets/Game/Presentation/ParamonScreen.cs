@@ -156,12 +156,14 @@ public sealed partial class ParamonGame
                 LeaveMultiplayer();
             else if (page == Page.History)
                 Go(returnFromHistory);
+            else if (page == Page.Enemies)
+                Go(returnFromEnemies);
             else if (page == Page.Presets)
                 Go(Page.Settings);
             else if (page == Page.BatchResult)
                 Go(Page.Batch);
             else if (page == Page.Batch)
-                Go(Page.Enemies);
+                Go(returnFromBatch);
             else
                 Go(Page.Home);
         }
@@ -169,115 +171,6 @@ public sealed partial class ParamonGame
         Beam(new Vector2(55, 62), new Vector2(72, 45), 7, white);
         Beam(new Vector2(55, 58), new Vector2(72, 75), 7, white);
     }
-    private void Dress()
-    {
-        if (Button(R(472, 715, 256, 61), "くるっとまわす", null, 24))
-            Stage.Turn(90);
-        Panel(R(32, 153, 288, 645));
-        Text(R(53, 174, 235, 48), "きせかえるところ", 25, orange, false, true);
-        for (int slot = 0; slot < GameCopy.Slots.Length; slot++)
-        {
-            float y = 239 + slot * 86;
-            if (Button(R(53, y, 246, 57),
-                       GameCopy.Slots[slot] + " / " + GameCopy.Clothes[slot, player.Outfit[slot]],
-                       dressSlot == slot ? orange : null, 23))
-                dressSlot = slot;
-        }
-
-        Panel(R(879, 497, 289, 301));
-        Text(R(900, 513, 247, 44), GameCopy.Slots[dressSlot], 29, orange, false, true);
-        for (int piece = 0; piece < 3; piece++)
-        {
-            if (Button(R(900, 569 + 67 * piece, 247, 54), GameCopy.Clothes[dressSlot, piece],
-                       player.Outfit[dressSlot] == piece ? orange : null, 22))
-            {
-                player.Outfit[dressSlot] = piece;
-                PersistPlayer();
-                Stage.Show(0, -1, player.Outfit);
-            }
-        }
-    }
-
-    private void Settings()
-    {
-        Panel(R(28, 124, 396, 700));
-        for (int index = 0; index < GameCopy.Settings.Length; index++)
-        {
-            var item = GameCopy.Settings[index];
-            float y = 140 + index * 64;
-            bool selected = setting == index;
-            if (Button(R(46, y, 358, 55), item.Name + "  " + item.Format(player.Settings.GetValue(index)),
-                       selected ? orange : null, 18))
-            {
-                setting = index;
-                Stage.Preview(setting, player.Settings);
-            }
-        }
-        if (Button(R(662, 34, 200, 58), "［対戦成績{たいせんせいせき}］", null, 23))
-            Go(Page.History);
-        if (Button(R(880, 34, 274, 58), "［設定{せってい}］を［保存{ほぞん}］", orange, 24))
-            Go(Page.Presets);
-
-        Panel(R(442, 450, 730, 374));
-        var current = GameCopy.Settings[setting];
-        string value = current.Format(player.Settings.GetValue(setting));
-        if (setting == 1)
-            value += "   /   " + GameCopy.Element(player.Settings.PlayerElement());
-        Text(R(464, 456, 686, 48), current.Name + "   " + value, 27, white, false, true);
-        if (setting == 3)
-            Text(
-                R(464, 502, 686, 34),
-                "［予想{よそう}］ダメージがこの［値{あたい}］とガードの［値{あたい}］に［届{とど}］くと、［攻撃{こうげき}］をやめて［守{まも}］れる。",
-                16, muted);
-        else if (setting == 4)
-            Text(
-                R(464, 502, 686, 34),
-                "［予想{よそう}］ダメージがこの［値{あたい}］に［届{とど}］くと、ガードするか［横{よこ}］によけることがある。",
-                16, muted);
-        else if (setting == 1)
-            Text(
-                R(464, 502, 686, 34),
-                "ためる［時間{じかん}］を［変{か}］えると、［弾{たま}］の［種類{しゅるい}］も［変{か}］わる。",
-                16, muted);
-
-        const int lastStep = BattleSettings.StepCount - 1;
-        int before = player.Settings.GetStep(setting);
-        Rect track = R(507, 534, 601, 54);
-        Fill(R(track.x, track.center.y - 3, track.width, 6), muted);
-        for (int index = 0; index <= lastStep; index++)
-        {
-            float x = track.x + index * track.width / lastStep;
-            Fill(R(x - 2, track.center.y - 9, 4, 18), white);
-        }
-        Fill(R(track.x + before * track.width / lastStep - 9, track.center.y - 16, 18, 32), orange);
-        int after =
-            Mathf.RoundToInt(GUI.HorizontalSlider(track, before, 0, lastStep, GUIStyle.none, GUIStyle.none));
-        if (Button(R(459, 540, 38, 39), "−", null, 26, before > 0))
-            after = before - 1;
-        if (Button(R(1118, 540, 38, 39), "+", null, 24, before < lastStep))
-            after = before + 1;
-        if (before != after)
-        {
-            player.Settings.SetStep(setting, after);
-            Stage.Preview(setting, player.Settings);
-            PersistPlayer();
-        }
-
-        var limits = BattleSettings.Default();
-        limits.SetStep(setting, 0);
-        Effects(462, "← " + current.Format(limits.GetValue(setting)), current.Effects[0], current.Effects[1]);
-        limits.SetStep(setting, lastStep);
-        Effects(815, current.Format(limits.GetValue(setting)) + " →", current.Effects[2], current.Effects[3]);
-    }
-
-    private void Effects(float x, string label, string gain, string cost)
-    {
-        Fill(R(x, 598, 337, 203), ink);
-        Text(R(x + 13, 603, 309, 43), label, 25, orange, false, true);
-        Text(R(x + 13, 651, 309, 64), "＋ " + gain, 21);
-        Text(R(x + 13, 722, 309, 64), "− " + cost, 21, muted);
-    }
-
     private void Enemies()
     {
         Panel(R(30, 123, 295, 691));
