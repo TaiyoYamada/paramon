@@ -1,0 +1,115 @@
+using UnityEngine;
+
+namespace Paramon.Presentation
+{
+public sealed partial class ParamonGame
+{
+    private AudioSource bayTheme, matchTheme;
+    private AudioClip ignition, visorReply, latch, release;
+    private readonly AudioClip[] sole = new AudioClip[2];
+    private bool ignitionPending;
+    private int raisedFeet;
+    private float lastLanding;
+    private float lastGear = float.NegativeInfinity;
+
+    private void LoadGearSounds()
+    {
+        bayTheme = Loop("BayTheme");
+        matchTheme = Loop("MatchTheme");
+        var startup = SoundBuffer(.92f);
+        AddNoise(startup, 0, .30f, .21f, .094f, .015f);
+        AddVoice(startup, .012f, .43f, 68, 142, .15f, .21f, .57f);
+        AddVoice(startup, .088f, .44f, 169, 293.66f, .081f, .38f, .66f);
+        AddVoice(startup, .21f, .36f, 312, 440, .064f, .14f, .77f);
+        AddNoise(startup, .34f, .063f, .23f, .70f, .17f);
+        AddVoice(startup, .35f, .46f, 589, 587.33f, .125f, .25f, .32f);
+        AddVoice(startup, .412f, .49f, 879, 880, .072f, .12f, .29f);
+        AddVoice(startup, .426f, .35f, 148, 146.83f, .083f, .16f, .49f);
+        ignition = CreateSpatialSound("Visor ready", startup, 0, .42f);
+
+        var answer = SoundBuffer(.31f);
+        AddVoice(answer, 0, .095f, 371, 440, .14f, .27f, .48f);
+        AddVoice(answer, .078f, .22f, 590, 587, .14f, .22f, .39f);
+        AddVoice(answer, .086f, .14f, 221, 220, .082f, .18f, .43f);
+        visorReply = CreateSpatialSound("Pilot reply", answer, 0, .29f);
+
+        var lockIn = SoundBuffer(.29f);
+        AddNoise(lockIn, 0, .12f, .29f, .41f, .062f);
+        AddVoice(lockIn, .016f, .116f, 365, 179, .17f, .94f, .44f);
+        AddNoise(lockIn, .079f, .049f, .39f, .91f, .21f);
+        AddVoice(lockIn, .081f, .19f, 168, 105, .36f, .33f, .29f);
+        AddVoice(lockIn, .09f, .16f, 1051, 1027, .091f, .58f, .16f);
+        latch = CreateSound("Armor lock", lockIn);
+        var unlock = SoundBuffer(.245f);
+        AddVoice(unlock, 0, .104f, 240, 384, .21f, .6f, .4f);
+        AddNoise(unlock, .046f, .194f, .30f, .49f, .05f);
+        AddVoice(unlock, .056f, .156f, 637, 681, .096f, .17f, .28f);
+        release = CreateSound("Pressure release", unlock);
+
+        for (int i = 0; i < sole.Length; i++)
+        {
+            var step = SoundBuffer(.235f);
+            AddVoice(step, 0, .196f, 145 + i*22, 74 + i*7, .35f, .38f, .29f);
+            AddNoise(step, .004f, .112f, .23f, .28f, .035f);
+            AddNoise(step, .032f + i*.007f, .054f, .18f, .79f, .42f);
+            AddVoice(step, .034f, .193f, 467 + i*48, 384 + i*36, .086f, .57f, .22f);
+            sole[i] = CreateSpatialSound("Deck step " + i, step, 0, .28f);
+        }
+    }
+
+    private AudioSource Loop(string resource)
+    {
+        var source = gameObject.AddComponent<AudioSource>();
+        source.playOnAwake = false;
+        source.loop = true;
+        source.volume = 0;
+        source.clip = Resources.Load<AudioClip>(resource);
+        return source;
+    }
+
+    private void MixMusic()
+    {
+        if (capture && Capture.MotionTime < 0)
+            return;
+        // 数値を比べるときは静かにし、実演の弾と目盛りの音を残す。
+        bool lobby = page == Page.Home || page == Page.Dress || page == Page.Enemies;
+        bool fighting = page == Page.Battle && !finishing;
+        Fade(bayTheme, lobby ? .21f : 0);
+        Fade(matchTheme, fighting ? .235f : 0);
+
+        void Fade(AudioSource source, float target)
+        {
+            source.mute = meter.mute;
+            if (target > 0 && !source.isPlaying)
+                source.Play();
+            float delta = capture ? 1f / 60 : Time.unscaledDeltaTime;
+            source.volume = Mathf.MoveTowards(source.volume, target, delta * (target > 0 ? .32f : .68f));
+            if (source.volume == 0 && source.isPlaying)
+                source.Stop();
+        }
+    }
+
+    private void PlayGear(AudioClip sound)
+    {
+        if (meter.mute || Time.unscaledTime - lastGear < .095f)
+            return;
+        lastGear = Time.unscaledTime;
+        meter.PlayOneShot(sound, .60f);
+    }
+
+    private void PlayLandings()
+    {
+        // 姿勢確定後の足の高さから接地だけを拾う。再生位置を飛ばすリプレイには使わない。
+        int raised = Stage.RaisedFeet;
+        int landed = raisedFeet & ~raised;
+        raisedFeet = raised;
+        if (landed == 0 || meter.mute || finishing)
+            return;
+        float now = capture ? Capture.MotionTime : Time.unscaledTime;
+        if (now - lastLanding < .126f || now - lastBattleSoundAt < .055f)
+            return;
+        lastLanding = now;
+        meter.PlayOneShot(sole[(landed & 0x55) == 0 ? 1 : 0], (landed & 15) == 0 ? .24f : .32f);
+    }
+}
+}
