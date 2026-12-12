@@ -585,7 +585,14 @@ public sealed class ActorModel : MonoBehaviour
             if (action == "attack" || action == "charge")
                 wing -= 29 * push;
             Turn(side + "Wing", tilt / 2, twist * mirror, mirror * wing);
-            Turn(side + "Outer", step * 24, mirror * step * 10, mirror * wing / 2);
+            if (species == 3)
+            {
+                // ドラゴンの内翼と外翼は、翼膜を共有する折り目の両端を動かさずに畳む。
+                var axis = new Vector3(mirror * .131f, .708f, 0).normalized;
+                joints[side + "Outer"].localRotation = Quaternion.AngleAxis(mirror * (wing * .65f + 9), axis);
+            }
+            else
+                Turn(side + "Outer", step * 24, mirror * step * 10, mirror * wing / 2);
         }
     }
 }
