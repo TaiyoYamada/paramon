@@ -21,6 +21,14 @@ public sealed partial class ParamonGame
         notebook = new Notebook();
         playerName = player.Name;
         enemy = 1;
+        if (requestedPage.StartsWith("Clothes") && int.TryParse(requestedPage.Substring(7), out int slot) &&
+            slot >= 1 && slot <= GameCopy.Slots.Length)
+        {
+            dressSlot = slot - 1;
+            player.Outfit = new[] { 2, 2, 2, 2, 2, 2 };
+            Go(Page.Dress);
+            return;
+        }
         if (requestedPage.StartsWith("Model") && int.TryParse(requestedPage.Substring(5), out int model) &&
             model >= 1 && model <= GameCopy.Models.Length)
         {
@@ -103,14 +111,38 @@ public sealed partial class ParamonGame
             SaveResult();
             Go(Page.History);
             break;
+        case "PresetEmpty":
+            Go(Page.Presets);
+            break;
+        case "PresetFull":
+        case "PresetConfirm":
+            for (int i = 0; i < PresetLimit; i++)
+            {
+                var settings = player.Settings.Clone();
+                settings.SetStep(i % GameCopy.Settings.Length, i / 2 % 10);
+                settings.SetStep(2, (i + 3) % 10);
+                player.Presets.Add(new Preset { Name = $"チャレンジ {i+1}", Settings = settings });
+            }
+            presetIndex = PresetLimit - 1;
+            presetOffset = presetIndex / PresetsPerPage * PresetsPerPage;
+            presetName = "とくいなあいて";
+            Go(Page.Presets);
+            if (requestedPage == "PresetConfirm")
+                pendingPresetAction = PresetAction.Overwrite;
+            break;
         case "Presets":
             player.Presets.Add(new Preset { Name = "はやめにガード", Settings = player.Settings.Clone() });
+            player.Settings.SetStep(4, 9);
+            player.Settings.SetStep(6, 2);
             presetName = player.Presets[0].Name;
             presetIndex = 0;
             Go(Page.Presets);
             break;
         case "Batch":
         case "BatchResult":
+        case "BatchAll":
+        case "BatchHistory":
+        case "BatchHealth":
             batchEnemies[0] = true;
             batchEnemies[1] = true;
             batchEnemies[17] = true;
@@ -119,9 +151,15 @@ public sealed partial class ParamonGame
                 Go(Page.Batch);
             else
             {
+                if (requestedPage == "BatchAll" || requestedPage == "BatchHealth")
+                    Array.Fill(batchEnemies, true);
                 RunBatch();
                 player.Settings.SetStep(1, 2);
                 RunBatch();
+                if (requestedPage == "BatchHistory")
+                    Go(Page.History);
+                if (requestedPage == "BatchHealth")
+                    batchMetric = 1;
             }
             break;
         case "Multiplayer":
