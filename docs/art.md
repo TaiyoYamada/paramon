@@ -24,6 +24,16 @@ blender=/Applications/Blender.app/Contents/MacOS/Blender
 "$blender" -b --python-exit-code 1 --python scripts/render_keys.py -- --panel --height 768 --samples 192
 "$blender" -b --python-exit-code 1 --python scripts/render_mark.py -- --width 2016 --samples 128
 cp Logs/ArtDirection/Mark.png Assets/Game/Presentation/Resources/
+"$blender" -b --python-exit-code 1 --python scripts/render_badges.py -- --size 768 --samples 192
+"$blender" -b --python-exit-code 1 --python scripts/render_app_icon.py -- --design portrait --size 1024 --samples 256
+"$blender" -b --python-exit-code 1 --python scripts/render_elements.py -- --size 512 --samples 256
+"$blender" -b --python-exit-code 1 --python scripts/render_finish.py -- --height 448 --samples 256
+"$blender" -b --python-exit-code 1 --python scripts/render_conditions.py -- --size 512 --samples 192
+cp Logs/ArtDirection/AppIcon/portrait-1024.png Assets/Artwork/AppIcon.png
+"$blender" -b --python-exit-code 1 --python scripts/render_workshop.py -- --size 512 --samples 256
+for atlas in Badges Elements Finish Conditions Workshop; do
+    cp "Logs/ArtDirection/$atlas/$atlas.png" Assets/Game/Presentation/Resources/
+done
 "$blender" -b --python-exit-code 1 --python scripts/render_header.py -- --height 320 --samples 192
 "$blender" -b --python-exit-code 1 --python scripts/render_fader.py -- --size 256 --samples 128
 cp Logs/ArtDirection/Controls/{Header,Fader}.png Assets/Game/Presentation/Resources/
@@ -47,3 +57,8 @@ cp Logs/ArtDirection/LaunchBay.png Assets/Game/Stage/Resources/
 密着した部分と、体から離れて動く部分を分けるために、Blenderで各頂点の周りの空間を調べる。法線方向ほど密に半球に1,024本の光線を飛ばし、近くで遮られた量から開放度を定める。服や装備が外れたあとも影が残るのを避けるため、素体には取り外せる服の影を焼かない。同じ関節は18 cm、親子の関節は10.5 cm、その他の組み合わせは6.5 cmまでの影を使う。
 
 `scripts/generate_actors.py` の引数 `-- --ao-samples 64 --output Logs/ArtDirection/Contact/64` で低サンプルの試作を別の場所へ書き出せる。本番は標準の1,024本。Unityでは [Mesh.colors32](https://docs.unity3d.com/6000.3/Documentation/ScriptReference/Mesh-colors32.html) のアルファに入れ、`ActorSurface.shader` で明るさと反射を調整する。目やランプの光には掛けない。
+
+
+頂点色の赤には主人公の布の種類を渡す。布以外は0、綾織りは128、襟や手首のリブは255。モデルの部位ごとの座標を使うため、袖が動いても模様が布と一緒に動く。織り目の幅が画面上の2画素に近づくと模様を消す。金具と布が同じ関節にあるときは、同じ材質にまとめない。生成元のパレット順を変更するときは `ActorModel.Load` の布の色番号も確認する。
+
+服の形や色を変えたときは、`scripts/editor Portraits` で着替えの見本を作り直す。左右のそでと胴をまとめたホーム用のジャケットとアプリアイコンには別のカメラを使うため、上の `render_badges.py` と `render_app_icon.py` も実行する。
