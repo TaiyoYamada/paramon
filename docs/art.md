@@ -90,6 +90,18 @@ Unity側では `RiverFlow.png` を色補正せず、緑と青を赤で割って�
 
 Unityの [TextureImporter](https://docs.unity3d.com/6000.3/Documentation/ScriptReference/TextureImporter.SetPlatformTextureSettings.html) で iPad は ASTC 4×4、Mac は BC7 に指定する。元の寸法にミップマップを付けたままでは、明示指定後もRGBA32になった。草原の縮小画像を外すと24.5 MBになるが、遠景のぼかしに必要なため、全周画像の各辺を2の累乗へ切り上げ、縮小画像を含めて圧縮する。草原は16,384×2,048で42.7 MB。横幅は [Apple GPUの仕様表](https://developer.apple.com/metal/Metal-Feature-Set-Tables.pdf) にあるApple3の2Dテクスチャ上限に当たる。画角の決まった格納庫と整備室には縮小画像を持たせない。画像サイズはUnityの書き出しログにある `Used Assets` の値で、iPad実機のメモリ使用量は別途測る。
 
+## UIの画像と出力サイズ
+
+画像を画面上で小さく描くとき、縮小用の画像がないとロゴや行動アイコンの輪郭に階段が出る。背景の整備室を除き、UIのミップマップは残す。これを保ちながら圧縮するため、固定の枠に描く画像は[縦横を近い2の累乗に合わせる](https://docs.unity3d.com/6000.3/Documentation/ScriptReference/TextureImporterNPOTScale.html)。リプレイの卓ときせかえの部位カードは、大きいiPadでも奥行や細い縫い目を残すため上の寸法にそろえる。キー・見出し・ロゴは描画時に画像の縦横比を使うため元の寸法を維持する。
+
+`scripts/editor Mac` の実行後、`Logs/Mac.log` の `Used Assets` にUnityが出力した概算値を集計できる。差を比べるときは、最初のログを別名で保存し、次の書き出しの後に次のように渡す。
+
+```sh
+experiments/.venv/bin/python scripts/texture_report.py Logs/before.log Logs/Mac.log
+```
+
+対象はPresentationとStageのResources直下のPNG。差は新しい値から古い値を引いたもの。元のPNGや配布用ファイルのサイズ、実行時のメモリ量とは異なる。素材に変更がないと、Unityが集計を省略する場合がある。画面は同じ寸法で撮影し、文字の周囲、金属の縁、アトラスの境界を目視で比べる。
+
 ## 会場選択の画像
 
 3会場とも対戦用の風景を別のカメラから撮る。640×256の横長の画像を高さ55の枠に収める。草原と研究所の遠くの山や空に使う原画は `scripts/stages/art` に置き、会場ボタンの画像とは分ける。

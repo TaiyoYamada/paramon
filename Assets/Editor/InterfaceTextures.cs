@@ -3,10 +3,9 @@ using UnityEngine;
 
 public sealed class InterfaceTextures : AssetPostprocessor
 {
-    public override uint GetVersion() => 5;
+    public override uint GetVersion() => 9;
 
-    // 全周の遠景は縮小画像で焦点をぼかす。固定カメラの二枚は原寸だけで使う。
-    static void CompressBackground(TextureImporter texture)
+    static void CompressTexture(TextureImporter texture)
     {
         var device = texture.GetPlatformTextureSettings("iPhone");
         device.overridden = true;
@@ -55,7 +54,7 @@ public sealed class InterfaceTextures : AssetPostprocessor
             scene.maxTextureSize = flow ? 8192 : panorama ? 16384 : 4096;
             scene.textureCompression = TextureImporterCompression.CompressedHQ;
             scene.mipmapEnabled = panorama;
-            CompressBackground(scene);
+            CompressTexture(scene);
             return;
         }
         if (!assetPath.StartsWith("Assets/Game/Presentation/Resources/"))
@@ -69,10 +68,21 @@ public sealed class InterfaceTextures : AssetPostprocessor
                                  assetPath.EndsWith("/ReplayDesk.png") ? 4096 : 2048;
         texture.textureCompression = assetPath.EndsWith("/Keys.png") || assetPath.EndsWith("/Navigation.png")
             ? TextureImporterCompression.Uncompressed : TextureImporterCompression.CompressedHQ;
-        if (assetPath.EndsWith("/Hangar.png"))
+        if (assetPath.Contains("/Portraits/") || texture.textureCompression == TextureImporterCompression.Uncompressed)
+            return;
+        // 3分割の端幅やロゴの表示範囲を画像の縦横比から決めるものは変形しない。
+        texture.mipmapEnabled = !assetPath.EndsWith("/Hangar.png");
+        if (assetPath.EndsWith("/Header.png") || assetPath.EndsWith("/Switches.png") ||
+            assetPath.EndsWith("/Mark.png"))
         {
-            texture.mipmapEnabled = false;
-            CompressBackground(texture);
+            texture.ClearPlatformTextureSettings("Standalone");
+            texture.ClearPlatformTextureSettings("iPhone");
+            return;
         }
+        // 縦か横がiPadの表示幅より小さくなる二枚は、一段上の解像度を使う。
+        if (texture.mipmapEnabled)
+            texture.npotScale = assetPath.EndsWith("/ReplayDesk.png") || assetPath.EndsWith("/Wardrobe.png")
+                ? TextureImporterNPOTScale.ToLarger : TextureImporterNPOTScale.ToNearest;
+        CompressTexture(texture);
     }
 }
