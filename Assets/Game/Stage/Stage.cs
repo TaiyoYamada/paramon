@@ -26,6 +26,9 @@ public sealed partial class Stage : MonoBehaviour
     float ActionTime =>
         battleClock.HasValue ? battleClock.Value + (finished ? Time.time - started : 0) : Time.time;
     bool celebration;
+    float awardLead;
+    Vector3 awardOrigin;
+    Quaternion awardRotation;
     bool compareResults;
     int outcome;
     GameObject ribbons;
@@ -110,8 +113,15 @@ public sealed partial class Stage : MonoBehaviour
 
     public static void Celebrate(int[] outfit, int outcome, int arena, bool compare)
     {
+        float lead = instance && instance.finished && outcome > 0 ? Time.time - instance.started : 0;
         Show(0, -1, outfit, arena: arena);
         var stage = instance;
+        stage.awardLead = lead;
+        if (lead <= 0)
+        {
+            stage.awardOrigin = Vector3.zero;
+            stage.awardRotation = Quaternion.identity;
+        }
         stage.celebration = true;
         stage.compareResults = compare;
         stage.outcome = outcome;
@@ -120,6 +130,7 @@ public sealed partial class Stage : MonoBehaviour
             return;
         if (!stage.ribbons)
             stage.MakeConfetti();
+        stage.ribbons.transform.SetPositionAndRotation(stage.awardOrigin, stage.awardRotation);
         stage.ribbons.SetActive(true);
     }
     void Awake()
@@ -438,7 +449,8 @@ public sealed partial class Stage : MonoBehaviour
         instance.started = Time.time;
         instance.winner = winningSide;
         for (int side = 0; side < 2; side++)
-            instance.SetPose(side, winningSide < 0 ? "idle" : side == winningSide ? "win" : "lose");
+            instance.SetPose(side, winningSide < 0 ? "idle" : side != winningSide ? "lose" :
+                                       side == 0 ? "award" : "win");
     }
 
     void SetPose(int side, string action, bool restart = false)
@@ -508,14 +520,21 @@ public sealed partial class Stage : MonoBehaviour
         renderer.receiveShadows = false;
     }
 
-    void PresentResult(float age)
+    (Vector3 Eye, Vector3 Focus) AwardView(float age, float comparison)
     {
         float distance = Mathf.Lerp(5.97f, 5.78f, Mathf.SmoothStep(0, 1, age / .9f));
-        if (compareResults)
-            distance += 1.94f;
+        distance += 1.94f * comparison;
         float center = .54f * distance * Mathf.Tan(16 * Mathf.Deg2Rad) * lens.aspect;
-        actors[0].transform.SetPositionAndRotation(Vector3.zero, Quaternion.Euler(0, 168, 0));
-        Aim(new Vector3(center, 1.34f, -distance), new Vector3(center, compareResults ? .41f : .97f, 0), 32);
+        return (awardOrigin + awardRotation * new Vector3(center, 1.34f, -distance),
+                awardOrigin + awardRotation * new Vector3(center, .97f - .56f * comparison, 0));
+    }
+
+    void PresentResult(float age)
+    {
+        float comparison = !compareResults ? 0 : awardLead > 0 ? Mathf.SmoothStep(0, 1, age / .36f) : 1;
+        var view = AwardView(age, comparison);
+        actors[0].transform.SetPositionAndRotation(awardOrigin, awardRotation * Quaternion.Euler(0, 168, 0));
+        Aim(view.Eye, view.Focus, 32);
         if (outcome <= 0)
             return;
         if (ribbons.activeSelf)
@@ -604,7 +623,7 @@ public sealed partial class Stage : MonoBehaviour
                 if (selection && frame == null && Capture.Active)
                     phase = Capture.MotionTime < 0 ? 1.25f : Capture.MotionTime;
                 if (celebration)
-                    actor.Pose(outcome > 0 ? "award" : outcome < 0 ? "tryAgain" : "draw", age);
+                    actor.Pose(outcome > 0 ? "award" : outcome < 0 ? "tryAgain" : "draw", age + awardLead);
                 else if (meeting)
                     actor.Pose("ready", age, sideSign: side == 0 ? 1 : -1);
                 else if (home)
@@ -703,16 +722,22 @@ public sealed partial class Stage : MonoBehaviour
         if (!finished)
             focus.y += actors[enemySide].transform.position.y * .32f;
         float distance = Mathf.Max(7.8f + margins.x + margins.y, Vector3.Distance(a, b) * 1.08f + 3.30f);
+        float settle = finished && !replay && winner == 0 ? Mathf.SmoothStep(0, 1, (age - .94f) / .82f) : 0;
         if (!replay && finished && winner >= 0)
         {
             float zoom = Mathf.SmoothStep(0, 1, (age - .16f) / 1.03f);
             var victor = actors[winner].transform;
             float turn = winner == 0 ? 1 : -1;
-            orbit -= turn * 23 * zoom;
-            var pose = Quaternion.Euler(0, orbit + 180 - turn * 24, 0);
+            orbit += (winner == 0 ? 17 : 23) * zoom;
+            var pose = Quaternion.Euler(0, orbit + 180 - turn * Mathf.Lerp(24, 12, settle), 0);
             victor.rotation = Quaternion.Slerp(victor.rotation, pose, zoom);
             focus = Vector3.Lerp(focus, victor.position + Vector3.up * 1.03f, zoom);
             distance = Mathf.Lerp(distance, 5.23f, zoom);
+            if (winner == 0)
+            {
+                awardOrigin = victor.position;
+                awardRotation = Quaternion.Euler(0, orbit, 0);
+            }
         }
         float hitTime = ActionTime - Mathf.Max(lastImpact[0], lastImpact[1]);
         float shake = Mathf.Clamp01(1 - hitTime / .22f) * .12f;
@@ -725,10 +750,18 @@ public sealed partial class Stage : MonoBehaviour
         Quaternion angle = Quaternion.Euler(9 - 6 * approach, orbit + 8 * approach, 0);
         if (replay)
             focus -= angle * Vector3.up * (distance * .049f);
+        var eye = focus + angle * Vector3.back * distance;
+        if (settle > 0)
+        {
+            // 表彰画面と同じ顔の位置に着地させ、右側に成績を出す。
+            var view = AwardView(0, 0);
+            eye = Vector3.Lerp(eye, view.Eye, settle);
+            focus = Vector3.Lerp(focus, view.Focus, settle);
+        }
         if (selection)
             AimMovePreview(a, b, orbit);
         else
-            Aim(focus + angle * Vector3.back * distance + offset, focus + offset, 36);
+            Aim(eye + offset, focus + offset, 36 - 4 * settle);
     }
 }
 }

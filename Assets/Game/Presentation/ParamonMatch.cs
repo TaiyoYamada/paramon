@@ -245,14 +245,21 @@ public sealed partial class ParamonGame
             GUI.matrix = resting;
         }
 
-        if (finishing)
+        if (finishing && finishAge >= .24f)
         {
-            Color accent = OutcomeColor(latest.Outcome);
-            Plate(R(456, 739, 288, 70), ink, 17);
-            Plate(R(460, 743, 280, 59), accent, 13, enamel);
-            Text(R(467, 743, 266, 55), Outcome(latest.Outcome), 33, ink, true, true);
+            var resting = GUI.matrix;
+            float age = finishAge - .24f;
+            float arrive = Mathf.SmoothStep(0, 1, age / .24f);
+            float settle = latest.Outcome > 0 ? Mathf.SmoothStep(0, 1, (finishAge - .97f) / .78f) : 0;
+            float scale = Mathf.Lerp(.68f, 1, settle);
+            float x = Mathf.Lerp(600, 842, Mathf.Sqrt(settle));
+            float y = Mathf.Lerp(928 - 179 * arrive, 127, settle);
+            GUI.matrix *= Matrix4x4.TRS(new Vector3(x - 842 * scale, y - 127 * scale, 0),
+                                        Quaternion.identity, new Vector3(scale, scale, 1));
+            AwardBoard(age);
+            GUI.matrix = resting;
         }
-        else
+        else if (!finishing)
         {
             if (Button(R(28, 752, 237, 70), L.F("match.x_speed", speed), speed == 2 ? gold : slate, 23,
                        symbol: speed == 1 ? ButtonIcon.NormalSpeed : ButtonIcon.DoubleSpeed))
@@ -480,13 +487,11 @@ public sealed partial class ParamonGame
         MoveIcon(R(x - 26, y - 26, 52, 52), tile);
     }
 
-    private void Result()
+    private Color AwardBoard(float age)
     {
         bool won = latest.Outcome > 0;
         Color accent = won ? gold : latest.Outcome < 0 ? coral : white;
-        float age = Time.unscaledTime - entered;
         float pop = Mathf.Sin(Mathf.Clamp01(age / .44f) * Mathf.PI) * 9;
-        Panel(R(512, 42, 660, 655));
 
         if (Event.current.type == EventType.Repaint)
             GUI.DrawTextureWithTexCoords(R(525, 48, 634, 158), finishBoard,
@@ -518,6 +523,14 @@ public sealed partial class ParamonGame
             }
         }
 
+        return accent;
+    }
+
+    private void Result()
+    {
+        Panel(R(512, 42, 660, 655));
+        float age = Time.unscaledTime - entered;
+        Color accent = AwardBoard(finishing && latest.Outcome > 0 ? age + FinishDuration : age);
         Plate(R(534, 214, 616, 209), ink, 15);
         Text(R(552, 218, 300, 43), L.T("combat.hp_left"), 24, white, false, true);
         Text(R(859, 218, 271, 43), L.F("match.battle_time_s", latest.Time), 24, accent, true, true);
