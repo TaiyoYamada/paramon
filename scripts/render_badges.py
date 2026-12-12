@@ -1,6 +1,6 @@
 """既存のホーム用アイコンと同じ順で、透過 PNG のアトラスを作る。
 
-Blender -b --python-exit-code 1 --python scripts/render_badges.py -- --size 768 --samples 64
+Blender -b --python-exit-code 1 --python scripts/render_badges.py -- --size 768 --samples 96
 """
 
 import argparse
@@ -185,7 +185,7 @@ def players():
     actor.hero()
     bpy.context.view_layer.update()
     for group, material, obj in actor.parts:
-        is_head = group in {"Head", "LeftEar", "RightEar", "Wear01"}
+        is_head = group in {"Head", "LeftEar", "RightEar", "LeftEye", "RightEye", "Wear01"}
         if not is_head or obj.name == "Cap badge":
             obj.hide_render = True
             continue
