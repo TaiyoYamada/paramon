@@ -16,7 +16,7 @@ public sealed partial class ParamonGame
         replayPlaying = false;
         Stage.Show(0, latest.Multiplayer ? 0 : latest.Enemy + 1, player.Outfit, recordedPeerOutfit,
                    latest.Arena, replay: true);
-        Stage.Review(result.Frames[0], localSecond, 0, true);
+        Stage.Review(result.Frames, 0, localSecond, 0, true);
     }
 
     private void AdvanceReplay()
@@ -28,57 +28,52 @@ public sealed partial class ParamonGame
         int last = result.Frames.Count - 1;
         while (replayIndex < last && result.Frames[replayIndex + 1].Time <= replayTime)
             replayIndex++;
-        Stage.Review(result.Frames[replayIndex], localSecond, replayTime, false);
+        Stage.Review(result.Frames, replayIndex, localSecond, replayTime, false);
         if (replayIndex == last)
             replayPlaying = false;
     }
 
     private void SeekReplay(int index)
     {
-        if (index != replayIndex)
-        {
-            replayIndex = index;
-            Stage.Review(result.Frames[index], localSecond, result.Frames[index].Time, true);
-        }
-        replayTime = result.Frames[index].Time;
+        float time = result.Frames[index].Time;
+        if (index != replayIndex || replayTime != time)
+            Stage.Review(result.Frames, index, localSecond, time, true);
+        replayIndex = index;
+        replayTime = time;
     }
 
     private void Replay()
     {
-        var frame = result.Frames[replayIndex];
-        var previous = result.Frames[Mathf.Max(0, replayIndex - 1)];
-        float leftDelta = ReplayHp(frame, true) - ReplayHp(previous, true);
-        float rightDelta = ReplayHp(frame, false) - ReplayHp(previous, false);
-        ReplayStatus(R(28, 29, 430, 156), frame, true, "じぶん", leftDelta, orange);
-        ReplayStatus(R(742, 29, 430, 156), frame, false, latest.Opponent, rightDelta, aqua);
-
-        Panel(R(478, 29, 244, 63));
-        Text(R(486, 30, 228, 60), "バトルをふりかえる", 23, white, true, true);
-        if (Button(R(497, 108, 206, 51), "〈 ［結果{けっか}］へ", null, 21))
+        CombatHud(replayIndex, replayTime);
+        Panel(R(491, 28, 218, 67));
+        Text(R(500, 30, 200, 30), "バトルをふりかえる", 20, white, true, true);
+        Text(R(494, 57, 212, 34), $"{replayTime:0.0} / {result.Duration:0.0}［秒{{びょう}}］", 20, gold, true,
+             true);
+        if (Button(R(491, 104, 218, 52), "〈 ［結果{けっか}］へ", null, 21))
         {
             replayPlaying = false;
             Go(Page.Result);
             return;
         }
 
-        Panel(R(28, 548, 1144, 272));
-        Text(R(52, 552, 286, 43), "HPの［変化{へんか}］", 23, white, false, true);
-        Plate(R(238, 571, 24, 7), orange, 3);
-        Text(R(269, 552, 90, 43), "じぶん", 19, muted);
-        Plate(R(368, 571, 24, 7), aqua, 3);
-        Text(R(399, 552, 111, 43), "［相手{あいて}］", 19, muted);
-        Text(R(526, 552, 155, 43), "− ダメージ", 19, coral, false, true);
-        Text(R(687, 552, 147, 43), "+ ［回復{かいふく}］", 19, aqua, false, true);
-        Text(R(866, 552, 278, 43), $"{frame.Time:0.0} / {result.Duration:0.0}" + "［秒{びょう}］", 23, gold,
-             true, true);
+        Panel(R(28, 565, 1144, 255));
+        Text(R(52, 571, 173, 43), "HPの［変化{へんか}］", 23, white, false, true);
+        Plate(R(238, 590, 24, 7), orange, 3);
+        Text(R(269, 571, 90, 43), "じぶん", 19, white);
+        Plate(R(368, 590, 24, 7), aqua, 3);
+        Text(R(399, 571, 111, 43), "［相手{あいて}］", 19, white);
+        Text(R(526, 571, 155, 43), "− ダメージ", 19, coral, false, true);
+        Text(R(687, 571, 147, 43), "+ ［回復{かいふく}］", 19, aqua, false, true);
+        Rect seekHint = R(825, 577, 313, 40);
+        Plate(seekHint, ink, 8);
+        Text(seekHint, "なぞって［時間{じかん}］を［移動{いどう}］", 20, white, true);
 
-        Rect chart = R(107, 607, 1029, 84);
-        ReplayChart(chart);
+        ReplayChart(R(107, 619, 1029, 74));
 
         int last = result.Frames.Count - 1;
-        if (Button(R(52, 748, 258, 53), "〈 ［前{まえ}］のできごと", null, 21, replayIndex > 0))
+        if (Button(R(52, 748, 344, 57), "〈 ［前{まえ}］のできごと", null, 21, replayIndex > 0))
             JumpReplay(-1);
-        if (Button(R(329, 748, 272, 53),
+        if (Button(R(428, 748, 344, 57),
                    replayPlaying ? "Ⅱ  ［一時停止{いちじていし}］" : "▶  0.5×で［再生{さいせい}］", orange,
                    23))
         {
@@ -86,47 +81,11 @@ public sealed partial class ParamonGame
                 SeekReplay(0);
             replayPlaying = !replayPlaying;
         }
-        if (Button(R(620, 748, 258, 53), "［次{つぎ}］のできごと 〉", null, 21, replayIndex < last))
+        if (Button(R(804, 748, 344, 57), "［次{つぎ}］のできごと 〉", null, 21, replayIndex < last))
             JumpReplay(1);
-        Text(R(895, 744, 248, 60), "グラフをなぞって\n［時間{じかん}］を［移動{いどう}］", 19, muted, true);
     }
 
-    private void ReplayStatus(Rect area, BattleFrame frame, bool left, string label, float delta, Color color)
-    {
-        Panel(area);
-        bool playerFrame = left != localSecond;
-        var action = playerFrame ? frame.PlayerAction : frame.EnemyAction;
-        int energy = playerFrame ? frame.Ammo : frame.EnemyAmmo;
-        float hp = ReplayHp(frame, left);
-        float max = playerFrame ? result.PlayerMaxHp : result.EnemyMaxHp;
-
-        Text(R(area.x + 17, area.y + 5, 227, 37), label, 21, white, false, true);
-        string change = Mathf.Abs(delta) < .05f ? "" : delta.ToString("+0.#;−0.#");
-        Text(R(area.x + 244, area.y + 5, 171, 37), $"HP {hp:0.#}/{max:0}", 21, color, true, true);
-        Rect hpTrack = R(area.x + 17, area.y + 45, area.width - 34, 12);
-        Plate(hpTrack, ink, 6);
-        if (hp > 0)
-            Plate(R(hpTrack.x, hpTrack.y, hpTrack.width * hp / max, hpTrack.height), color, 6);
-
-        Plate(R(area.x + 17, area.y + 71, 55, 54), color, 12);
-        ActionMark(area.x + 45, area.y + 98, action);
-        Text(R(area.x + 84, area.y + 62, 229, 45), GameCopy.Action(action), 23, white, false, true);
-        if (change.Length > 0)
-        {
-            var number = R(area.x + 318, area.y + 68, 95, 37);
-            Plate(number, delta > 0 ? aqua : coral, 10);
-            Text(number, change, 21, ink, true, true);
-        }
-
-        Text(R(area.x + 84, area.y + 111, 107, 35), "エネルギー", 17, muted);
-        for (int index = 0; index < BattleSimulation.MaxAmmo; index++)
-            Plate(R(area.x + 190 + index * 13, area.y + 122, 10, 12), index < energy ? color : ink, 3);
-        Text(R(area.x + 350, area.y + 110, 65, 35), $"{energy}/{BattleSimulation.MaxAmmo}", 18, color, true,
-             true);
-    }
-
-    private float ReplayHp(BattleFrame frame, bool left) => left != localSecond ? frame.PlayerHp
-                                                                                : frame.EnemyHp;
+    private float ReplayHp(BattleFrame frame, bool left) => FrameHp(frame, left != localSecond);
 
     private void ReplayChart(Rect chart)
     {

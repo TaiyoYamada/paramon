@@ -20,6 +20,7 @@ Shader "PARAMON/Ground"
             sampler2D _Noise;
             float4 _Color, _Grass;
             float4 _Left, _Right;
+            float4 _FootA, _FootB, _FootC, _FootD;
             float _Portrait;
             struct Output { float4 pos:SV_POSITION; float3 world:TEXCOORD0; SHADOW_COORDS(1) };
             Output vert(appdata_base v)
@@ -32,9 +33,15 @@ Shader "PARAMON/Ground"
             }
             float shadow(float2 d)
             {
-                float2 longAxis = float2(d.x-d.y,d.x+d.y) * .707;
-                float2 cast = (longAxis - float2(.04,.48)) * float2(2.3,1.08);
-                return .47 * exp(-dot(d,d)*5) + .15 * exp(-dot(cast,cast)*1.55);
+                float2 longAxis = float2(dot(d,float2(.899,-.438)),dot(d,float2(.438,.899)));
+                float2 cast = (longAxis - float2(0,.94)) * float2(2.45,.94);
+                return .51 * exp(-dot(d,d)*4) + .43 * exp(-dot(cast,cast)*.89);
+            }
+            float contact(float2 p, float4 foot)
+            {
+                float2 d = p - foot.xy;
+                float shade = saturate(1 - dot(d,d)*13.5);
+                return shade * shade * foot.z;
             }
             fixed4 frag(Output i):SV_Target
             {
@@ -46,7 +53,10 @@ Shader "PARAMON/Ground"
                 float growth = smoothstep(.31,.61,patch*.6+detail*.35+grit*.16+trail*.077-.16);
                 float3 ground = lerp(_Color.rgb,_Grass.rgb,growth);
                 ground *= .46 + detail*.52 + grit*.17 + patch*.37;
-                ground *= 1 - max(shadow(p-_Left.xy),shadow(p-_Right.xy));
+                float occlusion = max(shadow(p-_Left.xy), shadow(p-_Right.xy));
+                float shoes = max(max(contact(p,_FootA),contact(p,_FootB)),max(contact(p,_FootC),contact(p,_FootD)));
+                ground *= 1 - float3(1.,.94,.83) * occlusion;
+                ground *= 1 - shoes * .84;
                 ground *= lerp(.59,1.,SHADOW_ATTENUATION(i));
                 float haze = smoothstep(7 - 1.5 * _Portrait,22,distance(_WorldSpaceCameraPos,i.world));
                 float sun = smoothstep(.1,.72,patch + .085 * sin(p.x*.75 + p.y*.42));

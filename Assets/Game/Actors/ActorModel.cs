@@ -132,6 +132,14 @@ public sealed class ActorModel : MonoBehaviour
         return shape;
     }
 
+    public Vector4 FootContact(bool left)
+    {
+        if (!joints.TryGetValue(left ? "LeftFoot" : "RightFoot", out var ankle))
+            return Vector4.zero;
+        var sole = ankle.TransformPoint(new Vector3(0, -.17f, .09f));
+        return new Vector4(sole.x, sole.z, Mathf.Clamp01(1 - sole.y * 6), 0);
+    }
+
     void Turn(string name, float pitch = 0, float yaw = 0, float roll = 0)
     {
         if (joints.TryGetValue(name, out var joint))

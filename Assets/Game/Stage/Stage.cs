@@ -14,13 +14,10 @@ public sealed partial class Stage : MonoBehaviour
     readonly float[] posesSince = new float[2];
     readonly Vector3[] targets = new Vector3[2];
     readonly Quaternion[] directions = new Quaternion[2];
-    readonly List<Transform> lights = new List<Transform>();
-    readonly List<Material> colors = new List<Material>();
     readonly float[] lastImpact = { -10, -10 };
     readonly int[] elements = { 0, 1 };
     readonly List<Vector3> projectileOrigins = new List<Vector3>();
     readonly HashSet<int> matchedProjectiles = new HashSet<int>();
-    int used;
     bool selection;
     bool dress;
     bool replay;
@@ -121,12 +118,6 @@ public sealed partial class Stage : MonoBehaviour
         rim.color = new Color(.73f, .85f, 1);
         rim.intensity = .57f;
         rim.transform.rotation = Quaternion.Euler(25, 213, 0);
-        var shader = Resources.Load<Shader>("Pulse");
-        foreach (Color color in new[] { new Color(1, .26f, .035f), new Color(.14f, .75f, 1),
-                                        new Color(.8f, .35f, 1), new Color(.1f, 1, .42f),
-                                        new Color(1, .79f, .08f), new Color(.22f, .85f, 1, .34f),
-                                        new Color(1, .67f, .32f, .28f) })
-            colors.Add(new Material(shader) { color = color });
     }
 
     void Spawn(int side, int model, int[] outfit)
@@ -173,20 +164,59 @@ public sealed partial class Stage : MonoBehaviour
         instance.started = Time.time;
     }
 
-    public static void Review(BattleFrame current, bool localSecond, float clock, bool seek)
+    public static void Review(IReadOnlyList<BattleFrame> frames, int index, bool localSecond, float clock,
+                              bool seek)
     {
         var stage = instance;
-        stage.replayClock = clock;
-        if (seek)
+        var current = frames[index];
+        if (!seek && stage.frame == current)
         {
-            stage.frame = null;
-            for (int side = 0; side < 2; side++)
-            {
-                stage.lastImpact[side] = -10;
-                stage.posesSince[side] = clock;
-            }
+            stage.replayClock = clock;
+            return;
         }
-        Play(current, localSecond);
+
+        int first = index;
+        var previous = first > 0 ? frames[first - 1] : null;
+        bool restore = seek || stage.frame != previous;
+        if (restore)
+        {
+            while (first > 0 && clock - frames[first - 1].Time < ImpactDuration)
+                first--;
+            // 最初に表示する命中や弾にも、一つ前のフレームを渡して進行方向を復元する。
+            stage.frame = first > 0 ? frames[first - 1] : null;
+            stage.lastImpact[0] = -10;
+            stage.lastImpact[1] = -10;
+        }
+
+        for (int i = first; i <= index; i++)
+        {
+            stage.replayClock = frames[i].Time;
+            Play(frames[i], localSecond);
+        }
+
+        if (restore)
+        {
+            stage.posesSince[localSecond ? 1 : 0] = ActionStarted(frames, index, true);
+            stage.posesSince[localSecond ? 0 : 1] = ActionStarted(frames, index, false);
+        }
+        if (seek)
+            for (int side = 0; side < 2; side++)
+                stage.actors[side].transform.SetPositionAndRotation(stage.targets[side],
+                                                                    stage.directions[side]);
+        stage.replayClock = clock;
+    }
+
+    static float ActionStarted(IReadOnlyList<BattleFrame> frames, int index, bool playerOwned)
+    {
+        var action = playerOwned ? frames[index].PlayerAction : frames[index].EnemyAction;
+        while (index > 0)
+        {
+            var previous = frames[index - 1];
+            if ((playerOwned ? previous.PlayerAction : previous.EnemyAction) != action)
+                break;
+            index--;
+        }
+        return frames[index].Time;
     }
 
     public static void Play(BattleFrame current, bool localSecond)
@@ -196,11 +226,11 @@ public sealed partial class Stage : MonoBehaviour
             return;
         bool first = stage.frame == null;
         stage.MatchProjectiles(current);
-        stage.frame = current;
         stage.Sync(localSecond ? 1 : 0, current.PlayerX, current.PlayerZ, current.PlayerFacing,
-                   current.PlayerAction, current.PlayerHit, current.PlayerElement, first);
+                   current.PlayerAction, current.PlayerHit, current.PlayerElement, first, playerOwned: true);
         stage.Sync(localSecond ? 0 : 1, current.EnemyX, current.EnemyZ, current.EnemyFacing,
-                   current.EnemyAction, current.EnemyHit, current.EnemyElement, first);
+                   current.EnemyAction, current.EnemyHit, current.EnemyElement, first, playerOwned: false);
+        stage.frame = current;
     }
 
     void MatchProjectiles(BattleFrame current)
@@ -211,7 +241,7 @@ public sealed partial class Stage : MonoBehaviour
         matchedProjectiles.Clear();
         foreach (var projectile in current.Projectiles)
         {
-            var end = new Vector3(projectile.X, 1.06f, projectile.Z);
+            var end = new Vector3(projectile.X, ProjectileHeight, projectile.Z);
             Vector3 origin = end;
             float closest = Mathf.Pow(19 * frameDuration, 2);
             int match = -1;
@@ -222,7 +252,7 @@ public sealed partial class Stage : MonoBehaviour
                     if (matchedProjectiles.Contains(i) || projectile.PlayerOwned != previous.PlayerOwned ||
                         projectile.Element != previous.Element)
                         continue;
-                    var point = new Vector3(previous.X, 1.06f, previous.Z);
+                    var point = new Vector3(previous.X, ProjectileHeight, previous.Z);
                     float distance = (point - end).sqrMagnitude;
                     if (distance < closest)
                     {
@@ -238,7 +268,7 @@ public sealed partial class Stage : MonoBehaviour
     }
 
     void Sync(int side, float x, float z, float bearing, BattleAction action, bool hit, BattleElement element,
-              bool first)
+              bool first, bool playerOwned)
     {
         targets[side] = new Vector3(x, 0, z);
         directions[side] = Quaternion.Euler(0, bearing, 0);
@@ -246,7 +276,7 @@ public sealed partial class Stage : MonoBehaviour
         if (first)
             actors[side].transform.SetPositionAndRotation(targets[side], directions[side]);
         if (hit)
-            lastImpact[side] = ActionTime;
+            RecordImpact(side, action == BattleAction.Guard, playerOwned);
         SetPose(side, action == BattleAction.Move ? "run" : action.ToString().ToLowerInvariant());
     }
 
@@ -265,25 +295,6 @@ public sealed partial class Stage : MonoBehaviour
             return;
         poses[side] = action;
         posesSince[side] = ActionTime;
-    }
-
-    void Glow(Vector3 point, Vector3 scale, int tint, Quaternion rotation)
-    {
-        if (used == lights.Count)
-        {
-            var pulse = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            Destroy(pulse.GetComponent<Collider>());
-            pulse.transform.SetParent(transform, false);
-            var renderer = pulse.GetComponent<Renderer>();
-            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            renderer.receiveShadows = false;
-            lights.Add(pulse.transform);
-        }
-        var effect = lights[used++];
-        effect.gameObject.SetActive(true);
-        effect.SetPositionAndRotation(point, rotation);
-        effect.localScale = scale;
-        effect.GetComponent<Renderer>().sharedMaterial = colors[tint];
     }
 
     void Aim(Vector3 position, Vector3 focus, float fieldOfView, float speed = 8)
@@ -358,7 +369,9 @@ public sealed partial class Stage : MonoBehaviour
 
     void LateUpdate()
     {
-        used = 0;
+        effectVertices.Clear();
+        effectColors.Clear();
+        effectTriangles.Clear();
         float age = Time.time - started;
         bool home = !actors[1] && !dress && !celebration;
         atmosphere = Mathf.MoveTowards(atmosphere, home || celebration ? 1 : 0, Time.deltaTime * 3);
@@ -391,8 +404,6 @@ public sealed partial class Stage : MonoBehaviour
             else
                 Aim(new Vector3(.05f + sway, 1.31f, -5.82f), new Vector3(.05f, .965f, 0), 32);
         }
-        landscape.Shadows(actors[0].transform.position,
-                          actors[1] ? actors[1].transform.position : Vector3.right * 90);
         for (int side = 0; side < 2; side++)
             if (actors[side])
             {
@@ -400,7 +411,7 @@ public sealed partial class Stage : MonoBehaviour
                 var actor = actors[side];
                 var pose = poses[side];
                 float phase = ActionTime - posesSince[side];
-                bool reacting = impact < .31f && !finished;
+                bool reacting = impact < ImpactDuration && !finished;
                 if (celebration)
                     actor.Pose(outcome > 0 ? "award" : outcome < 0 ? "tryAgain" : "draw", age);
                 else if (home)
@@ -410,54 +421,10 @@ public sealed partial class Stage : MonoBehaviour
                 }
                 else
                     actor.Pose(reacting ? "hit" : pose, reacting ? impact : phase);
-                var center = actor.transform.position + Vector3.up * 1.02f;
-                if (impact < .31f)
-                {
-                    var forward = actor.transform.forward;
-                    var strike = center + .27f * forward;
-                    float fade = 1 - impact / .31f;
-                    if (impact < .11f)
-                        Glow(strike, Vector3.one * (.54f + impact * 2) * fade, 4, Quaternion.identity);
-                    for (int i = 0; i < 8; i++)
-                    {
-                        var axis = Quaternion.Euler(0, i * 67, i * 107) * Vector3.up + forward * .45f;
-                        var spark =
-                            strike + axis * (.18f + impact * 2.8f) + Vector3.down * (impact * impact * 2);
-                        Glow(spark, new Vector3(.04f, .04f, .24f) * fade, 4, Quaternion.LookRotation(axis));
-                    }
-                }
-                if (impact < .32f)
-                {
-                    float radius = .28f + 1.17f * Mathf.Sqrt(impact / .32f);
-                    for (int i = 0; i < 10; i++)
-                    {
-                        var yaw = Quaternion.Euler(0, i * 36, 0);
-                        Glow(actor.transform.position + Vector3.up * .06f + yaw * Vector3.forward * radius,
-                             new Vector3(radius * .30f, .045f, .14f) * (1 - impact / .32f), 6, yaw);
-                    }
-                }
-                if (pose == "charge" || pose == "ability")
-                    Glow(center + actor.transform.forward * .56f,
-                         Vector3.one * (.20f + Mathf.Min(phase, .95f) * .46f), elements[side],
-                         Quaternion.identity);
-                if (pose == "guard")
-                    Glow(center + actor.transform.forward * .48f, new Vector3(1.35f, 1.85f, .35f), 5,
-                         actor.transform.rotation);
-                if (pose == "heal" || pose == "refill")
-                {
-                    for (int i = 0; i < 9; i++)
-                    {
-                        float angle = phase * 4 + i * 2.4f;
-                        var offset = new Vector3(Mathf.Cos(angle) * .59f,
-                                                 Mathf.Repeat(phase * 2 + i * .32f, 1.8f) - .9f,
-                                                 Mathf.Sin(angle) * .59f);
-                        Glow(center + offset, new Vector3(.075f, .22f, .075f), pose == "heal" ? 3 : 4,
-                             Quaternion.identity);
-                    }
-                }
+                DrawActionEffect(side, actor.transform, pose, phase, impact);
             }
-        for (int i = used; i < lights.Count; i++)
-            lights[i].gameObject.SetActive(false);
+        landscape.Shadows(actors[0], actors[1]);
+        PresentEffects();
     }
 
     void Follow(float age)
@@ -491,26 +458,7 @@ public sealed partial class Stage : MonoBehaviour
             focus -= angle * Vector3.up * (distance * .049f);
         Aim(focus + angle * Vector3.back * distance + offset, focus + offset, 36, 13);
         if (!finished)
-        {
-            float travel = Mathf.Clamp01((ActionTime - frameStarted) / frameDuration);
-            for (int i = 0; i < frame.Projectiles.Count; i++)
-            {
-                var orb = frame.Projectiles[i];
-                var end = new Vector3(orb.X, 1.06f, orb.Z);
-                var origin = projectileOrigins[i];
-                Vector3 point = Vector3.Lerp(origin, end, travel);
-                int tint = (int)orb.Element;
-                Glow(point, Vector3.one * .36f, tint, Quaternion.identity);
-                Vector3 velocity = end - origin;
-                if (velocity.sqrMagnitude > .01f)
-                {
-                    Vector3 direction = velocity.normalized;
-                    var rotation = Quaternion.LookRotation(direction);
-                    Glow(point - direction * .20f, new Vector3(.18f, .14f, .55f), tint, rotation);
-                    Glow(point - direction * .49f, new Vector3(.07f, .07f, .29f), tint, rotation);
-                }
-            }
-        }
+            DrawProjectiles();
     }
 }
 }

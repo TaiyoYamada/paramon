@@ -140,10 +140,16 @@ internal sealed class Landscape
         meadow.SetFloat("_Portrait", strength);
     }
 
-    public void Shadows(Vector3 a, Vector3 b)
+    public void Shadows(ActorModel a, ActorModel b)
     {
-        ground.SetVector("_Left", new Vector4(a.x, a.z, 0, 0));
-        ground.SetVector("_Right", new Vector4(b.x, b.z, 0, 0));
+        Vector3 left = a.transform.position;
+        Vector3 right = b ? b.transform.position : Vector3.right * 90;
+        ground.SetVector("_Left", new Vector4(left.x, left.z, 0, 0));
+        ground.SetVector("_Right", new Vector4(right.x, right.z, 0, 0));
+        ground.SetVector("_FootA", a.FootContact(true));
+        ground.SetVector("_FootB", a.FootContact(false));
+        ground.SetVector("_FootC", b ? b.FootContact(true) : Vector4.zero);
+        ground.SetVector("_FootD", b ? b.FootContact(false) : Vector4.zero);
     }
 }
 }

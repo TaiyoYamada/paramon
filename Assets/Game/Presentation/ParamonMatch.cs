@@ -107,90 +107,127 @@ public sealed partial class ParamonGame
         }
     }
 
-    private void Meter(Rect area, string label, float hp, float max, Color color, int model, bool enemySide)
-    {
-        float trail = hp;
-        float flash = 0;
-        bool opponentFrame = enemySide != localSecond;
-        for (int index = frameIndex; index >= 0; index--)
-        {
-            var previous = result.Frames[index];
-            float age = elapsed - previous.Time;
-            if (age > .45f)
-                break;
-            float previousHp = opponentFrame ? previous.EnemyHp : previous.PlayerHp;
-            float retained = 1 - Mathf.SmoothStep(0, 1, age / .45f);
-            trail = Mathf.Max(trail, Mathf.Lerp(hp, previousHp, retained));
-            if (opponentFrame ? previous.EnemyHit : previous.PlayerHit)
-                flash = Mathf.Max(flash, 1 - Mathf.Clamp01(age / .25f));
-        }
-
-        Panel(area);
-        Plate(R(area.x + 8, area.y + 8, 86, 86), ink, 13);
-        var face = R(area.x + 9, area.y + 8, 84, 84);
-        if (model == 0)
-            Head(face, enemySide ? recordedPeerOutfit : player.Outfit);
-        else
-            Portrait(face, model);
-        float left = area.x + 105;
-        float width = area.width - 120;
-        Text(R(left, area.y + 7, width, 43), label, 23, white, false, true);
-        Plate(R(left, area.y + 54, width, 17), ink, 8);
-        if (trail > hp)
-            Plate(R(left, area.y + 54, width * Mathf.Clamp01(trail / max), 17), coral, 7);
-        if (hp > 0)
-            Plate(R(left, area.y + 54, width * Mathf.Clamp01(hp / max), 17), Color.Lerp(color, white, flash),
-                  7);
-        Text(R(left, area.y + 73, width, 23), $"HP  {hp:0.#} / {max:0.#}", 17, color, false, true);
-    }
-
     private void Battle()
     {
-        var frame = result.Frames[frameIndex];
-        float leftHp = localSecond ? frame.EnemyHp : frame.PlayerHp;
-        float rightHp = localSecond ? frame.PlayerHp : frame.EnemyHp;
-        var leftAction = localSecond ? frame.EnemyAction : frame.PlayerAction;
-        var rightAction = localSecond ? frame.PlayerAction : frame.EnemyAction;
-        Meter(R(28, 27, 430, 104), "じぶん", leftHp, localSecond ? result.EnemyMaxHp : result.PlayerMaxHp,
-              orange, 0, false);
-        Meter(R(742, 27, 430, 104), latest.Opponent, rightHp,
-              localSecond ? result.PlayerMaxHp : result.EnemyMaxHp, aqua,
-              networkBattle ? 0 : enemy / GameCopy.Styles.Length + 1, true);
-        Panel(R(508, 27, 184, 82));
-        Text(R(517, 35, 166, 61), $"{elapsed:0.0}" + "［秒{びょう}］", 31, white, true, true);
-
-        ActionHud(R(28, 687, 430, 131), leftAction, localSecond ? frame.EnemyAmmo : frame.Ammo, orange);
-        ActionHud(R(742, 687, 430, 131), rightAction, localSecond ? frame.Ammo : frame.EnemyAmmo, aqua);
+        CombatHud(frameIndex, elapsed);
+        Panel(R(508, 28, 184, 69));
+        Text(R(520, 31, 160, 60), $"{elapsed:0.0}［秒{{びょう}}］", 30, white, true, true);
 
         if (finishing)
         {
-            Panel(R(491, 728, 218, 76));
-            Text(R(498, 730, 204, 68), Outcome(latest.Outcome), 36, OutcomeColor(latest.Outcome), true, true);
+            Color accent = OutcomeColor(latest.Outcome);
+            Plate(R(456, 739, 288, 70), ink, 17);
+            Plate(R(460, 743, 280, 59), accent, 13, enamel);
+            Text(R(467, 743, 266, 55), Outcome(latest.Outcome), 33, ink, true, true);
         }
         else
         {
-            if (Button(R(491, 706, 218, 45), $"×{speed} スピード", null, 20))
+            if (Button(R(28, 764, 216, 54), $"×{speed} スピード", null, 20))
                 speed = speed == 1 ? 2 : 1;
-            if (Button(R(491, 761, 218, 52), "［結果{けっか}］へスキップ", null, 20))
+            if (Button(R(916, 764, 256, 54), "［結果{けっか}］へスキップ", null, 20))
                 FinishBattle();
         }
     }
 
-    private void ActionHud(Rect area, BattleAction action, int energy, Color color)
+    private void CombatHud(int index, float clock)
     {
-        Panel(area);
-        Plate(R(area.x + 14, area.y + 16, 57, 57), color, 13);
-        ActionMark(area.x + 42, area.y + 44, action);
-        Text(R(area.x + 86, area.y + 14, area.width - 104, 58), GameCopy.Action(action), 26, white, false,
-             true);
-        Text(R(area.x + 16, area.y + 84, 109, 35), "エネルギー", 17, muted);
+        CombatSide(R(28, 28, 450, 144), index, clock, true);
+        CombatSide(R(722, 28, 450, 144), index, clock, false);
+    }
 
-        float width = (area.width - 203) / BattleSimulation.MaxAmmo;
-        for (int index = 0; index < BattleSimulation.MaxAmmo; index++)
-            Plate(R(area.x + 121 + index * width, area.y + 93, width - 3, 14), index < energy ? color : ink,
-                  3);
-        Text(R(area.xMax - 78, area.y + 84, 62, 35), $"{energy:00}/{BattleSimulation.MaxAmmo}", 17, color,
-             true, true);
+    private void CombatSide(Rect area, int index, float clock, bool left)
+    {
+        if (Event.current.type != EventType.Repaint)
+            return;
+
+        var frames = result.Frames;
+        var frame = frames[index];
+        bool playerFrame = left != localSecond;
+        var action = playerFrame ? frame.PlayerAction : frame.EnemyAction;
+        int energy = playerFrame ? frame.Ammo : frame.EnemyAmmo;
+        float hp = FrameHp(frame, playerFrame);
+        float max = playerFrame ? result.PlayerMaxHp : result.EnemyMaxHp;
+        float trail = hp;
+        float change = 0;
+        float reaction = 0;
+        float actionLight = 0;
+        for (int i = index; i > 0; i--)
+        {
+            var moment = frames[i];
+            var previous = frames[i - 1];
+            float age = clock - moment.Time;
+            if (age > .55f)
+                break;
+
+            float difference = FrameHp(moment, playerFrame) - FrameHp(previous, playerFrame);
+            if (change == 0 && Mathf.Abs(difference) >= .05f)
+            {
+                change = difference;
+                reaction = 1 - Mathf.Clamp01(age / .55f);
+            }
+
+            float retained = 1 - Mathf.SmoothStep(0, 1, age / .42f);
+            trail = Mathf.Max(trail, Mathf.Lerp(hp, FrameHp(previous, playerFrame), retained));
+
+            var before = playerFrame ? previous.PlayerAction : previous.EnemyAction;
+            var current = playerFrame ? moment.PlayerAction : moment.EnemyAction;
+            if (current == action && before != current)
+                actionLight = Mathf.Max(actionLight, 1 - Mathf.Clamp01(age / .28f));
+        }
+
+        Color team = left ? orange : aqua;
+        float portraitX = left ? area.x + 13 : area.xMax - 101;
+        float textX = left ? area.x + 112 : area.x + 17;
+        Rect portrait = R(portraitX, area.y + 13, 88, 118);
+        Panel(area);
+        Plate(R(left ? area.x + 4 : area.xMax - 10, area.y + 28, 6, 80), team, 3);
+        MatchPortrait(portrait, left, team);
+        Text(R(textX, area.y + 6, 216, 42), left ? "じぶん" : latest.Opponent, 24, white, false, true);
+        Text(R(textX + 216, area.y + 6, 107, 42), $"HP {hp:0.#}/{max:0.#}", 19, team, true, true);
+        HealthTrack(R(textX, area.y + 49, 321, 14), hp, max, trail,
+                    Color.Lerp(team, white, change > 0 ? reaction * .55f : 0));
+
+        Color actionFace = Color.Lerp(slate, team, .28f + actionLight * .58f);
+        Plate(R(textX, area.y + 71, 40, 40), actionFace, 9, graphite);
+        ActionMark(textX + 20, area.y + 91, action);
+        Text(R(textX + 48, area.y + 67, 184, 46), GameCopy.Action(action), 22, white, false, true);
+        if (change != 0)
+        {
+            Rect delta = R(textX + 236, area.y + 72, 85, 34);
+            Plate(delta, change > 0 ? aqua : coral, 8, enamel);
+            Text(delta, change.ToString("+0.#;−0.#"), 20, ink, true, true);
+        }
+
+        Text(R(textX, area.y + 112, 105, 26), "エネルギー", 19, white);
+        for (int pip = 0; pip < BattleSimulation.MaxAmmo; pip++)
+            Plate(R(textX + 106 + pip * 13, area.y + 118, 10, 14), pip < energy ? team : ink, 3);
+        Text(R(textX + 258, area.y + 110, 63, 30), $"{energy}/{BattleSimulation.MaxAmmo}", 21, team, true,
+             true);
+    }
+
+    private static float FrameHp(BattleFrame frame, bool playerFrame) => playerFrame ? frame.PlayerHp
+                                                                                     : frame.EnemyHp;
+
+    private void MatchPortrait(Rect area, bool left, Color team)
+    {
+        Plate(area, Color.Lerp(ink, team, .55f), 13, graphite);
+        Plate(Inset(area, 3), Color.Lerp(ink, team, .27f), 10, graphite);
+        float size = Mathf.Min(area.width, area.height);
+        var face = R(area.center.x - size / 2, area.center.y - size / 2, size, size);
+        if (left || latest.Multiplayer)
+            Head(face, left ? player.Outfit : recordedPeerOutfit);
+        else
+            Portrait(face, latest.Enemy / GameCopy.Styles.Length + 1);
+        Plate(R(area.x + 12, area.yMax - 8, area.width - 24, 3), team, 1.5f);
+    }
+
+    private void HealthTrack(Rect track, float hp, float max, float trail, Color team)
+    {
+        Plate(track, ink, 6);
+        float filled = track.width * Mathf.Clamp01(hp / max);
+        if (trail > hp)
+            Plate(R(track.x, track.y, track.width * Mathf.Clamp01(trail / max), track.height), coral, 6);
+        Plate(R(track.x, track.y, filled, track.height), team, 6, enamel);
     }
 
     private void ActionMark(float x, float y, BattleAction action)
@@ -204,45 +241,55 @@ public sealed partial class ParamonGame
                                    BattleAction.Move => 6,
                                    BattleAction.Charge or BattleAction.Ability => 7,
                                    _ => 8 };
-        MoveIcon(R(x - 34, y - 34, 68, 68), tile);
+        MoveIcon(R(x - 26, y - 26, 52, 52), tile);
     }
 
     private void Result()
     {
         bool won = latest.Outcome > 0;
-        var accent = won ? gold : latest.Outcome < 0 ? coral : white;
+        Color accent = won ? gold : latest.Outcome < 0 ? coral : white;
         float age = Time.unscaledTime - entered;
-        Panel(R(512, 42, 660, 642));
         float pop = Mathf.Sin(Mathf.Clamp01(age / .44f) * Mathf.PI) * 12;
-        Text(R(542, 63, 340, 50), "バトルの［結果{けっか}］", 25, muted, false, true);
-        Text(R(541, 109 - pop, 370, 122), Outcome(latest.Outcome), 76, accent, false, true);
+        Panel(R(512, 42, 660, 655));
+
+        Rect summary = R(534, 63, 616, 161);
+        Plate(summary, Color.Lerp(ink, accent, .28f), 16, graphite);
+        Plate(R(summary.x + 5, summary.y + 15, 6, summary.height - 30), accent, 3);
+        Text(R(557, 73, 318, 37), "バトルの［結果{けっか}］", 23, white, false, true);
+        Text(R(554, 102 - pop, 391, 105), Outcome(latest.Outcome), 71, accent, false, true);
+
+        for (int i = 0; i < 3; i++)
+        {
+            float x = 972 + i * 29;
+            Beam(new Vector2(x - 52, 212), new Vector2(x, 77), i == 0 ? 12 : 6,
+                 Color.Lerp(ink, accent, .46f));
+        }
         if (won)
         {
             if (Event.current.type == EventType.Repaint)
-                GUI.DrawTexture(R(910, 42 - pop, 204, 204), cup, ScaleMode.ScaleToFit);
+                GUI.DrawTexture(R(918, 55 - pop, 206, 179), cup, ScaleMode.ScaleToFit);
         }
-        else if (networkBattle)
-            Head(R(932, 64, 162, 162), recordedPeerOutfit);
         else
-            Portrait(R(932, 64, 162, 162), latest.Enemy / GameCopy.Styles.Length + 1);
+            MatchPortrait(R(970, 88 - pop, 114, 111), false, aqua);
 
-        Plate(R(539, 243, 605, 179), ink, 15);
-        Text(R(563, 250, 319, 51), "［残{のこ}］りHP", 23, muted, false, true);
-        Text(R(922, 250, 205, 51), latest.Time.ToString("0.0") + "［秒{びょう}］", 24, white, true, true);
-        ResultHealth(302, "じぶん", latest.PlayerHp, orange);
-        ResultHealth(355, latest.Opponent, latest.OpponentHp, aqua);
+        Plate(R(534, 241, 616, 214), ink, 15);
+        Text(R(552, 247, 310, 43), "［残{のこ}］りHP", 24, white, false, true);
+        Text(R(927, 247, 203, 43), $"{latest.Time:0.0}［秒{{びょう}}］", 24, accent, true, true);
+        ResultHealth(R(548, 294, 588, 67), true, latest.PlayerHp,
+                     localSecond ? result.EnemyMaxHp : result.PlayerMaxHp);
+        ResultHealth(R(548, 371, 588, 67), false, latest.OpponentHp,
+                     localSecond ? result.PlayerMaxHp : result.EnemyMaxHp);
 
-        Text(R(544, 436, 317, 61),
-             GameCopy.Metrics[resultMetric] + "  " +
-                 GameCopy.MetricValue(resultMetric, latest.Metrics[resultMetric]),
-             25, white, false, true);
-        if (Button(R(873, 436, 268, 60), "［別{べつ}］の［数{かず}］を［見{み}］る", null, 21))
+        Text(R(543, 469, 251, 43), GameCopy.Metrics[resultMetric], 22, muted, false, true);
+        Text(R(796, 469, 80, 43), GameCopy.MetricValue(resultMetric, latest.Metrics[resultMetric]), 29, white,
+             true, true);
+        if (Button(R(888, 463, 257, 57), "［別{べつ}］の［数{かず}］を［見{み}］る", null, 20))
             resultMetric = resultMetric == GameCopy.Metrics.Length - 1 ? 3 : resultMetric + 1;
-        Text(R(543, 500, 601, 73),
+        Text(R(543, 521, 601, 66),
              resultMetric == 5 ? GameCopy.DodgeRateHelp
                                : "［対戦成績{たいせんせいせき}］に［保存{ほぞん}］したよ。",
              21, muted);
-        if (Button(R(540, 579, 603, 76), "バトルをふりかえる", white, 27))
+        if (Button(R(534, 601, 616, 73), "バトルをふりかえる", white, 27))
             Go(Page.Replay);
 
         if (Button(R(28, 26, 150, 60), "〈 もどる", null, 22))
@@ -269,12 +316,14 @@ public sealed partial class ParamonGame
         }
     }
 
-    private void ResultHealth(float y, string label, float hp, Color tint)
+    private void ResultHealth(Rect area, bool left, float hp, float max)
     {
-        Text(R(563, y, 249, 47), label, 21, tint, false, true);
-        Plate(R(819, y + 17, 211, 15), slate, 7);
-        Plate(R(819, y + 17, 211 * hp / BattleSimulation.MaxHp, 15), tint, 7);
-        Text(R(1042, y, 80, 47), hp.ToString("0.#"), 26, tint, true, true);
+        Color team = left ? orange : aqua;
+        Plate(area, Color.Lerp(ink, team, .12f), 10);
+        MatchPortrait(R(area.x + 5, area.y + 5, 58, 57), left, team);
+        Text(R(area.x + 77, area.y + 2, 306, 35), left ? "じぶん" : latest.Opponent, 22, white, false, true);
+        HealthTrack(R(area.x + 77, area.y + 43, 376, 13), hp, max, hp, team);
+        Text(R(area.x + 467, area.y + 8, 116, 48), $"{hp:0.#}/{max:0.#}", 25, team, true, true);
     }
 }
 }
