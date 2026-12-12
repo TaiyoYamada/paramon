@@ -3,6 +3,23 @@ using UnityEngine;
 
 public sealed class InterfaceTextures : AssetPostprocessor
 {
+    public override uint GetVersion() => 3;
+
+    // 全周の遠景は縮小画像で焦点をぼかす。固定カメラの二枚は原寸だけで使う。
+    static void CompressBackground(TextureImporter texture)
+    {
+        var device = texture.GetPlatformTextureSettings("iPhone");
+        device.overridden = true;
+        device.maxTextureSize = texture.maxTextureSize;
+        device.format = TextureImporterFormat.ASTC_4x4;
+        texture.SetPlatformTextureSettings(device);
+        var desktop = texture.GetPlatformTextureSettings("Standalone");
+        desktop.overridden = true;
+        desktop.maxTextureSize = texture.maxTextureSize;
+        desktop.format = TextureImporterFormat.BC7;
+        texture.SetPlatformTextureSettings(desktop);
+    }
+
     void OnPreprocessTexture()
     {
         if (assetPath.StartsWith("Assets/Game/Stage/Resources/") && assetPath.EndsWith("_1k.jpg"))
@@ -19,12 +36,14 @@ public sealed class InterfaceTextures : AssetPostprocessor
         if (sky || assetPath == "Assets/Game/Stage/Resources/LaunchBay.png")
         {
             var scene = (TextureImporter)assetImporter;
-            scene.npotScale = TextureImporterNPOTScale.None;
+            scene.npotScale = sky ? TextureImporterNPOTScale.ToLarger : TextureImporterNPOTScale.None;
             scene.wrapModeU = sky ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
             scene.wrapModeV = TextureWrapMode.Clamp;
             scene.filterMode = FilterMode.Trilinear;
             scene.maxTextureSize = sky ? 16384 : 4096;
             scene.textureCompression = TextureImporterCompression.CompressedHQ;
+            scene.mipmapEnabled = sky;
+            CompressBackground(scene);
             return;
         }
         if (!assetPath.StartsWith("Assets/Game/Presentation/Resources/"))
@@ -37,5 +56,10 @@ public sealed class InterfaceTextures : AssetPostprocessor
         texture.maxTextureSize = assetPath.Contains("/Portraits/") ? 256 : 2048;
         texture.textureCompression = assetPath.EndsWith("/Keys.png") || assetPath.EndsWith("/Navigation.png")
             ? TextureImporterCompression.Uncompressed : TextureImporterCompression.CompressedHQ;
+        if (assetPath.EndsWith("/Hangar.png"))
+        {
+            texture.mipmapEnabled = false;
+            CompressBackground(texture);
+        }
     }
 }
