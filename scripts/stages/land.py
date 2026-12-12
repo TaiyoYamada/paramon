@@ -6,7 +6,7 @@ from random import Random
 
 import bpy
 from mathutils import Vector
-from mathutils.noise import turbulence, noise
+from mathutils.noise import noise, turbulence
 
 from render_hangar import finish, part, scuff
 

@@ -3,8 +3,8 @@
 import argparse
 import importlib
 import math
-from pathlib import Path
 import sys
+from pathlib import Path
 
 import bpy
 from mathutils import Vector

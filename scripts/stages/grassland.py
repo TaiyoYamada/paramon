@@ -2,8 +2,8 @@
 
 import math
 from functools import lru_cache
-from random import Random
 from pathlib import Path
+from random import Random
 
 import bpy
 from mathutils import Vector
