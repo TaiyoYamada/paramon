@@ -8,6 +8,7 @@ public static class NavigationStudio
     const int Size = 256;
     const string Path = "Assets/Game/Presentation/Resources/Navigation.png";
 
+    [MenuItem("Paramon/Render navigation")]
     internal static void Render()
     {
         var art = new Texture2D(Size * 4, Size * 2, TextureFormat.RGBA32, false);
