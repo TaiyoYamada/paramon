@@ -559,14 +559,14 @@ public sealed partial class Stage
         Vector3 root = actor.transform.position;
         float age = Mathf.Clamp01(phase / .30f);
         float fade = (1 - age * age) * Mathf.Clamp01(phase / .045f + .38f);
-        Color streak = Opacity(new Color(.88f, .93f, .98f), fade * .69f);
+        Color streak = Opacity(new Color(.88f, .93f, .98f), fade * .88f);
         for (int i = 0; i < 4; i++)
         {
-            float flank = i % 2 == 0 ? -.36f : .36f;
+            float flank = i % 2 == 0 ? -.49f : .49f;
             var head = root + along * flank + Vector3.up * (.43f + i * .21f) -
                        direction * (.42f + (i % 3) * .12f);
             var tail = head - direction * (.30f + (i % 3) * .14f);
-            Streak(tail, head, .011f, .027f, Opacity(streak, 0), streak, soft: true);
+            Streak(tail, head, .015f, .042f, Opacity(streak, 0), streak, soft: true);
         }
 
         if (actor.Airborne)
@@ -581,13 +581,13 @@ public sealed partial class Stage
             Vector3 sole = new Vector3(contact.x, root.y + .06f, contact.y) - direction * (.11f + age * .32f);
             for (int i = 0; i < 3; i++)
             {
-                float scatter = i * .13f;
+                float scatter = i * .16f;
                 var particle = sole - direction * (scatter * (1 + age)) +
-                               along * ((i - 1) * (.07f + age * .13f)) +
+                               along * ((i - 1) * (.11f + age * .18f)) +
                                Vector3.up * (Mathf.Sin(age * Mathf.PI) * (.12f + scatter));
-                float radius = .105f + age * .075f;
+                float radius = .16f + age * .105f;
                 GlowDisc(particle, view.right * (radius * 1.3f), view.up * radius,
-                         Opacity(dust, contact.z * fade * (.53f - scatter)));
+                         Opacity(dust, contact.z * fade * (.72f - scatter)));
             }
         }
     }

@@ -446,8 +446,10 @@ public sealed class ActorModel : MonoBehaviour
             float lunge = Mathf.SmoothStep(0, 1, (phase + .02f) / .085f) *
                           (1 - Mathf.SmoothStep(0, 1, (phase - .115f) / .18f));
             twist = 27 * lunge * dodgeSide;
-            tilt = 18 * lunge;
-            spread = 12 + 38 * lunge;
+            tilt = 24 * lunge;
+            arms = 27 * lunge;
+            guard = -15 - 47 * lunge;
+            spread = 12 + 15 * lunge;
             lean = -23 * lunge * dodgeSide;
             sink = .137f * lunge;
             weightX = .115f * lunge * dodgeSide;
