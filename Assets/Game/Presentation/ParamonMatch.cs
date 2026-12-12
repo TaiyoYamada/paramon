@@ -182,8 +182,8 @@ public sealed partial class ParamonGame
         Panel(area);
         Plate(R(left ? area.x + 4 : area.xMax - 10, area.y + 28, 6, 80), team, 3);
         MatchPortrait(portrait, left, team);
-        Text(R(textX, area.y + 6, 216, 42), left ? "じぶん" : latest.Opponent, 24, white, false, true);
-        Text(R(textX + 216, area.y + 6, 107, 42), $"HP {hp:0.#}/{max:0.#}", 19, team, true, true);
+        Text(R(textX, area.y + 6, 197, 42), left ? "じぶん" : latest.Opponent, 24, white, false, true);
+        Text(R(textX + 198, area.y + 10, 125, 32), $"HP {hp:0.#}/{max:0.#}", 19, team, true, true);
         HealthTrack(R(textX, area.y + 49, 321, 14), hp, max, trail,
                     Color.Lerp(team, white, change > 0 ? reaction * .55f : 0));
 
