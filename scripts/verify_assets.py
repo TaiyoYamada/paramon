@@ -1,6 +1,7 @@
 """Unity が再インポート時に欠落した .meta を作り直す前に実行する。"""
 
 import json
+import math
 import re
 import struct
 from pathlib import Path
@@ -105,11 +106,6 @@ for relative in (
     ),
     "Game/Presentation/Resources/NotoSansJP-LICENSE.txt",
     *(
-        f"Game/Stage/Resources/{base}_{layer}_1k.jpg"
-        for base in ("park_dirt", "forest_floor", "grass_path_2")
-        for layer in ("diff", "nor_gl")
-    ),
-    *(
         f"Game/Stage/Resources/{base}Sky.png"
         for base in ("Grassland", "Ruins", "Falls")
     ),
@@ -119,6 +115,8 @@ for relative in (
     "Game/Stage/Resources/HangarLight.exr",
     "Game/Stage/Resources/RiverFlow.png",
     "Game/Stage/Resources/Enamel.shader",
+    "Game/Stage/Resources/Mirror.shader",
+    "Game/Stage/Resources/Vista.cginc",
     "Game/Stage/Resources/Pulse.shader",
     "Game/Stage/Resources/Wild.shader",
     "Game/Stage/Resources/Grassland.png",
@@ -133,6 +131,20 @@ for relative in (
     resource = assets / relative
     if not resource.is_file() or not resource.stat().st_size:
         errors.append(f"{relative} が空か、見つかりません")
+    elif resource.name in ("AppIcon.png", "LaunchBay.png", "Hangar.png"):
+        size = {
+            "AppIcon.png": (1024, 1024),
+            "LaunchBay.png": (4096, 2304),
+            "Hangar.png": (2048, 1536),
+        }[resource.name]
+        with resource.open("rb") as stream:
+            header = stream.read(26)
+        if header[:8] != b"\x89PNG\r\n\x1a\n" or struct.unpack(
+            ">IIBB", header[16:26]
+        ) != (*size, 8, 2):
+            errors.append(
+                f"{relative} は{size[0]}×{size[1]}の8bit RGB画像ではありません"
+            )
     elif resource.name == "FirstFrame.png":
         with resource.open("rb") as stream:
             header = stream.read(26)
@@ -151,15 +163,14 @@ for relative in (
     elif relative.endswith(("Sky.png", "RiverFlow.png")):
         with resource.open("rb") as stream:
             header = stream.read(26)
-        width, height = struct.unpack(">II", header[16:24])
-        if header[:8] != b"\x89PNG\r\n\x1a\n" or width != 8 * height or width < 2048:
-            errors.append(f"{relative} の水平360度・垂直45度の比率か解像度が不正です")
+        if header[:8] != b"\x89PNG\r\n\x1a\n" or struct.unpack(
+            ">IIBB", header[16:26]
+        ) != (8192, 1024, 8, 2):
+            errors.append(f"{relative} は全周用の8192×1024の8bit RGB画像ではありません")
         importer = Path(f"{resource}.meta").read_text()
         if "wrapU: 0" not in importer or "wrapV: 1" not in importer:
             errors.append(f"{relative} は横だけを繰り返す必要があります")
         if resource.name == "RiverFlow.png":
-            if struct.unpack(">IIBB", header[16:26]) != (8192, 1024, 8, 2):
-                errors.append("滝の流れは8192×1024の8bit RGBで出力してください")
             if "sRGBTexture: 0" not in importer:
                 errors.append("水の落下時間は色補正せずに読み込んでください")
     elif resource.name == "HangarLight.exr":
@@ -174,10 +185,17 @@ for relative in (
             )
         ):
             errors.append("格納庫の反射にはリニアの鏡面反射用キューブマップが必要です")
-    elif relative.endswith("_nor_gl_1k.jpg"):
-        importer = Path(f"{resource}.meta").read_text()
-        if "textureType: 1" not in importer or "sRGBTexture: 0" not in importer:
-            errors.append(f"{relative} が法線として読み込まれません")
+    elif relative in (
+        "Game/Stage/Resources/Grassland.png",
+        "Game/Stage/Resources/Ruins.png",
+        "Game/Stage/Resources/Falls.png",
+    ):
+        with resource.open("rb") as stream:
+            header = stream.read(26)
+        if header[:8] != b"\x89PNG\r\n\x1a\n" or struct.unpack(
+            ">IIBB", header[16:26]
+        ) != (640, 256, 8, 2):
+            errors.append(f"{relative} は会場選択用の640×256 RGB画像ではありません")
     elif "/Portraits/" in relative:
         with resource.open("rb") as stream:
             header = stream.read(26)
@@ -211,7 +229,9 @@ for number in range(11):
         for joint in range(joint_count):
             length = stream.read(1)[0]
             joints.append(stream.read(length).decode("ascii"))
-            parent, *_ = struct.unpack("<hfff", stream.read(14))
+            parent, *pivot = struct.unpack("<hfff", stream.read(14))
+            if not all(map(math.isfinite, pivot)):
+                errors.append(f"{path} の関節 {joint} の座標が不正です")
             if not -1 <= parent < joint:
                 errors.append(f"{path} の関節 {joint} の親が不正です")
         materials = int.from_bytes(stream.read(2), "little")
@@ -234,6 +254,13 @@ for number in range(11):
             worn.add(joints[joint][:6])
             used.add(material)
             data = stream.read(21 * vertices)
+            for x, y, z, nx, ny, nz in struct.iter_unpack("<fffhhh3x", data):
+                if (
+                    not all(map(math.isfinite, (x, y, z)))
+                    or not 32765 <= math.hypot(nx, ny, nz) <= 32769
+                ):
+                    errors.append(f"{path} の部品 {part} に不正な座標か法線があります")
+                    break
             pigments.update(data[18::21])
             polish.update(data[19::21])
             openness.update(data[20::21])
