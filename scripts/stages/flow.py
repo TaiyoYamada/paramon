@@ -1,4 +1,4 @@
-"""滝の遮蔽込みの被覆率、落下時間（4秒で1）、筋ごとの位相をRGBに焼く。
+"""滝の遮蔽込みの被覆率、落下時間（6秒で1）、筋ごとの位相をRGBに焼く。
 
 縁と霧では、GとBもRと同じ割合で弱まる。
 """
@@ -9,6 +9,7 @@ from random import Random
 import bpy
 
 ATTRIBUTE = "river_flow"
+ENCODED_SECONDS = 6
 
 
 def mark_streams(mesh, vertices, stream_count, rows, columns, seed):
@@ -22,7 +23,7 @@ def mark_streams(mesh, vertices, stream_count, rows, columns, seed):
             for column in range(columns):
                 lip = vertices[start + column].z
                 drop = max(0, lip - vertices[start + row * columns + column].z)
-                time = min(1, math.sqrt(2 * drop / 9.81) / 4)
+                time = min(1, math.sqrt(2 * drop / 9.81) / ENCODED_SECONDS)
                 values.extend((1, time, phase, 1))
     colors.data.foreach_set("color", values)
 

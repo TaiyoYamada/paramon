@@ -2,9 +2,9 @@ Shader "PARAMON/Horizon"
 {
     Properties
     {
-        _MainTex ("Valley", 2D) = "white" {}
-        _Flow ("Waterfall", 2D) = "black" {}
-        _Noise ("Foam", 2D) = "gray" {}
+        _MainTex ("Panorama", 2D) = "white" {}
+        _Flow ("Light fall", 2D) = "black" {}
+        _Noise ("Flow texture", 2D) = "gray" {}
         _Portrait ("Portrait atmosphere", Range(0,1)) = 0
     }
     SubShader
@@ -19,6 +19,7 @@ Shader "PARAMON/Horizon"
             #pragma fragment frag
             #include "UnityCG.cginc"
             #include "LaunchBay.cginc"
+            #include "Vista.cginc"
             float _Indoor;
             sampler2D _MainTex;
             sampler2D _Flow, _Noise;
@@ -37,34 +38,36 @@ Shader "PARAMON/Horizon"
                 float3 ray = normalize(i.direction);
                 if (_Indoor > .5)
                     return tex2D(_MainTex,LaunchBayUV(ray));
-                // 焼き込みの基準は地上2.1 m。遠景の手前を半径52 mに置き、カメラの移動に合わせる。
+                // 焼き込みの基準は地上2.1 m。遠景の手前を半径140 mに置き、カメラの移動に合わせる。
                 float3 eye = _WorldSpaceCameraPos - float3(0,2.1,0);
                 float along = dot(eye,ray);
-                float radius = 52.;
+                float radius = 140.;
                 float3 view = normalize(eye + ray * (sqrt(along * along + radius * radius - dot(eye,eye)) - along));
-                float2 uv = float2(.5 + atan2(view.x,view.z) / (2. * UNITY_PI),
-                                  saturate(1./3. + asin(clamp(view.y,-1,1)) * (4. / UNITY_PI)));
+                float2 uv = VistaUV(view);
                 // 経度の境界で1周分の差が出ると最小のミップに飛び、縦線になる。
                 float2 dx = ddx(uv), dy = ddy(uv);
                 dx.x -= round(dx.x);
                 dy.x -= round(dy.x);
                 float footprint = exp2(1.55 * _Portrait);
-                float3 valley = tex2Dgrad(_MainTex,uv,dx * footprint,dy * footprint).rgb;
+                float3 panorama = tex2Dgrad(_MainTex,uv,dx * footprint,dy * footprint).rgb;
                 UNITY_BRANCH if (_Habitat > 1.5)
                 {
                     float3 water = tex2Dgrad(_Flow,uv,dx * footprint,dy * footprint).rgb;
                     // 水の見えている割合で割り、霧や岩の輪郭でも落下時間を保つ。
                     float2 stream = water.gb / max(water.r,.1);
-                    float departure = _WindTime - 4. * stream.x;
+                    // RiverFlow は落下時間6秒を1として保存する。
+                    float departure = _WindTime - 6. * stream.x;
                     float2 samplePoint = float2(uv.x * 38. + .13 * stream.y, departure * .36);
-                    float2 foam = tex2Dlod(_Noise,float4(samplePoint,0,1)).rg;
+                    float2 bands = tex2Dlod(_Noise,float4(samplePoint,0,1)).rg;
                     float strength = smoothstep(.28,.96,water.r) * (1. - .75 * _Portrait);
-                    float ripple = (smoothstep(.28,.72,foam.r) - .5) * .26 + (foam.g - .5) * .17;
-                    valley += float3(.90,.97,1.) * ripple * strength;
+                    float ripple = (smoothstep(.28,.72,bands.r) - .5) * .28 + (bands.g - .5) * .11;
+                    panorama *= 1. + float3(.6,.9,1.) * ripple * strength;
                 }
                 float light = pow(saturate(dot(ray,normalize(float3(.36,.20,.91)))),8);
-                valley = lerp(valley, float3(.83,.78,.61), _Portrait * (.025 + light * .04));
-                return fixed4(valley,1);
+                float3 portraitAir = _Habitat < .5 ? float3(.83,.78,.61) :
+                    (_Habitat < 1.5 ? float3(.26,.22,.43) : float3(.24,.50,.55));
+                panorama = lerp(panorama, portraitAir, _Portrait * (.025 + light * .04));
+                return fixed4(panorama,1);
             }
             ENDCG
         }

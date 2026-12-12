@@ -1,363 +1,346 @@
-"""草原の向こうに伸びる飛行場と高原の街。"""
+"""雲海から突き出す飛行都市。"""
 
 import math
-from functools import lru_cache
-from pathlib import Path
 from random import Random
 
-import bpy
-from land import (
-    box,
-    grass,
-    hills,
-    label_object,
-    leaves,
-    link,
-    meadow,
-    mesh,
-    point,
-    random,
-    rng,
-    rock,
-    surface,
-    tree,
-    vista,
-    wire,
-)
+from atmosphere import aerial, clouds, hull, material, ring, sky
+from land import box, link, mesh, point
 from mathutils import Vector
 
 
-@lru_cache(None)
-def tuft(material, variant):
-    seed = Random(312 + variant)
-    vs = []
-    fs = []
-    for _ in range(110):
-        angle = seed.uniform(0, 360)
-        base = point(angle, seed.random() ** 0.5)
-        blade = point(angle + 90, seed.uniform(0.008, 0.035))
-        height = seed.uniform(0.35, 0.9)
-        top = base + point(angle, seed.uniform(0.22, 0.65), height)
-        mid = base.lerp(top, 0.43) + Vector((0, 0, height * 0.17))
-        k = len(vs)
-        vs.extend((base - blade, base + blade, mid + blade, mid - blade, top))
-        fs.extend(((k, k + 1, k + 2, k + 3), (k + 3, k + 2, k + 4)))
-    data = bpy.data.meshes.new("Brush")
-    data.from_pydata(vs, [], fs)
-    data.materials.append(material)
-    return data
-
-
-def verge(pal):
-    dry = surface("Straw", "A49039", "E4C779", 1.6, 0.016)
-    spring = surface("Blade", "546124", "A2AA3B", 1.8, 0.016)
-    rose = surface("Meadow buds", "A44016", "FFB041", 4, 0.015)
-    for _ in range(280):
-        path = random(-180, 180)
-        radius = random(17, 37)
-        mat = rng.choice([pal.olive, pal.moss, spring, spring, dry])
-        for _ in range(rng.randint(5, 17)):
-            root = point(path + random(-4, 4), radius + random(-1.8, 1.8), -0.34)
-            size = random(0.53, 1.18)
-            obj = label_object("Brush", tuft(mat, rng.randrange(4)), root)
-            obj.scale = (size, size * 0.73, size)
-            obj.rotation_euler.z = random(-math.pi, math.pi)
-    for j in range(94):
-        center = point(random(-180, 180), random(21, 44), -0.31)
-        color = rng.choice((pal.forest, pal.olive, spring))
-        for k in range(7):
-            pos = center + point(k * 55, random(0.16, 1.24), 0.26)
-            size = random(0.56, 1.53)
-            item = label_object("Thicket", leaves(color, rng.randrange(6)), pos)
-            item.scale = (size, size * 0.75, size * random(0.54, 1.32))
-            if k == 1 and j % 3 == 0:
-                item = label_object(
-                    "Buds", leaves(rose, k), pos + Vector((0, 0, size * 0.33))
+def tower(origin, height, radius, orientation, assets, rng, detail=False):
+    dark, ivory, fins, gold, lit = assets
+    levels = [
+        (-36, radius * 1.1, 0, 0),
+        (height * 0.16, radius, 0, 0),
+        (height * 0.55, radius * 0.85, radius * 0.12, 0.034),
+        (height * 0.9, radius * 0.59, radius * 0.31, 0.13),
+        (height, radius * 0.32, radius * 0.49, 0.16),
+    ]
+    hull("Reflective tapered curtain wall", dark, origin, levels, 8, orientation, 0.77)
+    for j in range(8):
+        theta = orientation + j * math.tau / 8
+        rib = []
+        for z, rad, shift, twist in levels:
+            offset = Vector(
+                (
+                    shift + rad * math.cos(theta + twist),
+                    rad * math.sin(theta + twist) * 0.77,
+                    z,
                 )
-                item.scale = (size * 0.71, size * 0.71, size * 0.42)
+            )
+            rib.append(origin + offset)
+        for a, b in zip(rib, rib[1:]):
+            link(
+                ivory if j % 2 == 0 else fins,
+                a,
+                b,
+                radius * (0.066 if j % 2 == 0 else 0.038),
+                0.86,
+                6,
+            )
+    if detail:
+        for (za, ra, xa, ta), (zb, rb, xb, tb) in zip(levels, levels[1:]):
+            floors = math.ceil((zb - za) / 1.28)
+            for floor in range(1, floors):
+                if za < 0 and floor < floors // 2:
+                    continue
+                t = floor / floors
+                z = za + (zb - za) * t
+                r = ra + (rb - ra) * t
+                x = xa + (xb - xa) * t
+                twist = ta + (tb - ta) * t
+                line = gold if floor % 11 == 0 else fins
+                hull(
+                    "Recessed floor transom",
+                    line,
+                    origin,
+                    [(z, r * 1.014, x, twist), (z + 0.11, r * 1.014, x, twist)],
+                    8,
+                    orientation,
+                    0.77,
+                )
+                for side in range(8):
+                    if rng.random() > 0.3:
+                        continue
+                    theta = orientation + (side + 0.5) * math.tau / 8 + twist
+                    pos = origin + Vector(
+                        (
+                            x + r * 0.927 * math.cos(theta),
+                            r * 0.714 * math.sin(theta),
+                            z + 0.48,
+                        )
+                    )
+                    box(
+                        "Warm interior",
+                        lit,
+                        pos,
+                        (r * 0.28, 0.14, 0.39),
+                        -math.degrees(theta) + 90,
+                        0.01,
+                    )
+    link(
+        ivory,
+        origin + Vector((radius * 0.49, 0, height - 0.8)),
+        origin + Vector((radius * 0.72, 0, height * 1.15 + 4)),
+        radius * 0.078,
+        0.14,
+        8,
+    )
+    link(
+        lit,
+        origin + Vector((radius * 0.71, 0, height * 1.15 + 3)),
+        origin + Vector((radius * 0.72, 0, height * 1.15 + 4)),
+        radius * 0.035,
+        0.66,
+        8,
+    )
 
 
-def outpost(pal, angle, dist):
-    origin = point(angle, dist)
-    right = point(angle + 90, 1)
-    depth = point(angle, 1)
+def transit_ring(center, radius, assets):
+    dark, ivory, fins, gold, lit = assets
+    axis = Vector((0.27, 0.88, -0.42))
+    ring(
+        "Main annular structure",
+        dark,
+        center,
+        axis,
+        radius,
+        ((-1.2, -0.7), (1.5, -0.7), (1.7, 0.5), (-1.1, 0.62)),
+    )
+    ring(
+        "Outer silver rim",
+        ivory,
+        center,
+        axis,
+        radius + 1.14,
+        ((-0.34, -0.88), (0.52, -0.71), (0.46, 0.82), (-0.4, 0.82)),
+    )
+    ring(
+        "Inner copper conduit",
+        gold,
+        center,
+        axis,
+        radius - 1.29,
+        ((-0.17, -0.74), (0.18, -0.93), (0.21, -0.59), (-0.19, -0.5)),
+    )
+    for i in range(28):
+        start = i * math.tau / 28
+        ring(
+            "Overlapping heat shield",
+            fins if i % 3 else ivory,
+            center,
+            axis,
+            radius,
+            ((-0.88, -0.71), (0.9, -0.71), (0.77, -1.13), (-0.69, -1.06)),
+            start,
+            0.156,
+            6,
+        )
+        ring(
+            "Signal inset",
+            lit,
+            center,
+            axis,
+            radius - 0.74,
+            ((-0.06, -1.13), (0.05, -1.13), (0.05, -1.21), (-0.06, -1.21)),
+            start + 0.015,
+            0.047,
+            4,
+        )
 
-    def pos(x, y, z):
-        return origin + right * x + depth * y + Vector((0, 0, z))
 
-    for i in range(-5, 6):
-        x = i * 2.2
-        link(pal.slate, pos(x, 0, -0.64), pos(x, 0, 0.85), 0.078, 1, 8)
-        link(pal.chalk, pos(x, 0, 0.86), pos(x, 0, 0.96), 0.087, 1, 8)
-        if i % 3 == 0:
-            link(pal.lamp, pos(x, 0, 0.96), pos(x, 0, 1.03), 0.068, 1, 8)
-        if i < 5:
-            for h in (0.35, 0.74):
-                link(pal.tin, pos(x, 0, h), pos(x + 2.2, 0, h), 0.042)
-    for i in range(3):
-        p = pos(-9.8 + 1.4 * i, 0.57, 0)
-        h = 2.8 + i * 0.47
-        link(pal.tin, p - Vector((0, 0, 0.56)), p + Vector((0, 0, h)), 0.049)
-        link(pal.chalk, p + Vector((0, 0, h)), p + Vector((0, 0, h + 0.078)), 0.077)
-        for j, material in enumerate(
+def railway(assets):
+    glass, porcelain, alloy, bronze, lights = assets
+
+    def route(t):
+        return Vector(
             (
-                pal.orange if i % 2 else pal.slate,
-                pal.chalk,
-                pal.orange if i % 2 else pal.slate,
+                -210 + 455 * t,
+                145 + 180 * (t - 0.41) ** 2,
+                4 + 21 * t + 4.9 * math.sin(t * math.tau - 0.65),
             )
-        ):
-            z = (h - 0.32, h - 0.59, h - 1.47)[j]
-            span = (0.37, 0.13, 1.6)[j]
-            box(
-                "Pennant",
-                material,
-                p + right * 0.293 + Vector((0, 0, z)),
-                (0.52, 0.033, span),
-                angle,
-                0.012,
-            )
-    for j in range(4):
-        x = 6 + j % 3 * 0.86
-        y = 1.2 + j % 2 * 1.35
-        box(
-            "Cargo",
-            pal.orange if j % 3 else pal.chalk,
-            pos(x, y, 0.35),
-            (0.83, 1.14, 0.86),
-            angle,
-            0.065,
         )
-        for h in (0.21, 0.63):
-            box("Strap", pal.slate, pos(x, y, h), (0.85, 1.16, 0.09), angle, 0.017)
-        box("Grip", pal.tin, pos(x, y - 0.58, 0.45), (0.33, 0.032, 0.16), angle, 0.01)
 
-
-def terminal(pal, degrees, distance, units):
-    origin = point(degrees, distance)
-    right = point(degrees + 90, 1)
-    depth = point(degrees, 1)
-
-    def pos(x, y, z):
-        return origin + right * x + depth * y + Vector((0, 0, z))
-
-    def slab(mat, xyz, size, bevel=0.045):
-        return box("Hangar", mat, pos(*xyz), size, degrees, bevel)
-
-    for i in range(units):
-        x = i * 15.3
-        slab(pal.slate, (x, 4, 3), (14.8, 10, 8), 0.7)
-        slab(pal.rubber, (x, -1.24, 2.22), (11.35, 0.46, 5.74), 0.12)
-        slab(pal.tin, (x, 2, 7), (10, 5, 1), 0.24)
-        slab(pal.slate, (x, 2, 7.54), (9.3, 4.6, 0.16))
-        for j in range(12):
-            slab(pal.tin, (x - 4.25 + j * 0.77, 2, 7.66), (0.12, 4.4, 0.11))
-        for j in range(15):
-            slab(
-                pal.tin if i % 2 == 0 else pal.slate,
-                (x, -1.49, -0.2 + j * 0.35),
-                (10.86, 0.08, 0.33),
-                0.018,
-            )
-        for s in (-1, 1):
-            slab(pal.chalk, (x + 6.59 * s, 3.38, 2.49), (1.86, 11.1, 7), 0.14)
-            for z in (0.7, 1.25, 1.8):
-                slab(pal.orange, (x + s * 6.53, -2.23, z), (1.87, 0.18, 0.32))
-            slab(pal.tin, (x + s * 6.57, -2.16, 3.8), (1.21, 0.26, 2.29))
-            slab(pal.lamp, (x + s * 6.57, -2.32, 3.82), (0.19, 0.08, 1.87))
-            slab(pal.orange, (x + s * 5.61, -1.87, 2.21), (0.22, 0.58, 5.6))
-            for j in range(3):
-                link(
-                    pal.tin,
-                    pos(x + s * (4.35 + j * 0.25), -0.8, 6),
-                    pos(x + s * (4.35 + j * 0.25), -0.8, 7.75 + j * 0.44),
-                    0.048,
+    section = (
+        (-3.1, 0.0),
+        (-2.7, 0.55),
+        (2.7, 0.55),
+        (3.1, 0.0),
+        (2.38, -0.32),
+        (1.38, -1.2),
+        (-1.38, -1.2),
+        (-2.38, -0.32),
+    )
+    vertices = []
+    faces = []
+    columns = len(section)
+    for i in range(97):
+        t = i / 96
+        center = route(t)
+        side = (route(t + 0.001) - center).normalized().cross(Vector((0, 0, 1)))
+        for lateral, height in section:
+            vertices.append(center + side * lateral + Vector((0, 0, height)))
+        if i:
+            offset = (i - 1) * columns
+            for j in range(columns):
+                nxt = (j + 1) % columns
+                faces.append(
+                    (
+                        offset + j,
+                        offset + nxt,
+                        offset + nxt + columns,
+                        offset + j + columns,
+                    )
                 )
-            for j in range(6):
-                slab(
-                    pal.orange if j == 0 else pal.chalk,
-                    (x + s * (6.96 - 0.273 * j), 3.38, 5.78 + 0.268 * j),
-                    (0.88, 11.18, 0.91),
+    mesh("Aerodynamic viaduct cross section", porcelain, vertices, faces)
+    for i in range(96):
+        t = i / 96
+        a = route(t)
+        b = route(t + 1 / 96)
+        side = (b - a).normalized().cross(Vector((0, 0, 1)))
+        for shift, rail in ((-2.7, alloy), (2.7, alloy), (-1.3, bronze), (1.3, bronze)):
+            offset = side * shift + Vector((0, 0, 0.57))
+            link(rail, a + offset, b + offset, 0.12, 1, 5)
+        if i % 9 == 0:
+            offset = Vector((0, 0, 0.69))
+            link(
+                lights, a + side * 2.94 + offset, a - side * 2.94 + offset, 0.075, 1, 5
+            )
+        if i % 17 == 8:
+            below = a + Vector((0, 0, -9.7))
+            link(alloy, below, a + side * 2.2, 0.57, 0.62, 7)
+            link(alloy, below, a - side * 2.2, 0.57, 0.62, 7)
+            link(glass, Vector((below.x + 3.2, below.y - 1, -28)), below, 1.5, 0.68, 8)
+
+    for index in range(6):
+        t = 0.39 + 0.029 * index
+        center = route(t)
+        tangent = (route(t + 0.001) - center).normalized()
+        side = tangent.cross(Vector((0, 0, 1)))
+        profile = (
+            (-5.96, 0.44, 0.29),
+            (-5.03, 1.05, 1.45),
+            (-3.84, 1.5, 2.28),
+            (4.72, 1.51, 2.34),
+            (5.8, 1.02, 1.69),
+        )
+        if index not in (0, 5):
+            profile = (
+                (-5.8, 1.02, 1.69),
+                (-4.72, 1.51, 2.34),
+                (4.72, 1.51, 2.34),
+                (5.8, 1.02, 1.69),
+            )
+        if index == 5:
+            profile = tuple((-x, w, h) for x, w, h in reversed(profile))
+        vertices = []
+        faces = []
+        for row, (along, width, height) in enumerate(profile):
+            base = center + tangent * along + Vector((0, 0, 1.17))
+            for flank, up in (
+                (-0.75, 0),
+                (0.75, 0),
+                (1, 0.25),
+                (0.94, 0.74),
+                (0.57, 1),
+                (-0.57, 1),
+                (-0.94, 0.74),
+                (-1, 0.25),
+            ):
+                vertices.append(
+                    base + side * (flank * width) + Vector((0, 0, up * height))
                 )
-        slab(pal.chalk, (x, 3.41, 7.04), (11.1, 11.14, 1.49), 0.18)
-        slab(pal.orange, (x, -2, 6.57), (9, 0.61, 0.32))
-        slab(pal.glass, (x, -2.06, 7.19), (7.3, 0.5, 0.53))
-        for k in range(-3, 4):
-            slab(pal.chalk, (x + k * 1.003, -2.33, 7.12), (0.092, 0.13, 0.722))
-        slab(pal.orange, (x, -1.77, 5.16), (11.4, 0.7, 0.34))
-        slab(pal.rubber, (x, -2.05, 5.8), (11.28, 0.24, 0.92))
-        for k in range(-4, 5):
-            slab(pal.tin, (x + k * 1.16, -2.24, 5.78), (0.045, 0.14, 0.86))
-            slab(pal.lamp, (x + k * 1.16 + 0.37, -2.28, 5.48), (0.57, 0.09, 0.062))
-        slab(pal.tin, (x, -6.5, -0.08), (14.73, 9, 0.14))
-        for k in range(8):
-            slab(pal.yellow, (x, -10.5 + k * 1.1, 0.004), (0.13, 0.7, 0.025), 0)
-
-
-def windsock(pal, angle, distance):
-    root = point(angle, distance)
-    apex = root + Vector((0, 0, 6))
-    link(pal.slate, root - Vector((0, 0, 1)), apex, 0.095, 0.61)
-    link(pal.chalk, apex, apex + Vector((0, 0, 0.4)), 0.05)
-    link(pal.lamp, apex + Vector((0, 0, 0.4)), apex + Vector((0, 0, 0.57)), 0.069)
-    last = apex + Vector((0.29, 0.12, -0.05))
-    for i in range(7):
-        tip = last + Vector((0.46, 0.14, -0.083 - 0.017 * i))
-        link(
-            pal.orange if i % 2 == 0 else pal.chalk,
-            last,
-            tip,
-            0.46 - 0.033 * i,
-            0.925,
-            16,
+            if row:
+                offset = (row - 1) * 8
+                for j in range(8):
+                    nxt = (j + 1) % 8
+                    faces.append(
+                        (offset + j, offset + nxt, offset + nxt + 8, offset + j + 8)
+                    )
+        faces.extend(
+            (tuple(reversed(range(8))), tuple(range(len(vertices) - 8, len(vertices))))
         )
-        last = tip
+        mesh("Rounded maglev carriage", porcelain, vertices, faces)
+        for row in range(8):
+            local = center + tangent * (-3.55 + row * 0.99) + Vector((0, 0, 2.52))
+            for flank in (-1, 1):
+                position = local + side * 1.48 * flank
+                angle = -math.degrees(math.atan2(tangent.y, tangent.x))
+                box(
+                    "Tinted carriage window",
+                    glass,
+                    position,
+                    (0.82, 0.1, 0.43),
+                    angle,
+                    0.065,
+                )
+                box(
+                    "Copper carriage stripe",
+                    bronze,
+                    position - Vector((0, 0, 0.52)),
+                    (0.98, 0.09, 0.12),
+                    angle,
+                    0.032,
+                )
 
 
-def city(pal):
-    for i in range(95):
-        angle = random(61, 105)
-        base = point(angle, random(110, 174), -3)
-        height = random(9, 32) * (1.42 - abs(82 - angle) / 21)
-        width = random(2.8, 7.6)
-        box(
-            "Tower",
-            rng.choice((pal.chalk, pal.tin, pal.glass)),
-            base + Vector((0, 0, height / 2)),
-            (width, width, height + 6),
-            angle,
-            0.33,
-        )
-        for floor in range(1, int(height / 2)):
-            if i % 3 and floor % 3 == 0:
-                continue
-            box(
-                "Window",
-                pal.glass,
-                base + Vector((0, 0, floor * 2)),
-                (width + 0.05, width + 0.05, 0.97),
-                angle,
-                0.35,
-            )
-        for j in range(2):
-            box(
-                "Crown",
-                pal.glass if j == 0 else pal.chalk,
-                base + Vector((0, 0, height + 3 + j)),
-                (width - 0.5 * j, width - 0.5 * j, 1),
-                angle,
-                0.13,
-            )
-    for i in range(3):
-        h = 43 - i * 11
-        p = point(79 + i * 4, 140)
-        link(pal.chalk, p, p + Vector((0, 0, h)), 5, 0.18, 7)
-        link(
-            pal.glass, p + Vector((1, -1, 0)), p + Vector((1, -1, h * 0.89)), 5, 0.14, 7
-        )
-        link(
-            pal.chalk, p + Vector((0, 0, h)), p + Vector((0, 0, h + 6)), 0.29, 0.035, 7
-        )
-    for i in range(18):
-        p = point(54 + i * 3.7, 82)
-        q = point(57.7 + i * 3.7, 82)
-        top = Vector((0, 0, 4.78))
-        link(pal.tin, p - Vector((0, 0, 2)), p + top, 0.57, 0.72)
-        link(pal.rubber, p + top, q + top, 0.42)
-        link(pal.chalk, p + top * 1.12, q + top * 1.12, 0.51)
-
-
-def turbine(pal, angle, distance, height, turn):
-    base = point(angle, distance, -2)
-    top = base + Vector((0, 0, height))
-    link(pal.chalk, base, top, 1.05, 0.45, 24)
-    link(pal.orange, top - Vector((0, 0, 2)), top, 0.52)
-    link(pal.tin, top + Vector((0, 1.58, 0)), top + Vector((0, -0.88, 0)), 0.82)
-    hub = top - Vector((0, 1.05, 0))
-    link(pal.chalk, hub + Vector((0, 0.17, 0)), hub - Vector((0, 1, 0)), 0.96, 0.19, 16)
-    for wing in range(3):
-        theta = math.radians(turn + 120 * wing)
-        direction = Vector((math.sin(theta), 0, math.cos(theta)))
-        side = Vector((math.cos(theta), 0.15, -math.sin(theta)))
-        profile = [
-            (0.01, 0, 0.12),
-            (0.16, -0.12, 0.9),
-            (0.53, -0.82, 0.58),
-            (0.61, -1.21, 0.095),
-        ]
-        vs = []
-        for reach, c, w in profile:
-            for shift in (c - w, c + w):
-                vs.append(hub + direction * height * reach + side * shift)
-        mesh("Rotor", pal.chalk, vs, [(0, 1, 3, 2), (2, 3, 5, 4), (4, 5, 7, 6)])
-
-
-def build(pal):
-    ridge = surface("Ridge", "43494A", "959D91", 0.11, 0.78)
-    hills(ridge, 216, 170, 121, -18, 2)
-    hills(pal.forest, 126, 96, 47, -10, 7)
-    ground = surface("Grass", "76713B", "AD9D59", 0.56, 0.29)
-    meadow(ground, 130, 1.8, 4)
-    art = Path(__file__).resolve().parent / "art/Grassland.png"
-    vista(art, 4, 109, 45, 0.383, 87, 1.22, top=0.79)
-    for angle in (
-        -164,
-        -157,
-        -133,
-        -125,
-        -61,
-        -51,
-        -26,
-        -20,
-        17,
-        32,
-        39,
-        47,
-        99,
-        127,
-        139,
-        151,
-        178,
+def build(scene):
+    rng = Random(641)
+    sky(
+        scene,
+        ("E5D6C2", "F3DBC1", "A6C8D9", "729ECB"),
+        (-0.56, 0.81, 0.17),
+        "FFF0D7",
+        3.65,
+        0.68,
+    )
+    assets = (
+        material("Blue steel glazing", "4A6680", 0.58, 0.24),
+        material("Glazed ceramic spline", "E3D9C3", 0.18, 0.29),
+        material("Anodized titanium", "8696A1", 0.64, 0.29),
+        material("Bronze", "AE7340", 0.69, 0.28),
+        material("Lit thermal louvers", "FFC273", 0.15, 0.4, 0.94),
+    )
+    for angle, distance, height, size in (
+        (-20, 238, 78, 9.3),
+        (-14, 205, 113, 12),
+        (-9, 214, 54, 7.3),
+        (13, 264, 57, 9),
+        (20, 286, 96, 10),
+        (25, 277, 72, 7),
+        (-40, 292, 96, 10),
+        (-45, 315, 156, 16),
+        (51, 269, 83, 6),
+        (78, 255, 107, 12),
+        (128, 222, 75, 13),
+        (-145, 271, 131, 12),
     ):
-        tree(pal, point(angle, random(24, 41), -0.52), random(4.6, 10))
-    for _ in range(66):
-        angle = random(-180, 180)
-        if abs(angle) < 18:
-            continue
-        tree(pal, point(angle, random(49, 77), -1.1), random(4.2, 10.5))
-    for angle in (-47, -39, 41, 51, 139, 171):
-        tree(pal, point(angle, random(20, 36), -0.6), random(10, 14), pal.olive)
-    for i in range(33):
-        a = random(-180, 180)
-        r = random(21, 36)
-        for k in range(rng.randint(3, 11)):
-            scale = random(0.19, 1.24)
-            rock(
-                pal.stone if k % 4 else pal.moss,
-                point(a + random(-5, 5), r + random(-1.2, 1.2), -0.32),
-                (scale * 1.21, scale * 0.86, scale * 0.74),
-            )
-    grass(pal, 16, 14, 8800)
-    terminal(pal, -43, 42, 1)
-    terminal(pal, -103, 45, 2)
-    terminal(pal, 115, 48, 1)
-    windsock(pal, -28, 29)
-    windsock(pal, 112, 31)
-    windsock(pal, -124, 40)
-    city(pal)
-    for k in range(6):
-        turbine(pal, 143 + k * 7, random(71, 108), random(19, 30), random(-30, 30))
-    previous = None
-    for j in range(9):
-        p = point(-99 + j * 6, 27)
-        top = p + Vector((0, 0, 2.7))
-        link(pal.tin, p - Vector((0, 0, 0.6)), top, 0.069)
-        if previous:
-            wire(
-                pal.slate,
-                [previous, previous.lerp(top, 0.5) - Vector((0, 0, 0.31)), top],
-                0.021,
-            )
-        previous = top
-    verge(pal)
-    for direction, dist in [(-6, 31), (-79, 29), (-135, 36), (73, 32), (174, 28)]:
-        outpost(pal, direction, dist)
+        tower(
+            point(angle, distance),
+            height,
+            size,
+            rng.uniform(0.1, 0.7),
+            assets,
+            rng,
+            True,
+        )
+    for _ in range(195):
+        angle = rng.uniform(-180, 180)
+        distance = rng.uniform(279, 910)
+        if -13 < angle < 12:
+            distance += 70
+        tower(
+            point(angle, distance),
+            rng.uniform(10, 93),
+            rng.uniform(2.2, 8.5),
+            rng.uniform(0, 0.8),
+            assets,
+            rng,
+        )
+    railway(assets)
+    transit_ring(point(8, 238, 26), 27.5, assets)
+    transit_ring(point(-86, 251, 32), 23, assets)
+    transit_ring(point(149, 301, 58), 38, assets)
+    aerial(assets, "B5C2CA", 807, 0.8)
+    clouds("F7E9D4", "758EAA", 1370, -59)

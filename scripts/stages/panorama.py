@@ -7,106 +7,45 @@ import sys
 from pathlib import Path
 
 import bpy
-from mathutils import Vector
 
 BASE = Path(__file__).resolve().parent
 sys.path[:0] = [str(BASE), str(BASE.parent)]
 land = importlib.import_module("land")
 
 
-def illuminate(scene, world):
-    sky = bpy.data.worlds.new("Afternoon")
-    scene.world = sky
-    nodes = sky.node_tree.nodes
-    links = sky.node_tree.links
-    source = nodes.new("ShaderNodeTexSky")
-    source.sky_type = "MULTIPLE_SCATTERING"
-    source.sun_elevation = math.radians(25)
-    source.sun_rotation = math.radians(54)
-    source.sun_disc = False
-    source.altitude = 600
-    background = nodes["Background"]
-    coordinates = nodes.new("ShaderNodeTexCoord")
-    mapping = nodes.new("ShaderNodeVectorMath")
-    mapping.operation = "MULTIPLY"
-    mapping.inputs[1].default_value = (1, 1, 5)
-    links.new(coordinates.outputs["Normal"], mapping.inputs[0])
-    cloud = nodes.new("ShaderNodeTexNoise")
-    cloud.inputs["Scale"].default_value = 3
-    cloud.inputs["Roughness"].default_value = 0.64
-    cloud.inputs["Detail"].default_value = 7
-    links.new(mapping.outputs[0], cloud.inputs["Vector"])
-    density = nodes.new("ShaderNodeValToRGB")
-    density.color_ramp.elements[0].position = 0.505
-    density.color_ramp.elements[1].position = 0.655
-    links.new(cloud.outputs[0], density.inputs["Fac"])
-    daylight = nodes.new("ShaderNodeMixRGB")
-    links.new(density.outputs[0], daylight.inputs[0])
-    links.new(source.outputs[0], daylight.inputs[1])
-    daylight.inputs[2].default_value = (10, 9.4, 8.9, 1)
-    links.new(daylight.outputs[0], background.inputs["Color"])
-    background.inputs["Strength"].default_value = 0.126
-    lamp = bpy.data.lights.new("Late sun", "SUN")
-    lamp.energy = 5.35 if world == "Grassland" else 4.9
-    lamp.angle = math.radians(2.4)
-    lamp.color = (1, 0.804, 0.526)
-    sun = land.label_object("Sun", lamp)
-    sun.rotation_euler = Vector((0.58, 0.79, -0.81)).to_track_quat("-Z", "Y").to_euler()
-
-
-def haze():
-    # 奥の山や建物にだけ空気の層を加え、人物の輪郭と同じ強さにならないようにする。
-    for mat in bpy.data.materials:
-        if mat.name.startswith("Vista") or not mat.node_tree:
-            continue
-        nodes = mat.node_tree.nodes
-        links = mat.node_tree.links
-        if "Material Output" not in nodes:
-            continue
-        target = nodes["Material Output"].inputs["Surface"]
-        if not target.is_linked:
-            continue
-        base = target.links[0].from_socket
-        path = nodes.new("ShaderNodeLightPath")
-        shade = nodes.new("ShaderNodeMath")
-        shade.operation = "MULTIPLY"
-        links.new(path.outputs["Ray Length"], shade.inputs[0])
-        links.new(path.outputs["Is Camera Ray"], shade.inputs[1])
-        falloff = nodes.new("ShaderNodeMapRange")
-        links.new(shade.outputs[0], falloff.inputs["Value"])
-        falloff.inputs["From Min"].default_value = 8
-        falloff.inputs["From Max"].default_value = 463
-        falloff.inputs["To Max"].default_value = 0.84
-        glow = nodes.new("ShaderNodeEmission")
-        glow.inputs["Color"].default_value = (0.675, 0.64, 0.61, 1)
-        mix = nodes.new("ShaderNodeMixShader")
-        links.new(falloff.outputs[0], mix.inputs[0])
-        links.new(base, mix.inputs[1])
-        links.new(glow.outputs[0], mix.inputs[2])
-        links.new(mix.outputs[0], target)
+def highlights(scene, world):
+    tree = bpy.data.node_groups.new("Bloom", "CompositorNodeTree")
+    scene.compositing_node_group = tree
+    tree.interface.new_socket(
+        name="Image", in_out="OUTPUT", socket_type="NodeSocketColor"
+    )
+    source = tree.nodes.new("CompositorNodeRLayers")
+    output = tree.nodes.new("NodeGroupOutput")
+    glare = tree.nodes.new("CompositorNodeGlare")
+    glare.inputs["Type"].default_value = "Fog Glow"
+    glare.inputs["Quality"].default_value = "Low"
+    glare.inputs["Threshold"].default_value = 0.75 if world == "Falls" else 1.4
+    glare.inputs["Strength"].default_value = 0.54 if world == "Falls" else 0.34
+    glare.inputs["Size"].default_value = 0.61
+    tree.links.new(source.outputs["Image"], glare.inputs["Image"])
+    tree.links.new(glare.outputs["Image"], output.inputs["Image"])
 
 
 def render(args):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
-    illuminate(scene, args.world)
-    pal = land.Palette()
     stage = importlib.import_module(args.world.lower())
-    if args.flow:
-        stage.build(pal, flow=True)
-    else:
-        stage.build(pal)
-        haze()
+    stage.build(scene)
     camera = bpy.data.cameras.new("Horizon")
     scene.camera = land.label_object("Horizon", camera, (0, 0, 2.1))
     scene.camera.rotation_euler = (math.pi / 2, 0, -math.radians(args.angle))
-    camera.clip_end = 1600
+    camera.clip_end = 8000
     if args.card:
         # 選択画面の札は横長なので、地面より建物と空に高さを使う。
         azimuth, pitch, field = {
-            "Grassland": (-10, 5.5, 72),
-            "Ruins": (0, 3.6, 60),
-            "Falls": (0, 5.5, 71),
+            "Grassland": (-4, 9, 68),
+            "Ruins": (-4, 7, 61),
+            "Falls": (0, 7, 67),
         }[args.world]
         scene.camera.rotation_euler = (
             math.radians(90 + pitch),
@@ -127,9 +66,11 @@ def render(args):
     scene.cycles.samples = args.samples
     scene.cycles.use_denoising = True
     scene.cycles.max_bounces = 4
+    scene.cycles.volume_step_rate = 1.25
+    scene.cycles.volume_max_steps = 96
     scene.cycles.diffuse_bounces = 2
     scene.cycles.glossy_bounces = 2
-    scene.cycles.adaptive_threshold = 0.008
+    scene.cycles.adaptive_threshold = 0.025
     scene.cycles.sample_clamp_indirect = 4
     scene.render.resolution_x = args.width
     scene.render.resolution_y = (
@@ -145,6 +86,8 @@ def render(args):
         from flow import configure_pass
 
         configure_pass(scene)
+    elif args.world != "Grassland":
+        highlights(scene, args.world)
     scene.render.filepath = str(args.output)
     bpy.ops.render.render(write_still=True)
 
