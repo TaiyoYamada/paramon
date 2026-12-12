@@ -7,13 +7,14 @@ public sealed partial class ParamonGame
 {
     private const int SoundRate = 44100;
     private AudioClip confirm;
-    private AudioClip stepTap;
+    private AudioClip[] stepTaps;
     private AudioClip victory;
     private AudioClip defeat;
     private AudioClip draw;
     private AudioClip[] battleSounds;
     private BattleCue lastBattleCue;
     private float lastBattleSoundAt = float.NegativeInfinity;
+    private float lastStepSoundAt = float.NegativeInfinity;
 
     // 同時に起きたときは、発射よりも命中や防御の手応えを優先する。
     private enum BattleCue
@@ -43,10 +44,17 @@ public sealed partial class ParamonGame
         AddNoise(accepted, 0, .045f, .11f, .28f, .07f);
         confirm = CreateSound("Confirm", accepted);
 
-        var notch = SoundBuffer(.045f);
-        AddVoice(notch, 0, .039f, 540, 430, .12f, .20f, .17f);
-        AddNoise(notch, 0, .021f, .11f, .24f, .05f);
-        stepTap = CreateSound("Notch", notch);
+        stepTaps = new AudioClip[BattleSettings.StepCount];
+        for (int step = 0; step < stepTaps.Length; step++)
+        {
+            float frequency = 392 * Mathf.Pow(1.1f, step);
+            var notch = SoundBuffer(.068f);
+            AddVoice(notch, 0, .066f, frequency, frequency, .21f, .14f, .36f);
+            AddVoice(notch, 0, .034f, frequency * 4, frequency * 4, .028f, .06f, .27f);
+            AddVoice(notch, 0, .022f, 240, 175, .05f, .20f, .22f);
+            AddNoise(notch, 0, .019f, .085f, .24f, .05f);
+            stepTaps[step] = CreateSound($"Notch {step + 1}", notch);
+        }
 
         battleSounds = new AudioClip[(int)BattleCue.Block + 1];
 
@@ -117,6 +125,17 @@ public sealed partial class ParamonGame
         AddVoice(tied, .171f, .426f, 587, 587, .135f, .15f, .36f);
         AddVoice(tied, .184f, .412f, 294, 294, .11f, .11f, .35f);
         draw = CreateSound("Draw", tied);
+    }
+
+    private void PlayStepSound(int step)
+    {
+        float now = Time.unscaledTime;
+        // 速くなぞっても、68 ms の段の音が同時に3つ重ならないようにする。
+        if (meter.mute || now - lastStepSoundAt < .036f)
+            return;
+
+        meter.PlayOneShot(stepTaps[step], .78f);
+        lastStepSoundAt = now;
     }
 
     private void PlayBattleSounds(int previousIndex, int currentIndex, float now, float playbackSpeed)

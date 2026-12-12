@@ -253,8 +253,8 @@ public sealed partial class ParamonGame
                 GUIUtility.hotControl = 0;
             input.Use();
         }
-        bool minus = Button(R(467, 545, 57, 55), "−", null, 26, before > 0);
-        bool plus = Button(R(1095, 545, 57, 55), "+", null, 24, before < lastStep);
+        bool minus = Button(R(467, 545, 57, 55), "−", null, 26, before > 0, playSound: false);
+        bool plus = Button(R(1095, 545, 57, 55), "+", null, 24, before < lastStep, playSound: false);
         if (minus || plus)
         {
             RememberAdjustment();
@@ -262,7 +262,7 @@ public sealed partial class ParamonGame
         }
         if (before != after)
         {
-            meter.PlayOneShot(stepTap);
+            PlayStepSound(after);
             shown.SetStep(setting, after);
             Stage.Preview(setting, shown);
         }
