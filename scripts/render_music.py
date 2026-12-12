@@ -1,4 +1,4 @@
-"""Blender -b --python scripts/render_music.py で格納庫と対戦の音楽を書き出す。"""
+"""Blender -b --python scripts/render_music.py で格納庫と各会場の音楽を書き出す。"""
 
 import wave
 from pathlib import Path
@@ -84,6 +84,8 @@ class Score:
             "pluck": (0.008, 0.46, 0.52),
             "lead": (0.042, 0.26, 0.38),
             "bass": (0.015, 0.16, 0.05),
+            "glass": (0.021, 0.63, 0.61),
+            "wood": (0.006, 0.32, 0.34),
         }[voice]
         t = np.arange(round((hold + release) * RATE)) / RATE
         phase = 2 * np.pi * frequency(note, octave) * t
@@ -104,6 +106,16 @@ class Score:
             tone += 0.29 * np.sin(2 * phase + 0.44) * (0.45 + 0.55 * np.exp(-7 * t))
             tone += 0.13 * np.sin(3.002 * phase) * np.exp(-4 * t)
             tone += 0.16 * np.sin(phase * 0.997 - breath)
+        elif voice == "glass":
+            tone = 0.73 * np.sin(phase) * np.exp(-2.6 * t)
+            tone += 0.20 * np.sin(phase * 2.21) * np.exp(-6.2 * t)
+            tone += 0.09 * np.sin(phase * 3.91) * np.exp(-12 * t)
+            tone *= 0.9 + 0.1 * np.cos(2 * np.pi * 3.2 * t)
+        elif voice == "wood":
+            tone = 0.85 * np.sin(phase) * np.exp(-5.8 * t)
+            tone += 0.16 * np.sin(phase * 2) * np.exp(-11 * t)
+            tone += 0.24 * np.sin(phase * 3.98) * np.exp(-28 * t)
+            tone += 0.045 * np.sin(phase * 8.8) * np.exp(-58 * t)
         else:
             tone = 0.78 * np.sin(phase)
             tone += 0.35 * np.sin(2 * phase + 0.4)
@@ -128,7 +140,7 @@ class Score:
             tone = (brush - np.roll(brush, 4)) * np.exp(-43 * t)
         self.place(beat, tone * envelope(t, 0.3, 0.004, 0.09), level, pan, 0.14)
 
-    def write(self, name):
+    def write(self, name, rms=0.126):
         # 反射音は曲頭に折り返す。元の音と左右を入れ替え、後ろの反射ほど帯域を狭める。
         room = self.room
         for index, delay in enumerate(
@@ -139,7 +151,7 @@ class Score:
                 0.23 * 0.81**index * np.roll(room[:, ::-1], round(delay * RATE), axis=0)
             )
         self.mix -= self.mix.mean(axis=0)
-        self.mix *= 0.126 / np.sqrt(np.mean(self.mix**2))
+        self.mix *= rms / np.sqrt(np.mean(self.mix**2))
         # まれに音が重なる箇所だけを丸め、アタックは残す。
         magnitude = np.abs(self.mix)
         excess = np.maximum(0, magnitude - 0.54)
@@ -223,6 +235,73 @@ def match_theme():
     score.write("MatchTheme.wav")
 
 
+def orbit_theme():
+    score = Score(110)
+    for bar, (root, chord) in enumerate(HARMONY):
+        beat = 4 * bar
+        phrase = bar % 4
+        score.note(beat, 0.69, root, "bass", 0.125)
+        if phrase == 3:
+            score.note(beat + 2.5, 0.81, root, "bass", 0.083)
+        else:
+            score.note(beat + 1.75, 0.48, root, "bass", 0.102)
+            score.note(beat + 3.25, 0.23, chord[0], "bass", 0.056, octave=-1)
+        score.note(beat - 0.18, 3.42, chord[0], "pad", 0.041, -0.36)
+        score.note(beat + 0.31, 2.84, chord[2], "pad", 0.034, 0.39)
+        score.percussion(beat + 0.04, "kick", 0.075)
+        score.percussion(beat + 2.77, "brush", 0.035, -0.18)
+        if phrase == 0:
+            # 主題を先に聴かせ、応答する小節には低音の余韻を残す。
+            for index, (offset, note, length) in enumerate(THEME[bar]):
+                pan = (-0.34, 0.07, 0.41, 0.02)[index]
+                score.note(beat + offset, length * 0.68, note, "glass", 0.106, pan)
+        elif phrase == 1:
+            for offset, note, length in THEME[bar][:1]:
+                score.note(beat + offset, length * 0.6, note, "glass", 0.087, 0.32)
+            score.note(beat + 2.88, 0.28, chord[1], "glass", 0.064, -0.24, octave=1)
+        elif phrase == 2:
+            for index, (offset, note, length) in enumerate(THEME[bar]):
+                pan = (0.31, 0.02, -0.32)[index]
+                score.note(beat + offset + 0.125, length * 0.53, note, "glass", 0.087, pan)
+        else:
+            score.note(beat + 1.18, 0.64, chord[3], "glass", 0.076, -0.15)
+            score.note(beat + 2.47, 0.47, chord[0], "glass", 0.057, 0.23, octave=1)
+    score.write("OrbitTheme.wav", rms=0.107)
+
+
+def falls_theme():
+    score = Score(126)
+    for bar, (root, chord) in enumerate(HARMONY):
+        beat = 4 * bar
+        phrase = bar % 4
+        score.note(beat, 1.12, root, "bass", 0.093)
+        score.note(beat + 2, 0.75, chord[0], "wood", 0.078, octave=-1)
+        score.note(beat - 0.12, 3.37, chord[1], "pad", 0.032, -0.31)
+        score.note(beat + 0.41, 2.92, chord[3], "pad", 0.029, 0.29)
+        # 三連の合間に主題が聞こえるよう、流れを二拍ずつ受け渡す。
+        drops = ((1 / 3, 0), (2 / 3, 1), (1.0, 2), (7 / 3, 3), (8 / 3, 2), (3.0, 1))
+        if phrase == 3:
+            drops = ((2 / 3, 2), (1.0, 1), (4 / 3, 0), (8 / 3, 1))
+        for index, (offset, chord_index) in enumerate(drops):
+            pan = (-0.36, -0.18, 0.1, 0.36, 0.18, -0.1)[index]
+            level = 0.063 if index % 3 == 0 else 0.047
+            score.note(beat + offset, 0.21, chord[chord_index], "wood", level, pan)
+        for index, (offset, note, length) in enumerate(THEME[bar]):
+            onset = round(offset * 3) / 3
+            score.note(beat + onset, length * 0.73, note, "wood", 0.121, 0.04)
+            if phrase == 0 and index == 0:
+                score.note(
+                    beat + onset + 1 / 3, 0.25, note, "wood", 0.058, -0.24, octave=-1
+                )
+        for offset, pan in ((1.0, -0.24), (7 / 3, 0.28), (10 / 3, -0.15)):
+            score.percussion(beat + offset, "brush", 0.065, pan)
+        if phrase in (1, 3):
+            score.percussion(beat + 3, "rim", 0.043, 0.17)
+    score.write("FallsTheme.wav", rms=0.109)
+
+
 if __name__ == "__main__":
     bay_theme()
     match_theme()
+    orbit_theme()
+    falls_theme()

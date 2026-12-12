@@ -223,7 +223,7 @@ if len({(portraits / f"{i}.png").read_bytes() for i in range(1, 31)}) != 30 or l
     portraits.glob("[0-9]*-*.png")
 ):
     errors.append("相手の顔は重複と色違いを除いて30種類必要です")
-for music in ("BayTheme", "MatchTheme"):
+for music in ("BayTheme", "MatchTheme", "OrbitTheme", "FallsTheme"):
     with wave.open(str(portraits.parent / (music + ".wav")), "rb") as clip:
         if (clip.getnchannels(), clip.getframerate(), clip.getsampwidth()) != (
             2,
