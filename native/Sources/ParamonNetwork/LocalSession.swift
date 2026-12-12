@@ -36,6 +36,7 @@ final class LocalSession: @unchecked Sendable {
     private var listener: NWListener?
     private var browser: NWBrowser?
     private var connection: NWConnection?
+    private var pendingMatch: Message?
     private var endpoints: [String: NWEndpoint] = [:]
 
     func host(room: String, player: String) {
@@ -95,9 +96,15 @@ final class LocalSession: @unchecked Sendable {
 
     func startMatch(seed: Int32, settings: String) {
         queue.sync {
-            guard case .host = role, state == .connected else { return }
-            guard send(Message(kind: .match, seed: seed, payload: settings)) else { return }
-            events.append(Event(kind: "match", seed: seed, payload: settings))
+            guard case .host = role, state == .connected, pendingMatch == nil else { return }
+            let id = UUID()
+            let match = Message(kind: .match, matchID: id, seed: seed, payload: settings)
+            guard send(match) else { return }
+            pendingMatch = match
+            queue.asyncAfter(deadline: .now() + 10) { [weak self] in
+                guard let self, pendingMatch?.matchID == id else { return }
+                fail("対戦開始を相手に確認できませんでした。")
+            }
         }
     }
 
@@ -241,6 +248,7 @@ final class LocalSession: @unchecked Sendable {
     }
 
     private func closeTransport() {
+        pendingMatch = nil
         closeBrowser()
         listener?.cancel()
         listener = nil
@@ -271,13 +279,14 @@ extension LocalSession {
     }
 
     private enum MessageKind: String, Codable {
-        case hello, match, action
+        case hello, match, matchAck, action
     }
 
     private struct Message: Codable {
         let kind: MessageKind
         var version: Int?
         var name: String?
+        var matchID: UUID?
         var seed: Int32?
         var payload: String?
     }
@@ -339,9 +348,17 @@ extension LocalSession {
                   let name = message.name, !name.isEmpty else { return false }
             setState(.connected, peerName: name)
         case .match:
-            guard case .guest = role, state == .connected,
-                  let seed = message.seed, let payload = message.payload else { return false }
+            guard case .guest = role, state == .connected, let id = message.matchID,
+                  let seed = message.seed, let payload = message.payload,
+                  send(Message(kind: .matchAck, matchID: id))
+            else { return false }
             events.append(Event(kind: "match", seed: seed, payload: payload))
+        case .matchAck:
+            guard case .host = role, state == .connected, let match = pendingMatch,
+                  let id = message.matchID, match.matchID == id
+            else { return false }
+            pendingMatch = nil
+            events.append(Event(kind: "match", seed: match.seed, payload: match.payload))
         case .action:
             guard state == .connected, let payload = message.payload else { return false }
             events.append(Event(kind: "action", payload: payload))
