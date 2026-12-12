@@ -35,6 +35,21 @@ internal static class NetworkBuildPostprocessor
             project.AddFileToBuild(framework, file);
         }
 
+        // 通信の許可ダイアログはアプリ内の言語設定よりも iPadOS の優先言語に従う。
+        foreach (string language in new[] { "ja", "en" })
+        {
+            string name = language + ".lproj";
+            string folder = Path.Combine(buildPath, name);
+            Directory.CreateDirectory(folder);
+            File.Copy(Path.Combine(Application.dataPath, "../native/Resources", name, "InfoPlist.strings"),
+                      Path.Combine(folder, "InfoPlist.strings"), true);
+            project.AddKnownRegion(language);
+            string reference = project.FindFileGuidByProjectPath(name);
+            if (string.IsNullOrEmpty(reference))
+                reference = project.AddFolderReference(name, name, PBXSourceTree.Source);
+            project.AddFileToBuild(app, reference);
+        }
+
         project.AddFrameworkToProject(framework, "Network.framework", false);
         project.SetBuildProperty(framework, "SWIFT_VERSION", "6.0");
         project.SetBuildProperty(app, "ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES", "YES");
