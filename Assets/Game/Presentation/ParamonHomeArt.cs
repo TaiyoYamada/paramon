@@ -83,11 +83,10 @@ public sealed partial class ParamonGame
         Rect sound = R(1086, 28, 84, 76);
         if (Press(sound, playSound: false))
         {
-            meter.mute = !meter.mute;
-            if (!meter.mute)
-                PlayTap(false);
-            if (!capture)
-                PlayerPrefs.SetInt("Paramon.Muted", meter.mute ? 1 : 0);
+            if (meter.mute)
+                SetLevels(effectLevel, musicLevel);
+            else
+                SetLevels(0, 0);
         }
         var speaker = Key(sound, slate, Down(sound)).center;
         NavigationIcon(R(speaker.x - 26, speaker.y - 26, 52, 52), meter.mute ? 1 : 0);

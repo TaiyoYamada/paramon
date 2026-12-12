@@ -5,6 +5,8 @@ namespace Paramon.Presentation
 public sealed partial class ParamonGame
 {
     private const float MusicDuckGain = .75f;
+    private static readonly float[] Gains = { 0, .25f, .5f, 1 };
+    private int effectLevel, musicLevel;
     private const float LandingDuckGain = .35f;
     private const float MusicDuckHold = .14f;
     private const float MusicDuckRelease = .24f;
@@ -91,13 +93,13 @@ public sealed partial class ParamonGame
         bool lobby = page is Page.Options or Page.Terms or Page.Privacy || page == Page.Home ||
                      page == Page.Dress || page == Page.Enemies;
         bool fighting = page == Page.Battle && !finishing;
-        float bayTarget = PlayingMovePreview ? .21f * MusicDuckGain : .21f;
+        float bayTarget = PlayingMovePreview && effectLevel > 0 ? .21f * MusicDuckGain : .21f;
         float duckAge = now - lastPrioritySoundAt;
         float recovery = Mathf.SmoothStep(0, 1, (duckAge - MusicDuckHold) / MusicDuckRelease);
         Fade(bayTheme, lobby ? bayTarget : 0, ref bayThemeLevel);
         Fade(matchTheme, fighting ? .235f : 0, ref matchThemeLevel, Mathf.Lerp(MusicDuckGain, 1, recovery));
         landingSource.mute = meter.mute;
-        landingSource.volume = Mathf.Lerp(LandingDuckGain, 1, recovery);
+        landingSource.volume = Gains[effectLevel] * Mathf.Lerp(LandingDuckGain, 1, recovery);
         if (meter.mute && movePreviewAudio && movePreviewAudio.isPlaying)
             movePreviewAudio.Stop();
 
@@ -108,7 +110,7 @@ public sealed partial class ParamonGame
                 source.Play();
             float delta = capture ? 1f / 60 : Time.unscaledDeltaTime;
             level = Mathf.MoveTowards(level, target, delta * (target > 0 ? .32f : .68f));
-            source.volume = level * gain;
+            source.volume = level * gain * Gains[musicLevel];
             if (level == 0 && source.isPlaying)
                 source.Stop();
         }
@@ -116,13 +118,13 @@ public sealed partial class ParamonGame
 
     private void DuckForBattleSound(float now)
     {
-        if (page != Page.Battle || now == lastPrioritySoundAt)
+        if (page != Page.Battle || effectLevel == 0 || now == lastPrioritySoundAt)
             return;
 
         // ミックスの更新と接地音の後に鳴るので、このコマから音量を下げる。
         lastPrioritySoundAt = now;
-        matchTheme.volume = matchThemeLevel * MusicDuckGain;
-        landingSource.volume = LandingDuckGain;
+        matchTheme.volume = matchThemeLevel * MusicDuckGain * Gains[musicLevel];
+        landingSource.volume = LandingDuckGain * Gains[effectLevel];
     }
 
     private void PlayGear(AudioClip sound)

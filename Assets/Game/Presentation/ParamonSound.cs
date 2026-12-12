@@ -312,7 +312,7 @@ public sealed partial class ParamonGame
             enemyMoveSource.panStereo = localSecond ? -.20f : .20f;
             enemyMoveSource.pitch = EnemyMovePitch(playbackSpeed);
             // 命中音と同じコマでは技音を下げ、当たった手応えを残す。
-            enemyMoveSource.volume = volume * (cue >= BattleCue.Impact ? .52f : .82f);
+            enemyMoveSource.volume = Gains[effectLevel] * volume * (cue >= BattleCue.Impact ? .52f : .82f);
             enemyMoveSource.Play();
             lastMoveSoundAt = now;
             DuckForBattleSound(now);

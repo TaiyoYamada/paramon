@@ -11,17 +11,49 @@ public sealed partial class ParamonGame
         RefreshHistory();
     }
 
+    private Texture2D optionIcons;
+
+    private void OptionTitle(int index, float y, string title)
+    {
+        if (Event.current.type != EventType.Repaint)
+            return;
+        optionIcons ??= Resources.Load<Texture2D>("Options");
+        GUI.DrawTextureWithTexCoords(R(137, y - 10, 116, 116), optionIcons,
+                                     R(index % 2 * .5f, index < 2 ? .5f : 0, .5f, .5f));
+        Text(R(270, y, 201, 92), title, 28, white, false, true);
+    }
+
+    private void SetLevels(int effects, int music)
+    {
+        // ホームで音を戻したときは消音直前の組み合わせに戻す。
+        meter.mute = effects == 0 && music == 0;
+        if (!meter.mute)
+        {
+            effectLevel = effects;
+            musicLevel = music;
+            meter.volume = Gains[effects];
+            PlayTap(false);
+        }
+        if (capture)
+            return;
+        PlayerPrefs.SetInt("Paramon.Muted", meter.mute ? 1 : 0);
+        PlayerPrefs.SetInt("Paramon.Effects", effectLevel);
+        PlayerPrefs.SetInt("Paramon.Music", musicLevel);
+        PlayerPrefs.Save();
+    }
+
     private void Options()
     {
-        Panel(R(118, 143, 964, 299));
-        Text(R(175, 174, 320, 82), L.T("options.language"), 32, white, false, true);
-        Text(R(175, 314, 320, 82), L.T("options.sound"), 32, white, false, true);
+        Panel(R(103, 127, 994, 389));
+        OptionTitle(0, 149, L.T("options.language"));
+        OptionTitle(1, 275, L.T("options.effects"));
+        OptionTitle(2, 399, L.T("options.music"));
         for (int i = 0; i < 2; i++)
         {
             bool second = i == 1;
-            float x = 486 + 277 * i;
+            float x = 487 + 288 * i;
             bool selected = L.English == second;
-            if (Button(R(x, 177, 254, 88), L.T(second ? "options.en" : "options.ja"), selected ? gold : slate,
+            if (Button(R(x, 156, 278, 86), L.T(second ? "options.en" : "options.ja"), selected ? gold : slate,
                        28) &&
                 !selected)
             {
@@ -39,27 +71,32 @@ public sealed partial class ParamonGame
                     PersistPlayer();
                 }
             }
-            if (Button(R(x, 314, 254, 88), L.T(second ? "options.off" : "options.on"),
-                       meter.mute == second ? aqua : slate, 28) &&
-                meter.mute != second)
-            {
-                meter.mute = second;
-                if (!second)
-                    PlayTap(false);
-                if (!capture)
-                {
-                    PlayerPrefs.SetInt("Paramon.Muted", second ? 1 : 0);
-                    PlayerPrefs.Save();
-                }
-            }
         }
-        Panel(R(118, 469, 964, 302));
-        Text(R(175, 488, 807, 71), L.T("options.details"), 29, white, false, true);
-        if (Button(R(169, 579, 410, 83), L.T("options.terms"), null, 26))
+
+        int effects = meter.mute ? 0 : effectLevel;
+        int music = meter.mute ? 0 : musicLevel;
+        for (int level = 0; level < Gains.Length; level++)
+        {
+            string label = level switch {
+                0 => L.T("options.off"),
+                1 => L.T("options.low"),
+                2 => L.T("options.mid"),
+                _ => L.T("options.high")
+            };
+            float x = 487 + 144 * level;
+            if (Button(R(x, 282, 134, 84), label, effects == level ? aqua : slate, 26, playSound: false))
+                SetLevels(level, music);
+            if (Button(R(x, 404, 134, 84), label, music == level ? aqua : slate, 26, playSound: false))
+                SetLevels(effects, level);
+        }
+
+        Panel(R(103, 538, 994, 237));
+        OptionTitle(3, 575, L.T("options.details"));
+        if (Button(R(487, 579, 249, 86), L.T("options.terms"), null, 24))
             Go(Page.Terms);
-        if (Button(R(615, 579, 410, 83), L.T("options.privacy"), null, 26))
+        if (Button(R(745, 579, 308, 86), L.T("options.privacy"), null, 23))
             Go(Page.Privacy);
-        Text(R(152, 684, 895, 54), L.T("options.tip"), 22, muted, true);
+        Text(R(158, 690, 884, 54), L.T("options.tip"), 22, muted, true);
     }
 
     private void Policy()

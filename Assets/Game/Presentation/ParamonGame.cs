@@ -178,6 +178,9 @@ public sealed partial class ParamonGame : MonoBehaviour
         player.Version = ProfileVersion;
         playerName = player.Name;
         meter = gameObject.AddComponent<AudioSource>();
+        effectLevel = PlayerPrefs.GetInt("Paramon.Effects", 3);
+        musicLevel = PlayerPrefs.GetInt("Paramon.Music", 3);
+        meter.volume = Gains[effectLevel];
         meter.mute = PlayerPrefs.GetInt("Paramon.Muted", 0) != 0;
         LoadSounds();
         LoadGearSounds();

@@ -156,6 +156,7 @@ public sealed partial class ParamonGame
             movePreviewAudio.playOnAwake = false;
         }
         movePreviewAudio.pitch = EnemyMovePitch(movePreviewSpeed);
+        movePreviewAudio.volume = Gains[effectLevel];
         if (move != null)
             movePreviewAudio.PlayOneShot(move, contact == null ? .56f : .42f);
         if (contact != null)
