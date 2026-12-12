@@ -9,13 +9,17 @@ namespace Paramon
 public sealed class Capture : MonoBehaviour
 {
     public static float MotionTime { get; private set; } = -1;
+    public static bool Active { get; private set; }
 
     [RuntimeInitializeOnLoadMethod]
     static void EnableOnRequest()
     {
         if (Array.IndexOf(Environment.GetCommandLineArgs(), "-paramonCapture") >= 0 ||
             Environment.GetEnvironmentVariable("PARAMON_CAPTURE_READY") == "1")
+        {
+            Active = true;
             new GameObject("Capture").AddComponent<Capture>();
+        }
     }
 
     IEnumerator Start()

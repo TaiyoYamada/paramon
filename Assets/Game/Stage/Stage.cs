@@ -431,6 +431,9 @@ public sealed partial class Stage : MonoBehaviour
                 var actor = actors[side];
                 var pose = poses[side];
                 float phase = ActionTime - posesSince[side];
+                // 色違いを並べたとき、起動速度によって一体だけ目を閉じないようにする。
+                if (selection && Capture.Active)
+                    phase = Capture.MotionTime < 0 ? 1.25f : Capture.MotionTime;
                 if (celebration)
                     actor.Pose(outcome > 0 ? "award" : outcome < 0 ? "tryAgain" : "draw", age);
                 else if (home)
