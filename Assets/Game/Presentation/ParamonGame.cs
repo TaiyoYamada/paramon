@@ -316,8 +316,12 @@ public sealed partial class ParamonGame : MonoBehaviour
 
         if (page == Page.Replay && capture && Capture.MotionTime >= 0)
         {
+            float motionTime = Capture.MotionTime;
             replayPlaying = true;
-            AdvanceReplay(motionStart + Capture.MotionTime * .5f);
+            int previousReplayIndex = replayIndex;
+            AdvanceReplay(motionStart + motionTime * .5f);
+            if (motionTime > 0)
+                PlayBattleSounds(previousReplayIndex, replayIndex, motionTime, .5f);
         }
         else if (page == Page.Replay && replayPlaying)
         {
@@ -331,7 +335,8 @@ public sealed partial class ParamonGame : MonoBehaviour
         {
             if (Capture.MotionTime >= 0)
             {
-                float clock = motionStart + Capture.MotionTime;
+                float motionTime = Capture.MotionTime;
+                float clock = motionStart + motionTime;
                 if (finishing)
                 {
                     if (clock >= result.Duration + FinishDuration)
@@ -340,15 +345,21 @@ public sealed partial class ParamonGame : MonoBehaviour
                 }
                 if (motionStart < 0)
                 {
-                    OpeningAge = Mathf.Min(Capture.MotionTime, OpeningDuration);
+                    if (motionTime == 0)
+                        PlayOpening();
+                    OpeningAge = Mathf.Min(motionTime, OpeningDuration);
                     Stage.LineUp(OpeningAge / OpeningDuration);
                 }
                 elapsed = Mathf.Clamp(clock, 0, result.Duration);
-                if (Capture.MotionTime == 0)
+                if (motionTime == 0)
                     frameIndex = 0;
+                int previousCaptureIndex = frameIndex;
                 while (frameIndex + 1 < result.Frames.Count && result.Frames[frameIndex + 1].Time <= elapsed)
                     frameIndex++;
-                Stage.Display(result.Frames, frameIndex, localSecond, elapsed, Capture.MotionTime == 0);
+                Stage.Display(result.Frames, frameIndex, localSecond, elapsed, motionTime == 0);
+                // 最初のコマは撮影位置まで進め、そこまでの行動音は鳴らさない。
+                if (motionTime > 0)
+                    PlayBattleSounds(previousCaptureIndex, frameIndex, motionTime, 1f);
                 if (elapsed >= result.Duration)
                     FinishBattle();
             }

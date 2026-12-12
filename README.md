@@ -30,20 +30,22 @@ CSEd’27 AIコースで使用する、iPad横画面の3Dオートバトル。�
 | `scripts/capture /保存先 settings` | 10項目の実演画面を1枚ずつ撮影 |
 | `scripts/capture /保存先 effects` | 開幕と、弾、ガード、命中、回復、補充、炎、氷、雷、直接攻撃、回避、ためる動きを撮影 |
 | `scripts/capture /保存先 clothes` | 着替える6か所、装備なし、左右の向きを含む9枚を撮影 |
-| `scripts/capture /保存先 details` | 保存数やシードの選択、以前の値との比較、HPが変化した場面を含む36枚を撮影 |
+| `scripts/capture /保存先 details` | 保存数やシードの選択、以前の値との比較、HPが変化した場面を含む42枚を撮影 |
 | `scripts/capture /保存先 rooms` | 通信せずにルームの検索から入室・切断までの見本6枚を撮影 |
 | `scripts/capture-models /保存先 variants` | 10種類の相手を戦い方別に50枚撮影 |
-| `scripts/capture-motion Melee 132` | 直接攻撃の前後を毎秒60コマ、132枚（2.2秒）で撮影し、Blenderで無音のMP4に変換 |
+| `scripts/capture-motion Melee 132` | 直接攻撃の前後を毎秒60コマ、132枚（2.2秒）で撮影し、Blenderで効果音付きのMP4に変換 |
 | `scripts/capture-models` | 敵10種類の選択画面を1枚ずつ保存 |
 | `scripts/editor Portraits` | 3Dモデルから敵、顔、服の透過画像を再生成 |
 | `scripts/font` | 画面に使う文字を集め、日本語フォント2種を再生成 |
 | `scripts/editor Simulator` | Apple SiliconのiPadシミュレーター用Xcodeプロジェクトを生成 |
-| `make format` | C#・Swift・Pythonを整形 |
+| `make format` | C#・Objective-C++・Swift・Pythonを整形 |
 | `make lint` | 形式と静的検査 |
 | `make test` | アセット、ルビ、戦闘、通信を検証 |
 | `make verify` | Lint・形式・テストをまとめて実行 |
 
 動きの確認には `scripts/capture-motion ページ名 コマ数 保存先` を使う。Mac版を事前にビルドする。`Replay` でHPが動いた時点から0.5倍再生、`ReplayBoth` で同時に両者が被弾した時点から、`Full` と `FullWin` で対峙から決着まで、`Opening` で対峙から、`FinishWin` と `FinishLoss` で決着の0.6秒前から、`Melee`、`Evading`、`Guard`、`Salvo`、`Fire`、`Ice`、`Lightning`、`Heal`、`Refill`、`Impact` で対象の動きの0.65秒前から記録を描画する。保存先の既定値はDesktopの「PARAMON 4/動き」。`Logs/Motion` に確認用の連番を残すので、長い録画では空き容量に注意する。書き出し時は[コマごとに時間を進める](https://docs.unity3d.com/6000.3/Documentation/ScriptReference/Time-captureFramerate.html)ため、表示性能の計測には使わない。
+
+Mac版の動画撮影では [UnityのAudioRenderer](https://docs.unity3d.com/6000.3/Documentation/ScriptReference/AudioRenderer.html) でゲームの出力を映像と同時に記録する。マイクやMacのほかのアプリの音は録音しない。収録中はスピーカーからゲームの音は出ない。音を切った状態で保存してあれば、撮影した動画でも音は鳴らない。通常の対戦で決着直前に入るスロー演出は、時間の比較用に動画撮影では省く。
 
 撮影先は `scripts/capture /絶対パス` で変更できる。撮影用の対戦は一時プロフィールで実行する。Unityのログは `Logs/` に残る。撮影時には一辺が1024ピクセル以上の画像について、読み込み後の解像度、圧縮方式、繰り返し方法を `Texture` で始まる行に出す。Macでの画面撮影にはログイン中のグラフィカルセッションを使う。Xcodeのビルド・テストには `xcb` が必要。実験環境にはUnity内蔵のMonoとPythonのvenvを使う。
 

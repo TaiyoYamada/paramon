@@ -1,5 +1,7 @@
-"""Macで撮った連番を、時刻と色調を保った無音の確認用動画にする。"""
+"""Macで撮った連番とゲームの効果音を、毎秒60コマの確認用動画にする。"""
+import struct
 import sys
+import wave
 from pathlib import Path
 
 import bpy
@@ -23,5 +25,17 @@ scene.render.image_settings.media_type = "VIDEO"
 scene.render.ffmpeg.format = "MPEG4"
 scene.render.ffmpeg.codec = "H264"
 scene.render.ffmpeg.constant_rate_factor = "HIGH"
+# 以前に撮影した連番は音がないため、そのまま映像だけで再生成できる。
+pcm = source / "audio.pcm"
+if pcm.exists():
+    sound = source / "audio.wav"
+    with pcm.open("rb") as data, wave.open(str(sound), "wb") as output:
+        sample_rate, channels = struct.unpack("<ii", data.read(8))
+        output.setparams((channels, 2, sample_rate, 0, "NONE", "not compressed"))
+        while chunk := data.read(65536):
+            output.writeframesraw(chunk)
+    strips.new_sound("PARAMON", str(sound), 2, 1)
+    scene.render.ffmpeg.audio_codec = "AAC"
+    scene.render.ffmpeg.audio_bitrate = 192
 scene.render.filepath = str(destination)
 bpy.ops.render.render(animation=True)

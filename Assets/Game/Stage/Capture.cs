@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.IO;
+using Unity.Collections;
 using Unity.Profiling;
 using UnityEngine;
 
@@ -10,6 +11,22 @@ public sealed class Capture : MonoBehaviour
 {
     public static float MotionTime { get; private set; } = -1;
     public static bool Active { get; private set; }
+
+    BinaryWriter audioOutput;
+    bool recordingAudio;
+
+    void CloseAudio()
+    {
+        if (recordingAudio)
+        {
+            AudioRenderer.Stop();
+            recordingAudio = false;
+        }
+        audioOutput?.Dispose();
+        audioOutput = null;
+    }
+
+    void OnDestroy() => CloseAudio();
 
     [RuntimeInitializeOnLoadMethod]
     static void EnableOnRequest()
@@ -53,15 +70,50 @@ public sealed class Capture : MonoBehaviour
             var end = new WaitForEndOfFrame();
             Time.captureFramerate = 60;
             yield return end;
-            for (int index = 0; index < total; index++)
+            int channels = 0;
+            int exitCode = 1;
+            try
             {
-                MotionTime = index / 60f;
-                yield return end;
-                image.ReadPixels(new Rect(0, 0, Screen.width, Screen.height), 0, 0, false);
-                File.WriteAllBytes(Path.Combine(path, $"{index:D5}.jpg"), image.EncodeToJPG(97));
+                if (Application.platform == RuntimePlatform.OSXPlayer)
+                {
+                    var config = AudioSettings.GetConfiguration();
+                    channels = config.speakerMode.ChannelCount();
+                    recordingAudio = AudioRenderer.Start();
+                    if (!recordingAudio)
+                        throw new InvalidOperationException("AudioRenderer.Start failed.");
+                    audioOutput = new BinaryWriter(File.Create(Path.Combine(path, "audio.pcm")));
+                    audioOutput.Write(config.sampleRate);
+                    audioOutput.Write(channels);
+                }
+                for (int index = 0; index < total; index++)
+                {
+                    MotionTime = index / 60f;
+                    yield return end;
+                    if (recordingAudio)
+                    {
+                        // 0 サンプルのフレームも処理し、端数を次のフレームに持ち越す。
+                        int length = AudioRenderer.GetSampleCountForCaptureFrame() * channels;
+                        using var samples = new NativeArray<float>(length, Allocator.Temp);
+                        if (!AudioRenderer.Render(samples))
+                            throw new InvalidOperationException($"AudioRenderer.Render failed at frame {index}.");
+                        foreach (float sample in samples)
+                        {
+                            float clamped = Mathf.Clamp(sample, -1f, 1f);
+                            short pcm = (short)Mathf.RoundToInt(clamped * (clamped < 0f ? 32768f : 32767f));
+                            audioOutput.Write(pcm);
+                        }
+                    }
+                    image.ReadPixels(new Rect(0, 0, Screen.width, Screen.height), 0, 0, false);
+                    File.WriteAllBytes(Path.Combine(path, $"{index:D5}.jpg"), image.EncodeToJPG(97));
+                }
+                exitCode = 0;
             }
-            Destroy(image);
-            Application.Quit();
+            finally
+            {
+                CloseAudio();
+                Destroy(image);
+                Application.Quit(exitCode);
+            }
             yield break;
         }
         if (Array.IndexOf(args, "-paramonIcon") >= 0)
