@@ -360,10 +360,7 @@ public sealed partial class ParamonGame
     {
         Text(R(area.x, area.y, 84, area.height), value.ToString(unit.Length == 0 ? "0.#" : "0.0") + unit, 18,
              white, false, true);
-        float width = area.width - 92;
-        Plate(R(area.x + 92, area.center.y - 4, width, 8), ink, 4);
-        if (value > 0 && max > 0)
-            Plate(R(area.x + 92, area.center.y - 4, width * Mathf.Clamp01(value / max), 8), color, 4);
+        Gauge(R(area.x + 92, area.center.y - 4, area.width - 92, 8), value, max, color, ink);
     }
 }
 }

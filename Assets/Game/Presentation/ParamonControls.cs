@@ -118,6 +118,14 @@ public sealed partial class ParamonGame
                         color, 0, radius);
     }
 
+    private void Gauge(Rect area, float value, float maximum, Color color, Color? background = null)
+    {
+        Plate(area, background ?? slate, area.height / 2);
+        if (value > 0 && maximum > 0)
+            Plate(R(area.x, area.y, area.width * Mathf.Clamp01(value / maximum), area.height), color,
+                  area.height / 2);
+    }
+
     private static Rect Inset(Rect rect, float amount) => R(rect.x + amount, rect.y + amount,
                                                             rect.width - amount * 2,
                                                             rect.height - amount * 2);

@@ -265,7 +265,7 @@ public sealed partial class ParamonGame
         }
         else
         {
-            BatchBar(R(625, y + 15, 181, 12), average, maximum, color);
+            Gauge(R(625, y + 15, 181, 12), average, maximum, color);
         }
     }
 
@@ -310,15 +310,7 @@ public sealed partial class ParamonGame
         }
         float value = record.Metrics[batchMetric];
         Text(R(x, y, 146, 33), GameCopy.MetricValue(batchMetric, value), 19, white, true, true);
-        BatchBar(R(x + 10, y + 33, 126, 7), value, maximum, color);
-    }
-
-    private void BatchBar(Rect area, float value, float maximum, Color color)
-    {
-        Plate(area, slate, area.height / 2);
-        if (value > 0)
-            Plate(R(area.x, area.y, area.width * Mathf.Clamp01(value / maximum), area.height), color,
-                  area.height / 2);
+        Gauge(R(x + 10, y + 33, 126, 7), value, maximum, color);
     }
 
     private float BatchAverage(List<Record> records)
