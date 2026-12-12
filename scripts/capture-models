@@ -1,0 +1,12 @@
+#!/bin/bash
+set -eu
+cd "$(dirname "$0")/.."
+folder=${1:-"$HOME/Desktop/PARAMON 2/キャラクター"}
+mkdir -p "$folder" Logs
+folder=$(cd "$folder" && pwd)
+models=(岩の巨人 マシンウルフ ドラゴン 植物 アンドロイド 昆虫 深海 鳥 恐竜 エイリアン)
+for i in "${!models[@]}"; do
+    printf -v image '%s/%02d-%s.png' "$folder" "$((i+1))" "${models[$i]}"
+    Builds/Paramon.app/Contents/MacOS/PARAMON -screen-fullscreen 0 -screen-width 1180 -screen-height 820 -paramonPage "Model$((i+1))" -paramonCapture "$image" -logFile "$PWD/Logs/model-$i.log"
+    test -s "$image"
+done
