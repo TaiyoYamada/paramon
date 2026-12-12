@@ -4,9 +4,14 @@ using Paramon.Battle;
 
 internal static class BattleCli
 {
-    public static void Main()
+    public static void Main(string[] arguments)
     {
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+        if (arguments.Length == 1 && arguments[0] == "--rules")
+        {
+            Console.WriteLine($"{BattleSimulation.RulesVersion},{BattleSimulation.Enemies.Count}");
+            return;
+        }
         Console.WriteLine(
             "id,seed,enemy,won,draw,duration,player_hp,enemy_hp,attacks,hit_rate,dodge_rate,healing,energy_depletions," +
             "enemy_attacks,enemy_hit_rate,enemy_dodge_rate,enemy_healing,enemy_energy_depletions,timeout,trace,reverse_trace");
