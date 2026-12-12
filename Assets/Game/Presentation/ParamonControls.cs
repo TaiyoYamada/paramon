@@ -286,7 +286,7 @@ public sealed partial class ParamonGame
             rect = Rebound(rect);
         Strip(rect, keys, R(down ? .5f : 0, (6 - row) / 7f, .5f, 1f / 7), .15f, .15f);
         float margin = Mathf.Min(10, rect.height * .085f);
-        return R(rect.x + margin, rect.y + rect.height * (down ? .12f : .05f), rect.width - margin * 2,
+        return R(rect.x + margin, rect.y + rect.height * (down ? .08f : .01f), rect.width - margin * 2,
                  rect.height * .79f);
     }
 
