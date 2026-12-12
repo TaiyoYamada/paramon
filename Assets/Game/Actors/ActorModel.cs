@@ -504,7 +504,8 @@ public sealed class ActorModel : MonoBehaviour
         phase * .79f + .15f * Mathf.Sin(phase * 1.17f) + .18f * Mathf.Sin(phase * .49f);
 
     public void Pose(string action, float phase, float jolt = 0, float sideSign = 1,
-                     float reactionAge = float.PositiveInfinity, float promptFocus = 0, bool encourage = false)
+                     float reactionAge = float.PositiveInfinity, float promptFocus = 0, bool encourage = false,
+                     int outfitSlot = -1)
     {
         bool running = action == "run" || action == "approach" || action == "retreat" || action == "dodge";
         phase = Mathf.Max(0, phase);
@@ -606,14 +607,43 @@ public sealed class ActorModel : MonoBehaviour
             hip = sideSign > 0 ? 1 - greet : 0;
             break;
         case "dress":
-            float inspect = Mathf.SmoothStep(0, 1, reactionAge / .14f) *
-                            (1 - Mathf.SmoothStep(0, 1, (reactionAge - .24f) / .31f));
-            look = -2 + 10 * inspect;
-            headYaw = -5 * inspect;
-            weightX = -.021f * inspect;
-            arms = 2 - 6 * inspect;
+            float inspect = HomeGesture(reactionAge, 0, .14f, .10f, .31f);
+            look = -2;
+            arms = 2;
             guard = -6;
-            spread = 18 + 4 * inspect;
+            spread = 18;
+            switch (outfitSlot)
+            {
+            case 0:
+            case 1:
+                float sweep = Mathf.SmoothStep(-1, 1, (reactionAge - .12f) / .22f) * inspect;
+                headYaw = 19 * sweep;
+                headRoll = -12 * sweep;
+                look -= 13 * inspect;
+                break;
+            case 2:
+            case 5:
+                tilt = -9 * inspect;
+                look -= 3 * inspect;
+                arms += 16 * inspect;
+                spread += 7 * inspect;
+                break;
+            case 3:
+            case 4:
+                sink = .065f * inspect;
+                tilt = 8 * inspect;
+                look += 26 * inspect;
+                weightZ = -.021f * inspect;
+                spread += 2 * inspect;
+                break;
+            default:
+                look += 10 * inspect;
+                headYaw = -5 * inspect;
+                weightX = -.021f * inspect;
+                arms -= 6 * inspect;
+                spread += 4 * inspect;
+                break;
+            }
             break;
         case "award":
             float gatherVictory =

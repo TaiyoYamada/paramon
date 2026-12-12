@@ -384,7 +384,7 @@ public sealed partial class ParamonGame : MonoBehaviour
         }
         if (capture && Capture.MotionTime == 0 && page == Page.Dress)
         {
-            Stage.React();
+            Stage.React(dressSlot);
             PlayGear(latch);
         }
 

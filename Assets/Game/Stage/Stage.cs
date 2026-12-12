@@ -52,6 +52,7 @@ public sealed partial class Stage : MonoBehaviour
     readonly Vector3[] bodyOffset = new Vector3[2];
     float lineUp;
     float reacted = -10;
+    int outfitReactionSlot = -1;
     bool homeEncouragement;
     float homePromptFocus;
     bool promptHeld;
@@ -92,6 +93,7 @@ public sealed partial class Stage : MonoBehaviour
         if (!dress)
             instance.turn = 0;
         instance.reacted = -10;
+        instance.outfitReactionSlot = -1;
         instance.homeEncouragement = false;
         instance.homePromptFocus = 0;
         instance.promptHeld = false;
@@ -207,12 +209,13 @@ public sealed partial class Stage : MonoBehaviour
 
     public static void LookAtPrompt(bool pressed) => instance.promptHeld = pressed;
 
-    public static bool React()
+    public static bool React(int slot = -1)
     {
         var stage = instance;
         if (!stage.dress && stage.ReactionClock - stage.reacted < 1.05f)
             return false;
         stage.reacted = stage.ReactionClock;
+        stage.outfitReactionSlot = slot;
         stage.homeEncouragement = !stage.homeEncouragement;
         return true;
     }
@@ -612,7 +615,8 @@ public sealed partial class Stage : MonoBehaviour
                                encourage: homeEncouragement);
                 }
                 else if (dress && preview < 0 && frame == null)
-                    actor.Pose("dress", age, reactionAge: ReactionClock - reacted);
+                    actor.Pose("dress", age, reactionAge: ReactionClock - reacted,
+                               outfitSlot: outfitReactionSlot);
                 else if (lineUp < 1)
                 {
                     actor.Pose("idle", lineUp);

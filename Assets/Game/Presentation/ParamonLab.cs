@@ -10,6 +10,7 @@ public sealed partial class ParamonGame
     private BattleSettings beforeAdjustment;
     private int lastAdjustedSetting;
     private BattleSettings dragSettings;
+    private float thumbOffset;
     private int previewShotsPlayed = -1;
     private BattleSettings previousPreview;
     private Texture2D throttle;
@@ -85,7 +86,7 @@ public sealed partial class ParamonGame
                 dressChangedAt = Time.unscaledTime;
                 PersistPlayer();
                 Stage.Show(0, -1, player.Outfit, dress: true);
-                Stage.React();
+                Stage.React(dressSlot);
             }
         }
 
@@ -253,7 +254,9 @@ public sealed partial class ParamonGame
     {
         BattleSettings shown = dragSettings ?? player.Settings;
         Panel(R(28, 124, 400, 698));
-        var referenceSettings = ReferenceRecord?.Settings;
+        Record source = ReferenceRecord;
+        bool canRepeat = CurrentEnemy(source);
+        var referenceSettings = source?.Settings;
         bool comparing = referenceSettings != null;
         int changed = 0;
         for (int index = 0; index < GameCopy.Settings.Length; index++)
@@ -288,9 +291,11 @@ public sealed partial class ParamonGame
         if (comparing)
         {
             Plate(R(44, 141, 368, 45), ink, 10);
-            Text(R(56, 141, 194, 45), L.F("lab.from_log", referenceNumber), 21, white, false, true);
-            Plate(R(248, 158, 11, 11), aqua, 5.5f, graphite);
-            Text(R(261, 141, 141, 45), L.F("lab.changed", changed), 21, aqua, true, true);
+            string record = canRepeat ? L.F("match.log", referenceNumber, source.DisplayName)
+                                      : L.F("lab.from_log", referenceNumber);
+            Text(R(55, 141, 218, 45), record, 19, white, false, true);
+            Plate(R(279, 158, 11, 11), aqua, 5.5f, graphite);
+            Text(R(294, 141, 112, 45), L.F("lab.changed", changed), 18, aqua, true, true);
         }
 
         if (batchRecords.Count > 0 && Button(R(535, 34, 203, 57), L.T("lab.go_to_batch"), null, 20))
@@ -318,8 +323,8 @@ public sealed partial class ParamonGame
         {
             Text(R(814, 453, 80, 48), comparing ? L.T("lab.saved") : L.T("lab.before"), 20,
                  comparing ? aqua : muted, true, true);
-            Text(R(895, 453, 78, 48), current.Values[previous], 22, white, true,
-                 true);
+            Text(R(895, 453, 78, 48), current.Values[previous], 22, previousPreview != null ? aqua : white,
+                 true, true);
             Text(R(974, 456, 26, 45), "→", 21, muted, true, true);
         }
         Rect readout = R(1004, 454, 148, 47);
@@ -329,16 +334,21 @@ public sealed partial class ParamonGame
         Plate(R(readout.x + 7, readout.y + 12, 3, 23), orange, 1.5f, enamel);
         Text(R(1014, 453, 128, 49), current.Values[before], 32,
              new Color32(255, 231, 174, 255), true, true);
+        BattleSettings demonstrated = previousPreview ?? shown;
         Rect connection = R(468, 502, 684, 38);
         if (setting == 1)
         {
-            ElementMark(R(464, 498, 43, 43), shown.PlayerElement());
+            ElementMark(R(464, 498, 43, 43), demonstrated.PlayerElement());
             connection.xMin += 44;
         }
-        Text(connection, GameCopy.SettingConnection(setting, shown), 19, white);
+        Text(connection, GameCopy.SettingConnection(setting, demonstrated), 19,
+             previousPreview != null ? aqua : white);
 
         Rect track = R(554, 543, 511, 60);
-        float position = track.x + before * track.width / lastStep;
+        float spacing = track.width / lastStep;
+        float position = track.x + before * spacing;
+        if (dragSettings != null)
+            position += thumbOffset;
         if (Event.current.type == EventType.Repaint)
         {
             throttle ??= Resources.Load<Texture2D>("Throttle");
@@ -381,8 +391,12 @@ public sealed partial class ParamonGame
         if (dragSettings != null && GUIUtility.hotControl == slider &&
             (action == EventType.MouseDown || action == EventType.MouseDrag || action == EventType.MouseUp))
         {
-            after =
-                Mathf.RoundToInt(Mathf.InverseLerp(track.xMin, track.xMax, input.mousePosition.x) * lastStep);
+            float finger = Mathf.Clamp(input.mousePosition.x - track.x, 0, track.width);
+            // 指を離すときの小さな揺れで、直前の目盛りに戻って音と実演が繰り返されるのを防ぐ。
+            const float margin = 5;
+            if (action == EventType.MouseDown || Mathf.Abs(finger - before * spacing) > spacing * .5f + margin)
+                after = Mathf.RoundToInt(finger / spacing);
+            thumbOffset = Mathf.Clamp((finger - after * spacing) * .18f, -margin, margin);
             releasedSlider = action == EventType.MouseUp;
             if (releasedSlider)
                 GUIUtility.hotControl = 0;
@@ -438,8 +452,6 @@ public sealed partial class ParamonGame
             previewShotsPlayed = setting == 1 || setting == 2 ? 0 : -1;
         }
 
-        Record source = ReferenceRecord;
-        bool canRepeat = CurrentEnemy(source);
         if (Button(R(466, 752, canRepeat ? 141 : 302, 54),
                    canRepeat ? L.T("lab.undo") : L.T("lab.undo_last_change"), null, 20, beforeAdjustment != null))
         {
@@ -457,7 +469,11 @@ public sealed partial class ParamonGame
         {
             if (Button(R(616, 752, 209, 54), L.T("lab.choose_enemy"), null, 20))
                 Go(Page.Enemies);
-            if (Button(R(834, 752, 318, 54), L.T("lab.run_again"), orange, 21))
+            var rematch = R(834, 752, 318, 54);
+            var key = Key(rematch, orange, Down(rematch));
+            Portrait(R(key.x + 7, key.center.y - 20, 40, 40), source.Enemy + 1);
+            Text(R(key.x + 53, key.y, key.width - 62, key.height), L.T("lab.run_again"), 21, ink, true, true);
+            if (Press(rematch, true))
             {
                 enemy = source.Enemy;
                 arena = source.Arena;
