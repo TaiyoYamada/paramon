@@ -11,6 +11,8 @@ public sealed partial class ParamonGame
     private int lastAdjustedSetting;
     private BattleSettings dragSettings;
     private float thumbOffset;
+    private float stepChangedAt = -1;
+    private int litSetting;
     private int previewShotsPlayed = -1;
     private BattleSettings previousPreview;
     private Texture2D throttle;
@@ -360,6 +362,16 @@ public sealed partial class ParamonGame
                                          R(0, 0, lit / 612, .5f));
             GUI.DrawTextureWithTexCoords(R(position - 26, track.center.y - 27, 52, 54), throttle,
                                          R(fraction, dragSettings != null ? 0 : .5f, 52f / 612, .5f));
+            float age = (Time.unscaledTime - stepChangedAt) / .14f;
+            if (setting == litSetting && age < 1)
+            {
+                // つまみは指から遅らせず、目盛りが変わった瞬間に縁だけを光らせる。
+                Color tint = GUI.color;
+                GUI.color = new Color(1, .92f, .65f, 1 - age);
+                GUI.DrawTextureWithTexCoords(R(position - 16, track.center.y - 17, 32, 24), reflection,
+                                             R(.32f - age * .9f, 0, 1, 1));
+                GUI.color = tint;
+            }
         }
         if (showPrevious)
         {
@@ -411,6 +423,8 @@ public sealed partial class ParamonGame
         }
         if (before != after)
         {
+            stepChangedAt = Time.unscaledTime;
+            litSetting = setting;
             previewShotsPlayed = -1;
             previousPreview = null;
             PlayStepSound(after);
