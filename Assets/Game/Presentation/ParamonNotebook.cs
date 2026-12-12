@@ -57,7 +57,11 @@ public sealed partial class ParamonGame
         if (!PlayerPrefs.HasKey(HistoryKey))
             return new Notebook();
         string json = PlayerPrefs.GetString(HistoryKey);
+        if (string.IsNullOrWhiteSpace(json) || json.Trim() == "null")
+            return new Notebook();
         var current = JsonUtility.FromJson<Notebook>(json);
+        if (current.Entries == null || current.Entries.Count == 0)
+            return new Notebook();
         var previous = JsonUtility.FromJson<LegacyNotebook>(json);
         for (int index = 0; index < current.Entries.Count; index++)
         {

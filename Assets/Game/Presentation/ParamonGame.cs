@@ -167,6 +167,8 @@ public sealed partial class ParamonGame : MonoBehaviour
         if (!PlayerPrefs.HasKey(PlayerKey))
             return profile;
         string json = PlayerPrefs.GetString(PlayerKey);
+        if (string.IsNullOrWhiteSpace(json) || json.Trim() == "null")
+            return profile;
         JsonUtility.FromJsonOverwrite(json, profile);
         if (profile.Version == ProfileVersion)
             return profile;
