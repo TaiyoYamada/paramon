@@ -57,7 +57,11 @@ for relative in (
         f"Game/Presentation/Resources/{name}.png"
         for name in ("Badges", "Cup", "Hangar", "Keys", "Mark", "Moves", "Navigation", "Panel")
     ),
-    *(f"Game/Presentation/Resources/Portraits/{i}.png" for i in range(1, 11)),
+    *(
+        f"Game/Presentation/Resources/Portraits/{i}{suffix}.png"
+        for i in range(1, 11)
+        for suffix in ("", "-1", "-2", "-3", "-4")
+    ),
     *(
         f"Game/Presentation/Resources/Portraits/Head{hat}{face}.png"
         for hat in range(3)
@@ -110,6 +114,12 @@ for relative in (
             ">IIBB", header[16:26]
         ) != (512, 512, 8, 6):
             errors.append(f"{relative} は透過用の512×512 RGBA画像ではありません")
+
+portraits = assets / "Game/Presentation/Resources/Portraits"
+for species in range(1, 11):
+    group = [portraits / f"{species}{suffix}.png" for suffix in ("", "-1", "-2", "-3", "-4")]
+    if len({file.read_bytes() for file in group if file.is_file()}) != len(group):
+        errors.append(f"相手{species}の5種類の色がそろっていません")
 
 models = assets / "Game/Actors/Resources/ParamonActors"
 shapes = set()

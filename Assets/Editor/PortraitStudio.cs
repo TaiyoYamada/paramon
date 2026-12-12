@@ -55,16 +55,6 @@ public static class PortraitStudio
                     Object.DestroyImmediate(actor.gameObject);
                 }
 
-            for (int species = 1; species <= 10; species++)
-            {
-                int model = 1 + (species - 1) * 5;
-                var actor = ActorModel.Create(studio.transform, model, null);
-                var head = actor.transform.Find("Body/Head");
-                Frame(camera, head.GetComponentsInChildren<MeshFilter>(), new Vector3(.30f, .14f, 1), true);
-                Write(camera, target, readback, image, species.ToString());
-                Object.DestroyImmediate(actor.gameObject);
-            }
-
             foreach (var light in studio.GetComponentsInChildren<Light>())
                 light.intensity *= .60f;
 
@@ -128,6 +118,27 @@ public static class PortraitStudio
                     Write(camera, target, readback, image, piece);
                     Object.DestroyImmediate(actor.gameObject);
                 }
+
+            // 触角や翼の先で決まる外接枠から、カードの名前に目が隠れない位置に寄せる。
+            float[] zoom = { 1, .95f, .94f, .89f, .95f, .96f, .95f, .97f, .94f, .98f, .97f };
+            var lights = studio.GetComponentsInChildren<Light>();
+            float[] exposure = { 0, .66f, .50f, .57f, .49f, .32f, .55f, .52f, .32f, .44f, .53f };
+            for (int species = 1; species <= 10; species++)
+            {
+                lights[0].intensity = 1.40f * exposure[species];
+                lights[1].intensity = .45f * exposure[species];
+                lights[2].intensity = 1.1f * exposure[species];
+                for (int style = 0; style < ActorModel.Styles; style++)
+                {
+                    int model = 1 + (species - 1) * ActorModel.Styles + style;
+                    var actor = ActorModel.Create(studio.transform, model, null);
+                    var head = actor.transform.Find("Body/Head");
+                    var view = new Vector3(species == 6 ? .14f : .30f, species == 9 ? .04f : .14f, 1);
+                    Frame(camera, head.GetComponentsInChildren<MeshFilter>(), view, true, zoom[species]);
+                    Write(camera, target, readback, image, style == 0 ? species.ToString() : $"{species}-{style}");
+                    Object.DestroyImmediate(actor.gameObject);
+                }
+            }
         }
         finally
         {
@@ -173,10 +184,10 @@ public static class PortraitStudio
         float partHeight = max.y - min.y;
         if (bust)
             min.y -= partHeight * .46f;
-        float side = Mathf.Max(max.x - min.x, max.y - min.y) * (bust ? 1.13f : padding);
+        float side = Mathf.Max(max.x - min.x, max.y - min.y) * (bust ? 1.13f * padding : padding);
         Vector2 center = (min + max) * .5f;
         if (bust)
-            center.y = max.y - side * .44f;
+            center.y = max.y - side * .44f / padding;
         camera.orthographicSize = side * .5f;
         camera.transform.SetPositionAndRotation(rotation * new Vector3(center.x, center.y, -6), rotation);
     }
