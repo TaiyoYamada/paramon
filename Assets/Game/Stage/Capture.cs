@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.IO;
+using Unity.Profiling;
 using UnityEngine;
 
 namespace Paramon
@@ -20,6 +21,8 @@ public sealed class Capture : MonoBehaviour
         Application.runInBackground = true;
         var args = Environment.GetCommandLineArgs();
         yield return new WaitForSecondsRealtime(2);
+        if (Array.IndexOf(args, "-paramonProfile") >= 0)
+            yield return MeasureFrames();
         if (Environment.GetEnvironmentVariable("PARAMON_CAPTURE_READY") == "1")
         {
             // 起動直後のシェーダー準備が長くても、描画前の画面を撮らない。
@@ -65,6 +68,41 @@ public sealed class Capture : MonoBehaviour
         Debug.Log(
             $"Frame {Screen.width}x{Screen.height}, {SystemInfo.graphicsDeviceName}, {Time.smoothDeltaTime*1000:F1} ms");
         Application.Quit();
+    }
+
+    // 結果を文字列にする処理やPNGの圧縮を計測区間に入れない。
+    private static IEnumerator MeasureFrames()
+    {
+        const int samples = 1200;
+        var times = new double[samples];
+        var endOfFrame = new WaitForEndOfFrame();
+        using var draws = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Draw Calls Count");
+        using var triangles = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Triangles Count");
+        using var heap = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "GC Used Memory");
+        long peakDraws = 0, peakTriangles = 0, peakBytes = 0;
+        yield return endOfFrame;
+        var started = Time.realtimeSinceStartupAsDouble;
+        double last = started;
+        int collections = GC.CollectionCount(0);
+        for (int i = 0; i < samples; i++)
+        {
+            yield return endOfFrame;
+            double now = Time.realtimeSinceStartupAsDouble;
+            times[i] = (now - last) * 1000;
+            last = now;
+            if (draws.Valid)
+                peakDraws = Math.Max(draws.LastValue, peakDraws);
+            if (triangles.Valid)
+                peakTriangles = Math.Max(triangles.LastValue, peakTriangles);
+            if (heap.Valid)
+                peakBytes = Math.Max(heap.LastValue, peakBytes);
+        }
+        collections = GC.CollectionCount(0) - collections;
+        Array.Sort(times);
+        Debug.Log($"Rendering {samples} frames at {Screen.width}x{Screen.height}, {SystemInfo.graphicsDeviceName} " +
+                  $"fps={samples/(last-started):F2} p50_ms={times[599]:F2} p95_ms={times[1139]:F2} p99_ms={times[1187]:F2} " +
+                  $"max_draws={(draws.Valid ? peakDraws : -1)} max_triangles={(triangles.Valid ? peakTriangles : -1)} " +
+                  $"max_gc_bytes={(heap.Valid ? peakBytes : -1)} gc_count={collections}");
     }
 }
 }
