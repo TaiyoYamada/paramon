@@ -68,9 +68,10 @@ public sealed partial class Stage
                 }
                 const float muzzle = .48f;
                 float flight = (time - latest) * BattleSimulation.BoltStep(delay) / ((enemyX - x - muzzle) * .1f);
+                if (time - latest < .35f)
+                    pose = "attack";
                 if (flight < 1)
                 {
-                    pose = "attack";
                     Glow(new Vector3(Mathf.Lerp(x + muzzle, enemyX, flight), 1, 0),
                          Vector3.one * (.23f + delay * .16f), elements[0], Quaternion.identity);
                 }
