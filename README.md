@@ -24,12 +24,13 @@ CSEd’27 AIコースで使用する、iPad横画面の3Dオートバトル。�
 | --- | --- |
 | `scripts/editor` | Unityのインポートとコンパイル |
 | `scripts/editor Mac` | `Builds/Paramon.app` を生成 |
+| `experiments/.venv/bin/python scripts/texture_report.py Logs/Mac.log` | Unityの出力に含まれる画面・背景画像を容量順に表示 |
 | `scripts/editor IOS` | iPad・ARM64向けXcodeプロジェクトを生成 |
 | `scripts/capture` | Mac版から3舞台、勝利と敗北、振り返りを含む15枚を撮影し、Desktopの「PARAMON 4」に保存 |
 | `scripts/capture /保存先 settings` | 10項目の実演画面を1枚ずつ撮影 |
 | `scripts/capture /保存先 effects` | 開幕と、弾、ガード、命中、回復、補充、炎、氷、雷、直接攻撃、回避、ためる動きを撮影 |
-| `scripts/capture /保存先 clothes` | 着替える6か所と装備なしの姿を撮影 |
-| `scripts/capture /保存先 details` | 保存数やシードの選択、以前の値との比較、HPが回復した場面を含む21枚を撮影 |
+| `scripts/capture /保存先 clothes` | 着替える6か所、装備なし、左右の向きを含む9枚を撮影 |
+| `scripts/capture /保存先 details` | 保存数やシードの選択、以前の値との比較、HPが変化した場面を含む36枚を撮影 |
 | `scripts/capture /保存先 rooms` | 通信せずにルームの検索から入室・切断までの見本6枚を撮影 |
 | `scripts/capture-models /保存先 variants` | 10種類の相手を戦い方別に50枚撮影 |
 | `scripts/capture-motion Melee 132` | 直接攻撃の前後を毎秒60コマ、132枚（2.2秒）で撮影し、Blenderで無音のMP4に変換 |
