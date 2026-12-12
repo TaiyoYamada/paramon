@@ -25,7 +25,7 @@ CSEd’27 AIコースで使用する、iPad横画面の3Dオートバトル。�
 | `scripts/editor` | Unityのインポートとコンパイル |
 | `scripts/editor Mac` | `Builds/Paramon.app` を生成 |
 | `scripts/editor IOS` | iPad・ARM64向けXcodeプロジェクトを生成 |
-| `scripts/capture` | Mac版から3舞台、勝利と敗北、振り返りを含む15枚を撮影し、Desktopの「PARAMON 3」に保存 |
+| `scripts/capture` | Mac版から3舞台、勝利と敗北、振り返りを含む15枚を撮影し、Desktopの「PARAMON 4」に保存 |
 | `scripts/capture /保存先 settings` | 10項目の実演画面を1枚ずつ撮影 |
 | `scripts/capture-models` | 敵10種類の選択画面を1枚ずつ保存 |
 | `scripts/editor Portraits` | 3Dモデルから敵、顔、服の透過画像を再生成 |
@@ -47,4 +47,4 @@ CSEd’27 AIコースで使用する、iPad横画面の3Dオートバトル。�
 - [開発規約](CONTRIBUTING.md)
 - [実機2台での確認項目](https://github.com/TaiyoYamada/paramon/issues/1)
 
-iPadシミュレーターにインストールした版から撮影する場合は `scripts/capture-ipad <起動中のiPadのUDID> <保存先>` を使う。各画面を撮影用の設定で起動して、シミュレーターのフレームバッファをPNGに保存する。 初回は描画の準備を12秒待つ。第3引数に `Home` や `Settings` のような [撮影ページ名](scripts/capture-pages) を指定すると、その画面だけ撮り直せる。
+iPadシミュレーターにインストールした版から撮影する場合は `scripts/capture-ipad <起動中のiPadのUDID> <保存先>` を使う。各画面を撮影用の設定で起動して、シミュレーターのフレームバッファをPNGに保存する。描画完了をゲームから受け取って撮影する。90秒経っても通知が来ない場合は取り込みを中止する。第3引数に `Home` や `Settings` のような [撮影ページ名](scripts/capture-pages) を指定すると、その画面だけ撮り直せる。

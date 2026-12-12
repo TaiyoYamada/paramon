@@ -10,7 +10,8 @@ public sealed class Capture : MonoBehaviour
     [RuntimeInitializeOnLoadMethod]
     static void EnableOnRequest()
     {
-        if (Array.IndexOf(Environment.GetCommandLineArgs(), "-paramonCapture") >= 0)
+        if (Array.IndexOf(Environment.GetCommandLineArgs(), "-paramonCapture") >= 0 ||
+            Environment.GetEnvironmentVariable("PARAMON_CAPTURE_READY") == "1")
             new GameObject("Capture").AddComponent<Capture>();
     }
 
@@ -18,8 +19,17 @@ public sealed class Capture : MonoBehaviour
     {
         Application.runInBackground = true;
         var args = Environment.GetCommandLineArgs();
-        var path = args[Array.IndexOf(args, "-paramonCapture") + 1];
         yield return new WaitForSecondsRealtime(2);
+        if (Environment.GetEnvironmentVariable("PARAMON_CAPTURE_READY") == "1")
+        {
+            // 起動直後のシェーダー準備が長くても、描画前の画面を撮らない。
+            yield return new WaitForEndOfFrame();
+            yield return new WaitForEndOfFrame();
+            File.WriteAllText(Path.Combine(Application.persistentDataPath, "ParamonCapture.ready"),
+                              Environment.GetEnvironmentVariable("PARAMON_CAPTURE_PAGE"));
+            yield break;
+        }
+        var path = args[Array.IndexOf(args, "-paramonCapture") + 1];
         if (Array.IndexOf(args, "-paramonIcon") >= 0)
         {
             var camera = Camera.main;
