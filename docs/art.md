@@ -2,17 +2,15 @@
 
 Unity が読み込むデータはリポジトリに含める。遊ぶときも、Unity で書き出すときも外部の画像サービスにアクセスしない。生成用の Blender は 5.2.3 LTS を使用した。撮影と見比べには `Logs/ArtDirection/` を使う。アプリに入れるのは採用した画像とモデルだけ。
 
-## 地面
+## 機体と発着場
 
-[Poly Haven の CC0 素材](https://polyhaven.com/license)から次の3点を選んだ。色と凹凸を別々に扱えるため、影や植生を変えても足元の土の粒や落ち葉の形が残る。配布元の 1K JPG の Diffuse と Normal (GL) をそのまま収録している。Unity では繰り返し表示し、法線は Normal Map として読み込む。
+主人公は競技用のスーツを着たパイロット。顔は曲面のバイザーと左右の発光センサーで表し、首元と関節は黒、外装は白、視線を集めたい胸のコアと肩はオレンジにした。初めて遊ぶときは背中のブースターだけを装備する。保存済みの6か所の装備は引き継ぐ。装備の取り外しで外装に穴が空かないよう、下の素体も作る。
 
-| 会場 | 素材と作者 | 色の MD5 | 法線の MD5 |
-| --- | --- | --- | --- |
-| 草原 | [Park Dirt](https://polyhaven.com/a/park_dirt) · Christopher Melani | `886c84c87cc21d5379675dfa404c9cc9` | `ce48b10becd7bd2146771909a076b74d` |
-| 研究所 | [Forest Floor](https://polyhaven.com/a/forest_floor) · eye-candy.xyz | `d67f308e4b8be6a65989e8dc76ec40fe` | `7cb480d082527766acdf3b6c8cba50f4` |
-| 滝 | [Grass Path 2](https://polyhaven.com/a/grass_path_2) · Rob Tuytel | `48cebe95af233211c9469a9bfe2f42f2` | `aa04d930b6af2bd7e3252e31776822bd` |
+頭、胴、脚、装備を含む主人公と10種類の相手は `scripts/generate_actors.py` で形状を生成する。格納庫では天井と壁の反射を、屋外では視線と法線から決めた方向の全周画像をバイザーや金属に映す。布、皮膚、硬い装甲には別の粗さを使う。`SurfaceNoise.cs` で作る256角のテクスチャは床と機体で共有し、遠くでは縮小した画像を使う。
 
-取得時に [Poly Haven の配布情報](https://polyhaven.com/our-api)と照合した。MD5 は配布元の同一ファイルを特定するための記録。ファイル名は `Assets/Game/Stage/Resources/<素材ID>_diff_1k.jpg` と `<素材ID>_nor_gl_1k.jpg`。射影と濃淡は `Enamel.shader`、風に動く草と小石は `Landscape.cs` と `Wild.shader` にある。勝敗の計算には使わない。
+屋外の床の継ぎ目、留め具、ライン、反射は `Enamel.shader` で計算する。手前で視差が出る手すりと誘導灯は `Landscape.Runway` で1個のメッシュにまとめる。会場に合わせてデッキの塗装と発光色を変える。装備、床、手すりは戦闘の判定に使わない。
+
+動く機体の映り込みは床面で反転したカメラから [Camera.RenderWithShader](https://docs.unity3d.com/6000.3/Documentation/ScriptReference/Camera.RenderWithShader.html) で撮る。対象は `ParamonMirror` タグのある機体だけ。`Mirror.shader` で384×256の色と輪郭を描き、床の傷に応じて参照位置とぼけの強さを変える。腕や足が床から離れるほど反射を薄くする。
 
 ## 撮影と再制作
 
@@ -24,10 +22,10 @@ blender=/Applications/Blender.app/Contents/MacOS/Blender
 "$blender" -b --python-exit-code 1 --python scripts/render_keys.py -- --panel --height 768 --samples 192
 "$blender" -b --python-exit-code 1 --python scripts/render_mark.py -- --width 2016 --samples 128
 cp Logs/ArtDirection/Mark.png Assets/Game/Presentation/Resources/
-"$blender" -b --python-exit-code 1 --python scripts/render_badges.py -- --size 768 --samples 192
+"$blender" -b --python-exit-code 1 --python scripts/render_badges.py -- --size 768 --samples 96
 "$blender" -b --python-exit-code 1 --python scripts/render_dock.py -- --samples 768 --output "$PWD/Assets/Game/Presentation/Resources/Dock.png"
 "$blender" -b --python-exit-code 1 --python scripts/render_navigation.py -- --samples 512 --output "$PWD/Assets/Game/Presentation/Resources/Navigation.png"
-"$blender" -b --python-exit-code 1 --python scripts/render_app_icon.py -- --design portrait --size 1024 --samples 256
+"$blender" -b --python-exit-code 1 --python scripts/render_app_icon.py -- --design portrait --size 1024 --samples 96
 "$blender" -b --python-exit-code 1 --python scripts/render_elements.py -- --size 512 --samples 256
 "$blender" -b --python-exit-code 1 --python scripts/render_tags.py -- --samples 640 --output "$PWD/Assets/Game/Presentation/Resources/Tags.png"
 "$blender" -b --python-exit-code 1 --python scripts/render_versus.py -- --samples 64
@@ -55,11 +53,12 @@ done
 "$blender" -b --python-exit-code 1 --python scripts/render_turn.py -- --final
 cp Logs/ArtDirection/Controls/{Header,Fader}.png Assets/Game/Presentation/Resources/
 cp Logs/ArtDirection/Keys3D/{Keys,Panel}.png Assets/Game/Presentation/Resources/
-"$blender" -b --python-exit-code 1 --python scripts/render_hangar.py -- --width 4096 --samples 512 --output "$PWD/Logs/ArtDirection/LaunchBay.png"
-"$blender" -b --python-exit-code 1 --python scripts/render_hangar.py -- --launch --width 1440 --samples 768 --output "$PWD/Assets/Artwork/FirstFrame.png"
-"$blender" -b --python-exit-code 1 --python scripts/render_hangar.py -- --reflection --width 2048 --samples 512 --output "$PWD/Assets/Game/Stage/Resources/HangarLight.exr" --preview "$PWD/Logs/ArtDirection/HangarLight.png"
+"$blender" -b --python-exit-code 1 --python scripts/stages/panorama.py -- Grassland --card --width 1984 --samples 24 --output "$PWD/scripts/stages/art/Grassland.png"
+"$blender" -b --python-exit-code 1 --python scripts/render_hangar.py -- --width 4096 --samples 80 --output "$PWD/Logs/ArtDirection/LaunchBay.png"
+"$blender" -b --python-exit-code 1 --python scripts/render_hangar.py -- --launch --width 1440 --samples 80 --output "$PWD/Assets/Artwork/FirstFrame.png"
+"$blender" -b --python-exit-code 1 --python scripts/render_hangar.py -- --reflection --width 2048 --samples 48 --output "$PWD/Assets/Game/Stage/Resources/HangarLight.exr" --preview "$PWD/Logs/ArtDirection/HangarLight.png"
 cp Logs/ArtDirection/LaunchBay.png Assets/Game/Stage/Resources/
-"$blender" -b --python-exit-code 1 --python scripts/render_hangar.py -- --workshop --width 2048 --samples 384 --output "$PWD/Logs/ArtDirection/WorkshopRoom.png"
+"$blender" -b --python-exit-code 1 --python scripts/render_hangar.py -- --workshop --width 2048 --samples 48 --output "$PWD/Logs/ArtDirection/WorkshopRoom.png"
 cp Logs/ArtDirection/WorkshopRoom.png Assets/Game/Presentation/Resources/Hangar.png
 ```
 
@@ -69,7 +68,7 @@ cp Logs/ArtDirection/WorkshopRoom.png Assets/Game/Presentation/Resources/Hangar.
 
 設定の保存、結果の数値、一括対戦で選ぶ行には、同じ4段の `Switches.png` を横に3分割して使う。端を5%ずつ残し、中央だけ伸ばす。チェックは `Checks.png` の左が空、右が選択中。
 
-格納庫はホームときせかえで共通。格納庫の戸口から草原の原画が見える。室内をあらかじめ描くため、主人公の足元に落ちる影とキャラクターの動きだけを端末上で計算できる。レンズを変更するときは `LaunchBay.cginc` とホームのカメラ、足元の床の境界を同時に確認する。
+格納庫はホームときせかえで共通。磁気リングと整備用アームの向こうに空中都市が見える。室内をあらかじめ描くため、主人公の足元に落ちる影とキャラクターの動きだけを端末上で計算できる。レンズを変更するときは `LaunchBay.cginc` とホームのカメラ、足元の床の境界を同時に確認する。
 
 iPadの起動中はホームと同じ格納庫を表示する。[Appleの起動画面の設計指針](https://developer.apple.com/design/human-interface-guidelines/launching)に合わせ、変わる服装や操作できないボタンは描かない。iPadOS 27.2のシミュレータではUnityの標準Storyboardを使っている間は黒い画面が残り、横長の画像を中央に表示すると縦向きで白い余白が出た。上下を描き足し、縦横どちらも覆う1440×1440のRGB画像を等倍で中央に置く。中央の高さ900ポイントの範囲がホームの縦画角32度に対応する。各端末で見える範囲は少し異なる。
 
@@ -77,32 +76,28 @@ iPadの起動中はホームと同じ格納庫を表示する。[Appleの起動�
 
 反射用には同じ部屋を高さ1.4 mの位置から全方向に撮る。EXRは2対1、RGB各16ビット浮動小数点。確認用のPNGは明るい部分を圧縮しているため代用できない。Unityで[鏡面反射用の処理](https://docs.unity3d.com/6000.3/Documentation/ScriptReference/TextureImporterSettings-cubemapConvolution.html)をして一辺256のキューブマップに変換する。入室時に切り替えるため、動いている間に全方向を撮影し直す必要はない。
 
-屋外と同じ照明では白い胸板に強い光が集まった。格納庫では正面の光を左に寄せ、入口からの暖かい光で縁を照らす。冷たい逆光も試したが、白い顔の下半分が青黒くなった。対戦に移ると空の反射と屋外の2灯に戻す。
+屋外と同じ照明では白い胸板に強い光が集まった。格納庫では正面の光を左に寄せ、入口からの暖かい光で縁を照らす。冷たい逆光も試したが、白い顔の下半分が青黒くなった。対戦に移ると選んだ会場の全周画像と屋外の2灯に切り替える。
 
-設定の保存、対戦成績、通信ルーム、一括対戦では格納庫を整備机の側から撮影した `Hangar.png` を使う。戸口の夕日と床への映り込みを同じ照明で描く。
+設定の保存、対戦成績、通信ルーム、一括対戦では格納庫を整備机の側から撮影した `Hangar.png` を使う。戸口の光と床への映り込みを同じ照明で描く。
 
 ## 全周の遠景と圧縮
 
-Blenderの正距円筒カメラで俯角15度から仰角30度までを描く。手前は実際の3Dの草、地面、影で、奥の森と建物は全周画像。水平だけを繰り返し、`Backdrop.shader` で経度の境界をまたぐ微分の差を直す。試作は `--width 3072 --samples 3`。草原、研究所、滝を作り直すには次を実行する。
+Blenderの正距円筒カメラで俯角15度から仰角30度までを描く。空中都市は雲海の上の高層ビルと浮遊環、軌道ラボは惑星を望む宇宙施設、光の滝は光が流れ落ちる巨大な構造物。会場の順と内部名はそれぞれ `Grassland`、`Ruins`、`Falls` のまま。`Vista.cginc` で空、床、機体の反射の経度と緯度をそろえる。`Backdrop.shader` で経度の境界をまたぐ微分の差を直す。
 
 ```sh
 mkdir -p Logs/ArtDirection/World
-"$blender" -b --python-exit-code 1 --python scripts/stages/panorama.py -- Grassland --width 14336 --samples 160 --output "$PWD/Logs/ArtDirection/World/GrasslandSky.png"
-"$blender" -b --python-exit-code 1 --python scripts/stages/panorama.py -- Ruins --width 12288 --samples 112 --output "$PWD/Logs/ArtDirection/World/RuinsSky.png"
-"$blender" -b --python-exit-code 1 --python scripts/stages/panorama.py -- Falls --width 16384 --samples 256 --output "$PWD/Logs/ArtDirection/World/FallsSky.png"
-cp Logs/ArtDirection/World/{GrasslandSky,RuinsSky,FallsSky}.png Assets/Game/Stage/Resources/
+"$blender" -b --python-exit-code 1 --python scripts/stages/panorama.py -- Grassland --width 8192 --samples 18 --output "$PWD/Logs/ArtDirection/World/GrasslandSky.png"
+"$blender" -b --python-exit-code 1 --python scripts/stages/panorama.py -- Ruins --width 8192 --samples 16 --output "$PWD/Logs/ArtDirection/World/RuinsSky.png"
+"$blender" -b --python-exit-code 1 --python scripts/stages/panorama.py -- Falls --width 8192 --samples 16 --output "$PWD/Logs/ArtDirection/World/FallsSky.png"
+"$blender" -b --python-exit-code 1 --python scripts/stages/panorama.py -- Falls --flow --width 8192 --samples 12 --output "$PWD/Logs/ArtDirection/World/RiverFlow.png"
+cp Logs/ArtDirection/World/{GrasslandSky,RuinsSky,FallsSky,RiverFlow}.png Assets/Game/Stage/Resources/
 ```
 
-滝では水のメッシュに[頂点の色属性](https://docs.blender.org/api/main/bpy.types.AttributeGroupMesh.html)を付け、同じカメラで水の見える割合、落下時間、筋ごとの位相をRGBに保存する。上端との高低差を h m として、緑は `sqrt(2h/9.81)/4`。二段の滝では各段で時間がゼロに戻る。手前の枝や岩で隠れた場所は黒、霧や輪郭は見える割合で3成分すべてが小さくなる。
+光の滝の流れに `scripts/stages/flow.py` で[頂点の色属性](https://docs.blender.org/api/main/bpy.types.AttributeGroupMesh.html)を付け、同じカメラで見える割合、落下時間、筋ごとの位相をRGBに保存する。上端との高低差を h m として、緑は `sqrt(2h/9.81)/6`。遮られた場所は黒く、輪郭では見える割合で3成分すべてが小さくなる。
 
-```sh
-"$blender" -b --python-exit-code 1 --python scripts/stages/panorama.py -- Falls --flow --width 8192 --samples 32 --output "$PWD/Logs/ArtDirection/World/RiverFlow.png"
-cp Logs/ArtDirection/World/RiverFlow.png Assets/Game/Stage/Resources/
-```
+Unity側では `RiverFlow.png` を色補正せず、緑と青を赤で割って時間と位相を戻す。現在の再生時刻から各点への落下時間を引くと、その水が上端を通った時刻になる。同じ時刻の水に同じ明暗を乗せて流す。背景の座標や構造物は動かさない。`scripts/capture-motion Flow 195` でカメラを固定した相手選択画面を撮れる。
 
-Unity側では `RiverFlow.png` を色補正せず、緑と青を赤で割って時間と位相を戻す。現在の再生時刻から各点への落下時間を引くと、その水が上端を通った時刻になる。同じ時刻の水に同じ明暗を乗せて流す。背景の座標や岩は動かさない。`scripts/capture-motion Flow 195` でカメラを固定した相手選択画面を撮れる。
-
-Unityの [TextureImporter](https://docs.unity3d.com/6000.3/Documentation/ScriptReference/TextureImporter.SetPlatformTextureSettings.html) で iPad は ASTC 4×4、Mac は BC7 に指定する。元の寸法にミップマップを付けたままでは、明示指定後もRGBA32になった。草原の縮小画像を外すと24.5 MBになるが、遠景のぼかしに必要なため、全周画像の各辺を2の累乗へ切り上げ、縮小画像を含めて圧縮する。草原は16,384×2,048で42.7 MB。横幅は [Apple GPUの仕様表](https://developer.apple.com/metal/Metal-Feature-Set-Tables.pdf) にあるApple3の2Dテクスチャ上限に当たる。画角の決まった格納庫と整備室には縮小画像を持たせない。画像サイズはUnityの書き出しログにある `Used Assets` の値で、iPad実機のメモリ使用量は別途測る。
+Unityの [TextureImporter](https://docs.unity3d.com/6000.3/Documentation/ScriptReference/TextureImporter.SetPlatformTextureSettings.html) で iPad は ASTC 4×4、Mac は BC7 に指定する。全周画像の寸法を8,192×1,024にそろえ、遠景のぼかしと反射に使う縮小画像を含めて圧縮する。画角の決まった格納庫と整備室には縮小画像を持たせない。
 
 ## UIの画像と出力サイズ
 
@@ -120,17 +115,17 @@ experiments/.venv/bin/python scripts/texture_report.py Logs/before.log Logs/Mac.
 
 ## 会場選択の画像
 
-3会場とも対戦用の風景を別のカメラから撮る。640×256の横長の画像を高さ55の枠に収める。草原と研究所の遠くの山や空に使う原画は `scripts/stages/art` に置き、会場ボタンの画像とは分ける。
+3会場とも対戦用の風景を別のカメラから撮る。640×256の横長の画像を高さ55の枠に収める。格納庫の窓用の原画は `scripts/stages/art` に分けて置く。
 
 ```sh
-for world in Grassland Ruins Falls; do
-    "$blender" -b --python-exit-code 1 --python scripts/stages/panorama.py -- "$world" --card --width 640 --samples 256 --output "$PWD/Assets/Game/Stage/Resources/$world.png"
-done
+"$blender" -b --python-exit-code 1 --python scripts/stages/panorama.py -- Grassland --card --width 640 --samples 16 --output "$PWD/Assets/Game/Stage/Resources/Grassland.png"
+"$blender" -b --python-exit-code 1 --python scripts/stages/panorama.py -- Ruins --card --width 640 --samples 24 --output "$PWD/Assets/Game/Stage/Resources/Ruins.png"
+"$blender" -b --python-exit-code 1 --python scripts/stages/panorama.py -- Falls --card --width 640 --samples 22 --output "$PWD/Assets/Game/Stage/Resources/Falls.png"
 ```
 
 ## ロゴ
 
-ホームのロゴは文字の輪郭を座標で描き、天面と下の層の厚みを変えて撮影する。「O」の耳と目は主人公から取り入れた。ゲーム内では横幅423の枠に縦横比を保って置く。
+ホームのロゴは文字の輪郭を座標で描き、天面と下の層の厚みを変えて撮影する。「O」には主人公のヘルメットのフィン、バイザー、左右の発光センサーを入れた。ゲーム内では横幅423の枠に縦横比を保って置く。
 
 左側の「きせかえ」と「対戦成績」は、台座と名前の板を一緒に成形してある。`Dock.png` の上段は通常、下段は押したとき。216角の絵の左上から、絵柄の中心は (108, 85)、文字の中心は (108, 163) に置き、押したときだけ両方を7下げる。下の主ボタンを横切る光は、細い線と周りのぼけを1枚にし、天面の内側で動かす。
 
@@ -149,7 +144,7 @@ done
 `scripts/generate_actors.py` の引数 `-- --ao-samples 64 --output Logs/ArtDirection/Contact/64` で低サンプルの試作を別の場所へ書き出せる。本番は標準の4,096本。形状の一部を調整した場合は `-- --species 5 9` のように相手の種類を指定して書き出せる。共通のパレットやバイナリ形式を変更したときは全員を作り直す。Unityでは [Mesh.colors32](https://docs.unity3d.com/6000.3/Documentation/ScriptReference/Mesh-colors32.html) のアルファに入れ、`ActorSurface.shader` で明るさと反射を調整する。目やランプの光には掛けない。
 
 
-頂点色の赤には主人公の布の種類を渡す。岩は32、綾織りは128、襟や手首のリブは255、その他は0。モデルの部位ごとの座標を使うため、袖が動いても模様が布と一緒に動く。織り目の幅が画面上の2画素に近づくと模様を消す。金具と布が同じ関節にあるときは、同じ材質にまとめない。生成元のパレット順を変更するときは `ActorModel.Load` の布の色番号も確認する。
+頂点色の赤には表面の種類を渡す。岩は32、生物の表皮は64、ドラゴンと恐竜の鱗は80、綾織りは128、襟や手首のリブは255、その他は0。モデルの部位ごとの座標を使うため、袖が動いても模様が布と一緒に動く。織り目の幅が画面上の2画素に近づくと模様を消す。鱗の溝は16×16個の点を不規則にずらし、近い2点までの距離の差を使って描く。金具と布が同じ関節にあるときは、同じ材質にまとめない。生成元のパレット順を変更するときは `ActorModel.Load` の布の色番号も確認する。
 
 服の形や色を変えたときは、`scripts/editor Portraits` で着替えの見本を作り直す。左右のそでと胴をまとめたホーム用のジャケットとアプリアイコンには別のカメラを使うため、上の `render_badges.py` と `render_app_icon.py` も実行する。
 
@@ -157,6 +152,6 @@ done
 
 `scripts/actor_paint.py` では直立姿勢で模様をつける。頂点色の緑が色の倍率の変化量、青が光沢の変化量。どちらも128が変化なしで、128を引いて254で割ると変化量になる。頂点に持たせることで、腕や顔を動かすたびに皮膚の模様を計算せずに済む。発光部、瞳、主人公の衣装には模様を加えない。
 
-恐竜の頬と脇腹、太腿には皮膚に縁をつないだ28枚の鱗がある。岩の大きな平面は角の頂点だけでは細かい割れ目を表せない。そこで岩の部分には [Rock Face](https://polyhaven.com/a/rock_face) の1K JPGの赤成分を3方向から投影し、法線の向きに合わせて混ぜている。写真はGreg Zaal、処理はDario Barresi、[CC0](https://polyhaven.com/license)。原本は `Assets/Game/Actors/Resources/rock_face_diff_1k.jpg`、MD5は `220c637db6056b45e7c0a17e6ed8514e`。
+岩の大きな平面は角の頂点だけでは細かい割れ目を表せない。そこで岩の部分には [Rock Face](https://polyhaven.com/a/rock_face) の1K JPGの赤成分を3方向から投影し、法線の向きに合わせて混ぜている。写真はGreg Zaal、処理はDario Barresi、[CC0](https://polyhaven.com/license)。原本は `Assets/Game/Actors/Resources/rock_face_diff_1k.jpg`、MD5は `220c637db6056b45e7c0a17e6ed8514e`。
 
 植物とエイリアンの目は上下のまぶただけが回転し、アンドロイドでは画面上の発光部が横線に変わる。対戦相手の選択中と、ガード、エネルギー補充、回避の各動作に合わせて目を閉じる。静止画撮影では選択後1.25秒のポーズを使う。動画は `scripts/capture-motion Model4 134`、`Model5`、`Model10` で、102、108、114コマ目を中心に確認する。
