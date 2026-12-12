@@ -607,16 +607,59 @@ public sealed partial class Stage
             DrawDodge(side, actors[side], phase);
         else if (pose == "charge" || pose == "ability")
         {
+            bool charging = pose == "charge";
             var point = center + forward * .52f;
             if (actors[side].TryMeleeLimb(out _, out var tip))
-                point = Vector3.Lerp(point, tip, .48f);
-            float energy = Mathf.Clamp01(phase / .95f);
-            float radius = .105f + energy * .105f + .012f * Mathf.Sin(phase * 14);
+                point = Vector3.Lerp(point, tip, charging ? .77f : .48f);
+            float energy = charging ? Mathf.SmoothStep(0, 1, phase / .46f) : Mathf.Clamp01(phase / .95f);
+            float radius = charging ? .085f + energy * .135f
+                                    : .105f + energy * .105f + .012f * Mathf.Sin(phase * 14);
             Color tint = ElementColors[elements[side]];
-            DrawOrb(point, forward, radius, tint, null, .73f + energy * .25f);
             var view = lens.transform;
-            FieldRing(point, view.right, view.up, radius * 1.36f, radius * .31f, phase * 4, 3,
-                      Opacity(tint, .89f));
+            if (charging)
+            {
+                const int segments = 14;
+                Vector3 horizontal = view.right;
+                Vector3 vertical = view.up;
+                var violet = new Color(.36f, .16f, .94f);
+                var lavender = new Color(.83f, .72f, 1f);
+                float strength = .61f + energy * .28f;
+                GlowDisc(point, horizontal * (radius * 2.04f), vertical * (radius * 2.04f),
+                         Opacity(violet, strength * .74f));
+                DrawOrb(point, forward, radius * .64f, tint, null, strength * .75f);
+
+                // 先端へ向かって半径と幅を絞り、光が手元に巻き取られるように見せる。
+                for (int arm = 0; arm < 2; arm++)
+                {
+                    float turn = -phase * 8 + arm * Mathf.PI;
+                    Vector3 outer = point + (horizontal * Mathf.Cos(turn) + vertical * Mathf.Sin(turn)) *
+                                            (radius * 1.98f);
+                    Vector3 inner = outer;
+                    Color previous = Opacity(violet, 0);
+                    for (int segment = 1; segment <= segments; segment++)
+                    {
+                        float along = segment / (float)segments;
+                        float angle = turn + along * 5.1f;
+                        Vector3 ray = horizontal * Mathf.Cos(angle) + vertical * Mathf.Sin(angle);
+                        float reach = radius * Mathf.Lerp(1.98f, .46f, along);
+                        float width = radius * .48f * Mathf.Sin(along * Mathf.PI);
+                        Vector3 nextOuter = point + ray * (reach + width * .5f);
+                        Vector3 nextInner = point + ray * (reach - width * .5f);
+                        Color ribbon = Opacity(Color.Lerp(violet, lavender, arm == 0 ? along : .47f + along * .53f),
+                                               strength * Mathf.Clamp01(along * 6) * (1 - along * .34f));
+                        EffectQuad(inner, outer, nextOuter, nextInner, previous, ribbon);
+                        inner = nextInner;
+                        outer = nextOuter;
+                        previous = ribbon;
+                    }
+                }
+            }
+            else
+            {
+                DrawOrb(point, forward, radius, tint, null, .73f + energy * .25f);
+                FieldRing(point, view.right, view.up, radius * 1.36f, radius * .31f, phase * 4, 3,
+                          Opacity(tint, .89f));
+            }
             for (int i = 0; i < 3; i++)
             {
                 float cycle = Mathf.Repeat(phase * 1.72f + i * .37f, 1);
