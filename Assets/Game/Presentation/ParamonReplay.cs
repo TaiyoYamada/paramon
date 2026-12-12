@@ -5,6 +5,7 @@ namespace Paramon.Presentation
 {
 public sealed partial class ParamonGame
 {
+    private static readonly Color replayHeal = new Color32(196, 238, 101, 255);
     private int replayIndex;
     private float replayTime;
     private bool replayPlaying;
@@ -56,17 +57,19 @@ public sealed partial class ParamonGame
             return;
         }
 
-        Panel(R(28, 565, 1144, 255));
+        Rect replayPanel = R(28, 565, 1144, 255);
+        Panel(replayPanel);
+        ReplayHpChanges(replayPanel);
         Text(R(52, 571, 173, 43), "HPの［変化{へんか}］", 23, white, false, true);
         Plate(R(238, 590, 24, 7), orange, 3);
         Text(R(269, 571, 90, 43), "じぶん", 19, white);
         Plate(R(368, 590, 24, 7), aqua, 3);
         Text(R(399, 571, 111, 43), "［相手{あいて}］", 19, white);
         Text(R(526, 571, 155, 43), "− ダメージ", 19, coral, false, true);
-        Text(R(687, 571, 147, 43), "+ ［回復{かいふく}］", 19, aqua, false, true);
-        Rect seekHint = R(825, 577, 313, 40);
+        Text(R(687, 571, 147, 43), "+ ［回復{かいふく}］", 19, replayHeal, false, true);
+        Rect seekHint = R(835, 576, 303, 34);
         Plate(seekHint, ink, 8);
-        Text(seekHint, "なぞって［時間{じかん}］を［移動{いどう}］", 20, white, true);
+        Text(seekHint, "なぞって［時間{じかん}］を［移動{いどう}］", 20, white, true, true);
 
         ReplayChart(R(107, 619, 1029, 74));
 
@@ -86,6 +89,40 @@ public sealed partial class ParamonGame
     }
 
     private float ReplayHp(BattleFrame frame, bool left) => FrameHp(frame, left != localSecond);
+
+    private void ReplayHpChanges(Rect panelArea)
+    {
+        if (Event.current.type != EventType.Repaint || replayIndex == 0)
+            return;
+
+        var frame = result.Frames[replayIndex];
+        var previous = result.Frames[replayIndex - 1];
+        float localChange = ReplayHp(frame, true) - ReplayHp(previous, true);
+        float opponentChange = ReplayHp(frame, false) - ReplayHp(previous, false);
+        bool localChanged = Mathf.Abs(localChange) >= .05f;
+        bool opponentChanged = Mathf.Abs(opponentChange) >= .05f;
+        if (!localChanged && !opponentChanged)
+            return;
+
+        const float labelWidth = 150;
+        float width = 52 + (localChanged && opponentChanged ? 2 : 1) * labelWidth;
+        Rect caption = R(panelArea.center.x - width / 2, panelArea.y - 35, width, 37);
+        Plate(caption, ink, 8);
+        Text(R(caption.x + 4, caption.y, 44, caption.height), "HP", 18, muted, true, true);
+        float x = caption.x + 52;
+        for (int side = 0; side < 2; side++)
+        {
+            bool left = side == 0;
+            if (left ? !localChanged : !opponentChanged)
+                continue;
+            float change = left ? localChange : opponentChange;
+            string name = left ? "じぶん" : "［相手{あいて}］";
+            Plate(R(x, caption.center.y - 5, 4, 10), left ? orange : aqua, 2);
+            Text(R(x + 12, caption.y, 132, caption.height), name + " " + change.ToString("+0.#;−0.#"), 20,
+                 change > 0 ? replayHeal : coral, false, true);
+            x += labelWidth;
+        }
+    }
 
     private void ReplayChart(Rect chart)
     {
@@ -150,8 +187,8 @@ public sealed partial class ParamonGame
                 Plate(R(x - 5, chart.yMax + 5, 10, 4), coral, 2);
             if (healed)
             {
-                Plate(R(x - 6, chart.yMax + 14, 12, 4), aqua, 2);
-                Plate(R(x - 2, chart.yMax + 10, 4, 12), aqua, 2);
+                Plate(R(x - 6, chart.yMax + 14, 12, 4), replayHeal, 2);
+                Plate(R(x - 2, chart.yMax + 10, 4, 12), replayHeal, 2);
             }
         }
 
