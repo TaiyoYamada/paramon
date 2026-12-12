@@ -45,6 +45,49 @@ public readonly struct BattleProjectile
     }
 }
 
+public enum BattleAttackPhase
+{
+    Warning,
+    Active
+}
+
+public enum BattleAttackShape
+{
+    Line,
+    Circle,
+    Cone,
+    Ring
+}
+
+public readonly struct BattleAttack
+{
+    public int ModelIndex { get; }
+    public BattleAttackPhase Phase { get; }
+    public BattleAttackShape Shape { get; }
+    public float FromX { get; }
+    public float FromZ { get; }
+    public float X { get; }
+    public float Z { get; }
+    public float Radius { get; }
+    public float InnerRadius { get; }
+    public float Height { get; }
+
+    internal BattleAttack(int modelIndex, BattleAttackPhase phase, BattleAttackShape shape, float fromX,
+                          float fromZ, float x, float z, float radius, float innerRadius, float height)
+    {
+        ModelIndex = modelIndex;
+        Phase = phase;
+        Shape = shape;
+        FromX = fromX;
+        FromZ = fromZ;
+        X = x;
+        Z = z;
+        Radius = radius;
+        InnerRadius = innerRadius;
+        Height = height;
+    }
+}
+
 public sealed class EnemyProfile
 {
     public string Name { get; }
@@ -85,6 +128,9 @@ public sealed class BattleFrame
     public BattleElement PlayerElement { get; internal set; }
     public BattleElement EnemyElement { get; internal set; }
     public IReadOnlyList<BattleProjectile> Projectiles { get; internal set; }
+    public IReadOnlyList<BattleAttack> EnemyAttacks { get; internal set; }
+    public bool EnemyHidden { get; internal set; }
+    public float EnemyHeight { get; internal set; }
 }
 
 public sealed class BattleStats
@@ -122,6 +168,7 @@ public sealed class BattleResult
 
 public static class BattleSimulation
 {
+    public const int RulesVersion = 2;
     public const int MaxHp = 100;
     public const int MaxAmmo = 12;
     public const int FatigueStart = 160;
@@ -156,61 +203,105 @@ public static class BattleSimulation
     internal static float Healing(float duration) => 6 + duration * 15;
     internal static int Refill(float duration) => 2 + Ticks(duration);
 
-    private static readonly string[] ModelNames = { "岩巨人", "機械狼", "ドラゴン", "植物", "アンドロイド",
-                                                    "昆虫",   "深海",   "鳥",       "恐竜", "異星" };
-    private static readonly string[] Abilities = { "岩の盾　守っている間のダメージを大きく減らす",
-                                                   "地をかける足　すばやく間合いを変える",
-                                                   "炎の息　炎の弾が広く届く",
-                                                   "根の力　体力を回復するときに多く回復する",
-                                                   "予備電池　エネルギーを多く補充する",
-                                                   "羽ばたき　つづけてよけやすい",
-                                                   "海の冷気　氷が当たると移動を長く遅くする",
-                                                   "速い羽　飛ばした弾が早く届く",
-                                                   "長い爪　少し遠くから近くの攻撃が当たる",
-                                                   "光のひずみ　雷の弾が少し曲がって追いかける" };
-    private static readonly BattleElement[] ModelElements = {
-        BattleElement.Lightning, BattleElement.Ice,      BattleElement.Fire, BattleElement.Fire,
-        BattleElement.Lightning, BattleElement.Fire,     BattleElement.Ice,  BattleElement.Lightning,
-        BattleElement.Fire,      BattleElement.Lightning
-    };
-    private static readonly string[] TypeNames = { "先手", "大技", "守り", "横移動", "回復" };
-    private static readonly string[] Descriptions = {
-        "近づいて短い準備で何度も攻撃する", "距離を取り、長くためて強い弾を放つ",
-        "早めにガードして連続攻撃をしのぐ", "大きく横へ動き、攻撃を避ける", "体力が減る前に回復し、長く戦う"
-    };
-    private static readonly int[,] TypeSteps = { { 2, 0, 4, 7, 6, 1, 1, 1, 2, 2 },
-                                                 { 8, 8, 3, 7, 5, 3, 3, 3, 3, 6 },
-                                                 { 4, 4, 3, 0, 0, 2, 7, 2, 4, 5 },
-                                                 { 6, 3, 2, 2, 5, 9, 1, 2, 5, 6 },
-                                                 { 5, 5, 2, 3, 2, 4, 4, 8, 8, 7 } };
+    private sealed class EnemyMove
+    {
+        public readonly string Name;
+        public readonly string Ability;
+        public readonly string Description;
+        public readonly BattleElement Element;
+        public readonly int Windup;
+        public readonly int Recovery;
+        public readonly float Damage;
+        public readonly BattleSettings Settings = BattleSettings.Default();
 
-    private static readonly int[,] PressureSteps = { { 1, 1, 6, 8, 7, 1, 2, 1, 3, 1 },
-                                                     { 5, 9, 7, 6, 9, 5, 2, 7, 5, 0 },
-                                                     { 7, 5, 6, 3, 2, 2, 8, 4, 5, 1 },
-                                                     { 9, 4, 7, 5, 2, 9, 0, 7, 4, 1 },
-                                                     { 3, 8, 5, 9, 6, 8, 7, 7, 1, 0 } };
-    private static readonly int[,] CounterSteps = { { 0, 0, 9, 8, 8, 0, 1, 5, 4, 0 },
-                                                    { 9, 9, 3, 8, 8, 2, 5, 9, 0, 8 },
-                                                    { 6, 7, 5, 2, 2, 3, 6, 3, 5, 2 },
-                                                    { 7, 8, 8, 3, 5, 8, 3, 4, 5, 0 },
-                                                    { 5, 6, 8, 4, 2, 4, 4, 8, 8, 2 } };
+        public EnemyMove(string name, string ability, string description, BattleElement element, int windup,
+                         int recovery, float damage, params int[] steps)
+        {
+            Name = name;
+            Ability = ability;
+            Description = description;
+            Element = element;
+            Windup = windup;
+            Recovery = recovery;
+            Damage = damage;
+            for (int index = 0; index < steps.Length; index++)
+                Settings.SetStep(index, steps[index]);
+        }
+    }
+
+    private static readonly EnemyMove[] EnemyMoves = {
+        new EnemyMove("岩の巨人", "地割れ", "細長い地割れ", BattleElement.Lightning, 6, 4, 20, 4, 3, 2, 1, 2,
+                      2, 8, 2, 4, 1),
+        new EnemyMove("マシンウルフ", "飛びかかり", "まっすぐ飛びかかる", BattleElement.Ice, 4, 6, 17, 3, 3,
+                      2, 5, 4, 5, 3, 2, 3, 1),
+        new EnemyMove("ドラゴン", "火炎の息", "扇に広がる炎", BattleElement.Fire, 6, 5, 24, 3, 3, 2, 5, 4, 2,
+                      3, 1, 3, 2),
+        new EnemyMove("植物", "発芽", "種が遅れてはじける", BattleElement.Fire, 4, 7, 22, 8, 3, 2, 4, 3, 3, 5,
+                      4, 5, 2),
+        new EnemyMove("アンドロイド", "照準レーザー", "照準を固定して撃つ", BattleElement.Lightning, 7, 5, 24,
+                      9, 3, 2, 3, 3, 2, 4, 2, 4, 1),
+        new EnemyMove("昆虫", "針の連射", "動きを追って針を三連射", BattleElement.Fire, 3, 4, 9, 5, 3, 2, 4,
+                      4, 6, 2, 2, 3, 1),
+        new EnemyMove("深海", "氷の波", "幅広い氷の波", BattleElement.Ice, 5, 5, 19, 6, 3, 2, 2, 2, 2, 6, 2,
+                      4, 1),
+        new EnemyMove("鳥", "羽の斉射", "左右の斜め方向から羽を飛ばす", BattleElement.Lightning, 5, 5, 16, 7,
+                      3, 2, 4, 4, 6, 2, 2, 3, 1),
+        new EnemyMove("恐竜", "噛みつき", "目の前を噛みつく", BattleElement.Fire, 3, 4, 21, 0, 3, 2, 5, 4, 2,
+                      4, 1, 3, 1),
+        new EnemyMove("エイリアン", "追尾球", "ゆるく曲がって追う球", BattleElement.Lightning, 4, 6, 23, 7, 3,
+                      2, 3, 3, 3, 4, 2, 4, 1),
+        new EnemyMove("カニ", "双ハサミ", "左右のハサミで挟む", BattleElement.Ice, 5, 5, 15, 2, 3, 2, 2, 2, 1,
+                      7, 2, 4, 1),
+        new EnemyMove("クラゲ", "電撃の輪", "外へ広がる電撃の輪", BattleElement.Lightning, 5, 7, 20, 3, 3, 2,
+                      4, 3, 3, 5, 2, 4, 1),
+        new EnemyMove("マンタ", "十字光", "十字に伸びる光", BattleElement.Lightning, 5, 5, 23, 5, 3, 2, 4, 3,
+                      5, 3, 2, 4, 1),
+        new EnemyMove("サソリ", "尾の一撃", "しっぽから毒を投げる", BattleElement.Fire, 5, 6, 23, 7, 3, 2, 4,
+                      4, 2, 4, 2, 4, 1),
+        new EnemyMove("キノコ", "分裂胞子", "ゆっくり進む胞子が分かれる", BattleElement.Fire, 5, 6, 18, 7, 3,
+                      2, 4, 3, 3, 4, 3, 5, 1),
+        new EnemyMove("コブラ", "蛇行毒", "左右に曲がる毒", BattleElement.Ice, 4, 5, 21, 6, 3, 2, 4, 4, 4, 3,
+                      2, 4, 1),
+        new EnemyMove("カメ", "甲羅スピン", "前進しながら甲羅で押す", BattleElement.Ice, 5, 6, 20, 1, 3, 2, 2,
+                      2, 1, 7, 3, 4, 1),
+        new EnemyMove("コウモリ", "二連音波", "間を空けて音波を二発", BattleElement.Lightning, 4, 5, 12, 5, 3,
+                      2, 3, 3, 7, 2, 2, 3, 1),
+        new EnemyMove("イカ", "墨だまり", "何度も当たる墨だまり", BattleElement.Ice, 4, 7, 12, 6, 3, 2, 4, 4,
+                      5, 3, 2, 4, 1),
+        new EnemyMove("サメ", "水中突進", "水に潜って直線を突き抜ける", BattleElement.Ice, 6, 6, 21, 5, 3, 2,
+                      5, 4, 4, 3, 2, 4, 1),
+        new EnemyMove("ランタン", "回る灯", "周りを回る灯", BattleElement.Fire, 5, 6, 20, 2, 3, 2, 3, 3, 2, 5,
+                      3, 4, 1),
+        new EnemyMove("ドリル", "直線貫通", "まっすぐ進む太いドリル", BattleElement.Lightning, 7, 5, 24, 7, 3,
+                      2, 4, 4, 2, 4, 2, 4, 1),
+        new EnemyMove("マグネット", "引き寄せ", "引き寄せてから中心が光る", BattleElement.Lightning, 5, 7, 25,
+                      4, 3, 2, 2, 2, 1, 6, 2, 4, 1),
+        new EnemyMove("コマ", "跳ねコマ", "地面と壁で跳ねながら進む", BattleElement.Fire, 4, 6, 20, 6, 3, 2,
+                      4, 4, 7, 2, 2, 4, 1),
+        new EnemyMove("サボテン", "トゲの輪", "八方へトゲを飛ばす", BattleElement.Fire, 5, 5, 19, 3, 3, 2, 3,
+                      3, 2, 4, 2, 4, 1),
+        new EnemyMove("ユニコーン", "角の槍", "角の先から細い線を突く", BattleElement.Lightning, 4, 5, 23, 5,
+                      3, 2, 4, 4, 5, 3, 2, 4, 1),
+        new EnemyMove("オバケ", "ふい打ち", "消えてから狙った場所に現れる", BattleElement.Ice, 6, 6, 20, 6, 3,
+                      2, 4, 4, 5, 3, 2, 4, 1),
+        new EnemyMove("スライム", "大ジャンプ", "飛び上がって着地で攻撃", BattleElement.Ice, 5, 6, 26, 7, 3,
+                      2, 4, 4, 2, 5, 2, 4, 1),
+        new EnemyMove("トルネード", "竜巻", "ゆっくり動く竜巻を出す", BattleElement.Ice, 4, 7, 17, 6, 3, 2, 4,
+                      4, 5, 3, 2, 4, 1),
+        new EnemyMove("時計フクロウ", "時間差の針", "長針のあとに短針が来る", BattleElement.Lightning, 5, 6,
+                      14, 6, 3, 2, 3, 3, 3, 4, 2, 4, 1),
+    };
 
     public static IReadOnlyList<EnemyProfile> Enemies { get; } = CreateEnemies();
 
     private static IReadOnlyList<EnemyProfile> CreateEnemies()
     {
-        var enemies = new List<EnemyProfile>(ModelNames.Length * TypeNames.Length);
-        for (int model = 0; model < ModelNames.Length; model++)
+        var enemies = new List<EnemyProfile>(EnemyMoves.Length);
+        for (int index = 0; index < EnemyMoves.Length; index++)
         {
-            int[,] modelSteps = model < 2 ? TypeSteps : model < 6 ? PressureSteps : CounterSteps;
-            for (int type = 0; type < TypeNames.Length; type++)
-            {
-                var settings = BattleSettings.Default();
-                for (int index = 0; index < BattleSettings.ParameterCount; index++)
-                    settings.SetStep(index, modelSteps[type, index]);
-                enemies.Add(new EnemyProfile(ModelNames[model] + "・" + TypeNames[type], Descriptions[type],
-                                             Abilities[model], model, settings));
-            }
+            EnemyMove move = EnemyMoves[index];
+            enemies.Add(
+                new EnemyProfile(move.Name, move.Description, move.Ability, index + 1, move.Settings));
         }
         return enemies.AsReadOnly();
     }
@@ -223,7 +314,7 @@ public static class BattleSimulation
 
     public static BattleResult Run(BattleSettings settings, BattleSettings opponent, int seed = 1)
     {
-        return Simulate(settings, opponent, seed, -1);
+        return Simulate(settings, opponent, seed, 0);
     }
 
     private static BattleResult Simulate(BattleSettings settings, BattleSettings opponent, int seed,
@@ -231,7 +322,7 @@ public static class BattleSimulation
     {
         uint random = unchecked((uint)seed) ^ 0x9E3779B9u;
         float spacing = 2.4f + Roll(ref random) * 0.8f;
-        var player = new Fighter(settings.Normalized(), -1, new Point(-spacing, 0), 1);
+        var player = new Fighter(settings.Normalized(), 0, new Point(-spacing, 0), 1);
         var enemy = new Fighter(opponent.Normalized(), model, new Point(spacing, 0), -1);
         var frames = new List<BattleFrame>(MaxTicks + 1) { Snapshot(0, player, enemy, 0, 0) };
         for (int tick = 1; tick <= MaxTicks; tick++)
@@ -243,7 +334,7 @@ public static class BattleSimulation
             float variance = 0.55f + Roll(ref random) * 0.28f;
             float spread = (Roll(ref random) - 0.5f) * 0.18f;
             float fatigue = 1 + Math.Max(0, tick - FatigueStart) / 85f;
-            bool playerMelee = player.Advance(enemyStart, enemyThreat, variance, spread, fatigue);
+            bool playerMelee = player.Advance(enemyStart, enemyThreat, variance, spread, fatigue, enemy);
             bool enemyMelee = enemy.Advance(playerStart, playerThreat, variance, spread, fatigue);
             float playerDamage = enemy.Resolve(player, enemyMelee);
             float enemyDamage = player.Resolve(enemy, playerMelee);
@@ -302,7 +393,10 @@ public static class BattleSimulation
                                  EnemyFacing = enemy.Facing.Heading,
                                  PlayerElement = player.Element,
                                  EnemyElement = enemy.Element,
-                                 Projectiles = projectiles };
+                                 Projectiles = projectiles,
+                                 EnemyAttacks = enemy.AttackSnapshot(),
+                                 EnemyHidden = enemy.Hidden,
+                                 EnemyHeight = enemy.Height };
     }
 
     private readonly struct Point
@@ -330,6 +424,13 @@ public static class BattleSimulation
         public static Point operator -(Point a, Point b) => new Point(a.X - b.X, a.Z - b.Z);
         public static Point operator *(Point a, float factor) => new Point(a.X * factor, a.Z *factor);
         public static float Dot(Point a, Point b) => a.X * b.X + a.Z * b.Z;
+
+        public Point Rotate(float radians)
+        {
+            float cosine = (float)Math.Cos(radians);
+            float sine = (float)Math.Sin(radians);
+            return this * cosine + Side * sine;
+        }
     }
 
     private sealed class Shot
@@ -349,11 +450,104 @@ public static class BattleSimulation
                                                                                    playerOwned, Element);
     }
 
+    private enum StrikeMotion
+    {
+        Still,
+        Straight,
+        Homing,
+        Arc,
+        Split,
+        Serpentine,
+        Bounce,
+        Orbit,
+        Vortex,
+        Pull
+    }
+
+    private sealed class Strike
+    {
+        public BattleAttackShape Shape;
+        public StrikeMotion Motion;
+        public Point From;
+        public Point To;
+        public Point Origin;
+        public Point Direction;
+        public float Radius;
+        public float InnerRadius;
+        public float Damage;
+        public float Speed;
+        public float Height;
+        public int Age;
+        public int Life;
+        public int Delay;
+        public int PulseInterval;
+        public bool ExpireOnHit;
+        public bool Evaded;
+        public bool Harmless;
+
+        public bool CanWarn => !Harmless && (Delay == 0 || Age + 2 >= Delay);
+        public bool IsWarning => Age < Delay;
+
+        public BattleAttack Snapshot(int model, BattleAttackPhase phase)
+        {
+            return new BattleAttack(model, phase, Shape, From.X, From.Z, To.X, To.Z, Radius, InnerRadius,
+                                    Height);
+        }
+
+        public bool ProjectedContact(Point target)
+        {
+            if (Speed <= 0)
+                return false;
+            Point difference = target - To;
+            float ahead = Point.Dot(difference, Direction);
+            float across = Math.Abs(Point.Dot(difference, Direction.Side));
+            return ahead > 0 && ahead <= Speed * 2 && across <= Radius + HurtRadius;
+        }
+
+        public bool Covers(Point target)
+        {
+            Point axis = To - From;
+            Point offset = target - From;
+            float length = axis.Length;
+            if (Shape == BattleAttackShape.Circle || Shape == BattleAttackShape.Ring)
+            {
+                float distance = (target - To).Length;
+                return distance <= Radius + HurtRadius && distance >= InnerRadius - HurtRadius;
+            }
+
+            Point forward = axis.Unit(new Point(1, 0));
+            float along = Point.Dot(offset, forward);
+            if (Shape == BattleAttackShape.Cone)
+            {
+                float across = Math.Abs(Point.Dot(offset, forward.Side));
+                return along >= -HurtRadius && along <= length + HurtRadius &&
+                       across <= Radius * Math.Max(0, Math.Min(length, along)) / length + HurtRadius;
+            }
+
+            Point nearest = offset - forward * Math.Max(0, Math.Min(length, along));
+            float reach = Radius + HurtRadius;
+            return nearest.LengthSquared <= reach * reach;
+        }
+    }
+
     private sealed class Fighter
     {
         private readonly BattleSettings settings;
         private readonly int model;
         private readonly int chargeTicks;
+        private readonly EnemyMove enemyMove;
+        private readonly List<Strike> strikes = new List<Strike>();
+        private readonly List<Strike> warnings = new List<Strike>();
+        private Point attackOrigin;
+        private Point attackTarget;
+        private int attackTick;
+        private bool mobilityHit;
+        private Strike[] attackWarnings = Array.Empty<Strike>();
+        private readonly List<BattleAttack> displayedStrikes = new List<BattleAttack>();
+        private float attackDamage;
+
+        public bool Hidden { get; private set; }
+        public float Height { get; private set; }
         private int remaining;
         private int burst;
         private int guardCooldown;
@@ -375,7 +569,7 @@ public static class BattleSimulation
         public BattleElement Element;
         public readonly List<Shot> Shots = new List<Shot>(4);
         public readonly BattleStats Stats = new BattleStats();
-        private float Reach => model == 8 ? MeleeReach + 0.6f : MeleeReach;
+        private const float Reach = MeleeReach;
         private int ChainIndex => (int)settings.BurstShots - burst;
         private float ChainPower => 1f / (1 + Math.Max(0, ChainIndex - 2) * 0.18f);
         private float BoltDamage => 6.5f + 11f * settings.ChargeTime;
@@ -387,7 +581,8 @@ public static class BattleSimulation
             Position = position;
             Facing = new Point(side, 0);
             chargeTicks = Ticks(settings.ChargeTime);
-            Element = model < 0 ? settings.PlayerElement() : ModelElements[model];
+            enemyMove = model == 0 ? null : EnemyMoves[model - 1];
+            Element = enemyMove == null ? settings.PlayerElement() : enemyMove.Element;
         }
 
         public float Threat(Point target)
@@ -403,10 +598,46 @@ public static class BattleSimulation
                 if (along >= 0 && along <= shot.Speed * 2.4f && across < shot.Radius + HurtRadius)
                     threat = Math.Max(threat, shot.Damage);
             }
+            if (remaining <= 2)
+                foreach (Strike warning in warnings)
+                    if (warning.Covers(target))
+                        threat = Math.Max(threat, warning.Damage);
+            foreach (Strike strike in strikes)
+                if (strike.CanWarn && (strike.Covers(target) || strike.ProjectedContact(target)))
+                    threat = Math.Max(threat, strike.Damage);
             return threat;
         }
 
-        public bool Advance(Point target, float threat, float variance, float spread, float fatigue)
+        private Point DodgeDirection(Point position, Point facing, Point sideways, float distance)
+        {
+            Point best = sideways;
+            float leastDanger = DodgeDanger(ClampToArena(position + best * distance));
+            foreach (Point direction in new[] { sideways * -1, facing * -1, facing })
+            {
+                float danger = DodgeDanger(ClampToArena(position + direction * distance));
+                if (danger < leastDanger)
+                {
+                    leastDanger = danger;
+                    best = direction;
+                }
+            }
+            return best;
+        }
+
+        private float DodgeDanger(Point target)
+        {
+            float total = 0;
+            foreach (Strike warning in warnings)
+                if (warning.Covers(target))
+                    total += warning.Damage;
+            foreach (Strike strike in strikes)
+                if (strike.CanWarn && (strike.Covers(target) || strike.ProjectedContact(target)))
+                    total += strike.Damage;
+            return total;
+        }
+
+        public bool Advance(Point target, float threat, float variance, float spread, float fatigue,
+                            Fighter attacker = null)
         {
             guardCooldown = Math.Max(0, guardCooldown - 1);
             dodgeCooldown = Math.Max(0, dodgeCooldown - 1);
@@ -415,6 +646,12 @@ public static class BattleSimulation
             Point difference = target - Position;
             float distance = difference.Length;
             Facing = difference.Unit(Facing);
+            if (enemyMove != null && Action == BattleAction.Ability)
+            {
+                if (remaining == 0)
+                    AdvanceAbility(target, variance, fatigue);
+                return false;
+            }
 
             BattleAction? defense =
                 Defense(settings, Action, threat, remaining, Ammo, guardCooldown, dodgeCooldown);
@@ -425,9 +662,11 @@ public static class BattleSimulation
                 Point intended = Position + sideways * settings.DodgeDistance;
                 if (Math.Abs(intended.X) > ArenaLimit || Math.Abs(intended.Z) > ArenaLimit)
                     sideways = sideways * -1;
+                if (attacker?.enemyMove != null)
+                    sideways = attacker.DodgeDirection(Position, Facing, sideways, settings.DodgeDistance);
                 dodgeOrigin = Position;
                 Spend(DodgeCost(settings));
-                dodgeCooldown = model == 5 ? 11 : 16 + settings.GetStep(5);
+                dodgeCooldown = 16 + settings.GetStep(5);
                 int steps = DodgeTicks(settings.DodgeDistance);
                 dodgeStep = sideways * (settings.DodgeDistance / steps);
                 Move(dodgeStep);
@@ -469,13 +708,12 @@ public static class BattleSimulation
                 }
                 break;
             case BattleAction.Heal:
-                float recovered =
-                    Math.Min(MaxHp - Hp, Healing(settings.HealDuration) * (model == 3 ? 1.35f : 1));
+                float recovered = Math.Min(MaxHp - Hp, Healing(settings.HealDuration));
                 Hp += recovered;
                 Stats.Healing += recovered;
                 break;
             case BattleAction.Refill:
-                Ammo = Math.Min(MaxAmmo, Ammo + Refill(settings.RefillDuration) + (model == 4 ? 2 : 0));
+                Ammo = Math.Min(MaxAmmo, Ammo + Refill(settings.RefillDuration));
                 break;
             }
 
@@ -490,26 +728,547 @@ public static class BattleSimulation
             else if (Math.Abs(distance - settings.PreferredDistance) > 0.48f && approachTicks < 5)
             {
                 approachTicks++;
-                float speed = model == 1 ? 0.45f : 0.34f;
+                float speed = model == 2 ? 0.45f : 0.34f;
                 float walk = Math.Min(speed, Math.Abs(distance - settings.PreferredDistance));
                 Point direction = Facing * (distance > settings.PreferredDistance ? 1 : -1);
                 Point previous = Position;
                 Move(direction * (iceTicks > 0 ? walk * 0.55f : walk));
                 if ((Position - previous).LengthSquared < 0.0025f)
-                    StartCharge();
+                    StartCharge(target);
                 else
                     Start(BattleAction.Move, 1);
             }
             else
-                StartCharge();
+                StartCharge(target);
             return false;
         }
 
-        private void StartCharge()
+        private void StartCharge(Point target)
         {
             approachTicks = 0;
             aim = Facing;
-            Start(BattleAction.Charge, chargeTicks);
+            if (enemyMove == null)
+            {
+                Start(BattleAction.Charge, chargeTicks);
+                return;
+            }
+
+            attackOrigin = Position;
+            attackTarget = target;
+            attackTick = 0;
+            mobilityHit = false;
+            warnings.Clear();
+            BuildWarnings();
+            Start(BattleAction.Ability, enemyMove.Windup);
+        }
+
+        public IReadOnlyList<BattleAttack> AttackSnapshot()
+        {
+            if (warnings.Count == 0 && displayedStrikes.Count == 0)
+                return Array.Empty<BattleAttack>();
+            var result = new List<BattleAttack>(warnings.Count + displayedStrikes.Count);
+            foreach (Strike warning in warnings)
+                result.Add(warning.Snapshot(model, BattleAttackPhase.Warning));
+            result.AddRange(displayedStrikes);
+            return result.AsReadOnly();
+        }
+
+        private static Strike Line(Point start, Point end, float radius)
+        {
+            return new Strike { Shape = BattleAttackShape.Line, From = start, To = end, Radius = radius,
+                                Life = 1 };
+        }
+
+        private static Strike Cone(Point start, Point direction, float length, float width)
+        {
+            return new Strike { Shape = BattleAttackShape.Cone, From = start, To = start + direction * length,
+                                Radius = width, Life = 1 };
+        }
+
+        private static Strike Circle(Point center, float radius)
+        {
+            return new Strike { Shape = BattleAttackShape.Circle, From = center, To = center, Radius = radius,
+                                Life = 1 };
+        }
+
+        private static Strike Ring(Point center, float innerRadius, float radius)
+        {
+            Strike ring = Circle(center, radius);
+            ring.Shape = BattleAttackShape.Ring;
+            ring.InnerRadius = innerRadius;
+            return ring;
+        }
+
+        private void BuildWarnings()
+        {
+            Point end = attackOrigin + aim * 6;
+            switch (model)
+            {
+            case 1:
+                warnings.Add(Line(attackOrigin, attackOrigin + aim * 4.11f, 0.58f));
+                break;
+            case 2:
+                warnings.Add(Line(attackOrigin, attackOrigin + aim * LungeDistance(4.2f), 0.48f));
+                break;
+            case 3:
+                warnings.Add(Cone(attackOrigin, aim, 4.8f, 2.1f));
+                break;
+            case 4:
+                warnings.Add(Circle(attackTarget, 1.25f));
+                break;
+            case 5:
+                warnings.Add(Line(attackOrigin, attackOrigin + aim * 10, 0.23f));
+                break;
+            case 6:
+                warnings.Add(Line(attackOrigin, end, 0.13f));
+                break;
+            case 7:
+                warnings.Add(Line(attackOrigin, end, 0.95f));
+                break;
+            case 8:
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    Point wing = attackOrigin + aim.Side * (side * 1.5f);
+                    warnings.Add(Line(wing, wing + aim.Rotate(-side * 0.36f) * 7, 0.17f));
+                }
+                break;
+            case 9:
+                warnings.Add(Cone(attackOrigin, aim, 1.85f, 0.85f));
+                break;
+            case 10:
+                warnings.Add(Circle(attackOrigin + aim * 0.55f, 0.38f));
+                break;
+            case 11:
+                for (int side = -1; side <= 1; side += 2)
+                    warnings.Add(Claw(side));
+                break;
+            case 12:
+                warnings.Add(Ring(attackOrigin, 0, 4.56f));
+                break;
+            case 13:
+                warnings.Add(Line(attackOrigin - aim * 5, attackOrigin + aim * 5, 0.32f));
+                warnings.Add(Line(attackOrigin - aim.Side * 5, attackOrigin + aim.Side * 5, 0.32f));
+                break;
+            case 14:
+                warnings.Add(Circle(attackTarget, 1.2f));
+                break;
+            case 15:
+                warnings.Add(Line(attackOrigin, attackOrigin + aim * 2.3f, 0.35f));
+                break;
+            case 16:
+                warnings.Add(Line(attackOrigin, end, 0.85f));
+                break;
+            case 17:
+                warnings.Add(Circle(attackOrigin + aim * 1.55f, 2.3f));
+                break;
+            case 18:
+                warnings.Add(Cone(attackOrigin, aim, 5.7f, 1.75f));
+                break;
+            case 19:
+                warnings.Add(Circle(attackTarget, 1.5f));
+                break;
+            case 20:
+                warnings.Add(Line(attackOrigin, attackOrigin + aim * LungeDistance(5.8f), 0.72f));
+                break;
+            case 21:
+                warnings.Add(Ring(attackOrigin, 1.6f, 2.65f));
+                break;
+            case 22:
+                warnings.Add(Line(attackOrigin, end, 0.66f));
+                break;
+            case 23:
+                warnings.Add(Circle(attackOrigin, 4.45f));
+                break;
+            case 24:
+                warnings.Add(Line(attackOrigin, attackOrigin + aim.Rotate(0.27f) * 4, 0.4f));
+                break;
+            case 25:
+                for (int direction = 0; direction < 8; direction++)
+                    warnings.Add(Line(attackOrigin,
+                                      attackOrigin + aim.Rotate(direction * (float)Math.PI / 4) * 3, 0.14f));
+                break;
+            case 26:
+                warnings.Add(Line(attackOrigin + aim * 1.21f, attackOrigin + aim * 5.4f, 0.18f));
+                break;
+            case 27:
+                warnings.Add(Circle(attackTarget, 1.45f));
+                break;
+            case 28:
+                warnings.Add(Circle(attackTarget, 2.05f));
+                break;
+            case 29:
+                warnings.Add(Circle(attackOrigin + aim * 0.7f, 1.1f));
+                break;
+            case 30:
+                warnings.Add(Line(attackOrigin, end, 0.24f));
+                break;
+            }
+
+            foreach (Strike warning in warnings)
+                warning.Damage = enemyMove.Damage;
+        }
+
+        private float LungeDistance(float limit) => Math.Min(limit,
+                                                             (attackTarget - attackOrigin).Length + 0.3f);
+
+        private Strike Claw(int side)
+        {
+            return Line(attackOrigin + aim.Side * (side * 1.45f),
+                        attackOrigin + aim * 3.3f + aim.Side * (side * 0.52f), 0.32f);
+        }
+
+        private void AdvanceAbility(Point target, float variance, float fatigue)
+        {
+            if (attackTick == 0)
+            {
+                attackDamage = enemyMove.Damage * variance * fatigue;
+                attackWarnings = warnings.ToArray();
+                warnings.Clear();
+                Spend(2);
+            }
+            int endTick = ExecuteAbility(target, attackTick);
+            if (attackTick++ >= endTick)
+            {
+                Hidden = false;
+                Height = 0;
+                warnings.Clear();
+                attackWarnings = Array.Empty<Strike>();
+                Start(BattleAction.Wait, enemyMove.Recovery);
+            }
+        }
+
+        private void StrikePreview(int index = 0)
+        {
+            AddStrike(attackWarnings[index]);
+        }
+
+        private void AddStrike(Strike strike, float scale = 1)
+        {
+            strike.Damage = attackDamage * scale;
+            strikes.Add(strike);
+        }
+
+        private void Throw(Point origin, Point direction, float speed, float radius, int life,
+                           StrikeMotion motion = StrikeMotion.Straight, float scale = 1)
+        {
+            Strike strike = Line(origin, origin, radius);
+            strike.Motion = motion;
+            strike.Origin = origin;
+            strike.Direction = direction;
+            strike.Speed = speed;
+            strike.Life = life;
+            strike.ExpireOnHit = true;
+            AddStrike(strike, scale);
+        }
+
+        private void WarnUntilImpact(Strike strike)
+        {
+            strike.Damage = enemyMove.Damage;
+            warnings.Clear();
+            warnings.Add(strike);
+        }
+
+        private void Dash(float distance, int step, int steps, float radius, bool canHit)
+        {
+            Point previous = Position;
+            Move(attackOrigin + aim * (distance * (step + 1) / steps) - Position);
+            Strike trail = Line(previous, Position, radius);
+            trail.Harmless = !canHit;
+            AddStrike(trail);
+        }
+
+        private int ExecuteAbility(Point target, int tick)
+        {
+            switch (model)
+            {
+            case 1:
+                Point start = attackOrigin + aim * (tick * 1.37f);
+                Strike crack = Line(start, start + aim * 1.37f, 0.58f);
+                crack.Harmless = mobilityHit;
+                AddStrike(crack);
+                return 2;
+            case 3:
+            case 9:
+                StrikePreview();
+                return 0;
+            case 5:
+                Strike beam = attackWarnings[0];
+                beam.Life = 4;
+                beam.PulseInterval = 3;
+                AddStrike(beam, 0.72f);
+                return 0;
+            case 2:
+                Height = (float)Math.Sin(Math.PI * (tick + 1) / 3) * 0.85f;
+                Dash(LungeDistance(4.2f), tick, 3, 0.48f, !mobilityHit);
+                return 2;
+            case 4:
+                Strike seed = Circle(attackTarget, 1.25f);
+                seed.Delay = 9;
+                seed.Life = 10;
+                AddStrike(seed);
+                return 0;
+            case 6:
+                if (tick % 3 == 0)
+                    Throw(Position, (target - Position).Unit(aim), 0.95f, 0.13f, 10);
+                return 6;
+            case 7:
+                Throw(attackOrigin, aim, 0.67f, 0.95f, 11);
+                return 0;
+            case 8:
+                for (int wing = 0; wing < 2; wing++)
+                {
+                    Strike lane = attackWarnings[wing];
+                    Throw(lane.From, (lane.To - lane.From).Unit(aim), 0.86f, 0.17f, 9, scale: 0.78f);
+                }
+                return 0;
+            case 10:
+                Throw(attackOrigin + aim * 0.55f, aim, 0.49f, 0.35f, 19, StrikeMotion.Homing);
+                return 0;
+            case 11:
+                if (tick == 0)
+                    StrikePreview(0);
+                if (tick == 2)
+                    StrikePreview(1);
+                return 2;
+            case 12:
+                Strike wave = Ring(attackOrigin, tick * 0.76f, (tick + 1) * 0.76f);
+                wave.Harmless = mobilityHit;
+                AddStrike(wave);
+                return 5;
+            case 13:
+                StrikePreview(0);
+                StrikePreview(1);
+                return 0;
+            case 14:
+                Strike venom = Circle(attackTarget, 1.2f);
+                venom.From = attackOrigin;
+                venom.Origin = attackOrigin;
+                venom.Motion = StrikeMotion.Arc;
+                venom.Delay = 6;
+                venom.Life = 7;
+                AddStrike(venom);
+                return 0;
+            case 15:
+                Throw(attackOrigin, aim, 0.31f, 0.35f, 7, StrikeMotion.Split);
+                return 0;
+            case 16:
+                Throw(attackOrigin, aim, 0.57f, 0.29f, 14, StrikeMotion.Serpentine);
+                return 0;
+            case 17:
+                Move(attackOrigin + aim * (3.1f * (tick + 1) / 6) - Position);
+                Strike shell = Circle(Position, 1.35f);
+                shell.Harmless = mobilityHit;
+                AddStrike(shell);
+                return 5;
+            case 18:
+                if (tick == 0)
+                    StrikePreview();
+                if (tick == 2)
+                    WarnUntilImpact(Cone(attackOrigin, aim, 5.7f, 1.75f));
+                if (tick == 5)
+                {
+                    warnings.Clear();
+                    AddStrike(Cone(attackOrigin, aim, 5.7f, 1.75f));
+                }
+                return 5;
+            case 19:
+                Strike ink = Circle(attackTarget, 1.5f);
+                ink.Life = 13;
+                ink.PulseInterval = 4;
+                AddStrike(ink, 0.58f);
+                return 0;
+            case 20:
+                Hidden = tick < 2;
+                if (tick == 0)
+                    WarnUntilImpact(attackWarnings[0]);
+                if (tick == 2)
+                    warnings.Clear();
+                if (tick >= 2)
+                    Dash(LungeDistance(5.8f), tick - 2, 3, 0.72f, !mobilityHit);
+                return 4;
+            case 21:
+                for (int side = -1; side <= 1; side += 2)
+                    Throw(attackOrigin, aim * side, 0, 0.5f, 16, StrikeMotion.Orbit, 0.76f);
+                return 0;
+            case 22:
+                Throw(attackOrigin, aim, 1.12f, 0.66f, 11);
+                return 0;
+            case 23:
+                Strike magnet = Circle(attackOrigin, 4.45f);
+                magnet.Motion = StrikeMotion.Pull;
+                magnet.Delay = 6;
+                magnet.Life = 7;
+                AddStrike(magnet);
+                return 0;
+            case 24:
+                Throw(attackOrigin, aim.Rotate(0.27f), 0.69f, 0.4f, 22, StrikeMotion.Bounce);
+                return 0;
+            case 25:
+                for (int direction = 0; direction < 8; direction++)
+                    Throw(attackOrigin, aim.Rotate(direction * (float)Math.PI / 4), 0.75f, 0.14f, 8);
+                return 0;
+            case 26:
+                Move(aim * 0.66f);
+                AddStrike(Line(Position + aim * 0.55f, Position + aim * 4.74f, 0.18f));
+                return 0;
+            case 27:
+                Hidden = tick < 4;
+                if (tick == 0)
+                    WarnUntilImpact(attackWarnings[0]);
+                if (tick == 4)
+                {
+                    Move(attackTarget - Position);
+                    warnings.Clear();
+                    StrikePreview();
+                }
+                return 4;
+            case 28:
+                if (tick == 0)
+                    WarnUntilImpact(attackWarnings[0]);
+                Height = (float)Math.Sin(Math.PI * (tick + 1) / 7) * 2.1f;
+                Move(attackOrigin + (attackTarget - attackOrigin) * ((tick + 1) / 7f) - Position);
+                if (tick == 6)
+                {
+                    warnings.Clear();
+                    StrikePreview();
+                }
+                return 6;
+            case 29:
+                Strike vortex = Circle(attackOrigin + aim * 0.7f, 1.1f);
+                vortex.Motion = StrikeMotion.Vortex;
+                vortex.Origin = attackOrigin;
+                vortex.Direction = aim;
+                vortex.Life = 22;
+                vortex.PulseInterval = 5;
+                AddStrike(vortex, 0.65f);
+                return 0;
+            case 30:
+                if (tick == 0)
+                    StrikePreview();
+                if (tick == 1)
+                    WarnUntilImpact(ShortHand());
+                if (tick == 5)
+                {
+                    warnings.Clear();
+                    AddStrike(ShortHand(), 0.9f);
+                }
+                return 5;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(model));
+            }
+        }
+
+        private Strike ShortHand()
+        {
+            return Line(attackOrigin, attackOrigin + aim.Rotate(0.37f) * 4.35f, 0.48f);
+        }
+
+        private float ResolveStrikes(Fighter target)
+        {
+            displayedStrikes.Clear();
+            float damage = 0;
+            int strikeCount = strikes.Count;
+            for (int index = strikeCount - 1; index >= 0; index--)
+            {
+                Strike strike = strikes[index];
+                MoveStrike(strike, target);
+                bool active = !strike.IsWarning;
+                displayedStrikes.Add(
+                    strike.Snapshot(model, active ? BattleAttackPhase.Active : BattleAttackPhase.Warning));
+
+                if (active && target.Action == BattleAction.Dodge && strike.Covers(target.dodgeOrigin))
+                    strike.Evaded = true;
+                bool highBounce = strike.Motion == StrikeMotion.Bounce && strike.Height > 0.58f;
+                bool hit = active && !highBounce && !target.Hidden && strike.Covers(target.Position);
+                bool expired = ++strike.Age >= strike.Life ||
+                               (strike.Speed > 0 && strike.Motion != StrikeMotion.Bounce &&
+                                strike.To.LengthSquared > 72);
+                bool pulse = active && (strike.PulseInterval > 0
+                                            ? (strike.Age - 1 - strike.Delay) % strike.PulseInterval == 0
+                                        : strike.ExpireOnHit ? hit || expired
+                                                             : strike.Age == strike.Delay + 1);
+                if (pulse && !strike.Harmless)
+                {
+                    Stats.Attacks++;
+                    float scale = damage > 0 ? 0.35f : 1;
+                    float dealt = Contact(target, hit, strike.Damage * scale, Element, strike.Evaded);
+                    damage += dealt;
+                    if (dealt > 0 && (model == 1 || model == 2 || model == 12 || model == 17 || model == 20))
+                        mobilityHit = true;
+                    strike.Evaded = false;
+                }
+
+                if (!expired && !(hit && strike.ExpireOnHit))
+                    continue;
+                if (strike.Motion == StrikeMotion.Split)
+                    for (int side = -1; side <= 1; side += 2)
+                    {
+                        Strike spore = Line(strike.To, strike.To, 0.25f);
+                        spore.Motion = StrikeMotion.Straight;
+                        spore.Direction = strike.Direction.Rotate(side * 0.52f);
+                        spore.Speed = 0.58f;
+                        spore.ExpireOnHit = true;
+                        spore.Damage = strike.Damage * 0.70f;
+                        spore.Life = 8;
+                        strikes.Add(spore);
+                    }
+                strikes.RemoveAt(index);
+            }
+            return damage;
+        }
+
+        private void MoveStrike(Strike strike, Fighter target)
+        {
+            switch (strike.Motion)
+            {
+            case StrikeMotion.Still:
+                return;
+            case StrikeMotion.Arc:
+                float time = Math.Min(1, (strike.Age + 1f) / strike.Delay);
+                strike.From = strike.Origin + (strike.To - strike.Origin) * time;
+                strike.Height = (float)Math.Sin(Math.PI * time) * 1.8f;
+                return;
+            case StrikeMotion.Pull:
+                if (strike.Age < strike.Delay && target.Action != BattleAction.Guard &&
+                    strike.Covers(target.Position))
+                {
+                    Point inward = strike.To - target.Position;
+                    target.Move(inward.Unit(new Point(0, 0)) * Math.Min(0.33f, inward.Length));
+                }
+                if (strike.Age >= strike.Delay)
+                    strike.Radius = 2.25f;
+                return;
+            case StrikeMotion.Orbit:
+                strike.Shape = BattleAttackShape.Circle;
+                strike.To = strike.Origin + strike.Direction.Rotate(strike.Age * 0.48f) * 2.1f;
+                strike.From = strike.To;
+                return;
+            case StrikeMotion.Vortex:
+                strike.To = strike.Origin + strike.Direction * (0.7f + strike.Age * 0.33f) +
+                            strike.Direction.Side * ((float)Math.Sin(strike.Age * 0.25f) * 0.55f);
+                strike.From = strike.To;
+                return;
+            }
+
+            strike.From = strike.To;
+            if (strike.Motion == StrikeMotion.Homing)
+                strike.Direction =
+                    (strike.Direction + (target.Position - strike.To).Unit(strike.Direction) * 0.28f)
+                        .Unit(strike.Direction);
+            strike.To += strike.Direction * strike.Speed;
+            if (strike.Motion == StrikeMotion.Serpentine)
+                strike.To = strike.Origin + strike.Direction * (strike.Speed * (strike.Age + 1)) +
+                            strike.Direction.Side * ((float)Math.Sin((strike.Age + 1) * 0.82f) * 0.92f);
+            if (strike.Motion == StrikeMotion.Bounce)
+            {
+                if (strike.To.Length > ArenaLimit)
+                {
+                    Point wall = strike.To.Unit(strike.Direction);
+                    strike.Direction -= wall * (2 * Point.Dot(strike.Direction, wall));
+                    strike.To = strike.From + strike.Direction * strike.Speed;
+                }
+                strike.Height = (float)Math.Abs(Math.Sin(strike.Age * Math.PI / 4)) * 0.88f;
+            }
         }
 
         private void Start(BattleAction action, int ticks)
@@ -520,9 +1279,13 @@ public static class BattleSimulation
 
         private void Move(Point offset)
         {
-            Point next = Position + offset;
-            float length = next.Length;
-            Position = length > ArenaLimit ? next * (ArenaLimit / length) : next;
+            Position = ClampToArena(Position + offset);
+        }
+
+        private static Point ClampToArena(Point position)
+        {
+            float length = position.Length;
+            return length > ArenaLimit ? position * (ArenaLimit / length) : position;
         }
 
         private void Spend(int cost)
@@ -554,13 +1317,10 @@ public static class BattleSimulation
             Stats.Attacks++;
             Point heading = (aim + aim.Side * spread).Unit(aim);
             Shots.Add(new Shot { Position = Position + heading * 0.48f, Direction = heading,
-                                 Element = Element,
-                                 Speed = BoltStep(settings.ChargeTime) * (model == 7 ? 1.4f : 1),
+                                 Element = Element, Speed = BoltStep(settings.ChargeTime),
                                  Damage = BoltDamage * variance * fatigue * power *
                                           (Element == BattleElement.Fire ? 1.1f : 1),
-                                 Radius = model == 2                           ? 0.40f
-                                          : Element == BattleElement.Lightning ? 0.14f
-                                                                               : 0.22f });
+                                 Radius = Element == BattleElement.Lightning ? 0.14f : 0.22f });
             Start(BattleAction.Attack, delay);
         }
 
@@ -581,10 +1341,7 @@ public static class BattleSimulation
             {
                 Shot shot = Shots[index];
                 Point difference = target.Position - shot.Position;
-                if (model == 9 && shot.Element == BattleElement.Lightning)
-                    shot.Direction =
-                        (shot.Direction + difference.Unit(shot.Direction) * 0.18f).Unit(shot.Direction);
-                bool hit = Intersects(shot, difference);
+                bool hit = !target.Hidden && Intersects(shot, difference);
                 if (target.Action == BattleAction.Dodge &&
                     Intersects(shot, target.dodgeOrigin - shot.Position))
                     shot.Evaded = true;
@@ -597,6 +1354,8 @@ public static class BattleSimulation
                 }
             }
 
+            if (enemyMove != null)
+                damage += ResolveStrikes(target);
             target.Hp = Math.Max(0, target.Hp - damage);
             return damage;
         }
@@ -619,14 +1378,16 @@ public static class BattleSimulation
                 return 0;
             }
 
+            if (target.Hidden)
+                return 0;
             Stats.Hits++;
             if (element == BattleElement.Ice)
-                target.iceTicks = model == 6 ? 14 : 7;
+                target.iceTicks = model == 7 ? 14 : 7;
             if (target.Action != BattleAction.Guard)
                 return damage;
             if (element == BattleElement.Lightning)
-                return damage * 0.62f;
-            return damage * (target.model == 0 ? 0.18f : 0.32f);
+                return damage * (model == 22 ? 0.76f : 0.62f);
+            return damage * (target.model == 1 ? 0.18f : 0.32f);
         }
     }
 }

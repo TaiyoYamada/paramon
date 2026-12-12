@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.Reflection;
+using System.Linq;
 using Paramon.Battle;
 using UnityEngine;
 
@@ -9,8 +10,8 @@ internal static class BattleChecks
     internal static void Run()
     {
         var fields = typeof(BattleSettings).GetFields(BindingFlags.Public | BindingFlags.Instance);
-        if (fields.Length != 10 || BattleSimulation.Enemies.Count != 50)
-            throw new InvalidOperationException("設定は10項目、練習相手は50体です。");
+        if (fields.Length != 10 || BattleSimulation.Enemies.Count != 30)
+            throw new InvalidOperationException("設定は10項目、練習相手は30体です。");
 
         foreach (var field in fields)
         {
@@ -141,6 +142,8 @@ internal static class BattleChecks
                 throw new InvalidOperationException($"seed={seed} 戦績の集計が一致しません。");
         }
 
+        CheckEnemyAttacks();
+
         var baseline = BattleSettings.Default();
         const int matches = 500;
         var timer = Stopwatch.StartNew();
@@ -151,5 +154,151 @@ internal static class BattleChecks
         UnityEngine.Debug.Log($"戦闘検証 {cases} 組、既定設定 {matches} 戦の平均計算時間 {average:F3} ms");
         if (average > 1000.0 / 60)
             throw new InvalidOperationException("1戦の平均計算時間が60fpsの1フレームを超えました。");
+    }
+
+    private static void CheckEnemyAttacks()
+    {
+        var player = BattleSettings.Default();
+        player.SetStep(0, 9);
+        player.SetStep(5, 9);
+        for (int enemy = 0; enemy < BattleSimulation.Enemies.Count; enemy++)
+        {
+            int model = enemy + 1;
+            if (BattleSimulation.Enemies[enemy].ModelIndex != model)
+                throw new InvalidOperationException($"敵{model}のモデル番号が不正です。");
+
+            var result = BattleSimulation.Run(player, enemy, 12);
+            var replay = BattleSimulation.Run(player, enemy, 12);
+            if (result.Frames.Count != replay.Frames.Count)
+                throw new InvalidOperationException($"敵{model}の再戦で長さが一致しません。");
+
+            for (int tick = 0; tick < result.Frames.Count; tick++)
+            {
+                var first = result.Frames[tick];
+                var repeat = replay.Frames[tick];
+                if (first.EnemyHidden != repeat.EnemyHidden || first.EnemyHeight != repeat.EnemyHeight ||
+                    first.EnemyAttacks.Count != repeat.EnemyAttacks.Count ||
+                    first.Projectiles.Any(shot => !shot.PlayerOwned))
+                    throw new InvalidOperationException($"敵{model}の技の表示が不正です。tick={tick}");
+                for (int index = 0; index < first.EnemyAttacks.Count; index++)
+                {
+                    var attack = first.EnemyAttacks[index];
+                    if (attack.ModelIndex != model || !attack.Equals(repeat.EnemyAttacks[index]) ||
+                        !(attack.Radius > 0 && attack.InnerRadius >= 0 &&
+                          attack.InnerRadius <= attack.Radius))
+                        throw new InvalidOperationException($"敵{model}の技が再現できません。tick={tick}");
+                }
+            }
+
+            var firstMove = result.Frames.SkipWhile(frame => frame.EnemyAttacks.Count == 0)
+                                .TakeWhile(frame => frame.EnemyAttacks.Count != 0)
+                                .ToArray();
+            if (firstMove.Length == 0)
+                throw new InvalidOperationException($"敵{model}の技の予告がありません。");
+            var all = result.Frames.SelectMany(frame => frame.EnemyAttacks).ToArray();
+            var warning = firstMove[0].EnemyAttacks.ToArray();
+            var active = all.Where(attack => attack.Phase == BattleAttackPhase.Active).ToArray();
+            if (warning.Any(attack => attack.Phase != BattleAttackPhase.Warning) || active.Length == 0 ||
+                !ShowsSignature(model, result, warning, active))
+                throw new InvalidOperationException($"敵{model}の固有技の動きが不正です。");
+        }
+    }
+
+    private static bool ShowsSignature(int model, BattleResult result, BattleAttack[] warning,
+                                       BattleAttack[] active)
+    {
+        switch (model)
+        {
+        case 1:
+            return active.Any(attack => Length(attack) < Length(warning[0]) * 0.5f);
+        case 2:
+        case 28:
+            return result.Frames.Any(frame => frame.EnemyHeight > (model == 2 ? 0.5f : 1.5f));
+        case 3:
+            return active.Any(attack => attack.Shape == BattleAttackShape.Cone && attack.Radius > 2);
+        case 4:
+            return result.Frames.Any(
+                frame => frame.EnemyAction != BattleAction.Ability &&
+                         frame.EnemyAttacks.Any(attack => attack.Phase == BattleAttackPhase.Warning));
+        case 5:
+            return active.Any(attack => Length(attack) > 9);
+        case 6:
+            return result.Frames.Count(frame => frame.EnemyAction == BattleAction.Ability &&
+                                                frame.EnemyAttacks.Any(
+                                                    attack => attack.Phase == BattleAttackPhase.Active)) > 2;
+        case 7:
+            return active.Any(attack => attack.Radius > 0.9f && Length(attack) < 0.7f);
+        case 8:
+        case 11:
+            return warning.Length == 2 && warning[0].FromZ != warning[1].FromZ;
+        case 9:
+            return active.Any(attack => attack.Shape == BattleAttackShape.Cone && Length(attack) < 2);
+        case 10:
+            return active.Any(attack => attack.Radius == 0.35f && Length(attack) > 0.45f);
+        case 15:
+            return active.Any(attack => attack.Radius == 0.35f && Length(attack) < 0.32f) &&
+                   active.Any(attack => attack.Radius == 0.25f);
+        case 16:
+            return active.Any(attack => attack.Radius == 0.29f && Length(attack) > 0.75f);
+        case 12:
+            return active.Any(attack => attack.Shape == BattleAttackShape.Ring && attack.InnerRadius > 3);
+        case 13:
+            return warning.Length == 2 &&
+                   Math.Abs((warning[0].X - warning[0].FromX) * (warning[1].X - warning[1].FromX) +
+                            (warning[0].Z - warning[0].FromZ) * (warning[1].Z - warning[1].FromZ)) < 0.01f;
+        case 14:
+            return result.Frames.SelectMany(frame => frame.EnemyAttacks)
+                .Any(attack => attack.Phase == BattleAttackPhase.Warning && attack.Height > 1.5f);
+        case 17:
+            return active.Any(attack => attack.Shape == BattleAttackShape.Circle && attack.Radius == 1.35f);
+        case 18:
+        case 30:
+            return HasSecondPulse(result);
+        case 19:
+            return active.GroupBy(attack => (attack.X, attack.Z)).Any(group => group.Count() >= 13);
+        case 20:
+        case 27:
+            return result.Frames.Any(frame => frame.EnemyHidden);
+        case 21:
+            return warning[0].Shape == BattleAttackShape.Ring &&
+                   active.All(attack => attack.Shape == BattleAttackShape.Circle);
+        case 22:
+            return active.Any(attack => attack.Radius == 0.66f && Length(attack) > 1.1f);
+        case 23:
+            return warning[0].Radius == 4.45f && active.Any(attack => attack.Radius == 2.25f);
+        case 24:
+            return active.Any(attack => attack.Height > 0.8f);
+        case 25:
+            return warning.Length == 8;
+        case 26:
+            return active.Any(attack => attack.Radius == 0.18f && Length(attack) > 4);
+        case 29:
+            return active.Any(attack => attack.Shape == BattleAttackShape.Circle && attack.Radius == 1.1f) &&
+                   active.Select(attack => attack.X).Distinct().Count() > 2;
+        default:
+            throw new ArgumentOutOfRangeException(nameof(model));
+        }
+    }
+
+    private static float Length(BattleAttack attack)
+    {
+        float x = attack.X - attack.FromX;
+        float z = attack.Z - attack.FromZ;
+        return (float)Math.Sqrt(x * x + z * z);
+    }
+
+    private static bool HasSecondPulse(BattleResult result)
+    {
+        int first = -1;
+        for (int tick = 0; tick < result.Frames.Count; tick++)
+        {
+            var attacks = result.Frames[tick].EnemyAttacks;
+            if (!attacks.Any(attack => attack.Phase == BattleAttackPhase.Active))
+                continue;
+            if (first >= 0)
+                return tick - first == 5;
+            first = tick;
+        }
+        return false;
     }
 }
