@@ -95,10 +95,13 @@ public sealed partial class ParamonGame : MonoBehaviour
     private bool localSecond;
     private bool peerReady;
     private bool saved;
-    private bool ShowResultComparison =>
-        !latest.Multiplayer && notebook.Entries.Count > 1 &&
-        !notebook.Entries[1].Multiplayer && notebook.Entries[1].Version == ProfileVersion &&
-        string.IsNullOrEmpty(notebook.Entries[1].Batch);
+    // 履歴は先頭に追加するので、対戦をまたぐ参照は末尾から数えた画面の記録番号で持つ。
+    private Record ReferenceRecord => referenceNumber == 0 ? null : notebook.Entries[notebook.Entries.Count - referenceNumber];
+    private int resultReferenceNumber;
+    private int ComparisonIndex => resultReferenceNumber > 0 ? notebook.Entries.Count - resultReferenceNumber : 1;
+    private bool ShowResultComparison => !latest.Multiplayer && notebook.Entries.Count > 1 &&
+        !notebook.Entries[ComparisonIndex].Multiplayer && notebook.Entries[ComparisonIndex].Version == ProfileVersion &&
+        (resultReferenceNumber > 0 || string.IsNullOrEmpty(notebook.Entries[ComparisonIndex].Batch));
     private int setting;
     private int enemy;
     private int arena;
@@ -243,10 +246,13 @@ public sealed partial class ParamonGame : MonoBehaviour
         if (destination == Page.Settings && (page == Page.Result || page == Page.BatchResult))
         {
             referenceNumber = notebook.Entries.Count;
-            referenceSettings = page == Page.Result ? latest.Settings : batchRecords[0].Settings;
+            undoReference = null;
         }
         if (destination == Page.Home || destination == Page.Battle)
-            referenceSettings = null;
+        {
+            referenceNumber = 0;
+            undoReference = null;
+        }
         if (destination == Page.Presets)
             pendingPresetAction = PresetAction.None;
         page = destination;
@@ -401,8 +407,10 @@ public sealed partial class ParamonGame : MonoBehaviour
         finishStarted = Time.time;
     }
 
+    private static int FixedSeed(int opponent) => 23087 + opponent;
+
     private int SoloSeed(int opponent) => randomSeed ? UnityEngine.Random.Range(1, 999999999)
-                                                     : 23087 + opponent;
+                                                     : FixedSeed(opponent);
 
     private void StartSolo(int seed)
     {
@@ -417,6 +425,7 @@ public sealed partial class ParamonGame : MonoBehaviour
         result = battle;
         recordedPeerOutfit = networkBattle ? peer.Outfit : null;
         latest = MakeRecord(battle, opponent, enemy, seed);
+        resultReferenceNumber = networkBattle ? 0 : referenceNumber;
         saved = false;
         resultMetric = -1;
         finishing = false;

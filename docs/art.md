@@ -29,6 +29,7 @@ cp Logs/ArtDirection/Mark.png Assets/Game/Presentation/Resources/
 "$blender" -b --python-exit-code 1 --python scripts/render_navigation.py -- --samples 512 --output "$PWD/Assets/Game/Presentation/Resources/Navigation.png"
 "$blender" -b --python-exit-code 1 --python scripts/render_app_icon.py -- --design portrait --size 1024 --samples 256
 "$blender" -b --python-exit-code 1 --python scripts/render_elements.py -- --size 512 --samples 256
+"$blender" -b --python-exit-code 1 --python scripts/render_tags.py -- --samples 640 --output "$PWD/Assets/Game/Presentation/Resources/Tags.png"
 "$blender" -b --python-exit-code 1 --python scripts/render_versus.py -- --samples 64
 "$blender" -b --python-exit-code 1 --python scripts/render_lineup.py -- --samples 192
 "$blender" -b --python-exit-code 1 --python scripts/render_finish.py -- --height 448 --samples 256

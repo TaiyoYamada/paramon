@@ -5,8 +5,8 @@ namespace Paramon.Presentation
 {
 public sealed partial class ParamonGame
 {
-    private BattleSettings referenceSettings;
     private int referenceNumber;
+    private int? undoReference;
     private BattleSettings beforeAdjustment;
     private int lastAdjustedSetting;
     private BattleSettings dragSettings;
@@ -252,6 +252,7 @@ public sealed partial class ParamonGame
     {
         BattleSettings shown = dragSettings ?? player.Settings;
         Panel(R(28, 124, 400, 698));
+        var referenceSettings = ReferenceRecord?.Settings;
         bool comparing = referenceSettings != null;
         int changed = 0;
         for (int index = 0; index < GameCopy.Settings.Length; index++)
@@ -420,6 +421,8 @@ public sealed partial class ParamonGame
         {
             player.Settings = beforeAdjustment;
             beforeAdjustment = null;
+            referenceNumber = undoReference ?? referenceNumber;
+            undoReference = null;
             setting = lastAdjustedSetting;
             Stage.Preview(setting, player.Settings, replay: true);
             PersistPlayer();
@@ -438,9 +441,9 @@ public sealed partial class ParamonGame
 
     private void LoadSettings(BattleSettings source, int recordNumber = 0)
     {
-        referenceSettings = recordNumber > 0 ? source : null;
-        referenceNumber = recordNumber;
         RememberAdjustment();
+        undoReference = referenceNumber;
+        referenceNumber = recordNumber;
         player.Settings = source.Clone();
         PersistPlayer();
         Go(Page.Settings);
@@ -449,6 +452,7 @@ public sealed partial class ParamonGame
     private void RememberAdjustment()
     {
         beforeAdjustment = player.Settings.Clone();
+        undoReference = null;
         lastAdjustedSetting = setting;
     }
 

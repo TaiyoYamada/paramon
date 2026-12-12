@@ -10,6 +10,7 @@ public sealed partial class ParamonGame
     private Texture2D gauges;
     private Texture2D collectors;
     private Texture2D venues;
+    private Texture2D tags;
 
     private static readonly BattleAction[] StyleActions = {
         BattleAction.Attack, BattleAction.Charge, BattleAction.Guard, BattleAction.Dodge, BattleAction.Heal
@@ -63,8 +64,34 @@ public sealed partial class ParamonGame
             }
         }
 
-        OpponentTag(R(422, 30, 105, 38), "じぶん", orange);
-        OpponentTag(R(575, 30, 170, 38), $"［相手{{あいて}}］・{GameCopy.Styles[selectedStyle]}", aqua);
+        if (Event.current.type == EventType.Repaint)
+        {
+            tags ??= Resources.Load<Texture2D>("Tags");
+            GUI.DrawTextureWithTexCoords(R(411, 22, 120, 80), tags, R(0, 0, .375f, 1));
+            GUI.DrawTextureWithTexCoords(R(555, 22, 200, 80), tags, R(.375f, 0, .625f, 1));
+            Text(R(419, 29, 104, 38), "じぶん", 19, ink, true, true);
+            Text(R(565, 29, 180, 38), $"［相手{{あいて}}］・{GameCopy.Styles[selectedStyle]}", 19, ink, true, true);
+        }
+        Record source = ReferenceRecord;
+        if (source?.Multiplayer == true)
+        {
+            Panel(R(766, 15, 406, 92));
+            Text(R(776, 19, 386, 40), $"［記録{{きろく}}］ #{referenceNumber}   みんなでバトル", 18, white, true, true);
+            Text(R(776, 59, 386, 38), "パラメータだけを［使{つか}］うよ", 18, gold, true, true);
+        }
+        else if (source != null)
+        {
+            bool sameEnemy = source.Enemy == enemy;
+            bool sameSeed = !randomSeed && FixedSeed(enemy) == source.Seed;
+            Panel(R(766, 15, 406, 92));
+            Plate(R(778, 27, 66, 66), ink, 9);
+            Portrait(R(779, 28, 64, 64), source.Enemy / styleCount + 1, source.Enemy % styleCount);
+            Text(R(850, 19, 312, 40), $"［記録{{きろく}}］ #{referenceNumber}   {source.Opponent}", 18, white, true, true);
+            Text(R(850, 59, 142, 38), sameEnemy ? "［相手{あいて}］  ［同{おな}］じ" : "［相手{あいて}］  ちがう",
+                 18, sameEnemy ? aqua : gold, true, true);
+            string seed = randomSeed ? "［引{ひ}］き［直{なお}］す" : sameSeed ? "［同{おな}］じ" : "ちがう";
+            Text(R(994, 59, 168, 38), "シード  " + seed, 18, sameSeed ? aqua : gold, true, true);
+        }
 
         Text(R(372, 614, 773, 40), GameCopy.Traits[selectedStyle], 24, gold, false, true);
         Plate(R(371, 661, 777, 48), ink, 10);
@@ -103,23 +130,6 @@ public sealed partial class ParamonGame
         Text(R(face.x + 5, face.yMax - 37, face.width - 10, 31), GameCopy.Models[model],
              face.width > 140 ? 20 : 17, selected ? ink : white, true, true);
         return face;
-    }
-
-    private void OpponentTag(Rect tag, string label, Color tint)
-    {
-        if (Event.current.type != EventType.Repaint)
-            return;
-
-        Plate(R(tag.x + 1, tag.y + 3, tag.width - 2, tag.height), new Color32(16, 21, 31, 128), 9);
-        var matrix = GUI.matrix;
-        GUI.matrix *= Matrix4x4.TRS(new Vector3(tag.center.x, tag.yMax - 1, 0),
-                                    Quaternion.Euler(0, 0, 45), Vector3.one);
-        Fill(R(-4, -4, 8, 8), ink);
-        GUI.matrix = matrix;
-
-        Plate(tag, ink, 9);
-        Plate(Inset(tag, 2), tint, 7, enamel);
-        Text(tag, label, 18, ink, true, true);
     }
 
     private void ArenaPicker()
@@ -457,6 +467,8 @@ public sealed partial class ParamonGame
             5 => GameCopy.DodgeRateHelp,
             6 => "［回復{かいふく}］で、じっさいに［増{ふ}］えたHPの［合計{ごうけい}］だよ。",
             7 => "エネルギーが 0 になった［回数{かいすう}］だよ。",
+            _ when !networkBattle && !randomSeed && notebook.Entries.Count == 1 =>
+                "［設定{せってい}］を1つ［変{か}］えて、［次{つぎ}］の［結果{けっか}］と［比{くら}］べてみよう。",
             _ => "［対戦成績{たいせんせいせき}］に［保存{ほぞん}］したよ。［数{かず}］をタップしてみよう。"
         };
         Text(R(539, 550, 606, 49), fact, 20, muted, true);
@@ -464,7 +476,7 @@ public sealed partial class ParamonGame
             Go(Page.Replay);
 
         if (ShowResultComparison)
-            ResultComparison(notebook.Entries[1]);
+            ResultComparison(notebook.Entries[ComparisonIndex]);
 
         if (Button(R(28, 26, 150, 60), "〈 もどる", null, 22))
         {
@@ -472,12 +484,15 @@ public sealed partial class ParamonGame
             return;
         }
         bool compare = notebook.Entries.Count > 1;
+        string compareLabel = resultReferenceNumber > 0
+            ? $"［記録{{きろく}}］ #{resultReferenceNumber} と［比{{くら}}］べる"
+            : compare ? "［前{まえ}］の［記録{きろく}］と［比{くら}］べる" : "［対戦成績{たいせんせいせき}］";
         if (Button(R(28, 723, 350, 94),
-                   compare ? "［前{まえ}］の［記録{きろく}］と［比{くら}］べる" : "［対戦成績{たいせんせいせき}］",
+                   compareLabel,
                    null, 25, symbol: HomeIcon.Notebook))
         {
             firstRecord = 0;
-            secondRecord = 1;
+            secondRecord = ComparisonIndex;
             historyOffset = 0;
             historyChangesOnly = compare;
             largeSettings = false;
@@ -521,7 +536,7 @@ public sealed partial class ParamonGame
         Rect currentTag = R(384, 541, 87, 31);
         Plate(previousTag, aqua, 7, enamel);
         Plate(currentTag, orange, 7, enamel);
-        Text(previousTag, "B ［前{まえ}］", 18, ink, true, true);
+        Text(previousTag, resultReferenceNumber > 0 ? $"B #{resultReferenceNumber}" : "B ［前{まえ}］", 18, ink, true, true);
         Text(currentTag, "A ［今回{こんかい}］", 18, ink, true, true);
         ResultComparisonArrow(556);
 

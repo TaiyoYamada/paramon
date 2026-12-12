@@ -75,6 +75,7 @@ atlas_sizes = {
     "Panel.png": (768, 768),
     "ReplayDesk.png": (3432, 765),
     "Switches.png": (1200, 960),
+    "Tags.png": (1600, 400),
     "Timecode.png": (1800, 208),
     "Turn.png": (1280, 512),
     "Venues.png": (972, 1168),
