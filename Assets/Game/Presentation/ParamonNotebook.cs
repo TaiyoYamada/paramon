@@ -232,8 +232,10 @@ public sealed partial class ParamonGame
         if (comparable && Button(R(595, 376, 113, 36), historyChangesOnly ? "すべて" : "［違{ちが}］いだけ",
                                  historyChangesOnly ? gold : null, 16))
             historyChangesOnly = !historyChangesOnly;
-        bool aNext = comparable && secondRecord == firstRecord + 1;
-        bool bNext = comparable && firstRecord == secondRecord + 1;
+        bool aBatch = !string.IsNullOrEmpty(first.Batch);
+        bool bBatch = !string.IsNullOrEmpty(second?.Batch);
+        bool aNext = comparable && !aBatch && !bBatch && secondRecord == firstRecord + 1;
+        bool bNext = comparable && !aBatch && !bBatch && firstRecord == secondRecord + 1;
         string headingA = aNext ? "A ［次{つぎ}］" : bNext ? "A ［前{まえ}］" : "A";
         Text(R(714, 376, 93, 36), headingA, 20, orange, true, true);
         if (comparable)
@@ -245,10 +247,19 @@ public sealed partial class ParamonGame
         if (shown == 0)
             Text(R(415, 422, 717, 46), "2［件{けん}］の［設定{せってい}］は［同{おな}］じだよ。", 22, muted);
 
-        string note = mixed ? "この2［件{けん}］は［設定{せってい}］の［項目{こうもく}］が［違{ちが}］うよ。"
-                      : aNext ? "AはBのすぐ［次{つぎ}］の［記録{きろく}］だよ。"
-                      : bNext ? "BはAのすぐ［次{つぎ}］の［記録{きろく}］だよ。"
-                              : "AとBの［間{あいだ}］に［別{べつ}］の［記録{きろく}］があるよ。";
+        string note;
+        if (mixed)
+            note = "この2［件{けん}］は［設定{せってい}］の［項目{こうもく}］が［違{ちが}］うよ。";
+        else if (aBatch && bBatch)
+            note = first.Batch == second.Batch
+                       ? "AとBは［同{おな}］じ「まとめて［対戦{たいせん}］」の［記録{きろく}］だよ。"
+                       : "AとBは［別{べつ}］の「まとめて［対戦{たいせん}］」の［記録{きろく}］だよ。";
+        else if (aBatch || bBatch)
+            note = (aBatch ? "A" : "B") + "だけが「まとめて［対戦{たいせん}］」の［記録{きろく}］だよ。";
+        else if (aNext || bNext)
+            note = (aNext ? "AはB" : "BはA") + "のすぐ［次{つぎ}］の［記録{きろく}］だよ。";
+        else
+            note = "AとBの［間{あいだ}］に［別{べつ}］の［記録{きろく}］があるよ。";
         if (second != null || historyMetric == 5)
             Text(R(409, 775, 741, 34), historyMetric == 5 ? GameCopy.DodgeRateHelp : note, 18, muted);
     }
