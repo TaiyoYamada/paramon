@@ -51,7 +51,7 @@ public sealed class ActorModel : MonoBehaviour
     int species;
     static readonly string[] sides = { "Left", "Right" };
     // 相手選択の会場カードに翼端が重ならない位置に立たせる。
-    internal float DisplayOffset => species switch { 3 => .23f, 7 => .36f, 8 => .06f, _ => .58f };
+    internal float DisplayOffset => species switch { 3 => .23f, 7 => .36f, 8 => -.14f, _ => .58f };
     internal float DisplayYaw => species == 8 ? 235 : 227;
     bool Airborne => species == 7 || species == 8 || species == 10;
     bool FourLegged => species == 2 || species == 6 || species == 7;
@@ -158,11 +158,13 @@ public sealed class ActorModel : MonoBehaviour
             int indices = (int)reader.ReadUInt32();
             var vertices = new Vector3[points];
             var normals = new Vector3[points];
+            var colors32 = new Color32[points];
             var triangles = new int[indices];
             for (int k = 0; k < points; k++)
             {
                 vertices[k] = ReadPoint(reader);
                 normals[k] = new Vector3(reader.ReadInt16(), reader.ReadInt16(), reader.ReadInt16()) / 32767;
+                colors32[k] = new Color32(255, 255, 255, reader.ReadByte());
             }
             for (int k = 0; k < indices; k++)
                 triangles[k] = reader.ReadUInt16();
@@ -186,7 +188,7 @@ public sealed class ActorModel : MonoBehaviour
                 lowest.z /= bottomCount;
             }
             var mesh = new Mesh { name = shape.Names[joint], vertices = vertices, normals = normals,
-                                  triangles = triangles };
+                                  colors32 = colors32, triangles = triangles };
             mesh.UploadMeshData(true);
             shape.Surfaces.Add(
                 new Surface { Joint = joint, Mesh = mesh, MaterialIndex = material, Lowest = lowest,

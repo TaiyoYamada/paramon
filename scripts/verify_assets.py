@@ -153,6 +153,7 @@ for number in range(11):
         elif palette != shared_palette:
             errors.append(f"{path} の色と材質が共通パレットと異なります")
         parts = int.from_bytes(stream.read(2), "little")
+        openness = set()
         worn = set()
         used = set()
         for part in range(parts):
@@ -162,10 +163,14 @@ for number in range(11):
                 break
             worn.add(joints[joint][:6])
             used.add(material)
-            stream.seek(18 * vertices, 1)
+            data = stream.read(19 * vertices)
+            openness.update(data[18::19])
             indices = struct.unpack(f"<{count}H", stream.read(2 * count))
             if max(indices) >= vertices:
                 errors.append(f"{path} の部品 {part} が存在しない頂点を参照しています")
+        # 全方向で最大半径0.18 mの同一関節に0.006 mで当たったときが最も暗い。
+        if len(openness) < 2 or min(openness) < 93:
+            errors.append(f"{path} の頂点の開放度が一定か、計算範囲外です")
         if number:
             # 各行は材質3値の後に5型のRGB。使わない材質の色違いを数に含めない。
             variants = set()

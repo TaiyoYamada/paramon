@@ -21,6 +21,7 @@ Shader "Paramon/ActorSurface"
 
         struct Input
         {
+            fixed4 tint : COLOR;
             float3 worldNormal;
             float3 worldPos;
         };
@@ -51,10 +52,13 @@ Shader "Paramon/ActorSurface"
             half emissionPeak = max(_EmissionColor.r, max(_EmissionColor.g, _EmissionColor.b));
             half3 glow = _EmissionColor.rgb / (1 + .7 * emissionPeak);
 
-            output.Albedo = _Color.rgb * lerp(.77, .96, skyFacing);
+            // 頂点のアルファには衣装ごとに求めた開放度を格納。ランプや瞳の自発光は落とさない。
+            half openness = input.tint.a;
+            output.Occlusion = openness;
+            output.Albedo = _Color.rgb * lerp(.77, .96, skyFacing) * lerp(.22, 1, openness);
             output.Metallic = _Metallic;
             output.Smoothness = saturate(_Glossiness * .65 + .13 * darkCoating + .16 * metal);
-            output.Emission = glow + bounce + reflection;
+            output.Emission = glow + (bounce + reflection) * openness;
             output.Alpha = 1;
         }
         ENDCG
