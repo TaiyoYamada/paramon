@@ -11,9 +11,13 @@
 | Assets/Game/Multiplayer | UnityとSwiftの境界、参加者と通信状態 |
 | native | BonjourとTCP、フレームの送受信 |
 | experiments | 本体のC#を呼ぶ実験と可視化 |
-| Assets/Editor | ビルド設定、iOSの書き出し |
+| Assets/Editor | ビルド設定、iOSの書き出し、3Dモデルの撮影 |
 
 戦闘は1回分のフレーム列を生成し、Unityが経過時間に合わせて再生する。端末の描画速度は行動選択に影響しない。Pythonは同じC#ソースをコンパイルしたCLIに設定を渡す。着せ替えやカメラ位置が勝敗を変える経路はない。
+
+画面の入口は `ParamonGame.Go` と `ParamonScreen.OnGUI`。共通部品は `ParamonControls`、日本語の組版は `RubyText`、操作音は `ParamonSound` が担当する。調整と着せ替えは `ParamonLab`、名前付きの保存は `ParamonPresets`、相手選択から結果までは `ParamonMatch`、直前の試合の再生は `ParamonReplay` にある。履歴は `ParamonNotebook`、一括対戦は `ParamonBatch`、ローカル対戦の画面は `ParamonLobby` で管理する。画面のデータは部分クラスで共有する。
+
+調整中の実演は `StagePreview` が短い動作例を繰り返す。勝敗や記録の計算には使わない。対戦後の振り返りは、本戦で既に生成したフレーム列と両者の装備を使う。スロー再生と時刻移動は表示にだけ反映する。再計算や履歴の追加は行わない。履歴に全フレーム列を複製しないため、再生できるのは直前の結果画面からだけ。
 
 ## 選定の理由
 
@@ -26,5 +30,7 @@
 主人公と敵10種類は Blender 5.2.3 LTS で生成した。生成元は [generate_actors.py](../scripts/generate_actors.py)。リポジトリ直下で `/Applications/Blender.app/Contents/MacOS/Blender -b --python scripts/generate_actors.py` を実行し、Unityで再インポートする。実行時にBlenderは不要。生成したバイナリは関節、材質、部品ごとの頂点・法線と三角形の順に格納する。モデルの形状と材質は読み込み時に共有し、姿勢と着せ替えは個体別に変える。新しい服の追加時は表示名、関節名、選択肢の数と通信形式を合わせる。
 
 3舞台の遠景はこのゲーム用に画像生成で制作した。視線の方向から画像の表示位置を決め、地面の模様、草、岩、キャラクターと弾はUnityの空間で描画する。草木の位置は舞台ごとの固定シードを使う。障害物による当たり判定はなく、場所を変えても戦闘条件は変わらない。戦闘中は両者を結ぶ線からカメラの角度を決め、ローカルの参加者が左に見えるようにする。
+
+3Dモデルを変更したら `scripts/editor Portraits` で、敵10種類、帽子と顔の組み合わせ9通り、身につける服とアクセサリー12点を撮り直す。Unityのプレビューシーンで各モデルを正射影で撮影し、透明部分を考慮して1024角から512角に縮小する。生成先は `Assets/Game/Presentation/Resources/Portraits`。画像を個別に手直しせず `Assets/Editor/PortraitStudio.cs` で画角や光を調整する。ロゴ、ホームの4アイコン、行動の9アイコン、カップ、格納庫の画像はPARAMON用に画像生成で制作した。
 
 UIの参考はブロスタ公式のキャラクターの見せ方とモードの分け方に絞った。[ブロスタ公式サイト](https://supercell.com/brawlstars/ja/)

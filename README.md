@@ -12,7 +12,7 @@ CSEd’27 AIコースで使用する、iPad横画面の3Dオートバトル。�
 ## ワークショップでの進め方
 
 - 最初の5分で、同じ相手に「同じはじまり」で2回挑み、結果がそろうことを確かめる。
-- 次の10分で、今の設定に名前をつけて保存する。1項目だけ変えて対戦し、「対戦成績」で前後の残りHPと時間を見比べる。
+- 次の10分で、今の設定に名前をつけて保存する。1項目だけ変えて対戦する。「バトルをふりかえる」でHPの変化とそのときの行動を見て、「対戦成績」で前後の残りHPと時間を見比べる。
 - 次の10分では、相手を複数選んで「まとめて対戦」を使う。相手と開始条件をそろえたまま設定を変え、勝率を上げたいときと、残りHPを多くしたいときに選ぶ設定を比べる。練習に使わなかった相手でも試す。
 - 最後の5〜15分は2人ずつ5組で対戦する。どの相手に何を試し、何がよくなって何が悪くなったかを話す。
 
@@ -25,8 +25,11 @@ CSEd’27 AIコースで使用する、iPad横画面の3Dオートバトル。�
 | `scripts/editor` | Unityのインポートとコンパイル |
 | `scripts/editor Mac` | `Builds/Paramon.app` を生成 |
 | `scripts/editor IOS` | iPad・ARM64向けXcodeプロジェクトを生成 |
-| `scripts/capture` | Mac版から3舞台を含む13枚を撮影し、Desktopの「PARAMON 2」に保存 |
+| `scripts/capture` | Mac版から3舞台、勝利と敗北、振り返りを含む15枚を撮影し、Desktopの「PARAMON 3」に保存 |
+| `scripts/capture /保存先 settings` | 10項目の実演画面を1枚ずつ撮影 |
 | `scripts/capture-models` | 敵10種類の選択画面を1枚ずつ保存 |
+| `scripts/editor Portraits` | 3Dモデルから敵、顔、服の透過画像を再生成 |
+| `scripts/font` | 画面に使う文字を集め、日本語フォント2種を再生成 |
 | `scripts/editor Simulator` | Apple SiliconのiPadシミュレーター用Xcodeプロジェクトを生成 |
 | `make format` | C#・Swift・Pythonを整形 |
 | `make lint` | 形式と静的検査 |
