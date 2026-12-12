@@ -164,14 +164,14 @@ public sealed partial class ParamonGame
 
         float maximum = BatchGraphMaximum();
         float current = BatchAverage(batchRecords);
-        Plate(R(373, 184, 775, 113), ink, 14);
+        Plate(R(373, 184, 775, batchMetric == 0 && comparableBatch ? 132 : 113), ink, 14);
         BatchSummary(190, "［今回{こんかい}］", batchRecords, current, maximum, orange);
         if (comparableBatch)
         {
             float previous = BatchAverage(previousBatch);
             BatchSummary(230, "［前回{ぜんかい}］", previousBatch, previous, maximum, aqua);
             string change = BatchChange(current, previous);
-            Text(R(851, 262, 281, 34), "［前回{ぜんかい}］との［差{さ}］  " + change, 19, gold, true, true);
+            Text(R(851, batchMetric == 0 ? 274 : 262, 281, 34), "［前回{ぜんかい}］との［差{さ}］  " + change, 19, gold, true, true);
         }
         else
         {

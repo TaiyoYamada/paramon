@@ -133,7 +133,7 @@ public sealed partial class ParamonGame
         if (visibleCount > 0 && visibleCount <= 4)
         {
             float y = 142 + listHeight;
-            Panel(R(28, y, 415, 242));
+            Panel(R(28, y, 415, 258));
             WorkshopIcon(R(48, y + 15, 65, 65), 2);
             Text(R(124, y + 14, 295, 31),
                  chosen == null ? "［今{いま}］の［設定{せってい}］" : "［選{えら}］んだ［設定{せってい}］", 19, muted,

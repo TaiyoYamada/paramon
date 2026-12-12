@@ -81,9 +81,9 @@ public sealed partial class ParamonGame
                  22, muted);
         }
 
-        Text(R(698, 146, 438, 45), "じぶんのニックネーム", 24, white, false, true);
-        playerName = NameField(R(698, 194, 438, 54), "nickname", playerName);
-        Text(R(698, 249, 438, 65),
+        Text(R(698, 140, 438, 40), "じぶんのニックネーム", 24, white, false, true);
+        playerName = NameField(R(698, 182, 438, 54), "nickname", playerName);
+        Text(R(698, 237, 438, 65),
              "つながると［相手{あいて}］の［画面{がめん}］に［出{で}］るよ。\nかな・ローマ［字{じ}］・［数字{すうじ}］", 20, muted);
 
         Panel(R(28, 350, 556, 451));
