@@ -19,7 +19,7 @@ public sealed class ActorModel : MonoBehaviour
     {
         public int Joint;
         public Mesh Mesh;
-        public Material Material;
+        public int MaterialIndex;
         public Vector3 Lowest;
         public Vector3[] PawVertices;
     }
@@ -43,14 +43,15 @@ public sealed class ActorModel : MonoBehaviour
     }
 
     static readonly Geometry[] geometry = new Geometry[11];
-    static Material[] palette;
+    public const int Styles = 5;
+    static Material[,] palette;
     readonly Dictionary<string, Transform> joints = new Dictionary<string, Transform>();
     Leg[] legs;
     Vector3 pelvis;
     int species;
     static readonly string[] sides = { "Left", "Right" };
     // 相手選択の会場カードに翼端が重ならない位置に立たせる。
-    internal float DisplayOffset => species == 3 ? .23f : .58f;
+    internal float DisplayOffset => species switch { 3 => .23f, 7 => .36f, 8 => .06f, _ => .58f };
     bool Airborne => species == 7 || species == 8 || species == 10;
     bool FourLegged => species == 2 || species == 6 || species == 7;
 
@@ -58,7 +59,8 @@ public sealed class ActorModel : MonoBehaviour
     {
         var actor = new GameObject("Actor " + model).AddComponent<ActorModel>();
         actor.transform.SetParent(parent, false);
-        actor.species = model == 0 ? 0 : 1 + (model - 1) / 5;
+        actor.species = model == 0 ? 0 : 1 + (model - 1) / Styles;
+        int style = model == 0 ? 0 : (model - 1) % Styles;
         var shape = geometry[actor.species] ?? (geometry[actor.species] = Load(actor.species));
         var nodes = new Transform[shape.Names.Length];
         for (int i = 0; i < nodes.Length; i++)
@@ -84,10 +86,11 @@ public sealed class ActorModel : MonoBehaviour
 
         foreach (var surface in shape.Surfaces)
         {
-            var part = new GameObject(surface.Material.name);
+            var material = palette[surface.MaterialIndex, style];
+            var part = new GameObject(material.name);
             part.transform.SetParent(nodes[surface.Joint], false);
             part.AddComponent<MeshFilter>().sharedMesh = surface.Mesh;
-            part.AddComponent<MeshRenderer>().sharedMaterial = surface.Material;
+            part.AddComponent<MeshRenderer>().sharedMaterial = material;
         }
 
         actor.PrepareLegs();
@@ -117,20 +120,30 @@ public sealed class ActorModel : MonoBehaviour
         var shader = Resources.Load<Shader>("ActorSurface");
         bool first = palette == null;
         if (first)
-            palette = new Material[colors];
+            palette = new Material[colors, Styles];
         for (int i = 0; i < colors; i++)
         {
-            var color = new Color32(reader.ReadByte(), reader.ReadByte(), reader.ReadByte(), 255);
             float metallic = reader.ReadSingle();
             float gloss = reader.ReadSingle();
             float emission = reader.ReadSingle();
-            if (first)
+            Color32 primary = default;
+            for (int style = 0; style < Styles; style++)
             {
+                var color = new Color32(reader.ReadByte(), reader.ReadByte(), reader.ReadByte(), 255);
+                if (!first)
+                    continue;
+                if (style == 0)
+                    primary = color;
+                else if (color.Equals(primary))
+                {
+                    palette[i, style] = palette[i, 0];
+                    continue;
+                }
                 var material = new Material(shader) { name = "Surface " + i, color = color };
                 material.SetFloat("_Metallic", metallic);
                 material.SetFloat("_Glossiness", gloss);
                 material.SetColor("_EmissionColor", (Color)color * emission);
-                palette[i] = material;
+                palette[i, style] = material;
             }
         }
 
@@ -174,7 +187,7 @@ public sealed class ActorModel : MonoBehaviour
                                   triangles = triangles };
             mesh.UploadMeshData(true);
             shape.Surfaces.Add(
-                new Surface { Joint = joint, Mesh = mesh, Material = palette[material], Lowest = lowest,
+                new Surface { Joint = joint, Mesh = mesh, MaterialIndex = material, Lowest = lowest,
                               PawVertices = (species == 2 || species == 6) && name.EndsWith("Shin") ? vertices
                                                                                                     : null });
         }

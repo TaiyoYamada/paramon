@@ -129,7 +129,11 @@ for number in range(11):
             if not -1 <= parent < joint:
                 errors.append(f"{path} の関節 {joint} の親が不正です")
         materials = int.from_bytes(stream.read(2), "little")
-        stream.seek(15 * materials, 1)
+        palette = stream.read(27 * materials)
+        if number == 0:
+            shared_palette = palette
+        elif palette != shared_palette:
+            errors.append(f"{path} の色と材質が共通パレットと異なります")
         parts = int.from_bytes(stream.read(2), "little")
         worn = set()
         for part in range(parts):
