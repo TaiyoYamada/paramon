@@ -39,6 +39,7 @@ public sealed partial class ParamonGame
         if (requestedPage == "Near" || requestedPage == "Far" || requestedPage == "Dodge")
         {
             setting = requestedPage == "Dodge" ? 5 : 0;
+            RememberAdjustment();
             player.Settings.SetStep(setting, requestedPage == "Near" ? 0 : 9);
             Go(Page.Settings);
             return;

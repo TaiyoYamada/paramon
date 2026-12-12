@@ -156,9 +156,11 @@ public sealed partial class ParamonGame
             Rect row = R(44, y, 368, 58);
             Tile(row, selected);
             MoveIcon(R(51, y + 7, 43, 43), SettingIcons[index]);
-            Text(R(100, y, 217, 56), item.Name, 19, selected ? ink : white, false, selected);
-            Text(R(320, y + 5, 86, 46), item.Format(shown.GetValue(index)), 22, selected ? ink : white, true,
+            Text(R(100, y, 213, 56), item.Name, 19, selected ? ink : white, false, selected);
+            Text(R(316, y + 5, 74, 46), item.Format(shown.GetValue(index)), 22, selected ? ink : white, true,
                  true);
+            if (selected)
+                Text(R(391, y + 4, 15, 47), "▶", 12, ink, true, true);
             if (Press(row))
             {
                 setting = index;
@@ -173,44 +175,51 @@ public sealed partial class ParamonGame
         if (Button(R(951, 34, 221, 57), "［設定{せってい}］を［保存{ほぞん}］", null, 22))
             Go(Page.Presets);
         Plate(R(448, 117, 518, 50), ink, 13);
-        Text(R(457, 118, 72, 48), "［実演例{じつえんれい}］", 17, gold, true, true);
-        Text(R(535, 118, 419, 48), Stage.PreviewReadout, 21, white);
+        Text(R(456, 118, 103, 48), "［動{うご}］きの［例{れい}］", 17, gold, true, true);
+        Text(R(569, 118, 385, 48), Stage.PreviewReadout, 20, white);
         if (Button(R(982, 117, 190, 50), "もう［一度{いちど}］［実演{じつえん}］", null, 20))
             Stage.Preview(setting, shown, replay: true);
         Panel(R(448, 441, 724, 381));
         var current = GameCopy.Settings[setting];
-        string value = current.Format(shown.GetValue(setting));
-        if (setting == 1)
-            value += " / " + GameCopy.Element(shown.PlayerElement());
-        Text(R(468, 451, 449, 47), current.Name, 28, white, false, true);
-        Plate(R(926, 452, 226, 45), gold, 13);
-        Text(R(937, 451, 204, 46), value, 28, ink, true, true);
-
-        Text(R(470, 495, 680, 45), GameCopy.SettingConnection(setting, shown), 18, muted);
-
         const int lastStep = BattleSettings.StepCount - 1;
         int before = shown.GetStep(setting);
-        Rect track = R(535, 536, 546, 51);
+        BattleSettings previousSettings = dragSettings != null ? player.Settings : beforeAdjustment;
+        int previous = previousSettings?.GetStep(setting) ?? before;
+        bool showPrevious = previous != before;
+
+        Text(R(468, 454, 397, 47), current.Name, 27, white, false, true);
+        if (showPrevious)
+        {
+            Text(R(869, 452, 104, 21), "［変更前{へんこうまえ}］", 14, muted, true, true);
+            Text(R(869, 474, 104, 28), current.Format(previousSettings.GetValue(setting)), 19, white, true);
+            Text(R(974, 456, 26, 45), "→", 21, muted, true, true);
+        }
+        Plate(R(1004, 454, 148, 47), gold, 10);
+        Text(R(1014, 453, 128, 49), current.Format(shown.GetValue(setting)), 32, ink, true, true);
+        Text(R(468, 502, 684, 38), GameCopy.SettingConnection(setting, shown), 19, white);
+
+        Rect track = R(554, 543, 511, 60);
         float position = track.x + before * track.width / lastStep;
-        Plate(R(track.x - 17, track.center.y - 16, track.width + 34, 32), ink, 16);
-        Plate(R(track.x - 15, track.center.y - 12, position - track.x + 30, 24), Color.white, 12, racing);
+        Plate(R(track.x - 20, track.center.y - 15, track.width + 40, 30), ink, 15);
+        Plate(R(track.x - 17, track.center.y - 11, position - track.x + 34, 22), Color.white, 11, racing);
         for (int step = 0; step <= lastStep; step++)
         {
             float x = track.x + step * track.width / lastStep;
             Plate(R(x - 2, track.center.y - 7, 4, 14), step <= before ? ink : muted, 2);
         }
-        var handle = R(position - 21, track.center.y - 24, 42, 50);
-        Plate(R(handle.x, handle.y + 4, 42, 50), new Color(0, 0, 0, .45f), 13);
-        Plate(handle, ink, 13);
-        Plate(Inset(handle, 2), dragSettings != null ? gold : muted, 11, graphite);
-        var top = Inset(handle, 3);
-        top.yMax -= 4;
-        Plate(top, dragSettings != null ? gold : white, 10, enamel);
-        for (int n = -1; n <= 1; n++)
-            Plate(R(position + n * 7 - 2, top.center.y - 9, 4, 18), new Color32(96, 68, 48, 255), 2);
+        if (showPrevious)
+        {
+            float mark = track.x + previous * track.width / lastStep;
+            Plate(R(mark - 7, track.center.y + 19, 14, 5), muted, 2);
+        }
+        Rect handle = R(position - 23, track.center.y - 24, 46, 48);
+        Plate(R(handle.x, handle.y + 4, handle.width, handle.height), ink, 12);
+        Plate(handle, dragSettings != null ? gold : white, 12, enamel);
+        for (int groove = -1; groove <= 1; groove++)
+            Plate(R(position + groove * 8 - 2, handle.center.y - 9, 4, 18), ink, 2);
 
         var input = Event.current;
-        Rect touchArea = R(track.x - 21, track.y, track.width + 42, track.height);
+        Rect touchArea = R(track.x - 23, track.y, track.width + 46, track.height);
         int slider = GUIUtility.GetControlID(FocusType.Passive, touchArea);
         if (dragSettings == null && GUIUtility.hotControl == slider)
             GUIUtility.hotControl = 0;
@@ -232,8 +241,8 @@ public sealed partial class ParamonGame
                 GUIUtility.hotControl = 0;
             input.Use();
         }
-        bool minus = Button(R(465, 537, 48, 49), "−", null, 26, before > 0);
-        bool plus = Button(R(1104, 537, 48, 49), "+", null, 24, before < lastStep);
+        bool minus = Button(R(467, 545, 57, 55), "−", null, 26, before > 0);
+        bool plus = Button(R(1095, 545, 57, 55), "+", null, 24, before < lastStep);
         if (minus || plus)
         {
             RememberAdjustment();
@@ -295,12 +304,13 @@ public sealed partial class ParamonGame
 
     private void Effects(float x, string label, string gain, string cost)
     {
-        Plate(R(x, 599, 336, 142), ink, 14);
-        Text(R(x + 13, 601, 309, 38), label, 22, gold, false, true);
-        Text(R(x + 12, 640, 25, 45), "+", 23, aqua, true, true);
-        Text(R(x + 43, 640, 278, 45), gain, 19);
-        Text(R(x + 12, 688, 25, 45), "−", 23, coral, true, true);
-        Text(R(x + 43, 688, 278, 45), cost, 19, muted);
+        Plate(R(x, 610, 336, 132), ink, 12);
+        Text(R(x + 13, 612, 310, 36), label, 21, gold, false, true);
+        Plate(R(x + 13, 650, 310, 1), slate, 0);
+        Text(R(x + 12, 651, 26, 41), "+", 23, aqua, true, true);
+        Text(R(x + 45, 651, 278, 41), gain, 19);
+        Text(R(x + 12, 695, 26, 41), "−", 23, coral, true, true);
+        Text(R(x + 45, 695, 278, 41), cost, 19, white);
     }
 }
 }
