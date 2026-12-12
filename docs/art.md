@@ -32,7 +32,9 @@ cp Logs/ArtDirection/Mark.png Assets/Game/Presentation/Resources/
 cp Logs/ArtDirection/AppIcon/portrait-1024.png Assets/Artwork/AppIcon.png
 "$blender" -b --python-exit-code 1 --python scripts/render_workshop.py -- --size 512 --samples 256
 "$blender" -b --python-exit-code 1 --python scripts/render_balloon.py -- --width 1440 --samples 256
-for atlas in Badges Elements Finish Conditions Workshop Balloon; do
+"$blender" -b --python-exit-code 1 --python scripts/render_crest.py -- --height 768 --samples 384
+"$blender" -b --python-exit-code 1 --python scripts/render_battle_badges.py -- --size 768 --samples 384
+for atlas in Badges Elements Finish Conditions Workshop Balloon Crest BattleBadges; do
     cp "Logs/ArtDirection/$atlas/$atlas.png" Assets/Game/Presentation/Resources/
 done
 "$blender" -b --python-exit-code 1 --python scripts/render_header.py -- --height 320 --samples 192
