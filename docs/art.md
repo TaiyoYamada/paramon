@@ -48,6 +48,8 @@ done
 "$blender" -b --python-exit-code 1 --python scripts/render_collectors.py -- --scale 4 --samples 384 --output "$PWD/Assets/Game/Presentation/Resources/Collectors.png"
 "$blender" -b --python-exit-code 1 --python scripts/render_venues.py -- --scale 4 --samples 384
 "$blender" -b --python-exit-code 1 --python scripts/render_switches.py -- --production --samples 384
+"$blender" -b --python-exit-code 1 --python scripts/render_wardrobe.py -- --final
+"$blender" -b --python-exit-code 1 --python scripts/render_turn.py -- --final
 cp Logs/ArtDirection/Controls/{Header,Fader}.png Assets/Game/Presentation/Resources/
 cp Logs/ArtDirection/Keys3D/{Keys,Panel}.png Assets/Game/Presentation/Resources/
 "$blender" -b --python-exit-code 1 --python scripts/render_hangar.py -- --width 4096 --samples 512 --output "$PWD/Logs/ArtDirection/LaunchBay.png"

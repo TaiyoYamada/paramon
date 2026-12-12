@@ -79,9 +79,13 @@ public sealed partial class ParamonGame
             player.Outfit = new int[6];
             Go(Page.Dress);
             break;
+        case "DressLeft":
+        case "DressRight":
         case "Dress":
             player.Outfit = new[] { 1, 1, 1, 1, 1, 1 };
             Go(Page.Dress);
+            if (requestedPage != "Dress")
+                Stage.Turn(requestedPage == "DressLeft" ? 90 : -90);
             break;
         case "EvadeFirst":
             setting = 4;

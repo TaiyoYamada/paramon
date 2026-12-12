@@ -11,6 +11,7 @@ public sealed partial class ParamonGame
     private int lastAdjustedSetting;
     private BattleSettings dragSettings;
     private Texture2D fader;
+    private Texture2D wardrobeKeys, fittings, turnArrows;
     private float dressDragX;
     private int dressChangedSlot = -1;
     private float dressChangedAt;
@@ -25,6 +26,9 @@ public sealed partial class ParamonGame
 
     private void Dress()
     {
+        wardrobeKeys ??= Resources.Load<Texture2D>("Wardrobe");
+        fittings ??= Resources.Load<Texture2D>("Fittings");
+        turnArrows ??= Resources.Load<Texture2D>("Turn");
         Panel(R(28, 132, 296, 648));
         Text(R(46, 151, 260, 50), "きせかえるところ", 25, white, false, true);
         for (int slot = 0; slot < GameCopy.Slots.Length; slot++)
@@ -34,10 +38,8 @@ public sealed partial class ParamonGame
             bool selected = dressSlot == slot;
             int equipped = player.Outfit[slot];
             Rect card = R(x, y, 127, 174);
-            Plate(card, selected ? orange : ink, 15);
-            Plate(Inset(card, selected ? 2 : 1), Down(card) ? ink : new Color32(48, 56, 64, 255),
-                  13, graphite);
-            Text(R(x + 10, y + 3, 107, 39), GameCopy.Slots[slot], 21, white, true, true);
+            y += InstrumentKey(card, wardrobeKeys, selected);
+            Text(R(x + 10, y + 5, 107, 39), GameCopy.Slots[slot], 21, selected ? gold : white, true, true);
             DressThumbnail(R(x + 9, y + 45, 109, 89), slot, equipped);
             if (selected)
             {
@@ -66,11 +68,7 @@ public sealed partial class ParamonGame
             bool worn = player.Outfit[dressSlot] == piece;
             float pulse = worn ? change * change : 0;
             Rect card = R(892, y, 264, 174);
-            Plate(card, worn ? Color.Lerp(orange, white, pulse) : ink, 16);
-            Plate(Inset(card, worn ? 2 : 1),
-                  worn ? new Color32(78, 58, 44, 255) :
-                         Down(card) ? ink : new Color32(48, 56, 64, 255),
-                  14, graphite);
+            y += InstrumentKey(card, fittings, worn);
             DressThumbnail(R(902, y + 16, 118, 142), dressSlot, piece, pulse);
             Text(R(1030, y + 30, 115, 43), GameCopy.Clothes[dressSlot, piece], 22, white, false, true);
             Text(R(1030, y + 76, 115, 42),
@@ -91,7 +89,6 @@ public sealed partial class ParamonGame
                 dressChangedAt = Time.unscaledTime;
                 PersistPlayer();
                 Stage.Show(0, -1, player.Outfit, dress: true);
-                Stage.FaceOutfit(dressSlot == 5);
                 Stage.React();
             }
         }
@@ -110,7 +107,7 @@ public sealed partial class ParamonGame
         {
             if (action == EventType.MouseDrag)
             {
-                Stage.Turn((input.mousePosition.x - dressDragX) * .75f);
+                Stage.Turn((dressDragX - input.mousePosition.x) * .75f);
                 dressDragX = input.mousePosition.x;
                 input.Use();
             }
@@ -123,14 +120,25 @@ public sealed partial class ParamonGame
 
         Plate(R(473, 705, 254, 35), ink, 12);
         Text(R(477, 704, 246, 35), "［左右{さゆう}］になぞってまわす", 18, white, true);
-        if (Button(R(473, 749, 254, 62), "くるっとまわす", null, 24))
-            Stage.Turn(90);
+        for (int side = 0; side < 2; side++)
+        {
+            bool left = side == 0;
+            Rect controlArea = R(376 + side * 230, 748, 218, 68);
+            if (Press(controlArea))
+                Stage.Turn(left ? 90 : -90);
+            Rect key = Key(controlArea, slate, Down(controlArea));
+            if (Event.current.type == EventType.Repaint)
+            {
+                float x = left ? key.x + 6 : key.xMax - 64;
+                GUI.DrawTextureWithTexCoords(R(x, key.center.y - 23, 58, 46), turnArrows, R(side * .5f, 0, .5f, 1));
+            }
+            Text(R(key.x + (left ? 61 : 3), key.y, key.width - 64, key.height),
+                 left ? "［左{ひだり}］にまわす" : "［右{みぎ}］にまわす", 22, white, true, true);
+        }
     }
 
     private void DressThumbnail(Rect tray, int slot, int piece, float pulse = 0)
     {
-        Plate(tray, new Color32(91, 105, 112, 255), 12, graphite);
-        Plate(Inset(tray, 1), new Color32(76, 85, 89, 255), 11, graphite);
         if (piece == 0)
         {
             float x = tray.center.x;
