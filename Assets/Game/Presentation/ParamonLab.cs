@@ -8,6 +8,7 @@ public sealed partial class ParamonGame
     private BattleSettings beforeAdjustment;
     private int lastAdjustedSetting;
     private BattleSettings dragSettings;
+    private Texture2D fader;
     private float dressDragX;
     private int dressChangedSlot = -1;
     private float dressChangedAt;
@@ -194,29 +195,40 @@ public sealed partial class ParamonGame
             Text(R(869, 474, 104, 28), current.Format(previousSettings.GetValue(setting)), 19, white, true);
             Text(R(974, 456, 26, 45), "→", 21, muted, true, true);
         }
-        Plate(R(1004, 454, 148, 47), gold, 10);
-        Text(R(1014, 453, 128, 49), current.Format(shown.GetValue(setting)), 32, ink, true, true);
+        Rect readout = R(1004, 454, 148, 47);
+        Plate(readout, new Color32(132, 103, 77, 255), 10, graphite);
+        Plate(Inset(readout, 1.5f), ink, 9);
+        Plate(Inset(readout, 3), new Color32(52, 40, 33, 255), 7, graphite);
+        Plate(R(readout.x + 7, readout.y + 12, 3, 23), orange, 1.5f, enamel);
+        Text(R(1014, 453, 128, 49), current.Format(shown.GetValue(setting)), 32,
+             new Color32(255, 231, 174, 255), true, true);
         Text(R(468, 502, 684, 38), GameCopy.SettingConnection(setting, shown), 19, white);
 
         Rect track = R(554, 543, 511, 60);
         float position = track.x + before * track.width / lastStep;
-        Plate(R(track.x - 20, track.center.y - 15, track.width + 40, 30), ink, 15);
-        Plate(R(track.x - 17, track.center.y - 11, position - track.x + 34, 22), Color.white, 11, racing);
+        Rect groove = R(track.x - 20, track.center.y - 15, track.width + 40, 30);
+        Plate(groove, new Color32(108, 114, 119, 255), 15, graphite);
+        Plate(Inset(groove, 1.5f), new Color32(11, 15, 23, 255), 14);
+        Plate(R(track.x - 13, track.center.y - 3, position - track.x + 13, 6),
+              new Color32(161, 72, 24, 255), 3, enamel);
+        Plate(R(track.x - 12, track.center.y - 1, position - track.x + 12, 2), orange, 1, enamel);
         for (int step = 0; step <= lastStep; step++)
         {
             float x = track.x + step * track.width / lastStep;
-            Plate(R(x - 2, track.center.y - 7, 4, 14), step <= before ? ink : muted, 2);
+            bool lit = step <= before;
+            Plate(R(x - 3, track.center.y - 8, 6, 16),
+                  lit ? new Color32(152, 74, 29, 255) : slate, 3);
+            Plate(R(x - 1.5f, track.center.y - 6, 3, 12),
+                  lit ? new Color32(255, 225, 159, 255) : muted, 1.5f, enamel);
         }
         if (showPrevious)
         {
             float mark = track.x + previous * track.width / lastStep;
-            Plate(R(mark - 7, track.center.y + 19, 14, 5), muted, 2);
+            Plate(R(mark - 1, track.center.y + 16, 2, 8), muted, 1);
+            Plate(R(mark - 7, track.center.y + 21, 14, 5), muted, 2.5f);
+            Plate(R(mark - 5, track.center.y + 23, 10, 1), ink, .5f);
         }
-        Rect handle = R(position - 23, track.center.y - 24, 46, 48);
-        Plate(R(handle.x, handle.y + 4, handle.width, handle.height), ink, 12);
-        Plate(handle, dragSettings != null ? gold : white, 12, enamel);
-        for (int groove = -1; groove <= 1; groove++)
-            Plate(R(position + groove * 8 - 2, handle.center.y - 9, 4, 18), ink, 2);
+        Fader(R(position - 23.5f, track.center.y - 25, 47, 50), dragSettings != null);
 
         var input = Event.current;
         Rect touchArea = R(track.x - 23, track.y, track.width + 46, track.height);
@@ -286,6 +298,14 @@ public sealed partial class ParamonGame
         }
         if (Button(R(785, 756, 367, 48), "この［設定{せってい}］でバトルへ", orange, 22))
             Go(Page.Enemies);
+    }
+
+    private void Fader(Rect rect, bool pressed)
+    {
+        if (Event.current.type != EventType.Repaint)
+            return;
+        fader ??= Resources.Load<Texture2D>("Fader");
+        GUI.DrawTextureWithTexCoords(rect, fader, R(pressed ? .5f : 0, 0, .5f, 1));
     }
 
     private void LoadSettings(BattleSettings source)
