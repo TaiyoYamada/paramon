@@ -25,8 +25,9 @@ public sealed partial class ParamonGame
         var full = R(-safe.x / scale - (safe.width / scale - Width) * .5f,
                      -(Screen.height - safe.yMax) / scale - (safe.height / scale - Height) * .5f,
                      Screen.width / scale, Screen.height / scale);
-        bool garage = page is Page.Options or Page.Terms or Page.Privacy || page == Page.Presets || page == Page.History || page == Page.Multiplayer ||
-                      page == Page.Batch || page == Page.BatchResult || page == Page.Conditions;
+        bool garage = page is Page.Options or Page.Terms or Page.Privacy || page == Page.Presets ||
+                      page == Page.History || page == Page.Multiplayer || page == Page.Batch ||
+                      page == Page.BatchResult || page == Page.Conditions;
         if (Event.current.type == EventType.Repaint)
         {
             if (garage)
@@ -135,13 +136,13 @@ public sealed partial class ParamonGame
         switch (page)
         {
         case Page.Options:
-            title=L.T("options.title");
+            title = L.T("options.title");
             break;
         case Page.Terms:
-            title=L.T("terms.title");
+            title = L.T("terms.title");
             break;
         case Page.Privacy:
-            title=L.T("privacy.title");
+            title = L.T("privacy.title");
             break;
         case Page.Dress:
             title = L.T("homeart.outfit");

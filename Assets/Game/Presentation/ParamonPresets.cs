@@ -41,9 +41,7 @@ public sealed partial class ParamonGame
         {
             WorkshopIcon(R(104, 295, 263, 263), 2);
             Text(R(52, 554, 367, 58), L.T("presets.no_presets_yet"), 26, white, true, true);
-            Text(R(52, 617, 367, 76),
-                 L.T("presets.tried_a_setup_you_like"), 21,
-                 muted, true);
+            Text(R(52, 617, 367, 76), L.T("presets.tried_a_setup_you_like"), 21, muted, true);
         }
 
         if (showBarNumbers)
@@ -86,14 +84,12 @@ public sealed partial class ParamonGame
             if (Button(R(340, 214, 84, 51), "〉", null, 23,
                        !confirming && presetOffset + PresetsPerPage < sets.Count))
                 presetOffset += PresetsPerPage;
-            Text(R(138, 211, 194, 50), L.F("presets.page", presetOffset / PresetsPerPage + 1, pageCount), 20, muted,
-                 true, true);
+            Text(R(138, 211, 194, 50), L.F("presets.page", presetOffset / PresetsPerPage + 1, pageCount), 20,
+                 muted, true, true);
         }
 
-        Text(R(482, 137, 411, 50), L.T("presets.save_current_setup"), 27, white, false,
-             true);
-        Text(R(485, 192, 420, 35), L.T("presets.name_kana_letters_or_numbers"), 18,
-             muted, false, true);
+        Text(R(482, 137, 411, 50), L.T("presets.save_current_setup"), 27, white, false, true);
+        Text(R(485, 192, 420, 35), L.T("presets.name_kana_letters_or_numbers"), 18, muted, false, true);
         Rect nameArea = R(482, 232, 433, 54);
         if (confirming)
             NameField(nameArea, "presetName", presetName, readOnly: true);
@@ -126,8 +122,7 @@ public sealed partial class ParamonGame
         }
         else if (!confirming)
         {
-            Text(R(931, 194, 217, 30), L.T("presets.save_as_new_preset"), 16, muted,
-                 true);
+            Text(R(931, 194, 217, 30), L.T("presets.save_as_new_preset"), 16, muted, true);
         }
 
         var chosen = presetIndex >= 0 ? sets[presetIndex] : null;
@@ -137,13 +132,12 @@ public sealed partial class ParamonGame
             Panel(R(28, y, 415, 258));
             WorkshopIcon(R(48, y + 15, 65, 65), 2);
             Text(R(124, y + 14, 295, 31),
-                 chosen == null ? L.T("presets.current_setup") : L.T("presets.selected_preset"),
-                 19, muted, false, true);
+                 chosen == null ? L.T("presets.current_setup") : L.T("presets.selected_preset"), 19, muted,
+                 false, true);
             if (chosen != null)
                 Text(R(124, y + 47, 295, 31), chosen.Name, 23, white, false, true);
             else
-                Text(R(124, y + 47, 295, 31), L.T("presets.pick_a_preset_above"), 20,
-                     white, false, true);
+                Text(R(124, y + 47, 295, 31), L.T("presets.pick_a_preset_above"), 20, white, false, true);
 
             var guideSettings = chosen?.Settings ?? player.Settings;
             Plate(R(48, y + 88, 375, 83), ink, 10);
@@ -155,8 +149,7 @@ public sealed partial class ParamonGame
                 Plate(R(x, y + 138 - height, 24, height), gold, 4);
                 Text(R(x, y + 141, 24, 22), $"{index + 1}", 15, white, true, true);
             }
-            Text(R(48, y + 175, 375, 29), L.T("presets.taller_bars_mean_higher_values"),
-                 18, white, true);
+            Text(R(48, y + 175, 375, 29), L.T("presets.taller_bars_mean_higher_values"), 18, white, true);
             if (!confirming)
                 Text(R(48, y + 204, 375, 29), L.T("presets.numbers_match_the_list_on"), 18, white, true);
         }
@@ -167,29 +160,26 @@ public sealed partial class ParamonGame
             Color accent = delete ? coral : gold;
             WorkshopIcon(R(755, 337, 122, 122), 2);
             Text(R(502, 463, 628, 55),
-                 delete ? L.T("presets.delete_this_preset")
-                        : L.T("presets.replace_this_preset"),
-                 32, accent, true, true);
+                 delete ? L.T("presets.delete_this_preset") : L.T("presets.replace_this_preset"), 32, accent,
+                 true, true);
             Plate(R(482, 520, 668, 96), ink, 13);
             bool renaming = !delete && name != chosen.Name;
             float originalNameY = renaming ? 526 : 548;
-            Text(R(502, originalNameY, 155, 40), L.T("presets.saved_name"), 18, muted, false,
-                 true);
+            Text(R(502, originalNameY, 155, 40), L.T("presets.saved_name"), 18, muted, false, true);
             Text(R(664, originalNameY, 466, 40), chosen.Name, 25, white, false, true);
             if (renaming)
             {
                 Text(R(502, 570, 155, 40), L.T("presets.new_name"), 18, muted, false, true);
                 Text(R(664, 570, 466, 40), name, 25, white, false, true);
             }
-            Text(
-                R(503, 623, 626, 45),
-                delete
-                    ? L.T("presets.this_preset_will_be_gone")
-                    : L.T("presets.this_replaces_the_saved_values"),
-                22, muted, true);
+            Text(R(503, 623, 626, 45),
+                 delete ? L.T("presets.this_preset_will_be_gone")
+                        : L.T("presets.this_replaces_the_saved_values"),
+                 22, muted, true);
             if (Button(R(482, 680, 323, 55), L.T("presets.cancel"), null, 25))
                 pendingPresetAction = PresetAction.None;
-            if (Button(R(826, 680, 324, 55), delete ? L.T("presets.delete") : L.T("presets.replace"), accent, 25))
+            if (Button(R(826, 680, 324, 55), delete ? L.T("presets.delete") : L.T("presets.replace"), accent,
+                       25))
             {
                 if (delete)
                 {
@@ -212,8 +202,7 @@ public sealed partial class ParamonGame
             return;
         }
 
-        Text(R(483, 338, 446, 43), chosen?.Name ?? L.T("presets.current_setup"), 28, white, false,
-             true);
+        Text(R(483, 338, 446, 43), chosen?.Name ?? L.T("presets.current_setup"), 28, white, false, true);
         var shown = chosen?.Settings ?? player.Settings;
         int changes = 0;
         for (int index = 0; index < BattleSettings.ParameterCount; index++)
@@ -253,25 +242,21 @@ public sealed partial class ParamonGame
 
         if (chosen == null)
         {
-            Text(
-                R(483, 737, 665, 63),
-                sets.Count == 0
-                    ? L.T("presets.save_all_settings_in_one")
-                    : L.T("presets.pick_a_preset_on_the"),
-                23, muted, true);
+            Text(R(483, 737, 665, 63),
+                 sets.Count == 0 ? L.T("presets.save_all_settings_in_one")
+                                 : L.T("presets.pick_a_preset_on_the"),
+                 23, muted, true);
             return;
         }
 
         Plate(R(934, 340, 214, 38), ink, 12);
         Text(R(934, 338, 214, 42),
-             changes == 0 ? L.T("presets.same_as_current_setup") : L.F("presets.settings_will_change", changes),
+             changes == 0 ? L.T("presets.same_as_current_setup")
+                          : L.F("presets.settings_will_change", changes),
              21, changes == 0 ? muted : gold, true, true);
-        Text(
-            R(485, 374, 663, 33),
-            changes == 0
-                ? L.T("presets.saved_values")
-                : L.T("presets.loading_changes_your_values_to"),
-            18, muted);
+        Text(R(485, 374, 663, 33),
+             changes == 0 ? L.T("presets.saved_values") : L.T("presets.loading_changes_your_values_to"), 18,
+             muted);
         if (Button(R(482, 743, 252, 61), L.T("presets.load"), aqua, 24))
         {
             LoadSettings(chosen.Settings);

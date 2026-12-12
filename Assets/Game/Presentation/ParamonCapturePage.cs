@@ -123,10 +123,13 @@ public sealed partial class ParamonGame
         case "FullWin":
         case "Win":
             bool wantWin = requestedPage != "FinishLoss";
-            enemy = Enumerable.Range(0, BattleSimulation.Enemies.Count).First(opponent => {
-                var match = BattleSimulation.Run(player.Settings, opponent, FixedSeed(opponent));
-                return !match.Draw && match.Won == wantWin;
-            });
+            enemy = Enumerable.Range(0, BattleSimulation.Enemies.Count)
+                        .First(opponent =>
+                               {
+                                   var match =
+                                       BattleSimulation.Run(player.Settings, opponent, FixedSeed(opponent));
+                                   return !match.Draw && match.Won == wantWin;
+                               });
             StartSolo(FixedSeed(enemy));
             if (requestedPage == "Win")
                 Go(Page.Result);
@@ -299,8 +302,10 @@ public sealed partial class ParamonGame
         case "Analysis":
         case "History":
             if (requestedPage == "RepeatWin")
-                enemy = Enumerable.Range(0, BattleSimulation.Enemies.Count).First(opponent =>
-                    BattleSimulation.Run(player.Settings, opponent, FixedSeed(opponent)).Won);
+                enemy =
+                    Enumerable.Range(0, BattleSimulation.Enemies.Count)
+                        .First(opponent =>
+                                   BattleSimulation.Run(player.Settings, opponent, FixedSeed(opponent)).Won);
             StartSolo(SoloSeed(enemy));
             SaveResult();
             if (requestedPage == "RepeatOther")
@@ -354,7 +359,8 @@ public sealed partial class ParamonGame
                 var settings = player.Settings.Clone();
                 settings.SetStep(i % GameCopy.Settings.Length, i / 2 % 10);
                 settings.SetStep(2, (i + 3) % 10);
-                player.Presets.Add(new Preset { Name = L.F("capturepage.challenge", i+1), Settings = settings });
+                player.Presets.Add(
+                    new Preset { Name = L.F("capturepage.challenge", i + 1), Settings = settings });
             }
             presetIndex = PresetLimit - 1;
             presetOffset = presetIndex / PresetsPerPage * PresetsPerPage;
@@ -372,7 +378,8 @@ public sealed partial class ParamonGame
             }
             break;
         case "Presets":
-            player.Presets.Add(new Preset { Name = L.T("capturepage.guard_early"), Settings = player.Settings.Clone() });
+            player.Presets.Add(
+                new Preset { Name = L.T("capturepage.guard_early"), Settings = player.Settings.Clone() });
             player.Settings.SetStep(4, 9);
             player.Settings.SetStep(6, 2);
             presetName = player.Presets[0].Name;
@@ -411,8 +418,10 @@ public sealed partial class ParamonGame
             OpenMultiplayer();
             Room[] rooms = requestedPage == "RoomEmpty"
                                ? Array.Empty<Room>()
-                               : new[] { new Room("1", L.T("capturepage.room")), new Room("2", L.T("capturepage.room_2027")),
-                                         new Room("3", L.T("capturepage.room_2418")), new Room("4", L.T("capturepage.room_6845")),
+                               : new[] { new Room("1", L.T("capturepage.room")),
+                                         new Room("2", L.T("capturepage.room_2027")),
+                                         new Room("3", L.T("capturepage.room_2418")),
+                                         new Room("4", L.T("capturepage.room_6845")),
                                          new Room("5", L.T("capturepage.room_9713")) };
             roomPicture = () =>
             {
@@ -459,28 +468,32 @@ public sealed partial class ParamonGame
             {
                 var frame = battle.Frames[i];
                 var before = battle.Frames[i - 2];
-                bool visible =
-                    moment switch { "Attack" => frame.EnemyAttacks.Any(move => move.Phase == BattleAttackPhase.Active) &&
-                        (i + 2 >= battle.Frames.Count || !battle.Frames[i+2].EnemyAttacks.Any(move => move.Phase == BattleAttackPhase.Active) || before.EnemyAttacks.Any(move => move.Phase == BattleAttackPhase.Active)),
-                                    "Fire" or "Ice" or "Lightning" =>
-                                        frame.PlayerAction == BattleAction.Attack &&
-                                        before.PlayerAction == BattleAction.Attack &&
-                                        frame.Projectiles.Any(shot => shot.PlayerOwned &&
-                                                                      shot.Element == frame.PlayerElement),
-                                    "Melee" => frame.PlayerAction == BattleAction.Melee &&
-                                               battle.Frames[i - 1].PlayerAction != BattleAction.Melee,
-                                    "Evading" => frame.PlayerAction == BattleAction.Dodge,
-                                    "Impact" => frame.PlayerHit || frame.EnemyHit,
-                                    "Guard" => frame.PlayerAction == BattleAction.Guard &&
-                                               before.PlayerAction == BattleAction.Guard,
-                                    "Heal" => frame.PlayerAction == BattleAction.Heal &&
-                                              before.PlayerAction == BattleAction.Heal,
-                                    "Charge" => i >= 4 && frame.PlayerAction == BattleAction.Charge &&
-                                                battle.Frames[i - 4].PlayerAction == BattleAction.Charge,
-                                    "Refill" => frame.PlayerAction == BattleAction.Refill &&
-                                                before.PlayerAction == BattleAction.Refill,
-                                    "Salvo" => frame.Projectiles.Count >= 2,
-                                    _ => frame.Time >= 2.5f && frame.Projectiles.Count > 0 };
+                bool visible = moment switch {
+                    "Attack" => frame.EnemyAttacks.Any(move => move.Phase == BattleAttackPhase.Active) &&
+                                (i + 2 >= battle.Frames.Count ||
+                                 !battle.Frames[i + 2].EnemyAttacks.Any(move => move.Phase ==
+                                                                                BattleAttackPhase.Active) ||
+                                 before.EnemyAttacks.Any(move => move.Phase == BattleAttackPhase.Active)),
+                    "Fire" or "Ice" or "Lightning" =>
+                        frame.PlayerAction == BattleAction.Attack &&
+                        before.PlayerAction == BattleAction.Attack &&
+                        frame.Projectiles.Any(shot =>
+                                                  shot.PlayerOwned && shot.Element == frame.PlayerElement),
+                    "Melee" => frame.PlayerAction == BattleAction.Melee &&
+                               battle.Frames[i - 1].PlayerAction != BattleAction.Melee,
+                    "Evading" => frame.PlayerAction == BattleAction.Dodge,
+                    "Impact" => frame.PlayerHit || frame.EnemyHit,
+                    "Guard" =>
+                        frame.PlayerAction == BattleAction.Guard && before.PlayerAction == BattleAction.Guard,
+                    "Heal" =>
+                        frame.PlayerAction == BattleAction.Heal && before.PlayerAction == BattleAction.Heal,
+                    "Charge" => i >= 4 && frame.PlayerAction == BattleAction.Charge &&
+                                battle.Frames[i - 4].PlayerAction == BattleAction.Charge,
+                    "Refill" => frame.PlayerAction == BattleAction.Refill &&
+                                before.PlayerAction == BattleAction.Refill,
+                    "Salvo" => frame.Projectiles.Count >= 2,
+                    _ => frame.Time >= 2.5f && frame.Projectiles.Count > 0
+                };
                 if (!visible)
                     continue;
                 StartBattle(battle, GameCopy.EnemyName(enemy), seed);

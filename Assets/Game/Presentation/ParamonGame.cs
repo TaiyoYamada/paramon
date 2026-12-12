@@ -107,11 +107,13 @@ public sealed partial class ParamonGame : MonoBehaviour
     private int ComparisonIndex =>
         resultReferenceNumber > 0? notebook.Entries.Count - resultReferenceNumber : 1;
     private static bool CurrentEnemy(Record record) =>
-        record != null && record.Version == ProfileVersion && !record.Multiplayer &&
-        record.Rules == BattleSimulation.RulesVersion && record.Enemy >= 0 && record.Enemy < GameCopy.Models.Length;
-    private bool ShowResultComparison =>
-        !latest.Multiplayer && notebook.Entries.Count > 1 && CurrentEnemy(notebook.Entries[ComparisonIndex]) &&
-        (resultReferenceNumber > 0 || string.IsNullOrEmpty(notebook.Entries[ComparisonIndex].Batch));
+        record != null && record.Version == ProfileVersion && !record.Multiplayer
+        && record.Rules == BattleSimulation.RulesVersion
+        && record.Enemy >= 0 && record.Enemy < GameCopy.Models.Length;
+    private bool ShowResultComparison => !latest.Multiplayer && notebook.Entries.Count > 1 &&
+                                         CurrentEnemy(notebook.Entries[ComparisonIndex]) &&
+                                         (resultReferenceNumber > 0 ||
+                                          string.IsNullOrEmpty(notebook.Entries[ComparisonIndex].Batch));
     private int setting;
     private int enemy;
     private int arena;
@@ -157,7 +159,7 @@ public sealed partial class ParamonGame : MonoBehaviour
     {
         L.Initialize();
         RefreshLanguage();
-        roomName=L.T("game.paramon_room");
+        roomName = L.T("game.paramon_room");
         RubyText.Font = Resources.Load<Font>("ParamonJapanese");
         RubyText.Heavy = Resources.Load<Font>("ParamonHeavy");
         LoadArt();
@@ -498,7 +500,8 @@ public sealed partial class ParamonGame : MonoBehaviour
         bool won = localSecond ? !battle.Won && !battle.Draw : battle.Won;
         float hp = localSecond ? battle.EnemyHp : battle.PlayerHp;
         var stats = localSecond ? battle.EnemyStats : battle.PlayerStats;
-        return new Record { Version = ProfileVersion, Rules = BattleSimulation.RulesVersion,
+        return new Record { Version = ProfileVersion,
+                            Rules = BattleSimulation.RulesVersion,
                             Date = DateTime.Now.ToString("MM/dd HH:mm"),
                             Opponent = opponent,
                             Multiplayer = networkBattle,

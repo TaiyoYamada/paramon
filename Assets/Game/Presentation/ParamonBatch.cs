@@ -58,15 +58,16 @@ public sealed partial class ParamonGame
 
         Panel(R(423, 625, 749, 197));
         Text(R(450, 644, 248, 41), L.T("batch.selected"), 23, white, false, true);
-        Text(R(450, 685, 248, 58), L.F("batch.roster_count", count, batchEnemies.Length), 36, gold, false, true);
+        Text(R(450, 685, 248, 58), L.F("batch.roster_count", count, batchEnemies.Length), 36, gold, false,
+             true);
         float gap = 230f / batchEnemies.Length;
         for (int opponent = 0; opponent < batchEnemies.Length; opponent++)
         {
             Plate(R(452 + opponent * gap, 756, gap - 2, 10), batchEnemies[opponent] ? orange : ink, 2);
         }
-        string hint = count == 0 ? L.T("batch.tap_a_card_to_pick")
-                              : randomSeed ? L.T("batch.a_fresh_seed_for_each")
-                                           : L.T("batch.use_the_same_opponents_and");
+        string hint = count == 0   ? L.T("batch.tap_a_card_to_pick")
+                      : randomSeed ? L.T("batch.a_fresh_seed_for_each")
+                                   : L.T("batch.use_the_same_opponents_and");
         Text(R(710, 646, 435, 55), hint, 20, muted);
         if (Button(R(710, 716, 441, 75), L.T("batch.start_batch"), orange, 27, count > 0))
             RunBatch();
@@ -77,7 +78,8 @@ public sealed partial class ParamonGame
         PersistPlayer();
         networkBattle = false;
         localSecond = false;
-        int previousStart = notebook.Entries.FindIndex(record => CurrentEnemy(record) && !string.IsNullOrEmpty(record.Batch));
+        int previousStart =
+            notebook.Entries.FindIndex(record => CurrentEnemy(record) && !string.IsNullOrEmpty(record.Batch));
         previousBatch = new List<Record>();
         if (previousStart >= 0)
         {
@@ -116,8 +118,7 @@ public sealed partial class ParamonGame
 
     private void BatchResult()
     {
-        if (Button(R(849, 30, 323, 68), L.T("batch.tune"), white, 23,
-                   symbol: HomeIcon.Settings))
+        if (Button(R(849, 30, 323, 68), L.T("batch.tune"), white, 23, symbol: HomeIcon.Settings))
             Go(Page.Settings);
         Panel(R(28, 124, 302, 698));
         Panel(R(350, 124, 822, 698));
@@ -149,15 +150,13 @@ public sealed partial class ParamonGame
             float previous = BatchAverage(previousBatch);
             BatchSummary(230, L.T("batch.last_run"), previousBatch, previous, maximum, aqua);
             string change = BatchChange(current, previous);
-            Text(R(851, batchMetric == 0 ? 274 : 262, 281, 34), L.T("batch.change") + change,
-                 19, gold, true, true);
+            Text(R(851, batchMetric == 0 ? 274 : 262, 281, 34), L.T("batch.change") + change, 19, gold, true,
+                 true);
         }
         else
         {
-            string message =
-                previousBatch.Count == 0
-                    ? L.T("batch.compare_next_batch")
-                    : L.T("batch.the_opponents_or_seeds_changed");
+            string message = previousBatch.Count == 0 ? L.T("batch.compare_next_batch")
+                                                      : L.T("batch.the_opponents_or_seeds_changed");
             Text(R(390, 231, 742, 36), message, 20, muted);
         }
         if (batchMetric != 0)
@@ -205,10 +204,10 @@ public sealed partial class ParamonGame
             batchOffset -= rows;
         if (Button(R(1036, 751, 111, 50), "〉", null, 23, batchOffset + rows < batchRecords.Count))
             batchOffset += rows;
-        Text(
-            R(492, 751, 539, 50),
-            L.F("batch.battle_range", batchOffset + 1, Mathf.Min(batchOffset + rows, batchRecords.Count), batchRecords.Count),
-            20, muted, true);
+        Text(R(492, 751, 539, 50),
+             L.F("batch.battle_range", batchOffset + 1, Mathf.Min(batchOffset + rows, batchRecords.Count),
+                 batchRecords.Count),
+             20, muted, true);
     }
 
     private void BatchSummary(float y, string label, List<Record> records, float average, float maximum,

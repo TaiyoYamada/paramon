@@ -49,10 +49,10 @@ public sealed partial class ParamonGame
         for (int i = 0; i < sole.Length; i++)
         {
             var step = SoundBuffer(.235f);
-            AddVoice(step, 0, .196f, 145 + i*22, 74 + i*7, .35f, .38f, .29f);
+            AddVoice(step, 0, .196f, 145 + i * 22, 74 + i * 7, .35f, .38f, .29f);
             AddNoise(step, .004f, .112f, .23f, .28f, .035f);
-            AddNoise(step, .032f + i*.007f, .054f, .18f, .79f, .42f);
-            AddVoice(step, .034f, .193f, 467 + i*48, 384 + i*36, .086f, .57f, .22f);
+            AddNoise(step, .032f + i * .007f, .054f, .18f, .79f, .42f);
+            AddVoice(step, .034f, .193f, 467 + i * 48, 384 + i * 36, .086f, .57f, .22f);
             sole[i] = CreateSpatialSound("Deck step " + i, step, 0, .28f);
         }
     }
@@ -72,7 +72,8 @@ public sealed partial class ParamonGame
         if (capture && Capture.MotionTime < 0)
             return;
         // 数値を比べるときは静かにし、実演の弾と目盛りの音を残す。
-        bool lobby = page is Page.Options or Page.Terms or Page.Privacy || page == Page.Home || page == Page.Dress || page == Page.Enemies;
+        bool lobby = page is Page.Options or Page.Terms or Page.Privacy || page == Page.Home ||
+                     page == Page.Dress || page == Page.Enemies;
         bool fighting = page == Page.Battle && !finishing;
         Fade(bayTheme, lobby ? .21f : 0);
         Fade(matchTheme, fighting ? .235f : 0);

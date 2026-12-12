@@ -88,10 +88,7 @@ for relative in (
     "Game/Presentation/Resources/ParamonHeavy.ttf",
     "Game/Presentation/Resources/Hangar.png",
     *(f"Game/Presentation/Resources/{name}" for name in atlas_sizes),
-    *(
-        f"Game/Presentation/Resources/Portraits/{i}.png"
-        for i in range(1, 31)
-    ),
+    *(f"Game/Presentation/Resources/Portraits/{i}.png" for i in range(1, 31)),
     *(
         f"Game/Presentation/Resources/Portraits/Head{hat}{face}.png"
         for hat in range(3)
@@ -203,11 +200,17 @@ for relative in (
             errors.append(f"{relative} は透過用の512×512 RGBA画像ではありません")
 
 portraits = assets / "Game/Presentation/Resources/Portraits"
-if len({(portraits / f"{i}.png").read_bytes() for i in range(1,31)}) != 30 or list(portraits.glob("[0-9]*-*.png")):
+if len({(portraits / f"{i}.png").read_bytes() for i in range(1, 31)}) != 30 or list(
+    portraits.glob("[0-9]*-*.png")
+):
     errors.append("相手の顔は重複と色違いを除いて30種類必要です")
 for music in ("BayTheme", "MatchTheme"):
     with wave.open(str(portraits.parent / (music + ".wav")), "rb") as clip:
-        if (clip.getnchannels(), clip.getframerate(), clip.getsampwidth()) != (2,32000,2) or clip.getnframes() < 30*32000:
+        if (clip.getnchannels(), clip.getframerate(), clip.getsampwidth()) != (
+            2,
+            32000,
+            2,
+        ) or clip.getnframes() < 30 * 32000:
             errors.append(f"{music} の長さか形式が不正です")
 
 models = assets / "Game/Actors/Resources/ParamonActors"
@@ -251,7 +254,7 @@ for number in range(31):
 
             data = stream.read(21 * vertices)
             for x, y, z, nx, ny, nz in struct.iter_unpack("<fffhhh3x", data):
-                positions.extend(struct.pack("<fff",x,y,z))
+                positions.extend(struct.pack("<fff", x, y, z))
                 if (
                     not all(map(math.isfinite, (x, y, z)))
                     or not 32765 <= math.hypot(nx, ny, nz) <= 32769

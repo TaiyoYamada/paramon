@@ -108,9 +108,8 @@ public sealed partial class Stage
                 readout = fired == 0 ? L.F("stagepreview.charging_s", time, delay)
                                      : L.F("stagepreview.fire_after_charging_for_s", delay);
             else
-                readout = fired == 0
-                              ? L.F("stagepreview.charging_s", time, delay)
-                              : L.F("stagepreview.shots_energy", fired, count, energy);
+                readout = fired == 0 ? L.F("stagepreview.charging_s", time, delay)
+                                     : L.F("stagepreview.shots_energy", fired, count, energy);
             break;
         case 3:
         case 4:
@@ -143,15 +142,18 @@ public sealed partial class Stage
                 if (reaction == BattleAction.Dodge)
                 {
                     Evade(elapsed);
-                    response = preview == 3 ? L.T("stagepreview.stop_charging_and_dodge") : L.T("combat.dodge");
+                    response =
+                        preview == 3 ? L.T("stagepreview.stop_charging_and_dodge") : L.T("combat.dodge");
                 }
                 else if (reaction == BattleAction.Guard)
                 {
                     pose = elapsed < demonstration.GuardDuration ? "guard" : "idle";
-                    response = preview == 3 ? L.T("stagepreview.stop_charging_and_guard") : L.T("stagepreview.guard");
+                    response = preview == 3 ? L.T("stagepreview.stop_charging_and_guard")
+                                            : L.T("stagepreview.guard");
                 }
                 else
-                    response = preview == 3 ? L.T("stagepreview.keep_charging") : L.T("stagepreview.no_guard");
+                    response =
+                        preview == 3 ? L.T("stagepreview.keep_charging") : L.T("stagepreview.no_guard");
                 if (preview == 3 && damage >= demonstration.InterruptThreshold &&
                     damage < demonstration.GuardThreshold)
                     response = L.T("stagepreview.too_little_damage_to_guard");
@@ -175,10 +177,9 @@ public sealed partial class Stage
                      Vector3.one * .32f, 1, Quaternion.identity);
             if (guardTime >= 0 && guardTime < setting)
                 pose = "guard";
-            readout =
-                guardTime < 0 ? L.F("stagepreview.incoming_shot_guard_for_s", setting)
-                : guardTime < setting ? L.F("stagepreview.guarding_s", guardTime, setting)
-                                      : L.F("stagepreview.guard_ends_after_s", setting);
+            readout = guardTime < 0         ? L.F("stagepreview.incoming_shot_guard_for_s", setting)
+                      : guardTime < setting ? L.F("stagepreview.guarding_s", guardTime, setting)
+                                            : L.F("stagepreview.guard_ends_after_s", setting);
             break;
         case 7:
         case 8:
@@ -198,8 +199,7 @@ public sealed partial class Stage
             {
                 pose = "heal";
                 value = threshold;
-                readout =
-                    L.F("stagepreview.hp_healing_s", threshold, healTime, duration);
+                readout = L.F("stagepreview.hp_healing_s", threshold, healTime, duration);
             }
             else
             {
@@ -217,8 +217,7 @@ public sealed partial class Stage
             else if (refillTime < setting)
             {
                 pose = "refill";
-                readout =
-                    L.F("stagepreview.energy_refilling_s", refillTime, setting);
+                readout = L.F("stagepreview.energy_refilling_s", refillTime, setting);
             }
             else
                 readout = L.F("stagepreview.energy_refill_complete", filled);

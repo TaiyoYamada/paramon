@@ -335,8 +335,8 @@ public sealed partial class Stage : MonoBehaviour
         }
     }
 
-    void Sync(BattleFrame current, int side, float x, float z, float bearing, BattleAction action, bool hit, BattleElement element,
-              bool first, bool playerOwned, bool restart)
+    void Sync(BattleFrame current, int side, float x, float z, float bearing, BattleAction action, bool hit,
+              BattleElement element, bool first, bool playerOwned, bool restart)
     {
         targets[side] = new Vector3(x, 0, z);
         directions[side] = Quaternion.Euler(0, bearing, 0);
@@ -350,20 +350,17 @@ public sealed partial class Stage : MonoBehaviour
         SetPose(side, ActionPose(action), restart);
     }
 
-    static string ActionPose(BattleAction action) => action switch
-    {
-        BattleAction.Attack => "attack",
-        BattleAction.Charge => "charge",
-        BattleAction.Guard => "guard",
-        BattleAction.Dodge => "dodge",
-        BattleAction.Heal => "heal",
-        BattleAction.Refill => "refill",
-        BattleAction.Wait => "wait",
-        BattleAction.Move => "run",
-        BattleAction.Melee => "melee",
-        BattleAction.Ability => "ability",
-        _ => "idle"
-    };
+    static string ActionPose(BattleAction action) => action switch { BattleAction.Attack => "attack",
+                                                                     BattleAction.Charge => "charge",
+                                                                     BattleAction.Guard => "guard",
+                                                                     BattleAction.Dodge => "dodge",
+                                                                     BattleAction.Heal => "heal",
+                                                                     BattleAction.Refill => "refill",
+                                                                     BattleAction.Wait => "wait",
+                                                                     BattleAction.Move => "run",
+                                                                     BattleAction.Melee => "melee",
+                                                                     BattleAction.Ability => "ability",
+                                                                     _ => "idle" };
 
     public static void LineUp(float progress)
     {
@@ -562,7 +559,8 @@ public sealed partial class Stage : MonoBehaviour
             body.rotation = Quaternion.Slerp(directions[i], nextDirections[i], blend);
         }
         if (!finished)
-            actors[enemySide].transform.position += Vector3.up *
+            actors[enemySide].transform.position +=
+                Vector3.up *
                 Mathf.Lerp(frame.EnemyHeight, nextFrame?.EnemyHeight ?? frame.EnemyHeight, progress);
         Vector3 a = actors[0].transform.position, b = actors[1].transform.position;
         a.y = b.y = 0;

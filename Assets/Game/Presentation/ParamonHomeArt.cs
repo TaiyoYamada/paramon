@@ -93,8 +93,8 @@ public sealed partial class ParamonGame
                      -12 * motionScale * HomeSettle(intro, .10f, .20f)))
             Go(Page.History);
 
-        var options = R(878,28,190,76);
-        if (Button(options,L.T("options.title"),slate,26))
+        var options = R(878, 28, 190, 76);
+        if (Button(options, L.T("options.title"), slate, 26))
             Go(Page.Options);
         Rect sound = R(1086, 28, 84, 76);
         if (Press(sound, playSound: false))

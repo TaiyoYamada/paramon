@@ -312,8 +312,7 @@ public sealed partial class ParamonGame
     {
         if (Event.current.type != EventType.Repaint)
             return;
-        var image = faces[model] ??=
-            Resources.Load<Texture2D>($"Portraits/{model}");
+        var image = faces[model] ??= Resources.Load<Texture2D>($"Portraits/{model}");
         if (!image)
             return;
         if (crop)

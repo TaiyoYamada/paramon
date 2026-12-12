@@ -153,16 +153,16 @@ public sealed class ActorModel : MonoBehaviour
             var color = new Color32(reader.ReadByte(), reader.ReadByte(), reader.ReadByte(), 255);
             if (!first)
                 continue;
-                var material = new Material(shader) { name = "Surface " + i, color = color };
-                material.SetTexture("_ParamonActorNoise", SurfaceNoise.Texture);
-                material.SetFloat("_Metallic", metallic);
-                material.SetFloat("_Glossiness", gloss);
-                material.SetColor("_EmissionColor", (Color)color * emission);
-                if (i == visor)
-                    material.SetFloat("_Visor", 1);
-                if (i == stone || i == slate)
-                    material.SetTexture("_Strata", strata);
-                palette[i] = material;
+            var material = new Material(shader) { name = "Surface " + i, color = color };
+            material.SetTexture("_ParamonActorNoise", SurfaceNoise.Texture);
+            material.SetFloat("_Metallic", metallic);
+            material.SetFloat("_Glossiness", gloss);
+            material.SetColor("_EmissionColor", (Color)color * emission);
+            if (i == visor)
+                material.SetFloat("_Visor", 1);
+            if (i == stone || i == slate)
+                material.SetTexture("_Strata", strata);
+            palette[i] = material;
         }
 
         int surfaces = reader.ReadUInt16();
@@ -182,7 +182,8 @@ public sealed class ActorModel : MonoBehaviour
             {
                 if (name == "Base2Scarf")
                     finish = 207;
-                else if (material == carbon && (sleeve || trouser || name == "Body" || name.EndsWith("Arm") || name.EndsWith("Leg")))
+                else if (material == carbon && (sleeve || trouser || name == "Body" || name.EndsWith("Arm") ||
+                                                name.EndsWith("Leg")))
                     finish = 128;
                 else if ((name.StartsWith("Wear21") && material == black) ||
                          (name.StartsWith("Wear31") && material == carbon) ||
@@ -263,32 +264,33 @@ public sealed class ActorModel : MonoBehaviour
                 bones = System.Array.ConvertAll(chain, key => System.Array.IndexOf(shape.Names, key));
                 // PM03の関節位置は親からの差。新しい袖とパンツの頂点だけが胴体の座標で連続している。
                 var pivots = new Vector3[bones.Length];
-                for (int b=1;b<bones.Length;b++)
-                    pivots[b] = pivots[b-1] + shape.Pivots[bones[b]];
+                for (int b = 1; b < bones.Length; b++)
+                    pivots[b] = pivots[b - 1] + shape.Pivots[bones[b]];
                 mesh.bindposes = System.Array.ConvertAll(pivots, point => Matrix4x4.Translate(-point));
                 var weights = new BoneWeight[points];
                 for (int k = 0; k < points; k++)
                 {
                     float y = vertices[k].y;
                     int b = 1;
-                    while (b+1 < bones.Length && y < (pivots[b].y + pivots[b+1].y)*.5f)
+                    while (b + 1 < bones.Length && y < (pivots[b].y + pivots[b + 1].y) * .5f)
                         b++;
                     float band = b == 1 ? .105f : b == 3 ? .053f : .087f;
-                    float w = Mathf.SmoothStep(0,1, Mathf.InverseLerp(pivots[b].y + band,pivots[b].y - band,y));
+                    float w =
+                        Mathf.SmoothStep(0, 1, Mathf.InverseLerp(pivots[b].y + band, pivots[b].y - band, y));
                     bool lower = w > .5f;
-                    weights[k] = new BoneWeight {
-                        boneIndex0 = lower ? b : b-1, weight0 = lower ? w : 1-w,
-                        boneIndex1 = lower ? b-1 : b, weight1 = lower ? 1-w : w
-                    };
+                    weights[k] =
+                        new BoneWeight { boneIndex0 = lower ? b : b - 1, weight0 = lower ? w : 1 - w,
+                                         boneIndex1 = lower ? b - 1 : b, weight1 = lower ? 1 - w : w };
                 }
                 mesh.boneWeights = weights;
                 mesh.SetUVs(2, vertices);
             }
             mesh.UploadMeshData(true);
-            shape.Surfaces.Add(
-                new Surface { Joint = joint, Mesh = mesh, Bones = bones, MaterialIndex = material, Lowest = lowest,
-                              PawVertices = (species is 2 or 6 or 11 or 14 or 17 or 26) && name.EndsWith("Shin") ? vertices
-                                                                                                    : null });
+            shape.Surfaces.Add(new Surface {
+                Joint = joint, Mesh = mesh, Bones = bones, MaterialIndex = material, Lowest = lowest,
+                PawVertices =
+                    (species is 2 or 6 or 11 or 14 or 17 or 26) && name.EndsWith("Shin") ? vertices : null
+            });
         }
         return shape;
     }
@@ -361,8 +363,7 @@ public sealed class ActorModel : MonoBehaviour
 
     internal int RaisedFeet
     {
-        get
-        {
+        get {
             if (Airborne)
                 return 0;
             int raised = 0;
@@ -479,8 +480,8 @@ public sealed class ActorModel : MonoBehaviour
         float launch = Mathf.SmoothStep(0, 1, phase / .15f);
         float stride = running ? gait * launch : 0;
         float push = Mathf.Sin(Mathf.PI * Mathf.Clamp01(phase / .48f));
-        float recoil = Mathf.SmoothStep(0, 1, phase / .055f) *
-                       (1 - Mathf.SmoothStep(0, 1, (phase - .055f) / .20f));
+        float recoil =
+            Mathf.SmoothStep(0, 1, phase / .055f) * (1 - Mathf.SmoothStep(0, 1, (phase - .055f) / .20f));
         float followThrough = 0, wingTuck = 0;
         float breathScale = 1;
         float sink = 0, tilt = 0, twist = 0, look = -3, arms = -7, guard = -12, spread = 9;
@@ -531,8 +532,8 @@ public sealed class ActorModel : MonoBehaviour
             spread = 18 + 4 * inspect;
             break;
         case "award":
-            float gatherVictory = Mathf.SmoothStep(0, 1, phase / .19f) *
-                                  (1 - Mathf.SmoothStep(0, 1, (phase - .19f) / .21f));
+            float gatherVictory =
+                Mathf.SmoothStep(0, 1, phase / .19f) * (1 - Mathf.SmoothStep(0, 1, (phase - .19f) / .21f));
             victory = Mathf.SmoothStep(0, 1, (phase - .15f) / .32f) *
                       Mathf.SmoothStep(1, .79f, (phase - .53f) / .50f);
             twist = 8 * victory;
@@ -543,8 +544,8 @@ public sealed class ActorModel : MonoBehaviour
             spread = 9 + 4 * victory;
             break;
         case "tryAgain":
-            float disappointment = Mathf.SmoothStep(0, 1, phase / .23f) *
-                                   (1 - Mathf.SmoothStep(0, 1, (phase - .45f) / 1.4f));
+            float disappointment =
+                Mathf.SmoothStep(0, 1, phase / .23f) * (1 - Mathf.SmoothStep(0, 1, (phase - .45f) / 1.4f));
             look = -5 + 25 * disappointment + breath * 2;
             headYaw = -12 * disappointment;
             sink = .058f * disappointment;
@@ -578,8 +579,8 @@ public sealed class ActorModel : MonoBehaviour
             pace = -.13f;
             break;
         case "dodge":
-            float coil = Mathf.SmoothStep(0, 1, phase / .04f) *
-                         (1 - Mathf.SmoothStep(0, 1, (phase - .04f) / .085f));
+            float coil =
+                Mathf.SmoothStep(0, 1, phase / .04f) * (1 - Mathf.SmoothStep(0, 1, (phase - .04f) / .085f));
             float lunge = Mathf.SmoothStep(0, 1, (phase - .025f) / .10f) *
                           (1 - Mathf.SmoothStep(0, 1, (phase - .14f) / .19f));
             twist = (23 * lunge - 7 * coil) * dodgeSide;
@@ -622,8 +623,8 @@ public sealed class ActorModel : MonoBehaviour
             sink = .026f * recoil;
             weightZ = -.057f * recoil;
             float reboundTime = Mathf.Max(0, phase - .055f);
-            followThrough = 17 * Mathf.Sin(reboundTime * 26) *
-                            (1 - Mathf.SmoothStep(0, 1, reboundTime / .36f));
+            followThrough =
+                17 * Mathf.Sin(reboundTime * 26) * (1 - Mathf.SmoothStep(0, 1, reboundTime / .36f));
             look = -4 * recoil + .22f * followThrough;
             break;
         case "ability":
@@ -650,8 +651,8 @@ public sealed class ActorModel : MonoBehaviour
             weightZ = .12f * punch;
             sink = .077f * punch;
             look = -5 - 4 * punch;
-            float carry = Mathf.SmoothStep(0, 1, phase / .10f) *
-                          (1 - Mathf.SmoothStep(0, 1, (phase - .10f) / .24f));
+            float carry =
+                Mathf.SmoothStep(0, 1, phase / .10f) * (1 - Mathf.SmoothStep(0, 1, (phase - .10f) / .24f));
             followThrough = 10 * carry;
             break;
         case "guard":
@@ -695,8 +696,8 @@ public sealed class ActorModel : MonoBehaviour
             followThrough = -5 * (drawIn - connect);
             break;
         case "win":
-            float dip = Mathf.SmoothStep(0, 1, phase / .17f) *
-                        (1 - Mathf.SmoothStep(0, 1, (phase - .17f) / .18f));
+            float dip =
+                Mathf.SmoothStep(0, 1, phase / .17f) * (1 - Mathf.SmoothStep(0, 1, (phase - .17f) / .18f));
             victory = .89f * Mathf.SmoothStep(0, 1, (phase - .16f) / .29f) *
                       Mathf.SmoothStep(1, .66f, (phase - .49f) / .54f);
             arms = -10 - 12 * victory;
@@ -747,7 +748,11 @@ public sealed class ActorModel : MonoBehaviour
         Turn("Body", tilt, twist, lean + stride * 4);
         var weight = new Vector3(weightX, -.033f - sink + .008f * breath, weightZ);
         if (Airborne)
-            body.localPosition = new Vector3(weightX, species is 16 or 24 or 25 or 28 ? .022f + .014f * breath : .085f + .043f * breath - sink * .18f, weightZ);
+            body.localPosition =
+                new Vector3(weightX,
+                            species is 16 or 24 or 25 or 28 ? .022f + .014f * breath
+                                                            : .085f + .043f * breath - sink * .18f,
+                            weightZ);
         else
         {
             body.localPosition = weight + pelvis - body.localRotation * pelvis;
@@ -834,7 +839,8 @@ public sealed class ActorModel : MonoBehaviour
             float mirror = i == 0 ? -1 : 1;
             float step = stride * mirror;
             float earRoll = home ? (i == 0 ? 12 : 5) * earTwitch : 4 * jolt + followThrough * .35f;
-            Turn(side + "Ear", -4 * breath - tilt / 5 + followThrough * .5f, 0, mirror * (3 * breath + earRoll));
+            Turn(side + "Ear", -4 * breath - tilt / 5 + followThrough * .5f, 0,
+                 mirror * (3 * breath + earRoll));
             if (Airborne)
             {
                 Turn(side + "Leg", step * 13 - sink * 28);
@@ -853,7 +859,9 @@ public sealed class ActorModel : MonoBehaviour
                  mass * (-Mathf.Abs(step) * 28 + guard - (i == 1 ? handCurl : 0)) - waveBend * salute -
                      handOnHip * 9 - fist * 36,
                  mirror * guard * .34f, -mirror * handOnHip * 65);
-            float wing = species == 18 ? Mathf.Sin(phase*13)*32 : running ? stride * 28 : breath * (species == 6 ? 19 : 12);
+            float wing = species == 18 ? Mathf.Sin(phase * 13) * 32
+                         : running     ? stride * 28
+                                       : breath * (species == 6 ? 19 : 12);
             if (action == "ability")
                 wing += species == 7 ? -35 * push : 48 * push;
             wing -= wingTuck;

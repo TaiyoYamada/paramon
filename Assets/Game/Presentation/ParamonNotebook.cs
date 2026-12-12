@@ -37,7 +37,7 @@ public sealed partial class ParamonGame
         public List<LegacyProfile> Entries;
     }
 
-    private static string[] LegacyNames {get; set;}
+    private static string[] LegacyNames { get; set; }
 
     private static Notebook LoadNotebook()
     {
@@ -70,15 +70,13 @@ public sealed partial class ParamonGame
         Panel(R(28, 124, 343, 698));
         Panel(R(388, 124, 784, 698));
         var records = notebook.Entries;
-        Text(R(48, 141, 303, 46), L.T("notebook.battle_log") + records.Count + L.T("notebook.saved"), 25, white,
-             false, true);
+        Text(R(48, 141, 303, 46), L.T("notebook.battle_log") + records.Count + L.T("notebook.saved"), 25,
+             white, false, true);
         if (records.Count == 0)
         {
             Badge(R(681, 186, 216, 216), HomeIcon.Notebook);
             Text(R(436, 414, 710, 74), L.T("notebook.no_battles_saved_yet"), 34, orange, true, true);
-            Text(R(436, 505, 710, 100),
-                 L.T("notebook.play_a_battle_to_compare"), 25,
-                 muted, true);
+            Text(R(436, 505, 710, 100), L.T("notebook.play_a_battle_to_compare"), 25, muted, true);
             if (Button(R(555, 641, 474, 90), L.T("homeart.practice"), orange, 31))
             {
                 returnFromEnemies = returnFromHistory;
@@ -145,7 +143,8 @@ public sealed partial class ParamonGame
                 Go(Page.Conditions);
             Rect face = Key(key, slate, Down(key));
             Text(R(face.x, face.y, 108, face.height), L.T("match.opp") + opponent, 17, white, true, true);
-            Text(R(face.x + 108, face.y, 119, face.height), L.T("match.seed_prefix") + seed, 17, white, true, true);
+            Text(R(face.x + 108, face.y, 119, face.height), L.T("match.seed_prefix") + seed, 17, white, true,
+                 true);
             NavigationIcon(R(face.xMax - 19, face.center.y - 10, 20, 20), 4);
         }
         else
@@ -221,7 +220,10 @@ public sealed partial class ParamonGame
             var item = GameCopy.Settings[index];
             bool ratio = legacy && index != 0 && index != 1 && index != 5;
             string format = Digits(index) == 1 ? "0.0" : "0";
-            string unit = legacy ? ratio ? "%" : index == 1 ? L.T("notebook.shots") : L.T("combat.s") : item.Unit;
+            string unit = legacy ? ratio        ? "%"
+                                   : index == 1 ? L.T("notebook.shots")
+                                                : L.T("combat.s")
+                                 : item.Unit;
             decimal displayA = DisplayValue(index, false);
             decimal displayB = comparable ? DisplayValue(index, true) : 0;
             decimal delta = displayA - displayB;
@@ -282,9 +284,9 @@ public sealed partial class ParamonGame
              comparable ? L.T("notebook.changes") + changed + L.T("notebook.total")
                         : L.T("notebook.settings"),
              21, white, false, true);
-        if (comparable &&
-            Button(R(584, heading, 128, 45), historyChangesOnly ? L.T("notebook.show_all") : L.T("notebook.changes_only"),
-                   historyChangesOnly ? gold : null, 18))
+        if (comparable && Button(R(584, heading, 128, 45),
+                                 historyChangesOnly ? L.T("notebook.show_all") : L.T("notebook.changes_only"),
+                                 historyChangesOnly ? gold : null, 18))
             historyChangesOnly = !historyChangesOnly;
         string headingA = aNext ? L.T("notebook.a_after") : bNext ? L.T("notebook.a_before") : "A";
         string headingB = aNext ? L.T("match.b_before") : bNext ? L.T("notebook.b_after") : "B";
@@ -307,12 +309,12 @@ public sealed partial class ParamonGame
         {
             float top = (heading + 46 + 763 - 156) / 2;
             Plate(R(491, top, 575, 156), slate, 16, graphite);
-            Text(R(509, top + 21, 539, 56), L.T("notebook.same_settings_in_both_logs"), 28, white,
-                 true, true);
+            Text(R(509, top + 21, 539, 56), L.T("notebook.same_settings_in_both_logs"), 28, white, true,
+                 true);
             string conditions = hasConditions ? L.T("notebook.opponent_seed") : L.T("batch.opponent");
-            string prompt =
-                largeSettings ? conditions + L.T("notebook.see_the_chart_to_compare")
-                              : L.T("notebook.check") + conditions + L.T("notebook.and_compare_results");
+            string prompt = largeSettings
+                                ? conditions + L.T("notebook.see_the_chart_to_compare")
+                                : L.T("notebook.check") + conditions + L.T("notebook.and_compare_results");
             Text(R(509, top + 85, 539, 45), prompt, 20, muted, true);
         }
 
@@ -320,13 +322,13 @@ public sealed partial class ParamonGame
         if (mixed)
             note = L.T("notebook.these_logs_use_different_sets");
         else if (aBatch && bBatch)
-            note = first.Batch == second.Batch
-                       ? L.T("notebook.a_and_b_are_from")
-                       : L.T("notebook.different_batches");
+            note = first.Batch == second.Batch ? L.T("notebook.a_and_b_are_from")
+                                               : L.T("notebook.different_batches");
         else if (aBatch || bBatch)
             note = (aBatch ? "A" : "B") + L.T("notebook.is_the_only_log_from");
         else if (aNext || bNext)
-            note = (aNext ? L.T("notebook.a_comes_right_after_b") : L.T("notebook.b_comes_right_after_a")) + L.T("notebook.period");
+            note = (aNext ? L.T("notebook.a_comes_right_after_b") : L.T("notebook.b_comes_right_after_a")) +
+                   L.T("notebook.period");
         else
             note = L.T("notebook.there_are_other_logs_between");
         if (second != null || (!largeSettings && historyMetric == 5))
@@ -459,7 +461,8 @@ public sealed partial class ParamonGame
             return L.T("notebook.both_are_local_play_your");
         if (first.Version != second.Version || first.Rules != second.Rules)
             return L.T("notebook.these_logs_use_different_game");
-        return first.Version == ProfileVersion ? L.T("notebook.previous_rules") : L.T("notebook.older_log_seed_unknown");
+        return first.Version == ProfileVersion ? L.T("notebook.previous_rules")
+                                               : L.T("notebook.older_log_seed_unknown");
     }
 
     private static string HistoryMetric(Record record, int metric)
@@ -483,13 +486,11 @@ public sealed partial class ParamonGame
     }
     internal static void RefreshHistory()
     {
-        LegacyNames = new string[] {
-        L.T("notebook.charge_time"),           L.T("notebook.shot_count"),
-        L.T("notebook.charge_cancel"),       L.T("notebook.guard_at"),
-        L.T("notebook.dodge_at"), L.T("notebook.guard_time"),
-        L.T("notebook.start_healing"),       L.T("notebook.stop_healing"),
-        L.T("notebook.start_refill"),       L.T("notebook.refill_to")
-    };
+        LegacyNames = new string[] { L.T("notebook.charge_time"),   L.T("notebook.shot_count"),
+                                     L.T("notebook.charge_cancel"), L.T("notebook.guard_at"),
+                                     L.T("notebook.dodge_at"),      L.T("notebook.guard_time"),
+                                     L.T("notebook.start_healing"), L.T("notebook.stop_healing"),
+                                     L.T("notebook.start_refill"),  L.T("notebook.refill_to") };
     }
 }
 }

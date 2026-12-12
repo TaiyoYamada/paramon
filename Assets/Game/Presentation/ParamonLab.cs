@@ -16,7 +16,7 @@ public sealed partial class ParamonGame
     private float dressDragX;
     private int dressChangedSlot = -1;
     private float dressChangedAt;
-    private static string[,] DressDetails {get; set;}
+    private static string[,] DressDetails { get; set; }
 
     private void Dress()
     {
@@ -65,7 +65,8 @@ public sealed partial class ParamonGame
             y += InstrumentKey(card, fittings, worn);
             DressThumbnail(R(902, y + 16, 118, 142), dressSlot, piece, pulse);
             Text(R(1030, y + 30, 115, 43), GameCopy.Clothes[dressSlot, piece], 22, white, false, true);
-            Text(R(1030, y + 76, 115, 42), piece == 0 ? L.T("lab.remove") : DressDetails[dressSlot, piece], 17, muted);
+            Text(R(1030, y + 76, 115, 42), piece == 0 ? L.T("lab.remove") : DressDetails[dressSlot, piece],
+                 17, muted);
             if (worn)
             {
                 float badgeY = y + 127 - 5 * pulse;
@@ -149,7 +150,7 @@ public sealed partial class ParamonGame
         WearPreview(preview, slot, piece);
     }
 
-    private static int[] SettingIcons {get; set;}
+    private static int[] SettingIcons { get; set; }
 
     private void DemonstrationScale()
     {
@@ -287,8 +288,7 @@ public sealed partial class ParamonGame
             Plate(R(44, 141, 368, 45), ink, 10);
             Text(R(56, 141, 194, 45), L.F("lab.from_log", referenceNumber), 21, white, false, true);
             Plate(R(248, 158, 11, 11), aqua, 5.5f, graphite);
-            Text(R(261, 141, 141, 45), L.F("lab.changed", changed), 21, aqua, true,
-                 true);
+            Text(R(261, 141, 141, 45), L.F("lab.changed", changed), 21, aqua, true, true);
         }
 
         if (batchRecords.Count > 0 && Button(R(535, 34, 203, 57), L.T("lab.go_to_batch"), null, 20))
@@ -418,14 +418,13 @@ public sealed partial class ParamonGame
 
         var limits = BattleSettings.Default();
         limits.SetStep(setting, 0);
-        Effects(466, L.T("lab.lower") + current.Format(limits.GetValue(setting)),
-                current.Effects[0], current.Effects[1]);
+        Effects(466, L.T("lab.lower") + current.Format(limits.GetValue(setting)), current.Effects[0],
+                current.Effects[1]);
         limits.SetStep(setting, lastStep);
-        Effects(816, L.T("lab.higher") + current.Format(limits.GetValue(setting)),
-                current.Effects[2], current.Effects[3]);
+        Effects(816, L.T("lab.higher") + current.Format(limits.GetValue(setting)), current.Effects[2],
+                current.Effects[3]);
 
-        if (Button(R(466, 756, 302, 48), L.T("lab.undo_last_change"), null, 20,
-                   beforeAdjustment != null))
+        if (Button(R(466, 756, 302, 48), L.T("lab.undo_last_change"), null, 20, beforeAdjustment != null))
         {
             previewShotsPlayed = -1;
             player.Settings = beforeAdjustment;
@@ -485,14 +484,12 @@ public sealed partial class ParamonGame
     }
     internal static void RefreshClothes()
     {
-        DressDetails = new string[,] {
-        { "", L.T("lab.brimmed_cap"), L.T("lab.black_shell") },
-        { "", L.T("lab.orange_trim"), L.T("lab.chin_filter") },
-        { "", L.T("lab.zip_front"), L.T("lab.chest_plate") },
-        { "", L.T("lab.shorts"), L.T("lab.side_pockets") },
-        { "", L.T("lab.white_laces"), L.T("lab.ankle_boots") },
-        { "", L.T("lab.with_pockets"), L.T("lab.twin_nozzles") }
-    };
+        DressDetails = new string[,] { { "", L.T("lab.brimmed_cap"), L.T("lab.black_shell") },
+                                       { "", L.T("lab.orange_trim"), L.T("lab.chin_filter") },
+                                       { "", L.T("lab.zip_front"), L.T("lab.chest_plate") },
+                                       { "", L.T("lab.shorts"), L.T("lab.side_pockets") },
+                                       { "", L.T("lab.white_laces"), L.T("lab.ankle_boots") },
+                                       { "", L.T("lab.with_pockets"), L.T("lab.twin_nozzles") } };
         SettingIcons = new int[] { 6, 7, 0, 5, 1, 2, 1, 3, 3, 4 };
     }
 }

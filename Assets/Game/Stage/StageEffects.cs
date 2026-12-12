@@ -779,7 +779,8 @@ public sealed partial class Stage
                 float reach = radius * (2.9f - 2.45f * cycle);
                 var spark = point + ray * reach + view.forward * (radius * Mathf.Sin(angle * .5f) * .49f);
                 float previousAngle = angle - .15f - cycle * .36f;
-                Vector3 previousRay = view.right * Mathf.Cos(previousAngle) + view.up * Mathf.Sin(previousAngle);
+                Vector3 previousRay =
+                    view.right * Mathf.Cos(previousAngle) + view.up * Mathf.Sin(previousAngle);
                 var tail = spark - ray * reach + previousRay * (reach + radius * .42f);
                 float fade = Mathf.Sin(Mathf.PI * cycle) * (.46f + energy * .46f);
                 Color hot = Opacity(Color.Lerp(tint, Ivory, .63f), fade);

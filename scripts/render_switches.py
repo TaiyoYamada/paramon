@@ -17,7 +17,6 @@ WIDTH = 300
 HEIGHT = 60
 
 
-
 def bench(width, depth, tilt):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
@@ -168,5 +167,7 @@ def main():
     save_atlas(
         "Switches", states, WIDTH * scale, HEIGHT * scale, 1, samples, frames, output
     )
+
+
 if __name__ == "__main__":
     main()

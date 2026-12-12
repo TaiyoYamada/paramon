@@ -92,7 +92,7 @@ public sealed partial class ParamonGame
         charge = CreateBattleSound("Charge", charging, .16f);
 
         launches = new AudioClip[(int)BattleElement.Lightning + 1];
-        battleLaunches = new (AudioClip Left, AudioClip Right)[launches.Length];
+        battleLaunches = new(AudioClip Left, AudioClip Right)[launches.Length];
 
         var fire = SoundBuffer(.29f);
         AddNoise(fire, 0, .054f, .50f, .36f, .062f);
@@ -123,7 +123,7 @@ public sealed partial class ParamonGame
         launches[(int)BattleElement.Lightning] = CreateSpatialSound("Lightning Launch", lightning, 0, .19f);
         battleLaunches[(int)BattleElement.Lightning] = CreateBattleSound("Lightning Launch", lightning, .19f);
 
-        battleSounds = new (AudioClip Left, AudioClip Right)[(int)BattleCue.Block + 1];
+        battleSounds = new(AudioClip Left, AudioClip Right)[(int)BattleCue.Block + 1];
 
         var refill = SoundBuffer(.252f);
         AddNoise(refill, 0, .11f, .34f, .21f, .023f, .031f);
@@ -267,10 +267,10 @@ public sealed partial class ParamonGame
                                             current.Ammo, current.PlayerHit);
             BattleCue enemyCue = ActionCue(previous.EnemyAction, current.EnemyAction, previous.EnemyAmmo,
                                            current.EnemyAmmo, current.EnemyHit);
-            firstCharging |= previous.PlayerAction != BattleAction.Charge &&
-                             current.PlayerAction == BattleAction.Charge;
-            secondCharging |= previous.EnemyAction != BattleAction.Charge &&
-                              current.EnemyAction == BattleAction.Charge;
+            firstCharging |=
+                previous.PlayerAction != BattleAction.Charge && current.PlayerAction == BattleAction.Charge;
+            secondCharging |=
+                previous.EnemyAction != BattleAction.Charge && current.EnemyAction == BattleAction.Charge;
             if (playerCue > cue)
             {
                 cue = playerCue;
@@ -312,7 +312,8 @@ public sealed partial class ParamonGame
                 secondCharging &= current.EnemyAction == BattleAction.Charge;
                 if (firstCharging || secondCharging)
                 {
-                    meter.PlayOneShot(firstCharging != localSecond ? charge.Left : charge.Right, volume * .52f);
+                    meter.PlayOneShot(firstCharging != localSecond ? charge.Left : charge.Right,
+                                      volume * .52f);
                     lastChargeSoundAt = now;
                 }
             }
@@ -397,9 +398,11 @@ public sealed partial class ParamonGame
             // 跳ねコマの高さが床に戻るたび、次の跳ね始めに音を付ける。
             bool wasAboveFloor = false;
             for (int i = 0; i < previousAttacks.Count; i++)
-                wasAboveFloor |= previousAttacks[i].Phase == BattleAttackPhase.Active && previousAttacks[i].Height > .1f;
+                wasAboveFloor |=
+                    previousAttacks[i].Phase == BattleAttackPhase.Active && previousAttacks[i].Height > .1f;
             for (int i = 0; i < attacks.Count; i++)
-                if (wasAboveFloor && attacks[i].Phase == BattleAttackPhase.Active && attacks[i].Height <= .01f)
+                if (wasAboveFloor && attacks[i].Phase == BattleAttackPhase.Active &&
+                    attacks[i].Height <= .01f)
                     return followup;
             return null;
         }
@@ -664,8 +667,9 @@ public sealed partial class ParamonGame
     private static float[] SoundBuffer(float seconds) => new float[Mathf.RoundToInt(seconds * SoundRate)];
 
     private static void AddVoice(float[] samples, float start, float duration, float from, float to,
-                                 float gain, float modulation, float sustain) =>
-        AddVoice(samples, start, duration, from, to, gain, modulation, sustain, .006f);
+                                 float gain, float modulation,
+                                 float sustain) => AddVoice(samples, start, duration, from, to, gain,
+                                                            modulation, sustain, .006f);
 
     private static void AddVoice(float[] samples, float start, float duration, float from, float to,
                                  float gain, float modulation, float sustain, float attackSeconds)
@@ -687,7 +691,8 @@ public sealed partial class ParamonGame
         }
     }
 
-    private static void AddResonance(float[] samples, float start, float duration, float frequency, float gain)
+    private static void AddResonance(float[] samples, float start, float duration, float frequency,
+                                     float gain)
     {
         int offset = Mathf.RoundToInt(start * SoundRate);
         int count = Mathf.Min(Mathf.RoundToInt(duration * SoundRate), samples.Length - offset);
@@ -704,7 +709,8 @@ public sealed partial class ParamonGame
     }
 
     private static void AddNoise(float[] samples, float start, float duration, float gain, float fastRate,
-                                 float slowRate) => AddNoise(samples, start, duration, gain, fastRate, slowRate, .005f);
+                                 float slowRate) => AddNoise(samples, start, duration, gain, fastRate,
+                                                             slowRate, .005f);
 
     private static void AddNoise(float[] samples, float start, float duration, float gain, float fastRate,
                                  float slowRate, float attackSeconds)
@@ -725,9 +731,10 @@ public sealed partial class ParamonGame
         }
     }
 
-    private (AudioClip Left, AudioClip Right) CreateBattleSound(string name, float[] samples, float reflections) =>
-        (CreateSpatialSound(name + " Left", samples, -.17f, reflections),
-         CreateSpatialSound(name + " Right", samples, .17f, reflections));
+    private (AudioClip Left, AudioClip Right)
+        CreateBattleSound(string name, float[] samples, float reflections) =>
+            (CreateSpatialSound(name + " Left", samples, -.17f, reflections),
+             CreateSpatialSound(name + " Right", samples, .17f, reflections));
 
     private AudioClip CreateSpatialSound(string name, float[] samples, float pan, float reflections)
     {
@@ -746,14 +753,16 @@ public sealed partial class ParamonGame
             damped[i] = reflected;
             float fade = Mathf.Min(1, (float)(samples.Length - i - 1) / fadeLength);
             float floorReflection = damped[Mathf.Max(0, i - floor)] * .27f;
-            float leftReflection = damped[Mathf.Max(0, i - leftWall)] * .53f +
-                                   damped[Mathf.Max(0, i - backWall)] * .20f;
+            float leftReflection =
+                damped[Mathf.Max(0, i - leftWall)] * .53f + damped[Mathf.Max(0, i - backWall)] * .20f;
             float rightReflection = damped[Mathf.Max(0, i - rightWall)] * .53f +
                                     damped[Mathf.Max(0, i - backWall - leftWall)] * .20f;
-            stereo[i * 2] = (samples[i] * (.86f - pan) +
-                            (leftReflection * (1 + pan) + floorReflection) * reflections) * fade;
-            stereo[i * 2 + 1] = (samples[i] * (.86f + pan) +
-                                (rightReflection * (1 - pan) + floorReflection) * reflections) * fade;
+            stereo[i * 2] =
+                (samples[i] * (.86f - pan) + (leftReflection * (1 + pan) + floorReflection) * reflections) *
+                fade;
+            stereo[i * 2 + 1] =
+                (samples[i] * (.86f + pan) + (rightReflection * (1 - pan) + floorReflection) * reflections) *
+                fade;
         }
         return CreateSound(name, stereo, 2);
     }

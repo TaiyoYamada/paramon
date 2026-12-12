@@ -14,11 +14,11 @@ public sealed partial class Stage
     static readonly Color Mint = new Color(.21f, 1, .76f);
     static readonly Color Rose = new Color(1, .32f, .61f);
     static readonly Color Sky = new Color(.58f, .89f, 1);
-    static readonly Color[] EnemyLights = {
-        StoneDust, Ivory, Fire, HealLight, Rose, Amber, Ice, Sky, Amber, Lightning,
-        Rose, Lightning, Mint, Venom, HealLight, Venom, Amber, Sky, Ink, Ice,
-        Fire, StoneDust, Lightning, Rose, Venom, Ivory, Mint, HealLight, Sky, Amber
-    };
+    static readonly Color[] EnemyLights = { StoneDust, Ivory, Fire,      HealLight, Rose,      Amber,
+                                            Ice,       Sky,   Amber,     Lightning, Rose,      Lightning,
+                                            Mint,      Venom, HealLight, Venom,     Amber,     Sky,
+                                            Ink,       Ice,   Fire,      StoneDust, Lightning, Rose,
+                                            Venom,     Ivory, Mint,      HealLight, Sky,       Amber };
 
     void PoseEnemy(ActorModel actor, float phase, float jolt, float dodgeSide)
     {
@@ -48,8 +48,8 @@ public sealed partial class Stage
 
     static Vector3 FieldPoint(float x, float z) => new Vector3(x, AttackFloor, z);
 
-    static Vector3 SweepDirection(Vector3 forward, Vector3 side, float angle) =>
-        forward * Mathf.Cos(angle) + side * Mathf.Sin(angle);
+    static Vector3 SweepDirection(Vector3 forward, Vector3 side,
+                                  float angle) => forward * Mathf.Cos(angle) + side * Mathf.Sin(angle);
 
     void GroundLine(Vector3 a, Vector3 b, Vector3 side, float width, Color color)
     {
@@ -65,8 +65,8 @@ public sealed partial class Stage
             Vector3 b = ShellRing[(i + 1) % ShellSides];
             a = new Vector3(a.x, 0, a.y);
             b = new Vector3(b.x, 0, b.y);
-            EffectQuad(center + a * inner, center + a * outer, center + b * outer, center + b * inner,
-                       color, color);
+            EffectQuad(center + a * inner, center + a * outer, center + b * outer, center + b * inner, color,
+                       color);
         }
     }
 
@@ -129,7 +129,8 @@ public sealed partial class Stage
             Vector3 start = FieldPoint(attack.FromX, attack.FromZ);
             Vector3 end = FieldPoint(attack.X, attack.Z);
             Vector3 forward = end - start;
-            forward = forward.sqrMagnitude > .0001f ? forward.normalized : directions[enemySide] * Vector3.forward;
+            forward =
+                forward.sqrMagnitude > .0001f ? forward.normalized : directions[enemySide] * Vector3.forward;
             Vector3 side = Vector3.Cross(Vector3.up, forward);
             if (attack.Phase == BattleAttackPhase.Warning)
             {
@@ -143,8 +144,8 @@ public sealed partial class Stage
                 else if (frame.EnemyHidden && attack.ModelIndex == 20)
                     DrawSharkWake(start, end, forward, side, tick);
                 else if (frame.EnemyHidden && attack.ModelIndex == 27)
-                    FieldRing(end + Vector3.up * .19f, Vector3.right, Vector3.forward, .53f, .14f, clock * 8, 3,
-                              Opacity(Mint, .91f));
+                    FieldRing(end + Vector3.up * .19f, Vector3.right, Vector3.forward, .53f, .14f, clock * 8,
+                              3, Opacity(Mint, .91f));
                 continue;
             }
 
@@ -190,7 +191,8 @@ public sealed partial class Stage
             Vector3 next = Vector3.Lerp(start, end, i / 5f);
             if (i < 5)
                 next += side * (Mathf.Sin(seed + i * 9.31f) * width * 3);
-            Streak(previous, next, width * 2.1f, width * 2.1f, Opacity(tint, .66f), Opacity(tint, .54f), true);
+            Streak(previous, next, width * 2.1f, width * 2.1f, Opacity(tint, .66f), Opacity(tint, .54f),
+                   true);
             Color core = Opacity(Color.Lerp(tint, Ivory, .72f), .9f);
             Streak(previous, next, width * .50f, width * .44f, core, core);
             previous = next;
@@ -199,7 +201,8 @@ public sealed partial class Stage
 
     void Lance(Vector3 start, Vector3 end, float width, Color tint, float alpha = 1)
     {
-        Streak(start, end, width, width * .62f, Opacity(tint, alpha * .8f), Opacity(tint, alpha * .62f), true);
+        Streak(start, end, width, width * .62f, Opacity(tint, alpha * .8f), Opacity(tint, alpha * .62f),
+               true);
         Color core = Opacity(Color.Lerp(tint, Ivory, .75f), alpha);
         Streak(start, end, width * .22f, width * .18f, core, core);
     }
@@ -233,8 +236,9 @@ public sealed partial class Stage
 
     void DrawVenomArc(BattleAttack attack, Vector3 start, Vector3 end, float progress)
     {
-        Vector3 point = MovingAttackPoint(attack, start + Vector3.up * attack.Height, progress, useOrigin: true)
-                        + Vector3.up * .51f;
+        Vector3 point =
+            MovingAttackPoint(attack, start + Vector3.up * attack.Height, progress, useOrigin: true) +
+            Vector3.up * .51f;
         DrawOrb(point, Vector3.up, .23f, Venom, null);
         Vector3 backward = (start - end).normalized;
         for (int i = 1; i <= 3; i++)
@@ -281,7 +285,8 @@ public sealed partial class Stage
             {
                 Vector3 root = Vector3.Lerp(start, end, i * .25f);
                 Vector3 offset = side * ((i % 2 == 0 ? 1 : -1) * radius);
-                Petal(root, root + offset * (.73f + .3f * tick) + up * (.3f + i % 3 * .14f), side, .13f, tint);
+                Petal(root, root + offset * (.73f + .3f * tick) + up * (.3f + i % 3 * .14f), side, .13f,
+                      tint);
             }
             break;
         case 2:
@@ -314,7 +319,8 @@ public sealed partial class Stage
             Petal(suspended - forward * .37f, suspended + forward * .19f, side, .088f, tint);
             break;
         case 7:
-            GroundBand(new Vector3(center.x, AttackFloor, center.z), radius * .68f, radius, Opacity(Ice, .58f));
+            GroundBand(new Vector3(center.x, AttackFloor, center.z), radius * .68f, radius,
+                       Opacity(Ice, .58f));
             for (int i = -2; i <= 2; i++)
             {
                 Vector3 root = center + side * (i * .37f);
@@ -338,14 +344,17 @@ public sealed partial class Stage
                 Vector3 bite = Vector3.Lerp(start, end, .82f) + side * (i * .28f);
                 Vector3 upper = bite + up * (1.65f - .23f * snap - .055f * i * i);
                 Vector3 lower = bite + up * (.47f + .23f * snap + .025f * i * i);
-                EffectTip(upper - up * .27f, upper - side * .12f, upper + side * .12f, hot, Opacity(tint, .58f));
-                EffectTip(lower + up * .24f, lower - side * .11f, lower + side * .11f, hot, Opacity(tint, .58f));
+                EffectTip(upper - up * .27f, upper - side * .12f, upper + side * .12f, hot,
+                          Opacity(tint, .58f));
+                EffectTip(lower + up * .24f, lower - side * .11f, lower + side * .11f, hot,
+                          Opacity(tint, .58f));
             }
             break;
         case 10:
             DrawOrb(suspended, forward, .31f, tint, null);
             FieldRing(suspended, side, up, .49f, .11f, clock * 13, 3, hot);
-            Streak(suspended, suspended - forward * .69f, .23f, 0, Opacity(tint, .74f), Opacity(tint, 0), true);
+            Streak(suspended, suspended - forward * .69f, .23f, 0, Opacity(tint, .74f), Opacity(tint, 0),
+                   true);
             break;
         case 11:
             Vector3 pincer = Vector3.Lerp(start, end, .67f) + up * .96f;
@@ -378,9 +387,9 @@ public sealed partial class Stage
             for (int i = 0; i < (radius > .3f ? 5 : 2); i++)
             {
                 float angle = clock * 5.3f + i * 2.39996f;
-                Vector3 speck = suspended + (side * Mathf.Cos(angle) + up * Mathf.Sin(angle)) * (spore * 1.39f);
-                GlowDisc(speck, lens.transform.right * .092f, lens.transform.up * .092f,
-                         Opacity(tint, .79f));
+                Vector3 speck =
+                    suspended + (side * Mathf.Cos(angle) + up * Mathf.Sin(angle)) * (spore * 1.39f);
+                GlowDisc(speck, lens.transform.right * .092f, lens.transform.up * .092f, Opacity(tint, .79f));
             }
             break;
         case 16:
@@ -456,7 +465,8 @@ public sealed partial class Stage
             GroundBand(end, radius * .75f, radius, Opacity(tint, .67f));
             for (int i = 0; i < 6; i++)
             {
-                Vector3 radial = SweepDirection(Vector3.forward, Vector3.right, i * (Mathf.PI / 3) + tick * .3f);
+                Vector3 radial =
+                    SweepDirection(Vector3.forward, Vector3.right, i * (Mathf.PI / 3) + tick * .3f);
                 Vector3 ghost = end + radial * (radius * (.40f + tick * .58f)) + up * (.22f + .54f * tick);
                 Streak(ghost + up * .43f, ghost - radial * .33f, .11f, .29f, hot, Opacity(tint, 0), true);
             }
@@ -512,7 +522,8 @@ public sealed partial class Stage
             float angle = i * 2.39996f;
             Vector3 radial = SweepDirection(Vector3.forward, Vector3.right, angle);
             float travel = (.30f + .70f * age) * reach * (.63f + (i % 3) * .17f);
-            Vector3 tip = center + radial * travel + Vector3.up * (height * (.38f + .62f * Mathf.Sin(age * Mathf.PI)));
+            Vector3 tip =
+                center + radial * travel + Vector3.up * (height * (.38f + .62f * Mathf.Sin(age * Mathf.PI)));
             Vector3 tail = center + radial * (travel * .54f);
             Color core = Opacity(Color.Lerp(tint, Ivory, .59f), 1 - age * .62f);
             Streak(tip, tail, .085f, .015f, core, Opacity(tint, 0), true);
@@ -528,8 +539,8 @@ public sealed partial class Stage
         {
             float cycle = Mathf.Repeat(clock * 1.7f + i * .381966f, 1);
             Vector3 radial = SweepDirection(Vector3.forward, Vector3.right, i * 2.39996f);
-            Vector3 bubble = center + radial * (radius * (.4f + (i % 3) * .14f)) +
-                             Vector3.up * (.11f + cycle * .49f);
+            Vector3 bubble =
+                center + radial * (radius * (.4f + (i % 3) * .14f)) + Vector3.up * (.11f + cycle * .49f);
             float size = .16f + cycle * .17f;
             GlowDisc(bubble, lens.transform.right * size, lens.transform.up * size,
                      Opacity(Color.Lerp(Ink, Rose, .34f), Mathf.Sin(cycle * Mathf.PI) * .77f));
@@ -547,8 +558,8 @@ public sealed partial class Stage
             {
                 float along = i / 14f;
                 Vector3 radial = SweepDirection(Vector3.right, Vector3.forward, angle + along * 9.8f);
-                Vector3 next = center + radial * (.14f + along * radius * .88f) +
-                               Vector3.up * (along * 2.26f);
+                Vector3 next =
+                    center + radial * (.14f + along * radius * .88f) + Vector3.up * (along * 2.26f);
                 Streak(previous, next, .070f + along * .083f, .10f + along * .053f,
                        Opacity(tint, .75f * (1 - .49f * along)),
                        Opacity(Color.Lerp(tint, Ivory, .58f), .81f * (1 - .41f * along)), true);
@@ -574,10 +585,12 @@ public sealed partial class Stage
             Vector3 end = new Vector3(attack.X, center.y, attack.Z);
             Vector3 axis = end - from;
             float length = axis.magnitude;
-            float along = length < .001f ? 1 : Mathf.Clamp01(Vector3.Dot(center - from, axis) / (length * length));
-            Vector3 nearestPoint = attack.Shape == BattleAttackShape.Line || attack.Shape == BattleAttackShape.Cone
-                ? Vector3.Lerp(from, end, along)
-                : end;
+            float along =
+                length < .001f ? 1 : Mathf.Clamp01(Vector3.Dot(center - from, axis) / (length * length));
+            Vector3 nearestPoint =
+                attack.Shape == BattleAttackShape.Line || attack.Shape == BattleAttackShape.Cone
+                    ? Vector3.Lerp(from, end, along)
+                    : end;
             Vector3 offset = nearestPoint - center;
             float distance = offset.magnitude;
             float reach = attack.Shape == BattleAttackShape.Cone ? attack.Radius * along : attack.Radius;
@@ -626,8 +639,8 @@ public sealed partial class Stage
         case 12:
         case 13:
         case 23:
-            Bolt(point - side * (progress * .8f), point + side * (progress * .8f), Vector3.up,
-                 .045f * fade, Opacity(tint, fade), age * 230);
+            Bolt(point - side * (progress * .8f), point + side * (progress * .8f), Vector3.up, .045f * fade,
+                 Opacity(tint, fade), age * 230);
             break;
         default:
             for (int i = -1; i <= 1; i++)

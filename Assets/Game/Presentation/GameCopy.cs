@@ -22,9 +22,9 @@ internal static class GameCopy
         public string Format(float value) => value.ToString(Digits == 0 ? "0" : "0.0") + Unit;
     }
 
-    internal static Setting[] Settings {get; private set;}
+    internal static Setting[] Settings { get; private set; }
 
-    internal static string[] Questions {get; private set;}
+    internal static string[] Questions { get; private set; }
 
     internal static string SettingConnection(int index, BattleSettings settings)
     {
@@ -45,7 +45,8 @@ internal static class GameCopy
             int cost = BattleSimulation.DodgeCost(settings);
             var first = BattleSimulation.Defense(settings, BattleAction.Wait, settings.GuardThreshold, 0,
                                                  BattleSimulation.MaxAmmo, 0, 0);
-            string action = first == BattleAction.Dodge ? L.T("combat.dodge_first") : L.T("combat.guard_first");
+            string action =
+                first == BattleAction.Dodge ? L.T("combat.dodge_first") : L.T("combat.guard_first");
             return L.F("combat.dodging_costs_energy_if_both", cost, action);
         case 6:
             return L.T("combat.guard_to_take_less_damage");
@@ -60,15 +61,15 @@ internal static class GameCopy
         }
     }
 
-    internal static string[] Models {get; private set;}
+    internal static string[] Models { get; private set; }
 
-    internal static (string Name, string Attack, string Hint)[] EnemyMoves {get; private set;}
+    internal static (string Name, string Attack, string Hint)[] EnemyMoves { get; private set; }
 
-    internal static string[] Arenas {get; private set;}
-    internal static string[] Slots {get; private set;}
-    internal static string[,] Clothes {get; private set;}
+    internal static string[] Arenas { get; private set; }
+    internal static string[] Slots { get; private set; }
+    internal static string[,] Clothes { get; private set; }
 
-    internal static string[] Metrics {get; private set;}
+    internal static string[] Metrics { get; private set; }
 
     internal static string MetricValue(int metric, float value)
     {
@@ -85,8 +86,7 @@ internal static class GameCopy
         }
     }
 
-    internal static string DodgeRateHelp =>
-        L.T("combat.share_of_incoming_attacks_avoided");
+    internal static string DodgeRateHelp => L.T("combat.share_of_incoming_attacks_avoided");
 
     internal static string Element(BattleElement element)
     {
@@ -134,118 +134,102 @@ internal static class GameCopy
     internal static void Refresh()
     {
         Settings = new Setting[] {
-        new Setting(L.T("combat.keep_distance"), " m", 1,
-                    L.T("combat.your_melee_hits_reach_them"),
-                    L.T("combat.their_melee_hits_reach_you"),
-                    L.T("combat.stay_out_of_melee_range"),
-                    L.T("combat.your_own_melee_hits_may")),
-        new Setting(L.T("combat.charge_time"), L.T("combat.s"), 1, L.T("combat.fire_sooner"),
-                    L.T("combat.each_hit_is_weaker"),
-                    L.T("combat.hit_harder_with_faster_shots"),
-                    L.T("combat.wait_longer_to_fire")),
-        new Setting(L.T("combat.hits_per_burst"), L.T("combat.x"), 0,
-                    L.T("combat.save_energy"),
-                    L.T("combat.charge_more_often"),
-                    L.T("combat.land_more_hits_per_charge"),
-                    L.T("combat.spend_more_energy")),
-        new Setting(
-            L.T("combat.stop_attacking_at"), "", 0, L.T("combat.switch_to_guard_or_dodge"),
-            L.T("combat.cut_more_bursts_short"), L.T("combat.finish_more_bursts"),
-            L.T("combat.take_more_hits_while_attacking")),
-        new Setting(L.T("combat.guard_at"), "", 0,
-                    L.T("combat.block_even_light_hits"),
-                    L.T("combat.pause_for_weaker_hits_too"),
-                    L.T("combat.keep_going_through_light_hits"),
-                    L.T("combat.guard_or_dodge_less_often")),
-        new Setting(L.T("combat.dodge_distance"), " m", 1, L.T("combat.use_less_energy_to_dodge"),
-                    L.T("combat.guard_first_when_possible"), L.T("combat.dodge_before_guarding"),
-                    L.T("combat.spend_more_energy")),
-        new Setting(L.T("combat.guard_time"), L.T("combat.s"), 1,
-                    L.T("combat.act_again_sooner"),
-                    L.T("combat.late_shots_can_sneak_through"),
-                    L.T("combat.block_a_string_of_hits"),
-                    L.T("combat.stay_still_for_longer")),
-        new Setting(L.T("combat.heal_at_hp"), "", 0,
-                    L.T("combat.stay_in_the_fight_longer"),
-                    L.T("combat.you_could_fall_before_healing"),
-                    L.T("combat.heal_while_hp_is_still"),
-                    L.T("combat.use_up_both_heals_early")),
-        new Setting(L.T("combat.heal_time"), L.T("combat.s"), 1,
-                    L.T("combat.act_again_sooner"),
-                    L.T("combat.get_less_hp_back"),
-                    L.T("combat.get_more_hp_back"),
-                    L.T("combat.no_defense_while_healing")),
-        new Setting(L.T("combat.refill_time"), L.T("combat.s"), 1,
-                    L.T("combat.act_again_sooner"),
-                    L.T("combat.get_less_energy_back"), L.T("combat.get_more_energy_at_once"),
-                    L.T("combat.no_defense_while_refilling"))
-    };
-        Questions = new string[] {
-        L.T("combat.how_far_from_your_rival"),
-        L.T("combat.how_long_to_charge"),
-        L.T("combat.how_many_hits_in_a"),
-        L.T("combat.how_much_damage_stops_a"),
-        L.T("combat.how_much_damage_triggers_guard"),
-        L.T("combat.how_far_to_dodge"),
-        L.T("combat.how_long_to_guard"),
-        L.T("combat.at_what_hp_should_you"),
-        L.T("combat.how_long_to_heal"),
-        L.T("combat.how_long_to_refill")
-    };
-        Models = new string[] {
-        L.T("enemy.golem"), L.T("enemy.volt_wolf"), L.T("enemy.dragon"), L.T("enemy.flytrap"), L.T("enemy.android"),
-        L.T("enemy.hornet"), L.T("enemy.abyss"), L.T("enemy.falcon"), L.T("enemy.rex"), L.T("enemy.alien"),
-        L.T("enemy.crab"), L.T("enemy.jelly"), L.T("enemy.manta"), L.T("enemy.scorpion"), L.T("enemy.shroom"), L.T("enemy.cobra"), L.T("enemy.turtle"), L.T("enemy.bat"), L.T("enemy.squid"), L.T("enemy.shark"),
-        L.T("enemy.lantern"), L.T("enemy.drill"), L.T("enemy.magnet"), L.T("enemy.spinner"), L.T("enemy.cactus"), L.T("enemy.unicorn"), L.T("enemy.ghost"), L.T("enemy.slime"),
-        L.T("enemy.twister"), L.T("enemy.clock_owl")
-    };
-        EnemyMoves = new (string Name, string Attack, string Hint)[] {
-        (L.T("enemy.golem.move"), L.T("enemy.golem.attack"), L.T("enemy.golem.hint")),
-        (L.T("enemy.volt_wolf.move"), L.T("enemy.volt_wolf.attack"), L.T("enemy.volt_wolf.hint")),
-        (L.T("enemy.dragon.move"), L.T("enemy.dragon.attack"), L.T("enemy.dragon.hint")),
-        (L.T("enemy.flytrap.move"), L.T("enemy.flytrap.attack"), L.T("enemy.flytrap.hint")),
-        (L.T("enemy.android.move"), L.T("enemy.android.attack"), L.T("enemy.android.hint")),
-        (L.T("enemy.hornet.move"), L.T("enemy.hornet.attack"), L.T("enemy.hornet.hint")),
-        (L.T("enemy.abyss.move"), L.T("enemy.abyss.attack"), L.T("enemy.abyss.hint")),
-        (L.T("enemy.falcon.move"), L.T("enemy.falcon.attack"), L.T("enemy.falcon.hint")),
-        (L.T("enemy.rex.move"), L.T("enemy.rex.attack"), L.T("enemy.rex.hint")),
-        (L.T("enemy.alien.move"), L.T("enemy.alien.attack"), L.T("enemy.alien.hint")),
-        (L.T("enemy.crab.move"), L.T("enemy.crab.attack"), L.T("enemy.crab.hint")),
-        (L.T("enemy.jelly.move"), L.T("enemy.jelly.attack"), L.T("enemy.jelly.hint")),
-        (L.T("enemy.manta.move"), L.T("enemy.manta.attack"), L.T("enemy.manta.hint")),
-        (L.T("enemy.scorpion.move"), L.T("enemy.scorpion.attack"), L.T("enemy.scorpion.hint")),
-        (L.T("enemy.shroom.move"), L.T("enemy.shroom.attack"), L.T("enemy.shroom.hint")),
-        (L.T("enemy.cobra.move"), L.T("enemy.cobra.attack"), L.T("enemy.cobra.hint")),
-        (L.T("enemy.turtle.move"), L.T("enemy.turtle.attack"), L.T("enemy.turtle.hint")),
-        (L.T("enemy.bat.move"), L.T("enemy.bat.attack"), L.T("enemy.bat.hint")),
-        (L.T("enemy.squid.move"), L.T("enemy.squid.attack"), L.T("enemy.squid.hint")),
-        (L.T("enemy.shark.move"), L.T("enemy.shark.attack"), L.T("enemy.shark.hint")),
-        (L.T("enemy.lantern.move"), L.T("enemy.lantern.attack"), L.T("enemy.lantern.hint")),
-        (L.T("enemy.drill.move"), L.T("enemy.drill.attack"), L.T("enemy.drill.hint")),
-        (L.T("enemy.magnet.move"), L.T("enemy.magnet.attack"), L.T("enemy.magnet.hint")),
-        (L.T("enemy.spinner.move"), L.T("enemy.spinner.attack"), L.T("enemy.spinner.hint")),
-        (L.T("enemy.cactus.move"), L.T("enemy.cactus.attack"), L.T("enemy.cactus.hint")),
-        (L.T("enemy.unicorn.move"), L.T("enemy.unicorn.attack"), L.T("enemy.unicorn.hint")),
-        (L.T("enemy.ghost.move"), L.T("enemy.ghost.attack"), L.T("enemy.ghost.hint")),
-        (L.T("enemy.slime.move"), L.T("enemy.slime.attack"), L.T("enemy.slime.hint")),
-        (L.T("enemy.twister.move"), L.T("enemy.twister.attack"), L.T("enemy.twister.hint")),
-        (L.T("enemy.clock_owl.move"), L.T("enemy.clock_owl.attack"), L.T("enemy.clock_owl.hint"))
-    };
-        Arenas = new string[] { L.T("combat.sky_city"), L.T("combat.orbit_lab"),
-                                                 L.T("combat.light_falls") };
+            new Setting(L.T("combat.keep_distance"), " m", 1, L.T("combat.your_melee_hits_reach_them"),
+                        L.T("combat.their_melee_hits_reach_you"), L.T("combat.stay_out_of_melee_range"),
+                        L.T("combat.your_own_melee_hits_may")),
+            new Setting(L.T("combat.charge_time"), L.T("combat.s"), 1, L.T("combat.fire_sooner"),
+                        L.T("combat.each_hit_is_weaker"), L.T("combat.hit_harder_with_faster_shots"),
+                        L.T("combat.wait_longer_to_fire")),
+            new Setting(L.T("combat.hits_per_burst"), L.T("combat.x"), 0, L.T("combat.save_energy"),
+                        L.T("combat.charge_more_often"), L.T("combat.land_more_hits_per_charge"),
+                        L.T("combat.spend_more_energy")),
+            new Setting(L.T("combat.stop_attacking_at"), "", 0, L.T("combat.switch_to_guard_or_dodge"),
+                        L.T("combat.cut_more_bursts_short"), L.T("combat.finish_more_bursts"),
+                        L.T("combat.take_more_hits_while_attacking")),
+            new Setting(L.T("combat.guard_at"), "", 0, L.T("combat.block_even_light_hits"),
+                        L.T("combat.pause_for_weaker_hits_too"), L.T("combat.keep_going_through_light_hits"),
+                        L.T("combat.guard_or_dodge_less_often")),
+            new Setting(L.T("combat.dodge_distance"), " m", 1, L.T("combat.use_less_energy_to_dodge"),
+                        L.T("combat.guard_first_when_possible"), L.T("combat.dodge_before_guarding"),
+                        L.T("combat.spend_more_energy")),
+            new Setting(L.T("combat.guard_time"), L.T("combat.s"), 1, L.T("combat.act_again_sooner"),
+                        L.T("combat.late_shots_can_sneak_through"), L.T("combat.block_a_string_of_hits"),
+                        L.T("combat.stay_still_for_longer")),
+            new Setting(L.T("combat.heal_at_hp"), "", 0, L.T("combat.stay_in_the_fight_longer"),
+                        L.T("combat.you_could_fall_before_healing"), L.T("combat.heal_while_hp_is_still"),
+                        L.T("combat.use_up_both_heals_early")),
+            new Setting(L.T("combat.heal_time"), L.T("combat.s"), 1, L.T("combat.act_again_sooner"),
+                        L.T("combat.get_less_hp_back"), L.T("combat.get_more_hp_back"),
+                        L.T("combat.no_defense_while_healing")),
+            new Setting(L.T("combat.refill_time"), L.T("combat.s"), 1, L.T("combat.act_again_sooner"),
+                        L.T("combat.get_less_energy_back"), L.T("combat.get_more_energy_at_once"),
+                        L.T("combat.no_defense_while_refilling"))
+        };
+        Questions = new string[] { L.T("combat.how_far_from_your_rival"),
+                                   L.T("combat.how_long_to_charge"),
+                                   L.T("combat.how_many_hits_in_a"),
+                                   L.T("combat.how_much_damage_stops_a"),
+                                   L.T("combat.how_much_damage_triggers_guard"),
+                                   L.T("combat.how_far_to_dodge"),
+                                   L.T("combat.how_long_to_guard"),
+                                   L.T("combat.at_what_hp_should_you"),
+                                   L.T("combat.how_long_to_heal"),
+                                   L.T("combat.how_long_to_refill") };
+        Models = new string[] { L.T("enemy.golem"),   L.T("enemy.volt_wolf"), L.T("enemy.dragon"),
+                                L.T("enemy.flytrap"), L.T("enemy.android"),   L.T("enemy.hornet"),
+                                L.T("enemy.abyss"),   L.T("enemy.falcon"),    L.T("enemy.rex"),
+                                L.T("enemy.alien"),   L.T("enemy.crab"),      L.T("enemy.jelly"),
+                                L.T("enemy.manta"),   L.T("enemy.scorpion"),  L.T("enemy.shroom"),
+                                L.T("enemy.cobra"),   L.T("enemy.turtle"),    L.T("enemy.bat"),
+                                L.T("enemy.squid"),   L.T("enemy.shark"),     L.T("enemy.lantern"),
+                                L.T("enemy.drill"),   L.T("enemy.magnet"),    L.T("enemy.spinner"),
+                                L.T("enemy.cactus"),  L.T("enemy.unicorn"),   L.T("enemy.ghost"),
+                                L.T("enemy.slime"),   L.T("enemy.twister"),   L.T("enemy.clock_owl") };
+        EnemyMoves = new(string Name, string Attack, string Hint)[] {
+            (L.T("enemy.golem.move"), L.T("enemy.golem.attack"), L.T("enemy.golem.hint")),
+            (L.T("enemy.volt_wolf.move"), L.T("enemy.volt_wolf.attack"), L.T("enemy.volt_wolf.hint")),
+            (L.T("enemy.dragon.move"), L.T("enemy.dragon.attack"), L.T("enemy.dragon.hint")),
+            (L.T("enemy.flytrap.move"), L.T("enemy.flytrap.attack"), L.T("enemy.flytrap.hint")),
+            (L.T("enemy.android.move"), L.T("enemy.android.attack"), L.T("enemy.android.hint")),
+            (L.T("enemy.hornet.move"), L.T("enemy.hornet.attack"), L.T("enemy.hornet.hint")),
+            (L.T("enemy.abyss.move"), L.T("enemy.abyss.attack"), L.T("enemy.abyss.hint")),
+            (L.T("enemy.falcon.move"), L.T("enemy.falcon.attack"), L.T("enemy.falcon.hint")),
+            (L.T("enemy.rex.move"), L.T("enemy.rex.attack"), L.T("enemy.rex.hint")),
+            (L.T("enemy.alien.move"), L.T("enemy.alien.attack"), L.T("enemy.alien.hint")),
+            (L.T("enemy.crab.move"), L.T("enemy.crab.attack"), L.T("enemy.crab.hint")),
+            (L.T("enemy.jelly.move"), L.T("enemy.jelly.attack"), L.T("enemy.jelly.hint")),
+            (L.T("enemy.manta.move"), L.T("enemy.manta.attack"), L.T("enemy.manta.hint")),
+            (L.T("enemy.scorpion.move"), L.T("enemy.scorpion.attack"), L.T("enemy.scorpion.hint")),
+            (L.T("enemy.shroom.move"), L.T("enemy.shroom.attack"), L.T("enemy.shroom.hint")),
+            (L.T("enemy.cobra.move"), L.T("enemy.cobra.attack"), L.T("enemy.cobra.hint")),
+            (L.T("enemy.turtle.move"), L.T("enemy.turtle.attack"), L.T("enemy.turtle.hint")),
+            (L.T("enemy.bat.move"), L.T("enemy.bat.attack"), L.T("enemy.bat.hint")),
+            (L.T("enemy.squid.move"), L.T("enemy.squid.attack"), L.T("enemy.squid.hint")),
+            (L.T("enemy.shark.move"), L.T("enemy.shark.attack"), L.T("enemy.shark.hint")),
+            (L.T("enemy.lantern.move"), L.T("enemy.lantern.attack"), L.T("enemy.lantern.hint")),
+            (L.T("enemy.drill.move"), L.T("enemy.drill.attack"), L.T("enemy.drill.hint")),
+            (L.T("enemy.magnet.move"), L.T("enemy.magnet.attack"), L.T("enemy.magnet.hint")),
+            (L.T("enemy.spinner.move"), L.T("enemy.spinner.attack"), L.T("enemy.spinner.hint")),
+            (L.T("enemy.cactus.move"), L.T("enemy.cactus.attack"), L.T("enemy.cactus.hint")),
+            (L.T("enemy.unicorn.move"), L.T("enemy.unicorn.attack"), L.T("enemy.unicorn.hint")),
+            (L.T("enemy.ghost.move"), L.T("enemy.ghost.attack"), L.T("enemy.ghost.hint")),
+            (L.T("enemy.slime.move"), L.T("enemy.slime.attack"), L.T("enemy.slime.hint")),
+            (L.T("enemy.twister.move"), L.T("enemy.twister.attack"), L.T("enemy.twister.hint")),
+            (L.T("enemy.clock_owl.move"), L.T("enemy.clock_owl.attack"), L.T("enemy.clock_owl.hint"))
+        };
+        Arenas = new string[] { L.T("combat.sky_city"), L.T("combat.orbit_lab"), L.T("combat.light_falls") };
         Slots = new string[] { L.T("combat.head"), L.T("combat.face"), L.T("combat.top"),
-                                                L.T("combat.legs"),           L.T("combat.feet"), L.T("combat.back") };
-        Clothes = new string[,] {
-        { L.T("combat.none"), L.T("combat.cap"), L.T("combat.helmet") },     { L.T("combat.none"), L.T("combat.goggles"), L.T("combat.mask") },
-        { L.T("combat.none"), L.T("combat.jacket"), L.T("combat.armor") }, { L.T("combat.none"), L.T("combat.shorts"), L.T("combat.cargo") },
-        { L.T("combat.none"), L.T("combat.sneakers"), L.T("combat.boots") },       { L.T("combat.none"), L.T("combat.pack"), L.T("combat.boosters") }
-    };
-        Metrics = new string[] {
-        L.T("combat.win_rate"),       L.T("combat.hp_left"),
-        L.T("combat.time"),           L.T("combat.attacks"),
-        L.T("combat.hit_rate"), L.T("combat.dodge_rate"),
-        L.T("combat.hp_healed"), L.T("combat.out_of_energy")
-    };
+                               L.T("combat.legs"), L.T("combat.feet"), L.T("combat.back") };
+        Clothes = new string[,] { { L.T("combat.none"), L.T("combat.cap"), L.T("combat.helmet") },
+                                  { L.T("combat.none"), L.T("combat.goggles"), L.T("combat.mask") },
+                                  { L.T("combat.none"), L.T("combat.jacket"), L.T("combat.armor") },
+                                  { L.T("combat.none"), L.T("combat.shorts"), L.T("combat.cargo") },
+                                  { L.T("combat.none"), L.T("combat.sneakers"), L.T("combat.boots") },
+                                  { L.T("combat.none"), L.T("combat.pack"), L.T("combat.boosters") } };
+        Metrics =
+            new string[] { L.T("combat.win_rate"),  L.T("combat.hp_left"),      L.T("combat.time"),
+                           L.T("combat.attacks"),   L.T("combat.hit_rate"),     L.T("combat.dodge_rate"),
+                           L.T("combat.hp_healed"), L.T("combat.out_of_energy") };
     }
 }
 }

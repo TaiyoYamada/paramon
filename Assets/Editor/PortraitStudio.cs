@@ -127,10 +127,11 @@ public static class PortraitStudio
                 lights[0].intensity = 1.40f * (species <= 10 ? exposure[species] : .54f);
                 lights[1].intensity = .45f * (species <= 10 ? exposure[species] : .54f);
                 lights[2].intensity = 1.1f * (species <= 10 ? exposure[species] : .54f);
-                    var actor = ActorModel.Create(studio.transform, species, null);
-                    var head = actor.transform.Find("Body/Head");
-                    var view = new Vector3(species == 6 ? .14f : .30f, species == 9 ? .04f : .14f, 1);
-                    Frame(camera, head.GetComponentsInChildren<MeshFilter>(), view, true, species <= 10 ? zoom[species] : .96f);
+                var actor = ActorModel.Create(studio.transform, species, null);
+                var head = actor.transform.Find("Body/Head");
+                var view = new Vector3(species == 6 ? .14f : .30f, species == 9 ? .04f : .14f, 1);
+                Frame(camera, head.GetComponentsInChildren<MeshFilter>(), view, true,
+                      species <= 10 ? zoom[species] : .96f);
                 Write(camera, target, readback, image, species.ToString());
                 Object.DestroyImmediate(actor.gameObject);
             }

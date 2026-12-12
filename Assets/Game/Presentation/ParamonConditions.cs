@@ -22,8 +22,8 @@ public sealed partial class ParamonGame
         float size = Mathf.Min(55, face.height);
         ConditionIcon(R(face.x + 5, face.center.y - size / 2, size, size), randomSeed);
         face.xMin += size + 8;
-        Text(face, randomSeed ? L.T("conditions.new_seed_each_time") : L.T("conditions.reuse_seeds"), 20, white, true,
-             true);
+        Text(face, randomSeed ? L.T("conditions.new_seed_each_time") : L.T("conditions.reuse_seeds"), 20,
+             white, true, true);
         if (clicked)
             Go(Page.Conditions);
     }
@@ -32,12 +32,8 @@ public sealed partial class ParamonGame
     {
         bool history = returnFromConditions == Page.History;
         Panel(R(28, 123, 1144, 170));
-        Text(R(57, 140, 1085, 58), L.T("conditions.a_seed_is_the_number"), 30, gold, true,
-             true);
-        Text(
-            R(55, 201, 1090, 62),
-            L.T("conditions.the_seed_affects_starting_distance"),
-            24, white, true);
+        Text(R(57, 140, 1085, 58), L.T("conditions.a_seed_is_the_number"), 30, gold, true, true);
+        Text(R(55, 201, 1090, 62), L.T("conditions.the_seed_affects_starting_distance"), 24, white, true);
 
         if (history)
         {
@@ -46,12 +42,10 @@ public sealed partial class ParamonGame
             ConditionRecord(610, firstRecord, "A", orange);
             ConditionRecord(28, secondRecord, "B", aqua);
             bool sameOpponent = a.Enemy == b.Enemy;
-            Text(
-                R(28, 617, 1144, 69),
-                sameOpponent && a.Seed == b.Seed
-                    ? L.T("conditions.same_opponents_same_seeds_check")
-                    : L.T("conditions.check_the_opponents_and_seeds"),
-                26, white, true, true);
+            Text(R(28, 617, 1144, 69),
+                 sameOpponent && a.Seed == b.Seed ? L.T("conditions.same_opponents_same_seeds_check")
+                                                  : L.T("conditions.check_the_opponents_and_seeds"),
+                 26, white, true, true);
             if (Button(R(361, 708, 478, 94), L.T("conditions.back_to_results"), orange, 27))
                 Go(Page.History);
             return;
@@ -77,11 +71,11 @@ public sealed partial class ParamonGame
                         : L.T("conditions.reuse_the_seed_for_each"),
                  27, white, true, true);
             Text(R(x + 37, 601, 488, 87),
-                 random
-                     ? L.T("conditions.see_how_your_setup_does")
-                     : L.T("conditions.change_just_your_settings_and"),
+                 random ? L.T("conditions.see_how_your_setup_does")
+                        : L.T("conditions.change_just_your_settings_and"),
                  23, muted, true);
-            if (Button(R(x + 33, 705, 496, 88), selected ? L.T("conditions.keep_setup") : L.T("conditions.switch_setup"),
+            if (Button(R(x + 33, 705, 496, 88),
+                       selected ? L.T("conditions.keep_setup") : L.T("conditions.switch_setup"),
                        selected ? gold : white, 26))
             {
                 randomSeed = random;

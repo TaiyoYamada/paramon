@@ -64,8 +64,7 @@ public sealed partial class ParamonGame
         if (source?.Multiplayer == true)
         {
             Panel(R(766, 15, 406, 92));
-            Text(R(776, 19, 386, 40), L.F("match.log_local_play", referenceNumber), 18, white,
-                 true, true);
+            Text(R(776, 19, 386, 40), L.F("match.log_local_play", referenceNumber), 18, white, true, true);
             Text(R(776, 59, 386, 38), L.T("match.use_these_settings"), 18, gold, true, true);
         }
         else if (source != null)
@@ -78,17 +77,19 @@ public sealed partial class ParamonGame
                 bool sameSeed = !randomSeed && FixedSeed(enemy) == source.Seed;
                 Plate(R(778, 27, 66, 66), ink, 9);
                 Portrait(R(779, 28, 64, 64), source.Enemy + 1);
-                Text(R(850, 19, 312, 40), L.F("match.log", referenceNumber, source.DisplayName), 18,
-                     white, true, true);
+                Text(R(850, 19, 312, 40), L.F("match.log", referenceNumber, source.DisplayName), 18, white,
+                     true, true);
                 Text(R(850, 59, 142, 38), sameEnemy ? L.T("match.same_opponent") : L.T("match.new_opponent"),
                      18, sameEnemy ? aqua : gold, true, true);
-                string seed = randomSeed ? L.T("match.new") : sameSeed ? L.T("match.same") : L.T("match.different");
+                string seed = randomSeed ? L.T("match.new")
+                              : sameSeed ? L.T("match.same")
+                                         : L.T("match.different");
                 Text(R(994, 59, 168, 38), L.T("match.seed") + seed, 18, sameSeed ? aqua : gold, true, true);
             }
             else
             {
-                Text(R(776, 19, 386, 40), L.F("match.log", referenceNumber, source.DisplayName),
-                     18, white, true, true);
+                Text(R(776, 19, 386, 40), L.F("match.log", referenceNumber, source.DisplayName), 18, white,
+                     true, true);
                 Text(R(776, 59, 386, 38), L.T("match.use_these_settings"), 18, gold, true, true);
             }
         }
@@ -100,8 +101,7 @@ public sealed partial class ParamonGame
             batchEnemies[enemy] = true;
             Go(Page.Batch);
         }
-        if (Button(R(348, 746, 229, 72), L.T("batch.tune"), white, 19,
-                   symbol: HomeIcon.Settings))
+        if (Button(R(348, 746, 229, 72), L.T("batch.tune"), white, 19, symbol: HomeIcon.Settings))
             Go(Page.Settings);
         SeedKey(R(589, 746, 238, 72));
         Rect start = R(840, 742, 332, 76);
@@ -115,8 +115,8 @@ public sealed partial class ParamonGame
         bool pressed = Press(area);
         Rect face = Key(area, selected ? gold : slate, Down(area));
         face.height = area.height * .79f;
-        Plate(R(face.x, face.y, face.width, face.height - 24),
-              Color.Lerp(ink, selected ? gold : aqua, .22f), 9, graphite);
+        Plate(R(face.x, face.y, face.width, face.height - 24), Color.Lerp(ink, selected ? gold : aqua, .22f),
+              9, graphite);
         Rect picture = R(face.center.x - 48, face.y + 1, 96, face.height - 26);
         Portrait(picture, opponent + 1, crop: true);
         Text(R(face.x + 3, face.yMax - 25, face.width - 6, 26), GameCopy.EnemyName(opponent), 17,
@@ -133,8 +133,8 @@ public sealed partial class ParamonGame
             index--;
         if (Button(R(area.xMax - 57, area.y, 57, area.height), "〉", null, 20, index + 1 < pageCount))
             index++;
-        Text(R(area.x + 65, area.y, area.width - 130, area.height), $"{index + 1} / {pageCount}", 19,
-             white, true, true);
+        Text(R(area.x + 65, area.y, area.width - 130, area.height), $"{index + 1} / {pageCount}", 19, white,
+             true, true);
     }
 
     private void ArenaPicker()
@@ -224,7 +224,8 @@ public sealed partial class ParamonGame
         float opacity = Mathf.SmoothStep(0, 1, age / .08f) * (1 - exit);
         float approach = Mathf.Clamp01(age / .18f);
         float slide = 1 - approach * approach * (3 - 2 * approach);
-        OpeningName(28 - 475 * slide, 74, networkBattle ? player.Name : L.T("lobby.you"), orange, opacity, 1, age);
+        OpeningName(28 - 475 * slide, 74, networkBattle ? player.Name : L.T("lobby.you"), orange, opacity, 1,
+                    age);
         OpeningName(722 + 475 * slide, 74, latest.DisplayName, aqua, opacity, -1, age);
 
         float impact = Mathf.Clamp01((age - .095f) / .10f);
@@ -322,7 +323,8 @@ public sealed partial class ParamonGame
         gauges ??= Resources.Load<Texture2D>("Gauges");
         GUI.DrawTextureWithTexCoords(area, gauges, R(0, left ? .5f : 0, 1, .5f));
         MatchPortrait(portrait, left, team, framed: false);
-        Text(R(textX, area.y + 6, 197, 42), left ? L.T("lobby.you") : latest.DisplayName, 24, white, false, true);
+        Text(R(textX, area.y + 6, 197, 42), left ? L.T("lobby.you") : latest.DisplayName, 24, white, false,
+             true);
         Text(R(textX + 198, area.y + 10, 125, 32), $"HP {hp:0.#}/{max:0.#}", 19, team, true, true);
         HealthTrack(R(textX, area.y + 49, 321, 14), hp, max, trail,
                     Color.Lerp(team, white, change > 0 ? reaction * .55f : 0));
@@ -330,9 +332,9 @@ public sealed partial class ParamonGame
         Color actionFace = Color.Lerp(slate, team, .28f + actionLight * .58f);
         Plate(R(textX, area.y + 71, 40, 40), actionFace, 9, graphite);
         string actionName;
-        bool enemyMove = !latest.Multiplayer && !left &&
-                         (action == BattleAction.Ability ||
-                          action == BattleAction.Wait && frame.EnemyAttacks.Count > 0);
+        bool enemyMove =
+            !latest.Multiplayer && !left &&
+            (action == BattleAction.Ability || action == BattleAction.Wait && frame.EnemyAttacks.Count > 0);
         if (enemyMove)
         {
             ActionMark(textX + 20, area.y + 91, BattleAction.Ability);
@@ -464,8 +466,7 @@ public sealed partial class ParamonGame
 
         Plate(R(534, 214, 616, 209), ink, 15);
         Text(R(552, 218, 300, 43), L.T("combat.hp_left"), 24, white, false, true);
-        Text(R(859, 218, 271, 43), L.F("match.battle_time_s", latest.Time), 24,
-             accent, true, true);
+        Text(R(859, 218, 271, 43), L.F("match.battle_time_s", latest.Time), 24, accent, true, true);
         ResultHealth(R(548, 265, 588, 67), true, latest.PlayerHp,
                      localSecond ? result.EnemyMaxHp : result.PlayerMaxHp);
         ResultHealth(R(548, 342, 588, 67), false, latest.OpponentHp,
@@ -478,16 +479,15 @@ public sealed partial class ParamonGame
         ResultStat(R(742, 493, 408, 55), 7);
         var stats = localSecond ? result.EnemyStats : result.PlayerStats;
         string fact = resultMetric switch {
-            3 =>
-                L.T("match.all_shots_and_melee_attacks"),
-            4 =>
-                L.F("match.hits_attacks_blocks_count_as", stats.Hits, stats.Attacks),
+            3 => L.T("match.all_shots_and_melee_attacks"),
+            4 => L.F("match.hits_attacks_blocks_count_as", stats.Hits, stats.Attacks),
             5 => GameCopy.DodgeRateHelp,
             6 => L.T("match.hp_you_got_back_by"),
             7 => L.T("match.times_you_ran_out_of"),
-            _ when !latest.Multiplayer && latest.Outcome < 0 => GameCopy.EnemyMoves[latest.Enemy].Hint,
-            _ when !networkBattle && !randomSeed && notebook.Entries.Count == 1 =>
-                L.T("match.change_one_setting_for_your"),
+            _ when!latest.Multiplayer &&latest.Outcome <
+                0 => GameCopy.EnemyMoves[latest.Enemy].Hint,
+            _ when!networkBattle &&!randomSeed &&notebook.Entries.Count ==
+                1 => L.T("match.change_one_setting_for_your"),
             _ => L.T("match.tap_a_stat_to_see")
         };
         Text(R(539, 550, 606, 49), fact, 20, muted, true);
@@ -503,10 +503,9 @@ public sealed partial class ParamonGame
             return;
         }
         bool compare = notebook.Entries.Count > 1;
-        string compareLabel = resultReferenceNumber > 0
-                                  ? L.F("match.compare_with_log", resultReferenceNumber)
-                              : compare ? L.T("match.compare_with_last_log")
-                                        : L.T("batch.battle_log");
+        string compareLabel = resultReferenceNumber > 0 ? L.F("match.compare_with_log", resultReferenceNumber)
+                              : compare                 ? L.T("match.compare_with_last_log")
+                                                        : L.T("batch.battle_log");
         if (Button(R(28, 723, 350, 94), compareLabel, null, 25, symbol: HomeIcon.Notebook))
         {
             firstRecord = 0;
@@ -526,10 +525,9 @@ public sealed partial class ParamonGame
             else
                 Go(Page.Settings);
         }
-        string again = randomSeed ? L.T("match.rematch_new_seed")
-                                  : L.T("match.rematch_same_seed");
-        if (Button(R(764, 723, 408, 94), networkBattle ? L.T("match.back_to_room") : again, networkBattle ? orange : null,
-                   28))
+        string again = randomSeed ? L.T("match.rematch_new_seed") : L.T("match.rematch_same_seed");
+        if (Button(R(764, 723, 408, 94), networkBattle ? L.T("match.back_to_room") : again,
+                   networkBattle ? orange : null, 28))
         {
             if (networkBattle)
                 Go(Page.Multiplayer);
@@ -547,16 +545,18 @@ public sealed partial class ParamonGame
         bool current = CurrentEnemy(previous);
         bool sameOpponent = current && previous.Enemy == latest.Enemy;
         bool sameSeed = current && previous.Seed == latest.Seed;
-        Text(R(46, 531, 101, 47), L.T("match.opp") + (sameOpponent ? L.T("match.same") : L.T("match.different")), 16,
+        Text(R(46, 531, 101, 47),
+             L.T("match.opp") + (sameOpponent ? L.T("match.same") : L.T("match.different")), 16,
              sameOpponent ? white : gold, true, true);
-        Text(R(149, 531, 112, 47), L.T("match.seed_prefix") + (sameSeed ? L.T("match.same") : L.T("match.different")), 16,
+        Text(R(149, 531, 112, 47),
+             L.T("match.seed_prefix") + (sameSeed ? L.T("match.same") : L.T("match.different")), 16,
              sameSeed ? white : gold, true, true);
         Rect previousTag = R(267, 541, 87, 31);
         Rect currentTag = R(384, 541, 87, 31);
         Plate(previousTag, aqua, 7, enamel);
         Plate(currentTag, orange, 7, enamel);
-        Text(previousTag, resultReferenceNumber > 0 ? $"B #{resultReferenceNumber}" : L.T("match.b_before"), 18,
-             ink, true, true);
+        Text(previousTag, resultReferenceNumber > 0 ? $"B #{resultReferenceNumber}" : L.T("match.b_before"),
+             18, ink, true, true);
         Text(currentTag, L.T("match.a_now"), 18, ink, true, true);
         ResultComparisonArrow(556);
 
@@ -656,7 +656,8 @@ public sealed partial class ParamonGame
         Color team = left ? orange : aqua;
         Plate(area, Color.Lerp(ink, team, .12f), 10);
         MatchPortrait(R(area.x + 5, area.y + 5, 58, 57), left, team);
-        Text(R(area.x + 77, area.y + 2, 306, 35), left ? L.T("lobby.you") : latest.DisplayName, 22, white, false, true);
+        Text(R(area.x + 77, area.y + 2, 306, 35), left ? L.T("lobby.you") : latest.DisplayName, 22, white,
+             false, true);
         HealthTrack(R(area.x + 77, area.y + 43, 376, 13), hp, max, hp, team);
         Text(R(area.x + 467, area.y + 8, 116, 48), $"{hp:0.#}/{max:0.#}", 25, team, true, true);
     }
