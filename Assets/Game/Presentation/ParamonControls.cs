@@ -5,8 +5,31 @@ namespace Paramon.Presentation
 public sealed partial class ParamonGame
 {
     private Texture2D adjusters;
+    private Texture2D cartridges;
+    private Texture2D playback;
+    private Texture2D statsIcons;
+
+    private enum ButtonIcon
+    {
+        Style,
+        Notebook,
+        Settings,
+        Players,
+        Back,
+        PreviousPage,
+        NextPage,
+        // Playback の左上から右下の順。
+        NormalSpeed,
+        DoubleSpeed,
+        Skip,
+        PreviousEvent,
+        Play,
+        Pause,
+        NextEvent,
+        Restart
+    }
     private readonly Texture2D[,] heads = new Texture2D[3, 3];
-    private Texture2D navigation, badges, wordmark, hangar, shade, enamel, graphite, keys, cup, finishBoard,
+    private Texture2D navigation, companions, wordmark, hangar, shade, enamel, graphite, keys, cup, finishBoard,
         switches, panel, header, versus, lineup;
     private readonly Texture2D[] faces = new Texture2D[Paramon.Battle.BattleSimulation.Enemies.Count + 1];
     private Texture2D workshop;
@@ -16,12 +39,12 @@ public sealed partial class ParamonGame
     private Rect released;
     private Page releasedOn;
     private float tapTime = -1;
-    private Vector2 tapPoint;
+    private bool primaryTap;
 
     private void LoadArt()
     {
         navigation = Resources.Load<Texture2D>("Navigation");
-        badges = Resources.Load<Texture2D>("Badges");
+        companions = Resources.Load<Texture2D>("Companions");
         wordmark = Resources.Load<Texture2D>("Mark");
         hangar = Resources.Load<Texture2D>("Hangar");
         enamel = Ramp(new Color32(255, 255, 255, 255), new Color32(255, 212, 142, 255));
@@ -191,21 +214,25 @@ public sealed partial class ParamonGame
             else
                 GUI.DrawTextureWithTexCoords(area, sheet, uv);
         }
-        return pressed ? 2 : 0;
+        return pressed ? 3 : 0;
     }
 
     private bool Press(Rect rect, bool primary = false, bool playSound = true)
     {
         Event e = Event.current;
-        if (e.type == EventType.MouseDown && rect.Contains(e.mousePosition))
+        if (e.type == EventType.MouseDown && rect.Contains(e.mousePosition) && GUIUtility.hotControl == 0)
+        {
             held = rect;
+            if (playSound && !meter.mute)
+                meter.PlayOneShot(depression, primary ? .57f : .34f);
+        }
         bool pressed = GUI.Button(rect, GUIContent.none, GUIStyle.none);
         if (!pressed)
             return false;
         released = rect;
         releasedOn = page;
         tapTime = Time.unscaledTime;
-        tapPoint = e.mousePosition;
+        primaryTap = primary;
         if (playSound)
             PlayTap(primary);
         return true;
@@ -234,6 +261,18 @@ public sealed partial class ParamonGame
         GUI.matrix = matrix;
     }
 
+    private Rect Rebound(Rect rect)
+    {
+        // タッチ領域は動かさず、押したキーだけがバネで元の高さに戻る。
+        if (releasedOn == page && released == rect)
+        {
+            float phase = (Time.unscaledTime - tapTime) / .19f;
+            if (phase < 1)
+                rect.y -= rect.height * .072f * Mathf.Sin(phase * 2 * Mathf.PI) * (1 - phase);
+        }
+        return rect;
+    }
+
     private Rect Key(Rect rect, Color face, bool down, bool enabled = true)
     {
         int row = !enabled        ? 6
@@ -243,13 +282,8 @@ public sealed partial class ParamonGame
                   : face == gold  ? 4
                   : face == coral ? 5
                                   : 1;
-        // タッチ領域は動かさず、押したキーだけがバネで元の高さに戻る。
-        if (enabled && !down && releasedOn == page && released == rect)
-        {
-            float phase = (Time.unscaledTime - tapTime) / .19f;
-            if (phase < 1)
-                rect.y -= rect.height * .072f * Mathf.Sin(phase * 2 * Mathf.PI) * (1 - phase);
-        }
+        if (enabled && !down)
+            rect = Rebound(rect);
         Strip(rect, keys, R(down ? .5f : 0, (6 - row) / 7f, .5f, 1f / 7), .15f, .15f);
         float margin = Mathf.Min(10, rect.height * .085f);
         return R(rect.x + margin, rect.y + rect.height * (down ? .12f : .05f), rect.width - margin * 2,
@@ -257,7 +291,7 @@ public sealed partial class ParamonGame
     }
 
     private bool Button(Rect rect, string label, Color? color = null, int size = 26, bool enabled = true,
-                        HomeIcon? symbol = null, bool playSound = true)
+                        ButtonIcon? symbol = null, bool playSound = true)
     {
         bool clicked = enabled && Press(rect, color.HasValue, playSound);
         Color face = enabled ? color ?? slate : new Color32(46, 54, 68, 255);
@@ -267,13 +301,35 @@ public sealed partial class ParamonGame
         return clicked;
     }
 
-    private void ButtonTitle(Rect content, string label, int size, Color foreground, HomeIcon? symbol)
+    private void ButtonTitle(Rect content, string label, int size, Color foreground, ButtonIcon? symbol)
     {
-        if (symbol.HasValue)
+        if (symbol.HasValue && Event.current.type == EventType.Repaint)
         {
-            float side = content.height * .97f;
-            Badge(R(content.x + 6, content.center.y - side / 2, side, side), symbol.Value);
-            content.xMin += side + 7;
+            float side = content.height * .91f;
+            if (symbol == ButtonIcon.PreviousPage || symbol == ButtonIcon.NextPage)
+                side *= .79f;
+            var tint = GUI.color;
+            if (symbol == ButtonIcon.Back || symbol == ButtonIcon.PreviousPage || symbol == ButtonIcon.NextPage)
+                GUI.color *= foreground;
+            if (label.Length == 0)
+            {
+                Badge(R(content.center.x - side / 2, content.center.y - side / 2, side, side), symbol.Value);
+                GUI.color = tint;
+                return;
+            }
+            float width = Mathf.Min(content.width, RubyText.TitleWidth(label, size) + side + 26);
+            content.x = content.center.x - width * .5f;
+            content.width = width;
+            bool trailing = symbol == ButtonIcon.NextPage;
+            if (symbol == ButtonIcon.Play && foreground == ink)
+                GUI.color *= new Color32(28, 64, 78, 255);
+            Badge(R(trailing ? content.xMax - side - 6 : content.x + 6, content.center.y - side / 2, side, side),
+                  symbol.Value);
+            GUI.color = tint;
+            if (trailing)
+                content.xMax -= side + 8;
+            else
+                content.xMin += side + 8;
         }
         content.xMin += 4;
         content.xMax -= 4;
@@ -281,22 +337,45 @@ public sealed partial class ParamonGame
             Text(content, label, size, foreground, true, true);
     }
 
-    private void NavigationIcon(Rect area, int tile)
+    private void NavigationIcon(Rect area, int tile, bool mirror = false)
     {
         if (Event.current.type != EventType.Repaint)
             return;
-        GUI.DrawTextureWithTexCoords(area, navigation, R(tile * .2f, 0, .2f, 1));
+        GUI.DrawTextureWithTexCoords(area, navigation,
+                                     R((tile + (mirror ? 1 : 0)) * .2f, 0, mirror ? -.2f : .2f, 1));
     }
 
-    private void Badge(Rect rect, HomeIcon icon)
+    private void StatIcon(Rect area, int metric)
     {
         if (Event.current.type != EventType.Repaint)
             return;
-        Rect uv =
-            icon switch { HomeIcon.Style => R(0, .5f, .50f, .5f), HomeIcon.Notebook => R(.5f, .5f, .5f, .5f),
-                          HomeIcon.Settings => R(0, 0, .485f, .49f),
-                          _ => R(.49f, 0, .51f, .5f) };
-        GUI.DrawTextureWithTexCoords(rect, badges, uv);
+        statsIcons ??= Resources.Load<Texture2D>("Stats");
+        GUI.DrawTextureWithTexCoords(area, statsIcons, R(metric % 4 * .25f, metric < 4 ? .5f : 0, .25f, .5f));
+    }
+
+    private void Badge(Rect rect, ButtonIcon icon)
+    {
+        if (Event.current.type != EventType.Repaint)
+            return;
+        if (icon == ButtonIcon.Back || icon == ButtonIcon.PreviousPage || icon == ButtonIcon.NextPage)
+        {
+            NavigationIcon(rect, icon == ButtonIcon.Back ? 2 : 4, icon == ButtonIcon.PreviousPage);
+            return;
+        }
+        if ((int)icon >= (int)ButtonIcon.NormalSpeed)
+        {
+            playback ??= Resources.Load<Texture2D>("Playback");
+            int tile = (int)icon - (int)ButtonIcon.NormalSpeed;
+            GUI.DrawTextureWithTexCoords(rect, playback, R(tile % 4 * .25f, tile < 4 ? .5f : 0, .25f, .5f));
+            return;
+        }
+        if (icon == ButtonIcon.Style || icon == ButtonIcon.Notebook)
+        {
+            instruments ??= Resources.Load<Texture2D>("Instruments");
+            GUI.DrawTextureWithTexCoords(rect, instruments, R(icon == ButtonIcon.Style ? 0 : .5f, 0, .5f, 1));
+            return;
+        }
+        GUI.DrawTextureWithTexCoords(rect, companions, R(icon == ButtonIcon.Settings ? .5f : 0, 0, .5f, 1));
     }
 
     private void Head(Rect rect, int[] outfit)
@@ -326,6 +405,41 @@ public sealed partial class ParamonGame
             GUI.DrawTexture(R(rect.center.x - side / 2, rect.center.y - side / 2, side, side), image,
                             ScaleMode.ScaleAndCrop, true, 2, Color.white, 0, side * .14f);
         }
+    }
+
+    private bool PictureKey(Rect area, Texture2D landscape, int model, Color tint, string name,
+                            bool selected, int size)
+    {
+        bool pressed = Press(area);
+        if (Event.current.type != EventType.Repaint)
+            return pressed;
+
+        if (Down(area))
+        {
+            area = Inset(area, 3);
+            area.y += 3;
+        }
+        else
+            area = Rebound(area);
+        cartridges ??= Resources.Load<Texture2D>("Cartridges");
+        Rect window = R(area.x + area.width * .05f, area.y + area.height * .079f, area.width * .90f,
+                        area.height * .536f);
+        if (landscape)
+            GUI.DrawTexture(window, landscape, ScaleMode.ScaleAndCrop);
+        else
+        {
+            var previous = GUI.color;
+            GUI.color = tint * previous;
+            GUI.DrawTextureWithTexCoords(area, cartridges, R(0, 0, 1, 1f / 3));
+            GUI.color = previous;
+            Portrait(window, model, crop: true);
+        }
+        GUI.DrawTextureWithTexCoords(area, cartridges, R(0, selected ? 2f / 3 : 1f / 3, 1, 1f / 3));
+        Text(R(window.x, area.y + area.height * .572f, window.width, area.height * .338f),
+             name, size, selected ? ink : white, true, true);
+        if (selected)
+            SelectionTick(new Vector2(window.xMax - 10, window.y + 10));
+        return pressed;
     }
 }
 }

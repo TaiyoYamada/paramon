@@ -50,7 +50,7 @@ public sealed partial class ParamonGame
         Text(R(500, 30, 200, 30), L.T("replay.replay"), 20, white, true, true);
         float shownTime = result.Frames[replayIndex].Time;
         Text(R(494, 57, 212, 34), L.F("replay.now_s", shownTime, result.Duration), 20, gold, true, true);
-        if (Button(R(491, 104, 218, 52), L.T("replay.results"), null, 21))
+        if (Button(R(491, 104, 218, 52), L.T("replay.results"), null, 21, symbol: ButtonIcon.Back))
         {
             replayPlaying = false;
             Go(Page.Result);
@@ -89,16 +89,20 @@ public sealed partial class ParamonGame
         }
 
         int last = result.Frames.Count - 1;
-        if (Button(R(52, 748, 344, 57), L.T("replay.last_event"), null, 21, replayIndex > 0))
+        if (Button(R(52, 744, 344, 65), L.T("replay.last_event"), null, 22, replayIndex > 0,
+                   ButtonIcon.PreviousEvent))
             JumpReplay(-1);
-        if (Button(R(428, 748, 344, 57), replayPlaying ? L.T("replay.ii_pause") : L.T("replay.play_at_x"),
-                   orange, 23))
+        bool ended = replayIndex == last;
+        string label = ended ? L.T("lab.play_again") : replayPlaying ? L.T("replay.pause") : L.T("replay.play_at_x");
+        var symbol = ended ? ButtonIcon.Restart : replayPlaying ? ButtonIcon.Pause : ButtonIcon.Play;
+        if (Button(R(428, 744, 344, 65), label, orange, 23, symbol: symbol))
         {
             if (replayIndex == last)
                 SeekReplay(0);
             replayPlaying = !replayPlaying;
         }
-        if (Button(R(804, 748, 344, 57), L.T("replay.next_event"), null, 21, replayIndex < last))
+        if (Button(R(804, 744, 344, 65), L.T("replay.next_event"), null, 22, !ended,
+                   ButtonIcon.NextEvent))
             JumpReplay(1);
     }
 

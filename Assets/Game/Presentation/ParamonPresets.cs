@@ -79,10 +79,9 @@ public sealed partial class ParamonGame
         }
         if (pageCount > 1)
         {
-            if (Button(R(46, 214, 84, 51), "〈", null, 23, !confirming && presetOffset > 0))
+            if (Button(R(46, 214, 84, 51), "", enabled: !confirming && presetOffset > 0, symbol: ButtonIcon.PreviousPage))
                 presetOffset -= PresetsPerPage;
-            if (Button(R(340, 214, 84, 51), "〉", null, 23,
-                       !confirming && presetOffset + PresetsPerPage < sets.Count))
+            if (Button(R(340, 214, 84, 51), "", enabled: !confirming && presetOffset + PresetsPerPage < sets.Count, symbol: ButtonIcon.NextPage))
                 presetOffset += PresetsPerPage;
             Text(R(138, 211, 194, 50), L.F("presets.page", presetOffset / PresetsPerPage + 1, pageCount), 20,
                  muted, true, true);
