@@ -1,6 +1,6 @@
 CS := $(shell find Assets experiments -name '*.cs' -not -path '*/.venv/*')
 SWIFT := native/Package.swift native/Sources native/Tests
-PYTHON := scripts/verify_assets.py scripts/verify_balance.py scripts/verify-ruby experiments/notebooks
+PYTHON := scripts/generate_actors.py scripts/verify_assets.py scripts/verify_balance.py scripts/verify-ruby experiments/notebooks
 RUFF := uvx ruff@0.17.6
 
 .PHONY: verify format lint test

@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Reflection;
 using Paramon.Battle;
 using UnityEngine;
 
@@ -7,9 +8,9 @@ internal static class BattleChecks
 {
     internal static void Run()
     {
-        var fields = typeof(BattleSettings).GetFields();
-        if (fields.Length != 10 || BattleSimulation.Enemies.Count != 5)
-            throw new InvalidOperationException("設定は10項目、練習相手は5体です。");
+        var fields = typeof(BattleSettings).GetFields(BindingFlags.Public | BindingFlags.Instance);
+        if (fields.Length != 10 || BattleSimulation.Enemies.Count != 50)
+            throw new InvalidOperationException("設定は10項目、練習相手は50体です。");
 
         foreach (var field in fields)
         {
@@ -35,13 +36,19 @@ internal static class BattleChecks
             var random = new System.Random(seed + cases);
             var player = BattleSettings.Default();
             var opponent = BattleSettings.Default();
-            foreach (var field in fields)
+            for (int index = 0; index < BattleSettings.ParameterCount; index++)
             {
-                // 範囲外、開始値と終了値の逆転、連射数の端数も含める。
-                float scale = field.Name == nameof(BattleSettings.BurstShots) ? 4 : 1;
-                field.SetValue(player, scale * random.Next(-50, 201) / 100f);
-                field.SetValue(opponent, scale * random.Next(-50, 201) / 100f);
+                player.SetStep(index, random.Next(BattleSettings.StepCount));
+                opponent.SetStep(index, random.Next(BattleSettings.StepCount));
             }
+            if (seed % 16 == 0)
+                foreach (var field in fields)
+                {
+                    // 範囲外や刻みの途中、連射数の端数も含める。
+                    const float scale = 10;
+                    field.SetValue(player, scale * random.Next(-50, 201) / 100f);
+                    field.SetValue(opponent, scale * random.Next(-50, 201) / 100f);
+                }
 
             string json = JsonUtility.ToJson(player);
             var restored = JsonUtility.FromJson<BattleSettings>(json);
@@ -80,7 +87,9 @@ internal static class BattleChecks
                     frame.EnemyHp != copy.EnemyHp || frame.Ammo != copy.Ammo ||
                     frame.EnemyAmmo != copy.EnemyAmmo || frame.PlayerAction != copy.PlayerAction ||
                     frame.EnemyAction != copy.EnemyAction || frame.PlayerHit != copy.PlayerHit ||
-                    frame.EnemyHit != copy.EnemyHit || frame.Event != copy.Event)
+                    frame.EnemyHit != copy.EnemyHit || frame.Event != copy.Event ||
+                    frame.PlayerX != copy.PlayerX || frame.PlayerZ != copy.PlayerZ ||
+                    frame.EnemyX != copy.EnemyX || frame.EnemyZ != copy.EnemyZ)
                     throw new InvalidOperationException(
                         $"seed={seed} tick={tick} 再戦の経過が一致しません。");
 
@@ -88,10 +97,44 @@ internal static class BattleChecks
                     frame.EnemyHp != mirror.PlayerHp || frame.Ammo != mirror.EnemyAmmo ||
                     frame.EnemyAmmo != mirror.Ammo || frame.PlayerAction != mirror.EnemyAction ||
                     frame.EnemyAction != mirror.PlayerAction || frame.PlayerHit != mirror.EnemyHit ||
-                    frame.EnemyHit != mirror.PlayerHit)
+                    frame.EnemyHit != mirror.PlayerHit || frame.PlayerX != -mirror.EnemyX ||
+                    frame.PlayerZ != -mirror.EnemyZ || frame.EnemyX != -mirror.PlayerX ||
+                    frame.EnemyZ != -mirror.PlayerZ)
                     throw new InvalidOperationException(
                         $"seed={seed} tick={tick} 先後の経過が一致しません。");
+                if (frame.Projectiles.Count != copy.Projectiles.Count ||
+                    frame.Projectiles.Count != mirror.Projectiles.Count)
+                    throw new InvalidOperationException($"seed={seed} tick={tick} 弾の数が一致しません。");
+                int mirrorPlayerCount = 0;
+                while (mirrorPlayerCount < mirror.Projectiles.Count &&
+                       mirror.Projectiles[mirrorPlayerCount].PlayerOwned)
+                    mirrorPlayerCount++;
+                int nextPlayerShot = mirrorPlayerCount;
+                int nextEnemyShot = 0;
+                for (int shot = 0; shot < frame.Projectiles.Count; shot++)
+                {
+                    var original = frame.Projectiles[shot];
+                    var repeated = copy.Projectiles[shot];
+                    if (original.X != repeated.X || original.Z != repeated.Z ||
+                        original.Element != repeated.Element || original.PlayerOwned != repeated.PlayerOwned)
+                        throw new InvalidOperationException(
+                            $"seed={seed} tick={tick} 弾の経過が一致しません。");
+                    var swapped =
+                        mirror.Projectiles[original.PlayerOwned ? nextPlayerShot++ : nextEnemyShot++];
+                    if (original.X != -swapped.X || original.Z != -swapped.Z ||
+                        original.Element != swapped.Element || original.PlayerOwned == swapped.PlayerOwned)
+                        throw new InvalidOperationException(
+                            $"seed={seed} tick={tick} 先後で弾の経過が一致しません。");
+                }
             }
+
+            var stats = result.PlayerStats;
+            var other = reverse.EnemyStats;
+            if (stats.Hits > stats.Attacks || stats.Dodges > stats.IncomingAttacks ||
+                stats.Attacks != other.Attacks || stats.Hits != other.Hits || stats.Dodges != other.Dodges ||
+                stats.IncomingAttacks != other.IncomingAttacks || stats.Healing != other.Healing ||
+                stats.EnergyDepletions != other.EnergyDepletions)
+                throw new InvalidOperationException($"seed={seed} 戦績の集計が一致しません。");
         }
 
         var baseline = BattleSettings.Default();

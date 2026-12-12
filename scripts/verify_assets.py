@@ -2,6 +2,7 @@
 
 import json
 import re
+import struct
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
@@ -54,10 +55,55 @@ for relative in (
     "Game/Presentation/Resources/NotoSansJP-LICENSE.txt",
     "Game/Stage/Resources/Backdrop.shader",
     "Game/Stage/Resources/Enamel.shader",
+    "Game/Stage/Resources/Pulse.shader",
+    "Game/Stage/Resources/Wild.shader",
+    "Game/Stage/Resources/Grassland.png",
+    "Game/Stage/Resources/Ruins.png",
+    "Game/Stage/Resources/Falls.png",
+    "Game/Actors/Resources/ActorSurface.shader",
+    "Artwork/AppIcon.png",
 ):
     resource = assets / relative
     if not resource.is_file() or not resource.stat().st_size:
         errors.append(f"{relative} が空か、見つかりません")
+
+models = assets / "Game/Actors/Resources/ParamonActors"
+shapes = set()
+for number in range(11):
+    path = models / f"{number:02}.bytes"
+    raw = path.read_bytes()
+    if raw in shapes:
+        errors.append(f"{path} と同じ形状のキャラクターが既にあります")
+    shapes.add(raw)
+    with path.open("rb") as stream:
+        joint_count = int.from_bytes(stream.read(2), "little")
+        joints = []
+        for joint in range(joint_count):
+            length = stream.read(1)[0]
+            joints.append(stream.read(length).decode("ascii"))
+            parent, *_ = struct.unpack("<hfff", stream.read(14))
+            if not -1 <= parent < joint:
+                errors.append(f"{path} の関節 {joint} の親が不正です")
+        materials = int.from_bytes(stream.read(2), "little")
+        stream.seek(15 * materials, 1)
+        parts = int.from_bytes(stream.read(2), "little")
+        worn = set()
+        for part in range(parts):
+            joint, material, vertices, count = struct.unpack("<HHHI", stream.read(10))
+            if joint >= joint_count or material >= materials or count % 3 or not count:
+                errors.append(f"{path} の部品 {part} の参照か三角形の数が不正です")
+                break
+            worn.add(joints[joint][:6])
+            stream.seek(18 * vertices, 1)
+            indices = struct.unpack(f"<{count}H", stream.read(2 * count))
+            if max(indices) >= vertices:
+                errors.append(f"{path} の部品 {part} が存在しない頂点を参照しています")
+        if not parts or stream.tell() != len(raw):
+            errors.append(f"{path} の部品データの長さが不正です")
+        if number == 0:
+            expected = {f"Wear{slot}{option}" for slot in range(6) for option in (1, 2)}
+            if expected - worn:
+                errors.append(f"主人公の衣装が不足しています {sorted(expected - worn)}")
 
 packages = root / "Packages"
 manifest = json.loads((packages / "manifest.json").read_text())["dependencies"]
