@@ -23,7 +23,7 @@ public sealed partial class ParamonGame
                      -(Screen.height - safe.yMax) / scale - (safe.height / scale - Height) * .5f,
                      Screen.width / scale, Screen.height / scale);
         bool garage = page == Page.Presets || page == Page.History || page == Page.Multiplayer ||
-                      page == Page.Batch || page == Page.BatchResult;
+                      page == Page.Batch || page == Page.BatchResult || page == Page.Conditions;
         if (Event.current.type == EventType.Repaint)
         {
             if (garage)
@@ -71,6 +71,9 @@ public sealed partial class ParamonGame
                 break;
             case Page.Batch:
                 Batch();
+                break;
+            case Page.Conditions:
+                Conditions();
                 break;
             case Page.BatchResult:
                 BatchResult();
@@ -139,6 +142,9 @@ public sealed partial class ParamonGame
         case Page.Batch:
             title = "まとめて［対戦{たいせん}］";
             break;
+        case Page.Conditions:
+            title = "バトルの［条件{じょうけん}］";
+            break;
         case Page.BatchResult:
             title = "まとめて［対戦{たいせん}］した［成績{せいせき}］";
             break;
@@ -157,6 +163,8 @@ public sealed partial class ParamonGame
                 LeaveMultiplayer();
             else if (page == Page.History)
                 Go(returnFromHistory);
+            else if (page == Page.Conditions)
+                Go(returnFromConditions);
             else if (page == Page.Enemies)
                 Go(returnFromEnemies);
             else if (page == Page.Presets)

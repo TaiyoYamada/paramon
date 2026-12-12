@@ -82,6 +82,12 @@ public sealed partial class ParamonGame
         case "Settings":
             Go(Page.Settings);
             break;
+        case "SeedMode":
+        case "RandomMode":
+            randomSeed = requestedPage == "RandomMode";
+            Go(Page.Enemies);
+            Go(Page.Conditions);
+            break;
         case "Enemies":
             Go(Page.Enemies);
             break;
@@ -139,6 +145,11 @@ public sealed partial class ParamonGame
             Go(Page.Replay);
             SeekReplay(result.Frames.Count / 2);
             JumpReplay(1);
+            break;
+        case "RandomResult":
+            randomSeed = true;
+            StartSolo(37526);
+            Go(Page.Result);
             break;
         case "Win":
             enemy = 0;
@@ -210,6 +221,7 @@ public sealed partial class ParamonGame
         case "Batch":
         case "BatchResult":
         case "BatchAll":
+        case "CompareSeeds":
         case "BatchHistory":
         case "BatchHealth":
             batchEnemies[0] = true;
@@ -225,8 +237,10 @@ public sealed partial class ParamonGame
                 RunBatch();
                 player.Settings.SetStep(1, 2);
                 RunBatch();
-                if (requestedPage == "BatchHistory")
+                if (requestedPage == "BatchHistory" || requestedPage == "CompareSeeds")
                     Go(Page.History);
+                if (requestedPage == "CompareSeeds")
+                    Go(Page.Conditions);
                 if (requestedPage == "BatchHealth")
                     batchMetric = 1;
             }

@@ -16,8 +16,8 @@ elif [[ ${2:-} == clothes ]]; then
     pages=(Clothes{1..6} Plain)
     labels=(帽子 顔 上着 ズボン 靴 背中 装備を外した姿)
 elif [[ ${2:-} == details ]]; then
-    pages=(PresetEmpty PresetFull PresetConfirm BatchAll BatchHealth BatchHistory Expanded Changes Far EvadeFirst RecordDiff Repeat)
-    labels=(保存前 保存した20件 保存の確認 全員との対戦 残りHPの比較 前回との比較 設定を拡大 変更項目だけ 距離の変更 よける設定 記録からの変更 命中率の内訳)
+    pages=(PresetEmpty PresetFull PresetConfirm BatchAll BatchHealth BatchHistory Expanded Changes Far EvadeFirst RecordDiff Repeat SeedMode RandomMode CompareSeeds RandomResult)
+    labels=(保存前 保存した20件 保存の確認 全員との対戦 残りHPの比較 前回との比較 設定を拡大 変更項目だけ 距離の変更 よける設定 記録からの変更 命中率の内訳 シードをそろえる シードを変える シードの比較 シードを引き直す再戦)
 fi
 for i in "${!pages[@]}"; do
     printf -v image '%s/%02d-%s.png' "$folder" "$((i+1))" "${labels[$i]}"

@@ -21,7 +21,8 @@ public sealed partial class ParamonGame : MonoBehaviour
         Multiplayer,
         Presets,
         Batch,
-        BatchResult
+        BatchResult,
+        Conditions
     }
 
     [Serializable]
@@ -222,9 +223,11 @@ public sealed partial class ParamonGame : MonoBehaviour
         dragSettings = null;
         if (destination == Page.Enemies && (page == Page.Settings || page == Page.Home))
             returnFromEnemies = page;
-        if (destination == Page.Batch && page != Page.BatchResult)
+        if (destination == Page.Conditions)
+            returnFromConditions = page;
+        if (destination == Page.Batch && page != Page.BatchResult && page != Page.Conditions)
             returnFromBatch = page;
-        if (destination == Page.History)
+        if (destination == Page.History && page != Page.Conditions)
             returnFromHistory = page;
         if (destination == Page.Result)
             SaveResult();

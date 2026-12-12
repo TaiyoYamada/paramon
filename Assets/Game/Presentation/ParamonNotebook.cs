@@ -140,7 +140,22 @@ public sealed partial class ParamonGame
                 LoadSettings(second.Settings, records.Count - secondRecord);
         }
         Text(R(409, 140, 239, 39), "バトルの［結果{けっか}］", 25, white, false, true);
-        Text(R(409, 177, 244, 51), HistoryConditions(first, second), 17, muted);
+        if (second != null && !first.Multiplayer && !second.Multiplayer &&
+            first.Version == ProfileVersion && second.Version == ProfileVersion)
+        {
+            bool sameOpponent = first.Enemy == second.Enemy && first.Opponent == second.Opponent;
+            string opponent = sameOpponent ? "［同{おな}］じ" : "ちがう";
+            string seed = first.Seed == second.Seed ? "［同{おな}］じ" : "ちがう";
+            var key = R(403, 177, 249, 52);
+            if (Press(key))
+                Go(Page.Conditions);
+            Rect face = Key(key, slate, Down(key));
+            Text(R(face.x, face.y, 108, face.height), "［相手{あいて}］ " + opponent, 17, white, true, true);
+            Text(R(face.x + 108, face.y, 119, face.height), "シード " + seed, 17, white, true, true);
+            NavigationIcon(R(face.xMax - 19, face.center.y - 10, 20, 20), 3, white);
+        }
+        else
+            Text(R(409, 177, 244, 51), HistoryConditions(first, second), 17, muted);
         HistoryOpponent(R(660, 140, 236, 83), first, records.Count - firstRecord, "A", orange);
         if (second != null)
             HistoryOpponent(R(909, 140, 236, 83), second, records.Count - secondRecord, "B", aqua);
@@ -325,15 +340,7 @@ public sealed partial class ParamonGame
             return "どちらも みんなでバトル。\n［相手{あいて}］の［設定{せってい}］はわからないよ。";
         if (first.Version != second.Version)
             return "ゲームの［版{はん}］が［違{ちが}］うよ。";
-        if (first.Version != ProfileVersion)
-            return "［前{まえ}］の［版{はん}］の［記録{きろく}］。\nはじまりは わからないよ。";
-        bool sameOpponent = first.Enemy == second.Enemy && first.Opponent == second.Opponent;
-        bool sameSeed = first.Seed == second.Seed;
-        if (sameOpponent && sameSeed)
-            return "［相手{あいて}］とはじまりが\n［同{おな}］じだよ。";
-        if (!sameOpponent && !sameSeed)
-            return "［相手{あいて}］とはじまりが\n［違{ちが}］うよ。";
-        return sameOpponent ? "はじまりが［違{ちが}］うよ。" : "［相手{あいて}］が［違{ちが}］うよ。";
+        return "［前{まえ}］の［版{はん}］の［記録{きろく}］。\nシードは わからないよ。";
     }
 
     private static string HistoryMetric(Record record, int metric)

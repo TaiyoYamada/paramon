@@ -89,10 +89,8 @@ public sealed partial class ParamonGame
         }
         if (Button(R(348, 746, 229, 72), "パラメータ［調整{ちょうせい}］", null, 22))
             Go(Page.Settings);
-        if (Button(R(589, 746, 218, 72), randomSeed ? "ばらばらにはじめる" : "［同{おな}］じはじまり", null,
-                   21))
-            randomSeed = !randomSeed;
-        Rect start = R(823, 742, 349, 76);
+        SeedKey(R(589, 746, 238, 72));
+        Rect start = R(840, 742, 332, 76);
         if (Button(start, "バトル［開始{かいし}］", orange, 30))
             StartSolo(SoloSeed(enemy));
         NavigationIcon(R(start.xMax - 62, start.y + 13 + (Down(start) ? 5 : 0), 39, 39), 3, ink);
@@ -386,12 +384,14 @@ public sealed partial class ParamonGame
             else
                 Go(Page.Settings);
         }
-        if (Button(R(764, 723, 408, 94), networkBattle ? "ルームへ" : "もう［一度{いちど}］", orange, 30))
+        string again = randomSeed ? "シードを［引{ひ}］き［直{なお}］して［再戦{さいせん}］"
+                                  : "［同{おな}］じシードで［再戦{さいせん}］";
+        if (Button(R(764, 723, 408, 94), networkBattle ? "ルームへ" : again, orange, 28))
         {
             if (networkBattle)
                 Go(Page.Multiplayer);
             else
-                StartSolo(latest.Seed);
+                StartSolo(SoloSeed(enemy));
         }
     }
 
