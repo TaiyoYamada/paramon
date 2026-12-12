@@ -11,6 +11,7 @@ public sealed partial class ParamonGame
     private AudioClip tap;
     private AudioClip confirm;
     private AudioClip[] stepTaps;
+    private AudioClip opening;
     private AudioClip victory;
     private AudioClip defeat;
     private AudioClip draw;
@@ -61,6 +62,19 @@ public sealed partial class ParamonGame
             AddNoise(notch, 0, .019f, .085f, .24f, .05f);
             stepTaps[step] = CreateSound($"Notch {step + 1}", notch);
         }
+
+        // 0.18秒のバッジ着地に合わせ、初手の前に余韻を収める。
+        var faceoff = SoundBuffer(.74f);
+        AddNoise(faceoff, .02f, .20f, .31f, .42f, .036f);
+        AddVoice(faceoff, .044f, .136f, 150, 297, .11f, .54f, .72f);
+        AddNoise(faceoff, .18f, .044f, .25f, .36f, .068f);
+        AddVoice(faceoff, .18f, .116f, 238, 149, .19f, .38f, .26f);
+        AddVoice(faceoff, .18f, .17f, 676, 668, .18f, .42f, .35f);
+        AddVoice(faceoff, .183f, .14f, 1049, 1037, .072f, .24f, .27f);
+        AddVoice(faceoff, .29f, .09f, 865, 822, .066f, .27f, .30f);
+        AddNoise(faceoff, .52f, .18f, .16f, .29f, .047f);
+        AddVoice(faceoff, .53f, .21f, 397, 645, .078f, .17f, .48f);
+        opening = CreateSound("Opening", faceoff);
 
         battleSounds = new AudioClip[(int)BattleCue.Block + 1];
 
@@ -157,6 +171,12 @@ public sealed partial class ParamonGame
 
         meter.PlayOneShot(stepTaps[step], .70f);
         lastUiSoundAt = now;
+    }
+
+    private void PlayOpening()
+    {
+        if (!meter.mute)
+            meter.PlayOneShot(opening, .58f);
     }
 
     private void PlayBattleSounds(int previousIndex, int currentIndex, float now, float playbackSpeed)
