@@ -19,8 +19,8 @@ elif [[ ${2:-} == rooms ]]; then
     pages=(RoomEmpty RoomList RoomWaiting RoomPaired RoomJoined RoomFailure)
     labels=(ルーム検索中 ルーム一覧 参加待ち ホスト側 参加側 切断)
 elif [[ ${2:-} == details ]]; then
-    pages=(PresetEmpty PresetFull PresetConfirm BatchAll BatchHealth BatchHistory Expanded Changes Far EvadeFirst RecordDiff Repeat SeedMode RandomMode CompareSeeds RandomResult PresetPage PresetDelete ReplayRest ReplayHeal ReplayOther)
-    labels=(保存前 保存した20件 保存の確認 全員との対戦 残りHPの比較 前回との比較 設定を拡大 変更項目だけ 距離の変更 よける設定 記録からの変更 命中率の内訳 シードをそろえる シードを変える シードの比較 シードを引き直す再戦 保存した8件 削除前の確認 ふりかえり開始 じぶんの回復 相手の回復)
+    pages=(PresetEmpty PresetFull PresetConfirm BatchAll BatchHealth BatchHistory Expanded Changes Far EvadeFirst RecordDiff Repeat SeedMode RandomMode CompareSeeds RandomResult PresetPage PresetDelete ReplayRest ReplayHeal ReplayOther RepeatWin RepeatRandom RepeatOther SameValues OneChange ThreeChanges FourChanges FiveChanges TenChanges Reversed ChangesLarge AllValues)
+    labels=(保存前 保存した20件 保存の確認 全員との対戦 残りHPの比較 前回との比較 設定を拡大 変更項目だけ 距離の変更 よける設定 記録からの変更 命中率の内訳 シードをそろえる シードを変える シードの比較 シードを引き直す再戦 保存した8件 削除前の確認 ふりかえり開始 じぶんの回復 相手の回復 同じ設定で勝利 違うシードで再戦 相手を変更 同じ設定の比較 変更1件 変更3件 変更4件 変更5件 変更10件 AとBの交換 変更点の拡大 設定の全項目)
 fi
 for i in "${!pages[@]}"; do
     printf -v image '%s/%02d-%s.png' "$folder" "$((i+1))" "${labels[$i]}"

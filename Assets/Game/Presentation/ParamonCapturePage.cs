@@ -202,24 +202,65 @@ public sealed partial class ParamonGame
             Stage.Preview(setting, player.Settings);
             break;
         case "Repeat":
+        case "RepeatWin":
+        case "RepeatRandom":
+        case "RepeatOther":
+        case "SameValues":
+        case "OneChange":
+        case "FourChanges":
+        case "FiveChanges":
+        case "TenChanges":
+        case "ChangesLarge":
+        case "Reversed":
+        case "ThreeChanges":
+        case "AllValues":
         case "Expanded":
         case "Changes":
         case "Analysis":
         case "History":
-            StartSolo(23088);
+            if (requestedPage == "RepeatWin")
+                enemy = 0;
+            StartSolo(SoloSeed(enemy));
             SaveResult();
-            player.Settings.SetStep(1, 1);
-            player.Settings.SetStep(2, 4);
-            StartSolo(23088);
-            SaveResult();
-            if (requestedPage == "Repeat")
+            if (requestedPage == "RepeatOther")
+                enemy = 6;
+            randomSeed = requestedPage == "SameValues" || requestedPage == "RepeatRandom";
+            int differences = requestedPage switch {
+                "SameValues" or "RepeatRandom" or "RepeatWin" => 0,
+                "OneChange" => 1,
+                "ThreeChanges" => 3,
+                "FourChanges" => 4,
+                "FiveChanges" => 5,
+                "TenChanges" => 10,
+                _ => 2
+            };
+            if (differences >= 3)
             {
-                resultMetric = 4;
+                for (int i = 0; i < differences; i++)
+                    player.Settings.SetStep(i, (player.Settings.GetStep(i) + 3) % BattleSettings.StepCount);
+            }
+            else if (differences > 0)
+            {
+                player.Settings.SetStep(1, 1);
+                if (differences == 2)
+                    player.Settings.SetStep(2, 4);
+            }
+            StartSolo(randomSeed ? 37526 : SoloSeed(enemy));
+            SaveResult();
+            if (requestedPage.StartsWith("Repeat"))
+            {
+                if (requestedPage == "Repeat")
+                    resultMetric = 4;
                 Go(Page.Result);
                 break;
             }
-            largeSettings = requestedPage == "Expanded";
-            historyChangesOnly = requestedPage == "Changes";
+            if (requestedPage == "Reversed")
+            {
+                firstRecord = 1;
+                secondRecord = 0;
+            }
+            largeSettings = requestedPage == "Expanded" || requestedPage == "ChangesLarge";
+            historyChangesOnly = requestedPage != "AllValues" && requestedPage != "Expanded";
             Go(Page.History);
             break;
         case "PresetEmpty":
