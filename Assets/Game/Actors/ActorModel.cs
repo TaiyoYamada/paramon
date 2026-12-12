@@ -20,13 +20,37 @@ public sealed class ActorModel : MonoBehaviour
         public int Joint;
         public Mesh Mesh;
         public Material Material;
+        public Vector3 Lowest;
+        public Vector3[] PawVertices;
+    }
+
+    sealed class Leg
+    {
+        public Transform Thigh;
+        public Transform Shin;
+        public Transform Foot;
+        public Vector3 Sole;
+        public Vector3 Contact;
+        public Vector3 Rest;
+        public Vector3 Upper;
+        public Vector3 Lower;
+        public Vector3 Bend;
+        public float Reach;
+        public Vector3 Target;
+        public float Floor;
+        public List<Vector3[]> PawSurfaces;
+        public Quaternion FootRotation;
     }
 
     static readonly Geometry[] geometry = new Geometry[11];
     static Material[] palette;
     readonly Dictionary<string, Transform> joints = new Dictionary<string, Transform>();
+    Leg[] legs;
+    Vector3 pelvis;
     int species;
     static readonly string[] sides = { "Left", "Right" };
+    bool Airborne => species == 7 || species == 8 || species == 10;
+    bool FourLegged => species == 2 || species == 6 || species == 7;
 
     public static ActorModel Create(Transform parent, int model, int[] outfit)
     {
@@ -64,6 +88,7 @@ public sealed class ActorModel : MonoBehaviour
             part.AddComponent<MeshRenderer>().sharedMaterial = surface.Material;
         }
 
+        actor.PrepareLegs();
         return actor;
     }
 
@@ -124,20 +149,176 @@ public sealed class ActorModel : MonoBehaviour
             }
             for (int k = 0; k < indices; k++)
                 triangles[k] = reader.ReadUInt16();
+            string name = shape.Names[joint];
+            var lowest = Vector3.zero;
+            if (name.EndsWith("Foot") || name.EndsWith("Shin") || name.StartsWith("Base4") ||
+                name.StartsWith("Wear4"))
+            {
+                lowest.y = float.PositiveInfinity;
+                foreach (var vertex in vertices)
+                    lowest.y = Mathf.Min(lowest.y, vertex.y);
+                int bottomCount = 0;
+                foreach (var vertex in vertices)
+                    if (vertex.y <= lowest.y + .009f)
+                    {
+                        lowest.x += vertex.x;
+                        lowest.z += vertex.z;
+                        bottomCount++;
+                    }
+                lowest.x /= bottomCount;
+                lowest.z /= bottomCount;
+            }
             var mesh = new Mesh { name = shape.Names[joint], vertices = vertices, normals = normals,
                                   triangles = triangles };
             mesh.UploadMeshData(true);
-            shape.Surfaces.Add(new Surface { Joint = joint, Mesh = mesh, Material = palette[material] });
+            shape.Surfaces.Add(
+                new Surface { Joint = joint, Mesh = mesh, Material = palette[material], Lowest = lowest,
+                              PawVertices = (species == 2 || species == 6) && name.EndsWith("Shin") ? vertices
+                                                                                                    : null });
         }
         return shape;
     }
 
+    void PrepareLegs()
+    {
+        var shape = geometry[species];
+        legs = new Leg[FourLegged ? 4 : 2];
+        for (int i = 0; i < legs.Length; i++)
+        {
+            string side = sides[i % 2];
+            bool rear = i >= 2;
+            var thigh = joints[side + (rear ? "RearLeg" : "Leg")];
+            var shin = joints[side + (rear ? "RearShin" : "Shin")];
+            var foot = FourLegged ? shin : joints[side + "Foot"];
+            var sole = new Vector3(0, float.PositiveInfinity, 0);
+            var pawSurfaces = FourLegged && !Airborne ? new List<Vector3[]>() : null;
+            foreach (var surface in shape.Surfaces)
+            {
+                var node = joints[shape.Names[surface.Joint]];
+                if (!node.gameObject.activeSelf || (node != foot && node.parent != foot))
+                    continue;
+                var point = node == foot ? surface.Lowest : node.localPosition + surface.Lowest;
+                if (point.y < sole.y)
+                    sole = point;
+                if (surface.PawVertices != null)
+                    pawSurfaces.Add(surface.PawVertices);
+            }
+
+            var upper = shin.localPosition;
+            var lower = FourLegged ? sole : foot.localPosition;
+            var bend = FourLegged ? Vector3.ProjectOnPlane(upper, upper + lower).normalized
+                                  : new Vector3(i == 0 ? -.18f : .18f, 0, 1);
+            legs[i] = new Leg { Thigh = thigh,
+                                Shin = shin,
+                                Foot = foot,
+                                Sole = sole,
+                                Contact = sole,
+                                Rest = thigh.localPosition + upper + lower,
+                                Upper = upper,
+                                Lower = lower,
+                                PawSurfaces = pawSurfaces,
+                                Bend = bend,
+                                Reach = upper.magnitude + lower.magnitude - .004f };
+            pelvis += thigh.localPosition / legs.Length;
+        }
+    }
+
     public Vector4 FootContact(bool left)
     {
-        if (!joints.TryGetValue(left ? "LeftFoot" : "RightFoot", out var ankle))
+        if (Airborne)
             return Vector4.zero;
-        var sole = ankle.TransformPoint(new Vector3(0, -.17f, .09f));
-        return new Vector4(sole.x, sole.z, Mathf.Clamp01(1 - sole.y * 6), 0);
+        var leg = legs[left ? 0 : 1];
+        var sole = leg.Foot.TransformPoint(leg.Sole);
+        float height = leg.Foot.TransformPoint(leg.Contact).y;
+        return new Vector4(sole.x, sole.z, Mathf.Clamp01(1 - height * 6), 0);
+    }
+
+    void GroundLegs(Transform body, float cycle, float pace, float stagger)
+    {
+        var rotation = body.localRotation;
+        var position = body.localPosition;
+        for (int i = 0; i < legs.Length; i++)
+        {
+            var leg = legs[i];
+            float mirror = i % 2 == 0 ? -1 : 1;
+            float step = Mathf.Repeat(cycle + (i == 1 || i == 2 ? .5f : 0), 1);
+            bool supporting = step < .58f;
+            float swing = Mathf.Clamp01((step - .58f) / .42f);
+            float travel = supporting ? 1 - step / .29f : Mathf.SmoothStep(-1, 1, swing);
+            leg.FootRotation = Quaternion.Euler(0, mirror * 9, 0);
+            var target = leg.Rest;
+            target.x += mirror * (FourLegged ? .012f : .028f);
+            target.z += travel * pace + mirror * stagger;
+            target.y = Mathf.Abs(pace) * .6f * Mathf.Sin(Mathf.PI * swing);
+            leg.Floor = target.y;
+            if (!FourLegged)
+                target.y -= leg.Sole.y;
+            leg.Target = target;
+        }
+
+        var inverseBody = Quaternion.Inverse(rotation);
+        int passes = FourLegged ? 3 : 1;
+        for (int pass = 0; pass < passes; pass++)
+        {
+            var supported = position;
+            foreach (var leg in legs)
+            {
+                var difference = position + rotation * leg.Thigh.localPosition - leg.Target;
+                float horizontal = difference.x * difference.x + difference.z * difference.z;
+                float vertical = Mathf.Sqrt(Mathf.Max(0, leg.Reach * leg.Reach - horizontal));
+                supported.y = Mathf.Min(supported.y, position.y - difference.y + vertical);
+            }
+            body.localPosition = supported;
+
+            float deepest = 0;
+            float largestCorrection = 0;
+            foreach (var leg in legs)
+            {
+                // 上体をひねっても靴底が浮かないよう、足首を決めてから膝を曲げる。
+                var reach = inverseBody * (leg.Target - supported) - leg.Thigh.localPosition;
+                float distance = reach.magnitude;
+                var axis = reach / distance;
+                var bend = Vector3.ProjectOnPlane(inverseBody * leg.Bend, axis).normalized;
+                float along =
+                    (leg.Upper.sqrMagnitude - leg.Lower.sqrMagnitude + distance * distance) / (2 * distance);
+                float offset = Mathf.Sqrt(Mathf.Max(0, leg.Upper.sqrMagnitude - along * along));
+                var knee = axis * along + bend * offset;
+                var thighRotation = Quaternion.FromToRotation(leg.Upper, knee);
+                var shinRotation = Quaternion.FromToRotation(leg.Lower, reach - knee);
+                leg.Thigh.localRotation = thighRotation;
+                leg.Shin.localRotation = Quaternion.Inverse(thighRotation) * shinRotation;
+                if (!FourLegged)
+                {
+                    leg.Foot.localRotation = Quaternion.Inverse(rotation * shinRotation) * leg.FootRotation;
+                    continue;
+                }
+
+                // 四足の指はすねと一緒に傾くため、曲げた後の頂点を地面に合わせる。
+                var up = Quaternion.Inverse(rotation * shinRotation) * Vector3.up;
+                float lowest = float.PositiveInfinity;
+                foreach (var vertices in leg.PawSurfaces)
+                    foreach (var vertex in vertices)
+                    {
+                        float height = Vector3.Dot(vertex, up);
+                        if (height < lowest)
+                        {
+                            lowest = height;
+                            leg.Contact = vertex;
+                        }
+                    }
+                float correction = leg.Floor - (leg.Target.y + lowest - Vector3.Dot(leg.Sole, up));
+                var target = leg.Target;
+                target.y += correction;
+                leg.Target = target;
+                deepest = Mathf.Max(deepest, correction);
+                largestCorrection = Mathf.Max(largestCorrection, Mathf.Abs(correction));
+            }
+            if (pass == passes - 1 || largestCorrection < .001f)
+            {
+                body.localPosition = supported + Vector3.up * deepest;
+                break;
+            }
+        }
     }
 
     void Turn(string name, float pitch = 0, float yaw = 0, float roll = 0)
@@ -149,31 +330,35 @@ public sealed class ActorModel : MonoBehaviour
     public void Pose(string action, float phase)
     {
         bool running = action == "run" || action == "approach" || action == "retreat" || action == "dodge";
+        phase = Mathf.Max(0, phase);
         float breath = Mathf.Sin(phase * 4);
         float speed = species == 1 ? 11 : species == 2 || species == 6 ? 20 : 15;
         float gait = Mathf.Sin(phase * speed);
         float stride = running ? gait : 0;
         float push = Mathf.Sin(Mathf.PI * Mathf.Clamp01(phase / .48f));
         float recoil = Mathf.Sin(Mathf.PI * Mathf.Clamp01(phase / .28f));
-        float sink = 0, tilt = 0, twist = 0, look = 0, arms = 0, guard = 0, spread = 0;
+        float sink = 0, tilt = 0, twist = 0, look = -3, arms = -7, guard = -12, spread = 9;
         float headYaw = 0, lean = 0, wave = 0;
         float hip = 0, victory = 0;
-        bool planted = false;
+        float weightX = 0, weightZ = 0, handLead = 0, handCurl = 0, handYaw = 0;
+        float pace = 0;
+        bool showcase = action == "home" || action == "greet";
         switch (action)
         {
         case "home":
             float shift = Mathf.Sin(phase * .94f);
             float glance = Mathf.Sin(phase * .72f);
-            planted = true;
-            twist = 5;
+            weightX = .037f - shift * .015f;
+            weightZ = .019f;
+            lean = -3;
+            twist = 7 + shift * 2;
             look = -3 + Mathf.Sin(phase * 1.4f) * 4;
-            headYaw = 16 * glance * Mathf.Abs(glance);
+            headYaw = 10 + 10 * glance * Mathf.Abs(glance);
             arms = -5 - shift * 4;
             spread = 5 + shift * 2;
             hip = 1;
             break;
         case "award":
-            planted = true;
             twist = 8;
             victory = Mathf.SmoothStep(0, 1, (phase - .12f) / .42f);
             look = -7 - 10 * victory;
@@ -182,7 +367,6 @@ public sealed class ActorModel : MonoBehaviour
             spread = 9;
             break;
         case "tryAgain":
-            planted = true;
             float recover = Mathf.SmoothStep(0, 1, (phase - .45f) / 1.4f);
             look = Mathf.Lerp(22, -5, recover) + breath * 2;
             headYaw = -12 * (1 - recover);
@@ -190,7 +374,6 @@ public sealed class ActorModel : MonoBehaviour
             spread = 6;
             break;
         case "draw":
-            planted = true;
             float shrug = Mathf.Sin(Mathf.PI * Mathf.Clamp01(phase / 1.2f));
             look = -3 + breath * 2;
             headYaw = 12 * shrug;
@@ -201,8 +384,9 @@ public sealed class ActorModel : MonoBehaviour
         case "greet":
             float lift = Mathf.Sin(Mathf.PI * Mathf.Clamp01(phase / .91f));
             wave = Mathf.SmoothStep(0, 1, lift * 1.6f);
-            sink = -.14f * lift + .047f * Mathf.Sin(phase / .91f * Mathf.PI * 2) * lift;
-            lean = -9 * lift;
+            sink = .038f * lift;
+            lean = -4 - 7 * lift;
+            weightX = .028f + .027f * lift;
             twist = -13 * lift;
             look = -14 * lift;
             headYaw = 9 * lift;
@@ -211,71 +395,118 @@ public sealed class ActorModel : MonoBehaviour
             break;
         case "run":
         case "approach":
-            tilt = 12;
+            tilt = 14;
+            weightZ = .045f;
+            pace = FourLegged ? .16f : .19f;
             break;
         case "retreat":
-            tilt = -8;
+            tilt = -11;
+            weightZ = -.045f;
+            pace = -.13f;
             break;
         case "dodge":
-            twist = 22 * push;
-            spread = 21 * push;
+            twist = 19 * push;
+            spread = 10 + 20 * push;
+            lean = -13 * push;
+            sink = .081f * push;
+            weightX = .091f * push;
+            pace = -.11f;
             break;
         case "charge":
-            sink = .14f;
-            tilt = 13;
-            arms = -21 - 14 * breath;
-            spread = 27;
+            float gather = Mathf.SmoothStep(0, 1, phase / .26f);
+            sink = .095f * gather;
+            tilt = 12 * gather;
+            arms = -13 - gather * (14 + 4 * breath);
+            guard = -16 - 53 * gather;
+            spread = 7 + 9 * gather;
+            weightZ = -.038f * gather;
+            look = 7 * gather;
             break;
         case "attack":
         case "shoot":
         case "projectile":
-            arms = (-70 + 12 * recoil);
-            twist = -12 * push;
-            spread = 20;
+            float release = 1 - Mathf.SmoothStep(0, 1, (phase - .035f) / .29f);
+            arms = -26 - 17 * release;
+            twist = -16 * release;
+            spread = 10 + 8 * release;
+            handLead = 20 + 28 * release;
+            handCurl = 28 * recoil;
+            tilt = -13 * recoil + 6 * (1 - release);
+            weightZ = -.057f * recoil;
             break;
         case "ability":
-            sink = species == 1 || species == 9 ? .11f * push : 0;
-            tilt = species == 1 || species == 9 ? 22 * push : -15 * push;
-            twist = species == 2 || species == 6 ? -26 * push : 0;
-            spread = 48 * push;
-            arms = -92 * push;
+            float burst =
+                Mathf.SmoothStep(0, 1, phase / .13f) * (1 - Mathf.SmoothStep(0, 1, (phase - .21f) / .46f));
+            sink = .075f * burst;
+            tilt = species == 1 || species == 9 ? 19 * burst : -12 * burst;
+            twist = FourLegged ? -16 * burst : -8 * burst;
+            spread = 9 + 35 * burst;
+            arms = -7 - 63 * burst;
+            weightZ = .075f * burst;
             break;
         case "melee":
-            arms = -40 * push;
-            twist = -37 * push;
-            tilt = 22 * push;
+            // 命中と同じフレームで拳を伸ばし、そこから構えに戻す。
+            float punch = 1 - Mathf.SmoothStep(0, 1, (phase - .045f) / .30f);
+            arms = -9 - 17 * punch;
+            handLead = 68 * punch;
+            handYaw = -17 * punch;
+            guard = -22;
+            handCurl = -29 * punch;
+            twist = -29 * punch;
+            tilt = 21 * punch;
+            weightX = -.038f * punch;
+            weightZ = .12f * punch;
+            sink = .077f * punch;
+            look = -5 - 4 * punch;
             break;
         case "guard":
-            sink = .12f;
-            arms = -30;
-            guard = -96;
-            tilt = 8;
-            spread = -12;
+            float brace = .65f + .35f * Mathf.SmoothStep(0, 1, phase / .09f);
+            sink = .12f * brace;
+            arms = -42 * brace;
+            guard = -86 * brace;
+            tilt = 12 * brace;
+            spread = 3 * brace;
+            weightZ = -.04f * brace;
             break;
         case "heal":
         case "recover":
-            arms = -24 - 10 * breath;
-            spread = 27;
-            look = -13;
+            float fold = Mathf.SmoothStep(0, 1, phase / .22f);
+            sink = fold * (.13f + .015f * breath);
+            tilt = 24 * fold;
+            look = 12 * fold;
+            twist = -7 * fold;
+            arms = -7 - 19 * fold;
+            guard = -12 - 53 * fold;
+            handLead = 16 * fold;
+            spread = 8 + 5 * fold;
+            weightX = .059f * fold;
+            weightZ = -.039f * fold;
             break;
         case "refill":
         case "recharge":
-            sink = .07f;
-            spread = 33;
-            look = -20 - 5 * breath;
+            float drawIn = Mathf.SmoothStep(0, 1, phase / .18f);
+            sink = .049f * drawIn;
+            spread = 9 + 22 * drawIn;
+            look = -16 * drawIn - 4 * breath;
+            arms = -9 - 13 * drawIn;
+            guard = -12 - 34 * drawIn;
+            tilt = -7 * drawIn;
             break;
         case "hit":
             float jolt = (1 - Mathf.Clamp01(phase / .31f)) * Mathf.Min(1, phase / .043f);
             tilt = -20 * jolt;
             twist = -16 * jolt;
             spread = 32 * jolt;
-            sink = .10f * jolt;
+            sink = .085f * jolt;
+            weightZ = -.076f * jolt;
+            lean = 9 * jolt;
+            look = -16 * jolt;
             break;
         case "win":
             arms = -121 + 14 * breath;
             spread = 25;
             look = -19;
-            sink = -.11f * Mathf.Abs(gait);
+            sink = -.023f * Mathf.Abs(gait);
             break;
         case "lose":
             sink = .22f * Mathf.Clamp01(phase * 4);
@@ -286,36 +517,57 @@ public sealed class ActorModel : MonoBehaviour
         }
 
         var body = joints["Body"];
-        float jump = running ? .04f * Mathf.Abs(gait) : 0;
-        if (species == 7 || species == 8 || species == 10)
-            jump += .055f + .047f * breath;
-        body.localPosition = Vector3.up * (planted ? 0 : jump - sink + .014f * breath);
+        if (FourLegged)
+        {
+            tilt *= .58f;
+            twist *= .47f;
+            lean *= .6f;
+            sink *= .66f;
+        }
         Turn("Body", tilt, twist, lean + stride * 4);
+        var weight = new Vector3(weightX, -.033f - sink + .008f * breath, weightZ);
+        if (Airborne)
+            body.localPosition = new Vector3(weightX, .085f + .043f * breath - sink * .18f, weightZ);
+        else
+        {
+            body.localPosition = weight + pelvis - body.localRotation * pelvis;
+            float stagger = FourLegged ? .015f : showcase ? -.09f : .10f;
+            GroundLegs(body, phase * speed / (2 * Mathf.PI), pace * Mathf.SmoothStep(0, 1, phase / .12f),
+                       stagger);
+        }
         Turn("Head", look - tilt * .54f, headYaw - twist * .55f, -stride * 5 - lean * .45f);
+        if (species == 0)
+            joints["Head"].localScale = Vector3.one * (showcase ? 1.085f : 1);
         Turn("Tail", -5 * breath + tilt / 3, stride * 28 + breath * 8);
         float gape = action == "ability"                       ? 36 * push
                      : action == "melee" || action == "attack" ? 22 * push
                                                                : 2;
         Turn("Jaw", gape + breath * 3);
+        float mass = species == 1 || species == 9 ? .81f : species == 6 ? .37f : 1;
         for (int i = 0; i < 2; i++)
         {
             string side = sides[i];
             float mirror = i == 0 ? -1 : 1;
             float step = stride * mirror;
             Turn(side + "Ear", -4 * breath - tilt / 5, 0, mirror * (3 * breath + 7 * recoil));
-            Turn(side + "Leg", step * 40 - sink * 160);
-            Turn(side + "Shin", Mathf.Max(0, -step) * 53 + sink * 270);
-            Turn(side + "Foot", -Mathf.Max(0, -step) * 19 - sink * 130);
-            float strike = i == 1 && action == "melee" ? 43 * push : 0;
+            if (Airborne)
+            {
+                Turn(side + "Leg", step * 13 - sink * 28);
+                Turn(side + "Shin", Mathf.Max(0, -step) * 15 + sink * 44);
+                Turn(side + "Foot", -Mathf.Max(0, -step) * 8 - sink * 25);
+                Turn(side + "RearLeg", -step * 13 - sink * 24);
+                Turn(side + "RearShin", Mathf.Max(0, step) * 14 + sink * 41);
+            }
+            float strike = i == 1 ? handLead : 0;
             float salute = i == 1 ? wave : 0;
             float handOnHip = i == 1 ? hip : 0;
             float fist = i == 0 ? victory : 0;
-            Turn(side + "Arm", -step * 36 + arms - strike - 81 * salute - handOnHip * 7 - fist * 111, 0,
-                 mirror * (spread + 11 * salute + handOnHip * 20 + fist * 9));
+            Turn(side + "Arm", mass * (-step * 32 + arms - strike) - 81 * salute - handOnHip * 7 - fist * 111,
+                 i == 1 ? handYaw : 0, mirror * (spread + 11 * salute + handOnHip * 20 + fist * 9));
             Turn(side + "Forearm",
-                 -Mathf.Abs(step) * 30 + guard - (24 + 24 * Mathf.Sin(phase * 24)) * salute - handOnHip * 9 -
-                     fist * 36,
-                 mirror * -guard * .34f, -mirror * handOnHip * 65);
+                 mass * (-Mathf.Abs(step) * 28 + guard - (i == 1 ? handCurl : 0)) -
+                     (24 + 24 * Mathf.Sin(phase * 24)) * salute - handOnHip * 9 - fist * 36,
+                 mirror * guard * .34f, -mirror * handOnHip * 65);
             float wing = running ? gait * 28 : breath * (species == 6 ? 19 : 12);
             if (action == "ability")
                 wing += species == 7 ? -35 * push : 48 * push;
@@ -323,8 +575,6 @@ public sealed class ActorModel : MonoBehaviour
                 wing -= 29 * push;
             Turn(side + "Wing", tilt / 2, twist * mirror, mirror * wing);
             Turn(side + "Outer", step * 24, mirror * step * 10, mirror * wing / 2);
-            Turn(side + "RearLeg", -step * 47 - sink * 117);
-            Turn(side + "RearShin", Mathf.Max(0, step) * 39 + sink * 203);
         }
     }
 }
