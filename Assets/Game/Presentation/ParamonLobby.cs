@@ -239,19 +239,14 @@ public sealed partial class ParamonGame
         bool canStart = host && connected && peerReady;
         bool rematch =
             connected && saved && latest != null && latest.Multiplayer && latest != lobbyRecordAtEntry;
-        Color roleColor = host ? orange : aqua;
-        Panel(R(77, 118, 1046, 100));
-        Plate(R(94, 133, 636, 68), white, 12, graphite);
-        Text(R(109, 134, 150, 64), L.T("lobby.room_name"), 19, slate, true, true);
-        Text(R(274, 133, 436, 66), activeRoomName, 32, ink, false, true);
-        WorkshopIcon(R(757, 127, 79, 79), host ? 0 : 1);
-        Text(R(852, 130, 248, 70), host ? L.T("lobby.role_host") : L.T("lobby.role_guest"), 25, roleColor, false, true);
-
-        LobbySeat(315, L.T("lobby.you"), player.Name, orange);
+        Panel(R(369, 113, 462, 111));
+        Text(R(389, 119, 422, 41), L.T("lobby.room_name"), 19, muted, true, true);
+        Text(R(389, 158, 422, 53), activeRoomName, 32, gold, true, true);
+        LobbySeat(315, L.T("lobby.you"), player.Name, orange, host);
         string partnerName = connected ? RubyText.ExternalName(peerName)
                              : host    ? L.T("lobby.waiting_for_a_player")
                                        : L.T("lobby.connecting");
-        LobbySeat(885, L.T("batch.opponent"), partnerName, aqua);
+        LobbySeat(885, L.T("batch.opponent"), partnerName, aqua, !host);
         if (visiblePeer != null)
         {
             if (Event.current.type == EventType.Repaint)
@@ -295,7 +290,8 @@ public sealed partial class ParamonGame
             instruction = L.T("lobby.the_host_starts_the_battle");
         }
 
-        LobbySignal(R(53, 650, 750, 53), status, roleColor, !connected || host && !peerReady);
+        bool waiting = !connected || host && !peerReady;
+        LobbySignal(R(53, 650, 750, 53), status, waiting ? gold : aqua, waiting);
         Text(R(77, 706, 705, 78), instruction, 23, muted);
         if (rematch)
         {
@@ -308,8 +304,13 @@ public sealed partial class ParamonGame
             multiplayer.StartMatch(Random.Range(1, 999999999), MatchProfileJson());
     }
 
-    private void LobbySeat(float center, string label, string name, Color color)
+    private void LobbySeat(float center, string label, string name, Color color, bool host)
     {
+        float left = center < 600 ? 52 : 852;
+        Panel(R(left, 133, 296, 75));
+        WorkshopIcon(R(left + 9, 137, 64, 64), host ? 0 : 1);
+        Text(R(left + 78, 139, 202, 59), host ? L.T("lobby.role_host") : L.T("lobby.role_guest"), 22,
+             white, true, true);
         Panel(R(center - 256, 550, 512, 71));
         Plate(R(center - 241, 559, 134, 52), color, 9, enamel);
         Text(R(center - 235, 558, 122, 52), label, 20, ink, true, true);

@@ -27,6 +27,7 @@ public sealed partial class Stage
     void Demonstrate(float age)
     {
         const float enemyX = 1.1f;
+        const float padAngle = 138;
         float x = -1.1f;
         float z = 0;
         float enemyZ = 0;
@@ -37,6 +38,7 @@ public sealed partial class Stage
         float value = 0;
         float limit = setting;
         previewFirstCycleShots = -1;
+        lastImpact[1] = -10;
         var dodgeStart = new Vector3(x, 0, z);
         float Evade(float elapsed)
         {
@@ -90,14 +92,28 @@ public sealed partial class Stage
                     fired++;
                 }
                 const float muzzle = .48f;
-                float flight =
-                    (time - latest) * BattleSimulation.BoltStep(delay) / ((enemyX - x - muzzle) * .1f);
+                // 的は手前に向けて斜めに置く。中心の少し前で弾を止め、火花を裏側に隠さない。
+                var normal = Quaternion.Euler(0, 90 + padAngle, 0) * Vector3.forward;
+                var pad = new Vector3(enemyX, 1, 0) + normal * .39f;
+                var origin = new Vector3(x + muzzle, 1, -.10f);
+                float travel = Vector3.Distance(origin, pad) * .1f / BattleSimulation.BoltStep(delay);
+                float flight = (time - latest) / travel;
                 if (time - latest < .35f)
                     pose = "attack";
                 if (flight < 1)
                 {
-                    Glow(new Vector3(Mathf.Lerp(x + muzzle, enemyX, flight), 1, 0),
+                    Glow(Vector3.Lerp(origin, pad, flight),
                          Vector3.one * (.23f + delay * .16f), elements[0], Quaternion.identity);
+                }
+                else
+                {
+                    // 毎回の実演の時刻から着弾を求める。途中で値を切り替えても前の光は残さない。
+                    lastImpact[1] = ActionTime - (time - latest - travel);
+                    impactPoints[1] = pad;
+                    impactDirections[1] = normal;
+                    impactColors[1] = ElementColors[elements[0]];
+                    impactModels[1] = 0;
+                    guardedImpacts[1] = false;
                 }
             }
             if (age < total)
@@ -229,7 +245,7 @@ public sealed partial class Stage
         var enemy = new Vector3(enemyX, 0, enemyZ);
         float bearing = Mathf.Atan2(enemy.x - player.x, enemy.z - player.z) * Mathf.Rad2Deg;
         actors[0].transform.SetPositionAndRotation(player, Quaternion.Euler(0, bearing + 17, 0));
-        actors[1].transform.SetPositionAndRotation(enemy, Quaternion.Euler(0, bearing + 152, 0));
+        actors[1].transform.SetPositionAndRotation(enemy, Quaternion.Euler(0, bearing + padAngle, 0));
         float center = viewMidpoint - .158f * distance * lens.aspect / 1.42f;
         Aim(new Vector3(center, 1.65f, -distance), new Vector3(center, .74f - distance * .084f, 0), 37);
 

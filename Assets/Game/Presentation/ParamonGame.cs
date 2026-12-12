@@ -318,8 +318,11 @@ public sealed partial class ParamonGame : MonoBehaviour
                 Stage.FaceOutfit(dressSlot == 5);
             break;
         case Page.Settings:
-            Stage.Show(0, 1, player.Outfit, arena: arena);
+            Stage.Show(0, ActorModel.TrainingTarget, player.Outfit, arena: arena);
             Stage.Preview(setting, player.Settings);
+            break;
+        case Page.Multiplayer when multiplayer?.State == SessionState.Connected:
+            UpdateRoomModels(multiplayer.State);
             break;
         case Page.Enemies:
             ShowEnemy();

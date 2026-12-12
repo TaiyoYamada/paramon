@@ -187,6 +187,7 @@ public sealed partial class Stage : MonoBehaviour
         poses[side] = "idle";
         posesSince[side] = ActionTime;
         lastImpact[side] = -10;
+        bodyOffset[side] = Vector3.zero;
     }
 
     public static void Hide()
@@ -535,7 +536,7 @@ public sealed partial class Stage : MonoBehaviour
         effectTriangles.Clear();
         float age = Time.time - started;
         bool home = !actors[1] && !dress && !celebration && !meeting;
-        if (home && Capture.MotionTime >= 0)
+        if ((home || preview >= 0) && Capture.MotionTime >= 0)
             age = Capture.MotionTime;
         if (Capture.Still && (home || celebration))
             age = home ? 1.18f : 1.1f;

@@ -44,7 +44,8 @@ public sealed class ActorModel : MonoBehaviour
         public Quaternion FootRotation;
     }
 
-    static readonly Geometry[] geometry = new Geometry[31];
+    internal const int TrainingTarget = 31;
+    static readonly Geometry[] geometry = new Geometry[TrainingTarget + 1];
     static Material[] palette;
     readonly Dictionary<string, Transform> joints = new Dictionary<string, Transform>();
     Leg[] legs;
@@ -507,6 +508,14 @@ public sealed class ActorModel : MonoBehaviour
                      float reactionAge = float.PositiveInfinity, float promptFocus = 0, bool encourage = false,
                      int outfitSlot = -1)
     {
+        if (species == TrainingTarget)
+        {
+            float hover = Mathf.Sin(phase * 2.7f);
+            joints["Body"].localPosition = new Vector3(0, .085f + .034f * hover, -.13f * jolt);
+            Turn("Body", -3 * jolt, 3 * Mathf.Sin(phase * 1.85f), hover * 2);
+            Turn("Head", -11 * jolt);
+            return;
+        }
         bool running = action == "run" || action == "approach" || action == "retreat" || action == "dodge";
         phase = Mathf.Max(0, phase);
         float breath = Mathf.Sin(phase * 4);
