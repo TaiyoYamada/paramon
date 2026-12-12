@@ -109,9 +109,17 @@ public sealed partial class ParamonGame
         case "FullWin":
             enemy = 0;
             StartSolo(SoloSeed(enemy));
+            motionStart = -OpeningDuration;
             break;
         case "Full":
             StartSolo(23088);
+            motionStart = -OpeningDuration;
+            break;
+        case "Opening":
+            StartSolo(23088);
+            OpeningAge = .45f;
+            Stage.LineUp(OpeningAge / OpeningDuration);
+            motionStart = -OpeningDuration;
             break;
         case "Fire":
         case "Ice":

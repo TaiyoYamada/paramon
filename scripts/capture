@@ -10,8 +10,8 @@ if [[ ${2:-} == settings ]]; then
     pages=(Setting{1..10})
     labels=(相手との距離 ためる時間 続けて攻撃する回数 攻撃をやめるダメージ ガードを始めるダメージ 横によける距離 ガードする時間 回復を始めるHP 回復する時間 エネルギーをためる時間)
 elif [[ ${2:-} == effects ]]; then
-    pages=(Salvo Guard Impact Heal Refill Fire Ice Lightning Melee Evading Charge)
-    labels=(弾の軌跡 ガード 命中 回復 エネルギー補充 炎 氷 雷 直接攻撃 回避 ためる)
+    pages=(Salvo Guard Impact Heal Refill Fire Ice Lightning Melee Evading Charge Opening)
+    labels=(弾の軌跡 ガード 命中 回復 エネルギー補充 炎 氷 雷 直接攻撃 回避 ためる 開幕)
 elif [[ ${2:-} == clothes ]]; then
     pages=(Clothes{1..6} Plain)
     labels=(帽子 顔 上着 ズボン 靴 背中 装備を外した姿)

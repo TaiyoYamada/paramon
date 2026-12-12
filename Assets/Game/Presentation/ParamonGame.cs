@@ -121,6 +121,8 @@ public sealed partial class ParamonGame : MonoBehaviour
     private int firstRecord;
     private int secondRecord = 1;
     private int speed = 1;
+    private const float OpeningDuration = .90f;
+    private float OpeningAge { get; set; } = OpeningDuration;
     private float battleStart;
     private float entered;
     private float elapsed;
@@ -314,13 +316,19 @@ public sealed partial class ParamonGame : MonoBehaviour
         {
             if (Capture.MotionTime >= 0)
             {
+                float clock = motionStart + Capture.MotionTime;
                 if (finishing)
                 {
-                    if (motionStart + Capture.MotionTime >= result.Duration + FinishDuration)
+                    if (clock >= result.Duration + FinishDuration)
                         Go(Page.Result);
                     return;
                 }
-                elapsed = Mathf.Min(motionStart + Capture.MotionTime, result.Duration);
+                if (motionStart < 0)
+                {
+                    OpeningAge = Mathf.Min(Capture.MotionTime, OpeningDuration);
+                    Stage.LineUp(OpeningAge / OpeningDuration);
+                }
+                elapsed = Mathf.Clamp(clock, 0, result.Duration);
                 if (Capture.MotionTime == 0)
                     frameIndex = 0;
                 while (frameIndex + 1 < result.Frames.Count && result.Frames[frameIndex + 1].Time <= elapsed)
@@ -337,6 +345,21 @@ public sealed partial class ParamonGame : MonoBehaviour
         {
             if (Time.time - finishStarted >= FinishDuration)
                 Go(Page.Result);
+            return;
+        }
+
+        if (OpeningAge < OpeningDuration)
+        {
+            // 会場の初回読み込みで対峙の時間を使い切らないよう、最初の更新で時計を合わせる。
+            if (battleStart < 0)
+            {
+                battleStart = now;
+                PlayOpening();
+            }
+            OpeningAge = Mathf.Min(now - battleStart, OpeningDuration);
+            Stage.LineUp(OpeningAge / OpeningDuration);
+            if (OpeningAge >= OpeningDuration)
+                battleStart = now;
             return;
         }
 
@@ -357,6 +380,9 @@ public sealed partial class ParamonGame : MonoBehaviour
     {
         if (finishing)
             return;
+        if (OpeningAge < OpeningDuration)
+            meter.Stop();
+        OpeningAge = OpeningDuration;
         elapsed = result.Duration;
         frameIndex = result.Frames.Count - 1;
         Stage.Display(result.Frames, frameIndex, localSecond, elapsed, false);
@@ -388,8 +414,11 @@ public sealed partial class ParamonGame : MonoBehaviour
         frameIndex = 0;
         elapsed = 0;
         speed = 1;
-        battleStart = Time.unscaledTime;
+        OpeningAge = capture ? OpeningDuration : 0;
+        battleStart = -1;
         Go(Page.Battle);
+        if (!capture)
+            Stage.LineUp(0);
     }
 
     private Record MakeRecord(BattleResult battle, string opponent, int opponentIndex, int seed)

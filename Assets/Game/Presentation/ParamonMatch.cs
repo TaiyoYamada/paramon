@@ -162,13 +162,18 @@ public sealed partial class ParamonGame
 
     private void Battle()
     {
+        float openingAge = OpeningAge;
+        if (openingAge < OpeningDuration)
+            BattleOpening(openingAge);
+
         float finishAge = finishing ? Time.time - finishStarted : 0;
         float lift = Mathf.SmoothStep(0, 1, (finishAge - .35f) / .38f);
-        if (lift < 1)
+        float arrival = Mathf.SmoothStep(0, 1, 1 - (OpeningDuration - openingAge) / .19f);
+        if (lift < 1 && arrival > 0)
         {
             var resting = GUI.matrix;
             float travel = 182 + Mathf.Max(0, resting.m13 / resting.m11);
-            GUI.matrix *= Matrix4x4.Translate(Vector3.down * (lift * travel));
+            GUI.matrix *= Matrix4x4.Translate(Vector3.down * ((lift + 1 - arrival) * travel));
             CombatHud(frameIndex, elapsed);
             Panel(R(508, 28, 184, 69));
             Text(R(520, 31, 160, 60), $"{elapsed:0.0}［秒{{びょう}}］", 30, white, true, true);
@@ -189,6 +194,59 @@ public sealed partial class ParamonGame
             if (Button(R(916, 764, 256, 54), "［結果{けっか}］へスキップ", null, 20))
                 FinishBattle();
         }
+    }
+
+    private void BattleOpening(float age)
+    {
+        if (Event.current.type != EventType.Repaint || age >= .75f)
+            return;
+
+        float exit = Mathf.SmoothStep(0, 1, (age - .61f) / .14f);
+        float opacity = Mathf.SmoothStep(0, 1, age / .08f) * (1 - exit);
+        float approach = Mathf.Clamp01(age / .18f);
+        float slide = 1 - approach * approach * (3 - 2 * approach);
+        OpeningName(28 - 475 * slide, 74, networkBattle ? player.Name : "じぶん", orange, opacity, 1, age);
+        OpeningName(722 + 475 * slide, 74, latest.Opponent, aqua, opacity, -1, age);
+
+        float impact = Mathf.Clamp01((age - .095f) / .10f);
+        if (impact <= 0)
+            return;
+
+        float bounce = Mathf.Clamp01((age - .195f) / .19f);
+        float size = Mathf.Lerp(.67f, 1.06f, impact) - .06f * bounce;
+        float y = 425 - 21 * (1 - impact) - 7 * Mathf.Sin(Mathf.PI * bounce) - 9 * exit;
+        var tint = GUI.color;
+        GUI.color = new Color(1, 1, 1, opacity * Mathf.SmoothStep(0, 1, impact));
+        GUI.DrawTexture(R(600 - 105 * size, y - 70 * size, 210 * size, 140 * size), versus);
+        GUI.color = tint;
+    }
+
+    private void OpeningName(float x, float y, string name, Color team, float opacity, float direction, float age)
+    {
+        float streak = Mathf.SmoothStep(0, 1, age / .07f) * (1 - Mathf.SmoothStep(0, 1, (age - .16f) / .20f));
+        float tail = x + (direction > 0 ? 18 : 432);
+        Vector2 light = new Vector2(tail + 67 * direction, y - 2);
+        Color glow = team;
+        glow.a = .24f * streak * opacity;
+        Beam(light - new Vector2(144 * direction, -18), light, 11, glow);
+        glow.a = .84f * streak * opacity;
+        Beam(light - new Vector2(144 * direction, -18), light, 2.5f, glow);
+        glow.a = .60f * streak * opacity;
+        Beam(light - new Vector2(89 * direction, -3), light + new Vector2(20 * direction, -12), 2, glow);
+
+        Color previous = GUI.color;
+        GUI.color = new Color(1, 1, 1, opacity);
+        GUI.DrawTextureWithTexCoords(R(x, y, 450, 100), lineup, R(0, direction > 0 ? .5f : 0, 1, .5f));
+        GUI.color = previous;
+        Text(R(x + 60, y + 12, 330, 70), name, 32, new Color(white.r, white.g, white.b, opacity), true, true);
+
+        float spark = Mathf.SmoothStep(0, 1, (age - .14f) / .06f) *
+                      (1 - Mathf.SmoothStep(0, 1, (age - .20f) / .15f));
+        float reach = 7 * spark;
+        Vector2 point = new Vector2(x + (direction > 0 ? 396 : 54), y + 7);
+        var flash = new Color(white.r, white.g, white.b, opacity * spark);
+        Beam(point - new Vector2(reach * .6f, 0), point + new Vector2(reach * .6f, 0), 1.5f, flash);
+        Beam(point - new Vector2(0, reach), point + new Vector2(0, reach), 1.5f, flash);
     }
 
     private void CombatHud(int index, float clock)

@@ -42,6 +42,7 @@ public sealed partial class Stage : MonoBehaviour
     readonly Vector3[] beforeMove = new Vector3[2];
     readonly Quaternion[] beforeTurn = new Quaternion[2];
     float orbitStart, orbitEnd;
+    float lineUp;
     float reacted = -10;
     bool cameraReady;
     float atmosphere;
@@ -59,6 +60,7 @@ public sealed partial class Stage : MonoBehaviour
         instance.dress = dress;
         instance.replay = replay;
         instance.battleClock = null;
+        instance.lineUp = 1;
         instance.celebration = false;
         if (replay)
             instance.cameraReady = false;
@@ -294,8 +296,14 @@ public sealed partial class Stage : MonoBehaviour
         SetPose(side, action == BattleAction.Move ? "run" : action.ToString().ToLowerInvariant(), restart);
     }
 
+    public static void LineUp(float progress)
+    {
+        instance.lineUp = progress;
+    }
+
     public static void Finish(int winningSide)
     {
+        instance.lineUp = 1;
         instance.finished = true;
         instance.started = Time.time;
         instance.winner = winningSide;
@@ -429,6 +437,11 @@ public sealed partial class Stage : MonoBehaviour
                     actor.Pose("home", age, reactionAge: Time.time - reacted);
                 else if (dress && preview < 0 && frame == null)
                     actor.Pose("dress", age, reactionAge: Time.time - reacted);
+                else if (lineUp < 1)
+                {
+                    actor.Pose("idle", lineUp);
+                    continue;
+                }
                 else
                 {
                     float jolt = finished ? 0 : (1 - Mathf.Clamp01(impact / ImpactDuration)) * Mathf.Clamp01(impact / .043f);
@@ -471,11 +484,14 @@ public sealed partial class Stage : MonoBehaviour
         var offset = Vector3.up * (shake * Mathf.Sin(hitTime * 63));
         if (replay)
             distance = Mathf.Max(distance, 8.6f);
-        Quaternion angle = Quaternion.Euler(9, orbit, 0);
+        // 開幕だけ低い視点で向き合う。最初の行動までに通常の視点に戻す。
+        float approach = 1 - Mathf.SmoothStep(0, 1, lineUp);
+        distance *= 1 - .064f * approach;
+        Quaternion angle = Quaternion.Euler(9 - 6 * approach, orbit + 8 * approach, 0);
         if (replay)
             focus -= angle * Vector3.up * (distance * .049f);
         Aim(focus + angle * Vector3.back * distance + offset, focus + offset, 36);
-        if (!finished)
+        if (!finished && lineUp >= 1)
             DrawProjectiles();
     }
 }
