@@ -13,7 +13,7 @@ public sealed class InterfaceTextures : AssetPostprocessor
         texture.alphaIsTransparency = !assetPath.EndsWith("/Hangar.png");
         texture.filterMode = FilterMode.Trilinear;
         texture.maxTextureSize = assetPath.Contains("/Portraits/") ? 256 : 2048;
-        texture.textureCompression = assetPath.EndsWith("/Keys.png")
+        texture.textureCompression = assetPath.EndsWith("/Keys.png") || assetPath.EndsWith("/Navigation.png")
             ? TextureImporterCompression.Uncompressed : TextureImporterCompression.CompressedHQ;
     }
 }

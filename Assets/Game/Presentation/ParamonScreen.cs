@@ -153,7 +153,8 @@ public sealed partial class ParamonGame
             Beam(new Vector2(x, 84), new Vector2(x + 13, 44), 8, i == 0 ? orange : gold);
         }
         Text(R(181, 26, width - 184, 71), title, 35, white, false, true);
-        if (Button(R(25, 24, 99, 78), "", null, 24))
+        var back = R(25, 24, 99, 78);
+        if (Button(back, "", null, 24))
         {
             if (page == Page.Multiplayer)
                 LeaveMultiplayer();
@@ -170,9 +171,7 @@ public sealed partial class ParamonGame
             else
                 Go(Page.Home);
         }
-        Beam(new Vector2(56, 60), new Vector2(93, 60), 7, white);
-        Beam(new Vector2(55, 62), new Vector2(72, 45), 7, white);
-        Beam(new Vector2(55, 58), new Vector2(72, 75), 7, white);
+        NavigationIcon(R(49, 33 + (Down(back) ? 5 : 0), 51, 51), 2, white);
     }
 }
 }

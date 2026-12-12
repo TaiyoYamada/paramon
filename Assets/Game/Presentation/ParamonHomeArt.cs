@@ -39,9 +39,9 @@ public sealed partial class ParamonGame
         if (Press(R(412, 125, 370, 556)))
             Stage.React();
 
-        if (HomeTool(R(48, 244, 161, 145), HomeIcon.Style, "きせかえ"))
+        if (HomeTool(R(44, 203, 174, 173), HomeIcon.Style, "きせかえ"))
             Go(Page.Dress);
-        if (HomeTool(R(48, 431, 161, 145), HomeIcon.Notebook, "［対戦成績{たいせんせいせき}］"))
+        if (HomeTool(R(44, 410, 174, 173), HomeIcon.Notebook, "［対戦成績{たいせんせいせき}］"))
             Go(Page.History);
 
         Rect sound = R(1086, 28, 84, 76);
@@ -52,24 +52,7 @@ public sealed partial class ParamonGame
                 PlayerPrefs.SetInt("Paramon.Muted", meter.mute ? 1 : 0);
         }
         var speaker = Key(sound, slate, Down(sound)).center;
-        Plate(R(speaker.x - 20, speaker.y - 8, 12, 16), white, 3);
-        for (int i = 0; i < 6; i++)
-            Plate(R(speaker.x - 12 + i * 2, speaker.y - 8 - i * 1.8f, 4, 16 + i * 3.6f), white, 1);
-        if (meter.mute)
-        {
-            Beam(speaker + new Vector2(7, 7), speaker + new Vector2(21, -7), 5, coral);
-            Beam(speaker + new Vector2(7, -7), speaker + new Vector2(21, 7), 5, coral);
-        }
-        else
-        {
-            for (int n = 0; n < 2; n++)
-                for (int k = -4; k < 4; k++)
-                {
-                    Vector2 Arc(int step) =>
-                        speaker + new Vector2(Mathf.Cos(step * .18f), Mathf.Sin(step * .18f)) * (10 + n * 9);
-                    Beam(Arc(k), Arc(k + 1), 4, white);
-                }
-        }
+        NavigationIcon(R(speaker.x - 26, speaker.y - 26, 52, 52), meter.mute ? 1 : 0, white);
 
         if (Button(R(28, 714, 329, 102), "みんなでバトル", null, 25, symbol: HomeIcon.Players))
             OpenMultiplayer();
@@ -90,12 +73,7 @@ public sealed partial class ParamonGame
         var pivot = inside.center;
         float pulse = Mathf.Sin(Time.unscaledTime * 3f) * 3;
         Text(R(inside.x + 4, pivot.y - 36, 355, 72), "ひとりでバトル", 40, ink, true, true);
-        for (int k = 0; k < 2; k++)
-        {
-            var v = new Vector2(inside.xMax - 62 + k * 23 + pulse, pivot.y);
-            Beam(v + new Vector2(-8, -19), v + new Vector2(7, 3), 11, ink);
-            Beam(v + new Vector2(-8, 19), v + new Vector2(7, -3), 11, ink);
-        }
+        NavigationIcon(R(inside.xMax - 82 + pulse, pivot.y - 30, 60, 60), 3, ink);
         if (clicked)
             Go(Page.Enemies);
     }
@@ -103,13 +81,19 @@ public sealed partial class ParamonGame
     private bool HomeTool(Rect rect, HomeIcon icon, string label)
     {
         bool click = Press(rect);
-        float drop = Down(rect) ? 6 : 0;
-        var backing = R(rect.x + 20, rect.y + 13, rect.width - 40, 108);
-        Key(backing, slate, Down(rect));
-        Badge(R(rect.x + 20, rect.y - 14 + drop, 121, 121), icon);
-        var tab = R(rect.x, rect.y + 92 + drop, rect.width, 57);
+        bool down = Down(rect);
+        float drop = down ? 7 : 0;
+        bool style = icon == HomeIcon.Style;
+        int medallion = (style ? 4 : 5) + (down ? 2 : 0);
+        NavigationIcon(R(rect.center.x - 85, rect.y - 10, 170, 170), medallion, Color.white);
+        Badge(R(rect.center.x - 63, rect.y + 1 + drop, 126, 126), icon);
+        var tab = R(rect.x, rect.y + 109 + drop, rect.width, 64);
+        Plate(R(tab.x,tab.y+4,tab.width,tab.height), new Color32(4,7,13,165), 17);
         Plate(tab, ink, 17);
-        Text(tab, label, 24, white, true, true);
+        Plate(Inset(tab, 3), style ? orange : aqua, 14, graphite);
+        var face = Inset(tab, 5);
+        Plate(face, down ? ink : new Color32(39,48,63,255), 12, graphite);
+        Text(face, label, 25, white, true, true);
         return click;
     }
 

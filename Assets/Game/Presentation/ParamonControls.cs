@@ -5,7 +5,7 @@ namespace Paramon.Presentation
 public sealed partial class ParamonGame
 {
     private readonly Texture2D[,] heads = new Texture2D[3, 3];
-    private Texture2D badges, wordmark, hangar, shade, enamel, graphite, keys, cup, racing, shell;
+    private Texture2D navigation, badges, wordmark, hangar, shade, enamel, graphite, keys, cup, racing, shell;
     private readonly Texture2D[] faces = new Texture2D[11];
     private Rect held;
     private float tapTime = -1;
@@ -13,6 +13,7 @@ public sealed partial class ParamonGame
 
     private void LoadArt()
     {
+        navigation = Resources.Load<Texture2D>("Navigation");
         badges = Resources.Load<Texture2D>("Badges");
         wordmark = Resources.Load<Texture2D>("Mark");
         hangar = Resources.Load<Texture2D>("Hangar");
@@ -193,6 +194,16 @@ public sealed partial class ParamonGame
         if (label.Length > 0)
             Text(content, label, size, foreground, true, true);
         return clicked;
+    }
+
+    private void NavigationIcon(Rect area, int tile, Color tint)
+    {
+        if (Event.current.type != EventType.Repaint)
+            return;
+        var saved = GUI.color;
+        GUI.color = tint;
+        GUI.DrawTextureWithTexCoords(area, navigation, R(tile % 4 * .25f, tile < 4 ? .5f : 0, .25f, .5f));
+        GUI.color = saved;
     }
 
     private void Badge(Rect rect, HomeIcon icon)

@@ -37,6 +37,7 @@ public static class KeyStudio
         texture.SetPixels32(pixels);
         File.WriteAllBytes(Path,texture.EncodeToPNG());
         Object.DestroyImmediate(texture);
+        NavigationStudio.Render();
         AssetDatabase.ImportAsset(Path);
     }
 
