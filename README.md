@@ -39,7 +39,7 @@ CSEd’27 AIコースで使用する、iPad横画面の3Dオートバトル。�
 | `scripts/capture-models /保存先 attacks` | 敵30体の固有技を1体につき1枚撮影 |
 | `scripts/capture-motion Melee 132` | 直接攻撃の前後を毎秒60コマ、132枚（2.2秒）で撮影し、Blenderで効果音付きのMP4に変換 |
 | `scripts/capture-models /保存先` | 敵30体の選択画面を1体につき1枚撮影 |
-| `scripts/editor Portraits` | 3Dモデルから敵、顔、服の透過画像を再生成 |
+| `scripts/editor Portraits` | 主人公の顔と衣装の見本を再生成。敵の顔は[Blenderの撮影手順](docs/art.md)を参照 |
 | `scripts/font` | 画面に使う文字を集め、日本語フォント2種を再生成 |
 | `scripts/editor Simulator` | Apple SiliconのiPadシミュレーター用Xcodeプロジェクトを生成 |
 | `make format` | C#・Objective-C++・Swift・Pythonを整形 |

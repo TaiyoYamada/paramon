@@ -192,12 +192,13 @@ for relative in (
         ) != (640, 256, 8, 2):
             errors.append(f"{relative} は会場選択用の640×256 RGB画像ではありません")
     elif "/Portraits/" in relative:
+        width = 1024 if resource.stem.isdigit() else 512
         with resource.open("rb") as stream:
             header = stream.read(26)
         if header[:8] != b"\x89PNG\r\n\x1a\n" or struct.unpack(
             ">IIBB", header[16:26]
-        ) != (512, 512, 8, 6):
-            errors.append(f"{relative} は透過用の512×512 RGBA画像ではありません")
+        ) != (width, 512, 8, 6):
+            errors.append(f"{relative} は透過用の{width}×512 RGBA画像ではありません")
 
 portraits = assets / "Game/Presentation/Resources/Portraits"
 if len({(portraits / f"{i}.png").read_bytes() for i in range(1, 31)}) != 30 or list(

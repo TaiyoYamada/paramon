@@ -317,11 +317,15 @@ public sealed partial class ParamonGame
             return;
         if (crop)
         {
-            float visible = rect.height / rect.width;
-            GUI.DrawTextureWithTexCoords(rect, image, R(0, (1 - visible) * .62f, 1, visible));
+            float visible = 2 * rect.height / rect.width;
+            GUI.DrawTextureWithTexCoords(rect, image, R(0, (1 - visible) * .50f, 1, visible));
         }
         else
-            GUI.DrawTexture(rect, image, ScaleMode.ScaleToFit);
+        {
+            float side = Mathf.Min(rect.width, rect.height);
+            GUI.DrawTexture(R(rect.center.x - side / 2, rect.center.y - side / 2, side, side), image,
+                            ScaleMode.ScaleAndCrop, true, 2, Color.white, 0, side * .14f);
+        }
     }
 }
 }

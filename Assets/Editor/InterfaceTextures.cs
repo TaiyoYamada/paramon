@@ -3,7 +3,7 @@ using UnityEngine;
 
 public sealed class InterfaceTextures : AssetPostprocessor
 {
-    public override uint GetVersion() => 9;
+    public override uint GetVersion() => 10;
 
     static void CompressTexture(TextureImporter texture)
     {
@@ -71,8 +71,8 @@ public sealed class InterfaceTextures : AssetPostprocessor
         texture.wrapMode = TextureWrapMode.Clamp;
         texture.alphaIsTransparency = !assetPath.EndsWith("/Hangar.png");
         texture.filterMode = FilterMode.Trilinear;
-        texture.maxTextureSize = assetPath.Contains("/Portraits/")       ? 256
-                                 : assetPath.EndsWith("/ReplayDesk.png") ? 4096
+        texture.maxTextureSize = assetPath.Contains("/Portraits/") ? (char.IsDigit(System.IO.Path.GetFileName(assetPath)[0]) ? 512 : 256)
+                                 : assetPath.EndsWith("/ReplayDesk.png") || assetPath.EndsWith("/Igniter.png") ? 4096
                                                                          : 2048;
         texture.textureCompression = assetPath.EndsWith("/Keys.png") || assetPath.EndsWith("/Navigation.png")
                                          ? TextureImporterCompression.Uncompressed
