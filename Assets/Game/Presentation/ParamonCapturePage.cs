@@ -240,7 +240,13 @@ public sealed partial class ParamonGame
                 frameIndex = i;
                 elapsed = frame.Time + .06f;
                 motionStart = Mathf.Max(0, frame.Time - .65f);
-                Stage.Display(result.Frames, i, false, elapsed, true);
+                if (Array.IndexOf(Environment.GetCommandLineArgs(), "-paramonFrames") >= 0)
+                {
+                    elapsed = motionStart;
+                    while (frameIndex > 0 && result.Frames[frameIndex].Time > elapsed)
+                        frameIndex--;
+                }
+                Stage.Display(result.Frames, frameIndex, false, elapsed, true);
                 Debug.Log($"Capture {moment} enemy={enemy} seed={seed} t={elapsed:F2}");
                 return;
             }
