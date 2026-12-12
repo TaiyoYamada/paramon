@@ -17,8 +17,8 @@ public sealed partial class ParamonGame
     private int dressChangedSlot = -1;
     private float dressChangedAt;
     private static readonly string[,] DressDetails = {
-        { "", "つばのある［帽子{ぼうし}］", "［耳{みみ}］を［覆{おお}］う" },
-        { "", "［青{あお}］いレンズ", "［口{くち}］を［覆{おお}］う" },
+        { "", "つばのある［帽子{ぼうし}］", "［黒{くろ}］いシェル" },
+        { "", "オレンジのふち", "あごのフィルター" },
         { "", "ジッパーつき", "［胸{むね}］のプレート" },
         { "", "［短{みじか}］いズボン", "［横{よこ}］にポケット" },
         { "", "［白{しろ}］いひも［靴{ぐつ}］", "［足首{あしくび}］を［覆{おお}］う" },
