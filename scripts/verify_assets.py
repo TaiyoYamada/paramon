@@ -50,14 +50,43 @@ if not any(
 ):
     errors.append("Dock.unity が有効なシーンとして登録されていません")
 
-atlas_sizes = {"Wardrobe.png": (374, 2048), "Fittings.png": (776, 2048), "Turn.png": (1280, 512), "ReplayDesk.png": (3432, 765), "Timecode.png": (1800, 208), "Checks.png": (512, 256), "Switches.png": (1200, 960), "Collectors.png": (2048, 2000), "Venues.png": (972, 1168), "Adjusters.png": (1472, 928), "Lineup.png": (1800, 800), "Versus.png": (1200, 800), "Balloon.png": (1440, 480), "Crest.png": (1536, 768), "BattleBadges.png": (1536, 768), "Workshop.png": (1024, 1024), "Conditions.png": (1024, 512), "Finish.png": (1792, 1344), "Elements.png": (1536, 512), "Fader.png": (512, 256), "Header.png": (1920, 320)}
+atlas_sizes = {
+    "Adjusters.png": (1472, 928),
+    "Badges.png": (1536, 1536),
+    "Balloon.png": (1440, 480),
+    "BattleBadges.png": (1536, 768),
+    "Checks.png": (512, 256),
+    "Collectors.png": (2048, 2000),
+    "Conditions.png": (1024, 512),
+    "Crest.png": (1536, 768),
+    "Cup.png": (1254, 1254),
+    "Dock.png": (1296, 1296),
+    "Elements.png": (1536, 512),
+    "Fader.png": (512, 256),
+    "Finish.png": (1792, 1344),
+    "Fittings.png": (776, 2048),
+    "Gauges.png": (1800, 1152),
+    "Header.png": (1920, 320),
+    "Keys.png": (1440, 2016),
+    "Lineup.png": (1800, 800),
+    "Mark.png": (2016, 672),
+    "Moves.png": (1254, 1254),
+    "Navigation.png": (1920, 384),
+    "Panel.png": (768, 768),
+    "ReplayDesk.png": (3432, 765),
+    "Switches.png": (1200, 960),
+    "Timecode.png": (1800, 208),
+    "Turn.png": (1280, 512),
+    "Venues.png": (972, 1168),
+    "Versus.png": (1200, 800),
+    "Wardrobe.png": (374, 2048),
+    "Workshop.png": (1024, 1024),
+}
 for relative in (
     "Game/Presentation/Resources/ParamonJapanese.ttf",
     "Game/Presentation/Resources/ParamonHeavy.ttf",
-    *(
-        f"Game/Presentation/Resources/{name}.png"
-        for name in ("Adjusters", "Badges", "Balloon", "BattleBadges", "Checks", "Crest", "Collectors", "Conditions", "Cup", "Elements", "Fader", "Finish", "Fittings", "Gauges", "Hangar", "Header", "Keys", "Lineup", "Mark", "Moves", "Navigation", "Panel", "ReplayDesk", "Switches", "Timecode", "Turn", "Venues", "Wardrobe", "Versus", "Workshop")
-    ),
+    "Game/Presentation/Resources/Hangar.png",
+    *(f"Game/Presentation/Resources/{name}" for name in atlas_sizes),
     *(
         f"Game/Presentation/Resources/Portraits/{i}{suffix}.png"
         for i in range(1, 11)
