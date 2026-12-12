@@ -11,6 +11,14 @@ from statistics import mean
 root = Path(__file__).resolve().parents[1]
 run = root / "experiments/results/latest"
 conditions = json.loads((run / "conditions.json").read_text())
+number_of_enemies = 30
+if conditions["rules_version"] != 2 or conditions["enemy_count"] != number_of_enemies:
+    raise SystemExit("ルール版2の30体の実験が必要です。")
+families = conditions["families"]
+if len(families) != 5 or sorted(
+    model for models in families.values() for model in models
+) != list(range(1, number_of_enemies + 1)):
+    raise SystemExit("各モデルが集計用の5組のいずれかに1回だけ属する必要があります。")
 sources = [
     *sorted((root / "Assets/Game/Battle").glob("*.cs")),
     root / "experiments/BattleCli.cs",
@@ -29,7 +37,6 @@ def read_rows(name):
 
 
 trials = read_rows("validation.csv.gz")
-number_of_enemies = 50
 expected = {
     (str(seed), str(enemy))
     for seed in conditions["held_out_seeds"]
@@ -43,11 +50,28 @@ for design, rows in validation.items():
     if actual != expected or len(rows) != len(expected):
         raise SystemExit(f"{design} の留保評価に欠けた試合か重複があります。")
 if set(validation) != {"default", "overall", *(f"specialist_{i}" for i in range(5))}:
-    raise SystemExit("留保評価に初期設定、全体向け、5型の専用設定が必要です。")
+    raise SystemExit("留保評価に初期設定、全体向け、5組の専用設定が必要です。")
 
 duration = [float(row["duration"]) for row in validation["default"]]
 if not 15 <= mean(duration) <= 25:
     raise SystemExit("初期設定の平均対戦時間が15〜25秒の範囲を外れました。")
+
+for name, seeds in [
+    ("balance_comparison.csv.gz", conditions["held_out_seeds"]),
+    ("robustness_comparison.csv.gz", conditions["robustness_seeds"]),
+]:
+    comparison = defaultdict(list)
+    for row in read_rows(name):
+        comparison[row["period"]].append(row)
+    expected_pairs = {
+        (str(seed), str(enemy)) for seed in seeds for enemy in range(number_of_enemies)
+    }
+    if set(comparison) != {"before", "after"} or any(
+        len(rows) != len(expected_pairs)
+        or {(row["seed"], row["enemy"]) for row in rows} != expected_pairs
+        for rows in comparison.values()
+    ):
+        raise SystemExit(f"{name} の前後比較に欠けた試合か重複があります。")
 
 sensitivity = defaultdict(set)
 for row in read_rows("sensitivity.csv.gz"):

@@ -13,11 +13,11 @@ SOURCES = sorted((ROOT / "Assets/Game/Battle").glob("*.cs")) + [
 
 
 class BattleCli:
-    def __init__(self):
+    def __init__(self, sources=SOURCES, name="BattleCli"):
         default_mono = "/Applications/Unity/Hub/Editor/6000.3.29f1/Unity.app/Contents/Resources/Scripting/MonoBleedingEdge"
         mono_dir = Path(os.environ.get("UNITY_MONO", default_mono))
         self.mono = mono_dir / "bin/mono"
-        self.executable = ROOT / "experiments/.build/BattleCli.exe"
+        self.executable = ROOT / "experiments/.build" / f"{name}.exe"
         self.executable.parent.mkdir(exist_ok=True)
         subprocess.run(
             [
@@ -26,10 +26,16 @@ class BattleCli:
                 "-nologo",
                 "-optimize+",
                 f"-out:{self.executable}",
-                *SOURCES,
+                *sources,
             ],
             check=True,
         )
+
+    def rules(self):
+        output = subprocess.check_output(
+            [self.mono, self.executable, "--rules"], text=True
+        )
+        return tuple(map(int, output.strip().split(",")))
 
     def play(self, commands):
         process = subprocess.run(
