@@ -4,10 +4,14 @@ device=${1:-booted}
 folder=${2:-"$HOME/Desktop/PARAMON 2/iPad Air 11インチ（シミュレーター）"}
 mkdir -p "$folder"
 source "$(dirname "$0")/capture-pages"
+# インストール直後の初回起動ではシェーダーの準備に時間がかかる。
+delay=12
 for i in "${!pages[@]}"; do
+    if [[ -n ${3:-} && ${pages[$i]} != "$3" ]]; then continue; fi
     printf -v image '%s/%02d-%s.png' "$folder" "$((i+1))" "${labels[$i]}"
     SIMCTL_CHILD_PARAMON_CAPTURE_PAGE="${pages[$i]}" xcrun simctl launch --terminate-running-process "$device" jp.csed.paramon
-    sleep 5
+    sleep "$delay"
+    delay=5
     xcrun simctl io "$device" screenshot "$image"
     width=$(sips -g pixelWidth "$image" | awk '/pixelWidth:/ {print $2}')
     height=$(sips -g pixelHeight "$image" | awk '/pixelHeight:/ {print $2}')

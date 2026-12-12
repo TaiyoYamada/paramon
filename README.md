@@ -44,4 +44,4 @@ CSEd’27 AIコースで使用する、iPad横画面の3Dオートバトル。�
 - [開発規約](CONTRIBUTING.md)
 - [実機2台での確認項目](https://github.com/TaiyoYamada/paramon/issues/1)
 
-iPadシミュレーターにインストールした版から撮影する場合は `scripts/capture-ipad <起動中のiPadのUDID> <保存先>` を使う。各画面を撮影用の設定で起動して、シミュレーターのフレームバッファをPNGに保存する。
+iPadシミュレーターにインストールした版から撮影する場合は `scripts/capture-ipad <起動中のiPadのUDID> <保存先>` を使う。各画面を撮影用の設定で起動して、シミュレーターのフレームバッファをPNGに保存する。 初回は描画の準備を12秒待つ。第3引数に `Home` や `Settings` のような [撮影ページ名](scripts/capture-pages) を指定すると、その画面だけ撮り直せる。
