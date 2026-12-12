@@ -5,6 +5,10 @@ select_capture_pages() {
             pages=(Home Dress Settings Presets Enemies Battle Ruins Falls Result Batch BatchResult Analysis Multiplayer Replay Win)
             labels=(ホーム きせかえ パラメータ調整 設定の保存 あいてをえらぶ 空中都市 軌道ラボ 光の滝 対戦結果 一括対戦 一括対戦の結果 対戦成績 ルーム ふりかえり 勝利)
             ;;
+        options)
+            pages=(Options Terms Privacy)
+            labels=(設定 利用規約 プライバシーポリシー)
+            ;;
         settings)
             pages=(Setting{1..10})
             labels=(相手との距離 ためる時間 続けて攻撃する回数 攻撃をやめるダメージ ガードを始めるダメージ 横によける距離 ガードする時間 回復を始めるHP 回復する時間 エネルギーをためる時間)

@@ -1,7 +1,7 @@
 #!/bin/bash
 set -eu
 device=${1:-booted}
-folder=${2:-"$HOME/Desktop/PARAMON 4/iPad Air 11インチ（シミュレーター）"}
+folder=${2:-"$HOME/Desktop/PARAMON 6/iPad Air 11インチ（シミュレーター）"}
 source "$(dirname "$0")/capture-pages"
 selection=${3:-}
 if select_capture_pages "$selection"; then
@@ -27,7 +27,7 @@ trap 'rm -f "$ready"' EXIT
 for i in "${indices[@]}"; do
     printf -v image '%s/%02d-%s.png' "$folder" "$((i+1))" "${labels[$i]}"
     rm -f "$ready"
-    SIMCTL_CHILD_PARAMON_CAPTURE_READY=1 SIMCTL_CHILD_PARAMON_CAPTURE_PAGE="${pages[$i]}" xcrun simctl launch --terminate-running-process "$device" jp.csed.paramon
+    SIMCTL_CHILD_PARAMON_CAPTURE_LANGUAGE="${PARAMON_CAPTURE_LANGUAGE:-ja}" SIMCTL_CHILD_PARAMON_CAPTURE_READY=1 SIMCTL_CHILD_PARAMON_CAPTURE_PAGE="${pages[$i]}" xcrun simctl launch --terminate-running-process "$device" jp.csed.paramon
     deadline=$((SECONDS+90))
     until [[ -s "$ready" && $(cat "$ready") == "${pages[$i]}" ]]; do
         if ((SECONDS >= deadline)); then

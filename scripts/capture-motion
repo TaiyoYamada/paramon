@@ -3,7 +3,7 @@ set -eu
 cd "$(dirname "$0")/.."
 page=${1:-Full}
 frames=${2:-180}
-folder=${3:-"$HOME/Desktop/PARAMON 4/動き"}
+folder=${3:-"$HOME/Desktop/PARAMON 6/動き"}
 mkdir -p "$folder" Logs/Motion
 folder=$(cd "$folder" && pwd)
 source=$(mktemp -d "$PWD/Logs/Motion/$page.XXXXXX")
