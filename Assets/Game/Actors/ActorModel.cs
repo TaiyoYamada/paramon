@@ -49,6 +49,8 @@ public sealed class ActorModel : MonoBehaviour
     Vector3 pelvis;
     int species;
     static readonly string[] sides = { "Left", "Right" };
+    // 相手選択の会場カードに翼端が重ならない位置に立たせる。
+    internal float DisplayOffset => species == 3 ? .23f : .58f;
     bool Airborne => species == 7 || species == 8 || species == 10;
     bool FourLegged => species == 2 || species == 6 || species == 7;
 
