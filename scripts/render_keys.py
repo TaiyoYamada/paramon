@@ -126,6 +126,10 @@ def key(color,pressed):
                 low_x=x-.153
                 high_x=x+.153
                 inlay("Stripe",ink,[(low_x-.031,-.625,top+.001),(low_x+.031,-.625,top+.001),(high_x+.031,.406,top+.001),(high_x-.031,.406,top+.001)])
+    return studio(scene, pressed)
+
+
+def studio(scene, pressed):
     for at,power,width,height,tint in [
         ((-2.3,3.4,5.6),178,4.9,4.3,(1,.96,.92)),
         ((.2,5.5,1.2),768,7,.43,(1,.88,.68)),
@@ -152,11 +156,62 @@ def key(color,pressed):
     return scene
 
 
+def panel():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    scene=bpy.context.scene
+    scene.world=bpy.data.worlds.new("Bench")
+    scene.world.color=(.072,.077,.084)
+    studio(scene,False)
+    scene.camera.location=(0,0,10)
+    scene.camera.rotation_euler=(0,0,0)
+    scene.camera.data.ortho_scale=4
+    seal=finish("Seal","0A0D14",.05,.52)
+    steel=finish("Black titanium","505766",.73,.34,"818B96",.12)
+    inner=finish("Groove","141822",.18,.42)
+    face=finish("Soft graphite","0B1120",0,.88,"212C3B")
+    slot=finish("Slot","16191E",.43,.51)
+    copper=finish("Copper","F56B05",.22,.4,"FFB63E",.24)
+    housing("Base",seal,1.98,1.98,0,[(.04,0),(0,.02),(0,.04),(.01,.06),(.028,.066),(.05,.066)])
+    housing("Trim",steel,1.945,1.942,.004,[(.01,.06),(0,.066),(0,.082),(.006,.093),(.021,.1),(.043,.101),(.051,.099),(.064,.085)])
+    housing("Seat",inner,1.893,1.891,.004,[(.015,.063),(0,.092),(.023,.098),(.035,.099)])
+    housing("Surface",face,1.862,1.86,0,[(.035,.087),(0,.098),(0,.105),(.013,.109),(.025,.11),(.06,.111)])
+    # 左下・右上を対角に切った金属枠に、方向をそろえた橙の短いインレイを入れる。
+    for sign in (-1,1):
+        for i in range(2):
+            x=sign*(1.49+i*.086)
+            y=sign*1.906
+            inlay("Latch",copper,[(x-.041,y-.024,.104),(x+.011,y-.024,.104),(x+.041,y+.024,.104),(x-.011,y+.024,.104)])
+        x,y=sign*1.781,-sign*1.781
+        for radius,z,mat in [(.062,.118,seal),(.045,.121,steel),(.024,.124,slot)]:
+            bpy.ops.mesh.primitive_cylinder_add(vertices=6 if mat==slot else 32,radius=radius,depth=.004,location=(x,y,z))
+            bpy.context.object.data.materials.append(mat)
+    return scene
+
+
+def render(scene,width,height,samples,path):
+    scene.render.engine="CYCLES"
+    scene.cycles.samples=samples
+    scene.cycles.use_denoising=True
+    scene.cycles.adaptive_threshold=.004
+    scene.render.resolution_x=width
+    scene.render.resolution_y=height
+    scene.render.resolution_percentage=100
+    scene.render.film_transparent=True
+    scene.render.image_settings.color_mode="RGBA"
+    scene.view_settings.view_transform="Standard"
+    scene.render.filepath=str(path)
+    bpy.ops.render.render(write_still=True)
+
+
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--height",type=int,default=288)
     parser.add_argument("--samples",type=int,default=192)
+    parser.add_argument("--panel",action="store_true")
     args=parser.parse_args(sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else [])
+    if args.panel:
+        render(panel(),args.height,args.height,args.samples,OUTPUT/"Panel.png")
+        return
     height=args.height
     width=height*5//2
     scheme=PAINT
@@ -166,19 +221,8 @@ def main():
         row=len(scheme)-index-1
         for depressed in range(2):
             scene=key(paint,depressed)
-            scene.render.engine="CYCLES"
-            scene.cycles.samples=args.samples
-            scene.cycles.use_denoising=True
-            scene.cycles.adaptive_threshold=.004
-            scene.render.resolution_x=width
-            scene.render.resolution_y=height
-            scene.render.resolution_percentage=100
-            scene.render.film_transparent=True
-            scene.render.image_settings.color_mode="RGBA"
-            scene.view_settings.view_transform="Standard"
             path=OUTPUT/f"{paint[0]}-{depressed}.png"
-            scene.render.filepath=str(path)
-            bpy.ops.render.render(write_still=True)
+            render(scene,width,height,args.samples,path)
             img=bpy.data.images.load(str(path))
             values=np.empty(width*height*4,np.float32)
             img.pixels.foreach_get(values)

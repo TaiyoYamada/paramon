@@ -55,7 +55,7 @@ for relative in (
     "Game/Presentation/Resources/ParamonHeavy.ttf",
     *(
         f"Game/Presentation/Resources/{name}.png"
-        for name in ("Badges", "Cup", "Hangar", "Keys", "Mark", "Moves", "Navigation")
+        for name in ("Badges", "Cup", "Hangar", "Keys", "Mark", "Moves", "Navigation", "Panel")
     ),
     *(f"Game/Presentation/Resources/Portraits/{i}.png" for i in range(1, 11)),
     *(

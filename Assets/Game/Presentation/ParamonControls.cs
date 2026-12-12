@@ -5,7 +5,7 @@ namespace Paramon.Presentation
 public sealed partial class ParamonGame
 {
     private readonly Texture2D[,] heads = new Texture2D[3, 3];
-    private Texture2D navigation, badges, wordmark, hangar, shade, enamel, graphite, keys, cup, racing, shell;
+    private Texture2D navigation, badges, wordmark, hangar, shade, enamel, graphite, keys, cup, racing, panel;
     private readonly Texture2D[] faces = new Texture2D[11];
     private Rect held;
     private float tapTime = -1;
@@ -49,24 +49,7 @@ public sealed partial class ParamonGame
         shade.SetPixels32(vignette);
         shade.Apply(false, true);
 
-        shell = new Texture2D(512, 512, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp };
-        var surface = new Color32[512 * 512];
-        for (int y = 0; y < 512; y++)
-        {
-            float v = y / 511f;
-            Color row = Color.Lerp(new Color32(21, 26, 39, 255), new Color32(53, 62, 78, 255), v * v);
-            for (int x = 0; x < 512; x++)
-            {
-                float u = x / 511f;
-                float line = Mathf.Repeat((x - y) * .07f, 1) < .39f ? 1 : 0;
-                float corner = Mathf.Clamp01((u - v - .25f) * 1.6f);
-                float sheen = Mathf.Clamp01((v - u - .52f) * 2);
-                float light = (line * .032f + .008f) * corner + .038f * sheen;
-                surface[y * 512 + x] = Color.Lerp(row, Color.white, light);
-            }
-        }
-        shell.SetPixels32(surface);
-        shell.Apply(true, true);
+        panel = Resources.Load<Texture2D>("Panel");
     }
 
     private static Texture2D Ramp(Color top, Color bottom)
@@ -91,24 +74,41 @@ public sealed partial class ParamonGame
                                                             rect.width - amount * 2,
                                                             rect.height - amount * 2);
 
+    // 端と中央で同じ画素境界を使い、端数のある画面倍率でも隙間を作らない。
+    private static Rect PixelBounds(Rect rect, Matrix4x4 matrix)
+    {
+        Vector2 min = matrix.MultiplyPoint3x4(rect.min);
+        Vector2 max = matrix.MultiplyPoint3x4(rect.max);
+        return Rect.MinMaxRect(Mathf.Round(min.x),Mathf.Round(min.y),Mathf.Round(max.x),Mathf.Round(max.y));
+    }
+
     private void Panel(Rect rect)
     {
-        float radius = Mathf.Min(24, rect.height * .28f);
-        Plate(R(rect.x - 1, rect.y + 6, rect.width + 2, rect.height + 1), new Color32(9, 12, 22, 105),
-              radius + 1);
-        Plate(rect, new Color32(9, 13, 22, 240), radius);
-        Plate(Inset(rect, 2), new Color32(143, 157, 171, 255), radius - 2, graphite);
-        Rect interior = Inset(rect, 4);
-        interior.yMin += 1;
-        Plate(interior, Color.white, radius - 4, shell);
-        if (rect.height > 245)
+        if (Event.current.type != EventType.Repaint)
+            return;
+        Plate(R(rect.x + 1,rect.y + 6,rect.width - 2,rect.height), new Color32(9,12,22,104),21);
+        if (rect.height < 210)
         {
-            float x = rect.xMax - 103;
-            Plate(R(x - 7, rect.y, 87, 12), ink, 6);
-            for (int i = 0; i < 3; i++)
-                Beam(new Vector2(x + 8 + i * 21, rect.y + 8), new Vector2(x + 12 + i * 21, rect.y + 3), 6,
-                     i == 0 ? orange : new Color32(138, 149, 162, 255));
+            Plate(rect, new Color32(10,14,24,254),18);
+            Plate(Inset(rect,2), new Color32(47,57,74,255),16,graphite);
+            return;
         }
+        Matrix4x4 saved=GUI.matrix;
+        var screen = PixelBounds(rect,saved);
+        float cap = Mathf.Round(39*saved.m00);
+        const float edge=39f/256;
+        GUI.matrix=Matrix4x4.identity;
+        for(int row=0;row<3;row++)
+        {
+            float y = row==0? screen.y: row==1? screen.y+cap:screen.yMax-cap;
+            float height = row==1? screen.height-2*cap:cap;
+            float v=row==0?1-edge:row==1?edge:0;
+            float vHeight=row==1?1-2*edge:edge;
+            GUI.DrawTextureWithTexCoords(R(screen.x,y,cap,height),panel,R(0,v,edge,vHeight));
+            GUI.DrawTextureWithTexCoords(R(screen.x+cap,y,screen.width-2*cap,height),panel,R(edge,v,1-2*edge,vHeight));
+            GUI.DrawTextureWithTexCoords(R(screen.xMax-cap,y,cap,height),panel,R(1-edge,v,edge,vHeight));
+        }
+        GUI.matrix=saved;
     }
 
     private void Tile(Rect area, bool selected)
@@ -116,16 +116,16 @@ public sealed partial class ParamonGame
         if (Event.current.type != EventType.Repaint)
             return;
         bool down = Down(area);
+        if (!selected)
+        {
+            Plate(area,down? ink : new Color32(32,42,56,230),11,graphite);
+            return;
+        }
         Plate(area, ink, 14);
-        var edge = Inset(area, 1.5f);
-        edge.yMin += 1;
-        Plate(edge, selected ? new Color32(255, 233, 154, 255) : new Color32(80, 91, 108, 255), 13, graphite);
-        var face = Inset(edge, 1.5f);
+        Plate(Inset(area,1.5f),new Color32(255, 233, 154, 255),13,graphite);
+        var face=Inset(area,3);
         face.yMin += down ? 2 : 0;
-        if (selected)
-            Plate(face, down ? new Color(.9f, .89f, .82f) : Color.white, 12, racing);
-        else
-            Plate(face, down ? slate : new Color32(30, 38, 51, 255), 12, graphite);
+        Plate(face, down ? new Color(.9f, .89f, .82f) : Color.white, 12, racing);
     }
 
     private bool Press(Rect rect, bool primary = false)
@@ -151,15 +151,13 @@ public sealed partial class ParamonGame
                   face == gold ? 4 : face == coral ? 5 : 1;
         if(Event.current.type==EventType.Repaint)
         {
-            // 端と中央で同じ画素境界を使い、端数のある画面倍率でも隙間を作らない。
             const float slice=.15f;
             var matrix = GUI.matrix;
-            Vector2 min = matrix.MultiplyPoint3x4(rect.min);
-            Vector2 max = matrix.MultiplyPoint3x4(rect.max);
-            float x = Mathf.Round(min.x);
-            float y = Mathf.Round(min.y);
-            float width = Mathf.Round(max.x) - x;
-            float height = Mathf.Round(max.y) - y;
+            var screen = PixelBounds(rect,matrix);
+            float x = screen.x;
+            float y = screen.y;
+            float width = screen.width;
+            float height = screen.height;
             float cap=Mathf.Round(Mathf.Min(height*.75f,width*.46f));
             float u=down?.5f:0;
             float v=(6-row)/7f;
