@@ -1245,51 +1245,18 @@ def torso(group, mat, center, width, height, depth, power=0.85):
     )
 
 
-def basalt(name, group, center, size):
-    rng = random.Random(name)
-    vertices = []
-    count = 9
-    for height, radius in ((-0.49, 0.65), (-0.32, 1), (0.27, 1), (0.49, 0.68)):
-        for i in range(count):
-            theta = 2 * math.pi * i / count + rng.uniform(-0.10, 0.10)
-            deviation = rng.uniform(0.86, 1.12)
-            vertices.append(
-                (
-                    center[0] + 0.50 * size[0] * math.cos(theta) * radius * deviation,
-                    center[1] + size[1] * (height + rng.uniform(-0.038, 0.038)),
-                    center[2] + 0.50 * size[2] * math.sin(theta) * radius * deviation,
-                )
-            )
-    faces = [tuple(range(count))]
-    for ring in range(3):
-        for i in range(count):
-            a = ring * count + i
-            b = ring * count + (i + 1) % count
-            faces.extend(((a, a + count, b), (b, a + count, b + count)))
-    faces.append(tuple(reversed(range(len(vertices) - count, len(vertices)))))
-    return mesh(name, group, "stone", vertices, faces, False)
-
-
-def humanoid(wide, hip, shoulder, fore, skull, colors, rock=False):
+def humanoid(wide, hip, shoulder, fore, skull, colors):
     plate, inset, glow = colors
     joint("Body", "", (0, 0, 0))
     joint("Head", "Body", skull)
-    if rock:
-        basalt(
-            "Igneous torso",
-            "Body",
-            (0, (hip + shoulder) / 2, -0.026),
-            (wide * 1.40, shoulder - hip + 0.2, wide * 0.89),
-        )
-    else:
-        torso(
-            "Body",
-            plate,
-            (0, (hip + shoulder) / 2, -0.026),
-            wide * 0.65,
-            shoulder - hip + 0.14,
-            wide * 0.39,
-        )
+    torso(
+        "Body",
+        plate,
+        (0, (hip + shoulder) / 2, -0.026),
+        wide * 0.65,
+        shoulder - hip + 0.14,
+        wide * 0.39,
+    )
     ellipse(
         "Waist bearing", "Body", "carbon", (0, hip, -0.009), (wide * 0.99, 0.24, 0.37)
     )
@@ -1323,28 +1290,17 @@ def humanoid(wide, hip, shoulder, fore, skull, colors, rock=False):
                 (radius * 1.79, radius * 1.64, radius * 1.80),
             )
             center = tuple(0.42 * x + 0.58 * y for x, y in zip(origin, end))
-            if rock:
-                basalt(
-                    group + " boulder",
-                    group,
-                    center,
-                    (radius * 2.65, 0.48, radius * 2.57),
-                )
-            else:
-                ellipse(
-                    "Molded armor",
-                    group,
-                    plate,
-                    center,
-                    (radius * 1.69, 0.37, radius * 1.91),
-                    side * 10,
-                )
-        if rock:
-            basalt(tag + " granite hand", forearm, c, (0.34, 0.28, 0.31))
-        else:
-            round_box(
-                "Hand armor", forearm, plate, c, (0.19, 0.19, 0.235), 0.058, -side * 12
+            ellipse(
+                "Molded armor",
+                group,
+                plate,
+                center,
+                (radius * 1.69, 0.37, radius * 1.91),
+                side * 10,
             )
+        round_box(
+            "Hand armor", forearm, plate, c, (0.19, 0.19, 0.235), 0.058, -side * 12
+        )
         for i in range(3):
             round_box(
                 "Hand pads",
@@ -1375,67 +1331,401 @@ def humanoid(wide, hip, shoulder, fore, skull, colors, rock=False):
         )
 
 
+def basalt(name, group, mat, center, size, lean=(0, 0), twist=0):
+    rng = random.Random(name)
+    count = 6
+    angles = [
+        math.tau * (i + 0.5) / count + rng.uniform(-0.085, 0.085) for i in range(count)
+    ]
+    widths = [rng.uniform(0.90, 1.06) for _ in angles]
+    cuts = [rng.uniform(-0.13, 0.13) for _ in angles]
+    vertices = []
+    for height, radius, shift in [
+        (-0.50, 0.65, -0.04),
+        (-0.34, 0.94, 0.02),
+        (0.24, 1, 0.00),
+        (0.50, 0.64, 0.05),
+    ]:
+        for theta, width, cut in zip(angles, widths, cuts):
+            y = height + cut * (1 - abs(height))
+            x = math.cos(theta) * size[0] * radius * width * 0.5
+            z = math.sin(theta) * size[2] * radius * width * 0.5
+            vertices.append(
+                (
+                    center[0] + x * math.cos(twist) - z * math.sin(twist) + lean[0] * y,
+                    center[1] + y * size[1],
+                    center[2]
+                    + x * math.sin(twist)
+                    + z * math.cos(twist)
+                    + lean[1] * y
+                    + shift,
+                )
+            )
+    faces = [tuple(range(count))]
+    for ring in range(3):
+        for i in range(count):
+            a = ring * count + i
+            b = ring * count + (i + 1) % count
+            faces.append((a, a + count, b + count, b))
+    faces.append(tuple(reversed(range(len(vertices) - count, len(vertices)))))
+    return mesh(name, group, mat, vertices, faces, False)
+
+
+def basalt_plate(name, group, mat, outline, depth, bevel):
+    obj = panel(name, group, mat, outline, depth, bevel)
+    obj.modifiers[0].segments = 1
+
+
 def golem():
-    humanoid(0.82, 0.82, 1.57, 0.37, (0, 1.78, 0.05), ("stone", "slate", "amber"), True)
-    basalt("Igneous skull", "Head", (0, 1.842, 0.067), (0.72, 0.46, 0.59))
-    round_box(
-        "Brow shadow", "Head", "slate", (0, 1.814, 0.261), (0.46, 0.127, 0.145), 0.036
+    joint("Body", "", (0, 0, 0))
+    joint("Head", "Body", (0, 1.78, 0.05))
+    basalt("Pelvic bedrock", "Body", "slate", (0, 0.91, -0.035), (0.77, 0.35, 0.55))
+    basalt(
+        "Broad basalt thorax", "Body", "stone", (0, 1.36, -0.060), (1.23, 0.75, 0.72)
+    )
+    basalt("Neck outcrop", "Body", "slate", (0, 1.68, -0.025), (0.57, 0.24, 0.46))
+    basalt("Cranium", "Head", "stone", (0, 1.845, 0.085), (0.77, 0.45, 0.61))
+    basalt(
+        "Brow ledge",
+        "Head",
+        "stone",
+        (0, 1.918, 0.27),
+        (0.69, 0.154, 0.30),
+        (0.035, -0.060),
+    )
+    basalt("Jaw", "Head", "stone", (0, 1.722, 0.228), (0.49, 0.137, 0.27))
+
+    basalt_plate(
+        "Smile carved into jaw",
+        "Head",
+        "slate",
+        [
+            (-0.140, 1.749, 0.358),
+            (-0.081, 1.717, 0.392),
+            (0.013, 1.710, 0.396),
+            (0.097, 1.721, 0.388),
+            (0.143, 1.750, 0.354),
+            (0.090, 1.739, 0.390),
+            (0.015, 1.729, 0.400),
+            (-0.083, 1.738, 0.394),
+        ],
+        0.039,
+        0.004,
     )
     for side, tag in [(-1, "Left"), (1, "Right")]:
-        panel(
-            "Thermal visor",
+        basalt_plate(
+            "Recessed orbit",
+            "Head",
+            "slate",
+            mirrored(
+                [
+                    (0.037, 1.867, 0.374),
+                    (0.104, 1.891, 0.381),
+                    (0.220, 1.885, 0.335),
+                    (0.267, 1.846, 0.301),
+                    (0.211, 1.788, 0.343),
+                    (0.100, 1.779, 0.384),
+                    (0.037, 1.814, 0.381),
+                ],
+                side,
+            ),
+            0.12,
+            0.014,
+        )
+        basalt_plate(
+            "Amber eye",
             "Head",
             "amber",
             mirrored(
                 [
-                    (0.048, 1.817, 0.345),
-                    (0.186, 1.826, 0.326),
-                    (0.198, 1.793, 0.322),
-                    (0.052, 1.779, 0.346),
+                    (0.075, 1.836, 0.395),
+                    (0.107, 1.865, 0.399),
+                    (0.154, 1.865, 0.386),
+                    (0.183, 1.842, 0.373),
+                    (0.162, 1.810, 0.384),
+                    (0.105, 1.803, 0.398),
                 ],
                 side,
             ),
-            0.026,
+            0.028,
             0.012,
         )
-        x = 0.57 * side
-        for i in range(3):
-            rod(
-                "Shoulder crystal",
-                tag + "Arm",
-                "lavender",
-                (x + i * side * 0.079, 1.59, -0.082),
-                (x + i * side * 0.14, 1.95 - i * 0.091, -0.131 - i * 0.073),
-                0.090,
-                0.011,
-                5,
-            )
-        for i in range(2):
-            round_box(
-                "Chest fault",
-                "Body",
+        basalt(
+            "Cheek " + tag,
+            "Head",
+            "stone",
+            (0.235 * side, 1.769, 0.245),
+            (0.223, 0.185, 0.212),
+            (0.10 * side, 0),
+        )
+        arm, forearm, leg, shin, foot = (
+            tag + part for part in ("Arm", "Forearm", "Leg", "Shin", "Foot")
+        )
+        a = (side * 0.82 * 0.65, 1.57, -0.01)
+        b = (side * (0.82 * 0.65 + 0.37 * 0.23), 1.57 - 0.37, 0.020)
+        d = (side * 0.82 * 0.32, 0.82, -0.005)
+        e = (side * (0.82 * 0.37 + 0.02), 0.82 * 0.57, 0.065)
+        f = (side * (0.82 * 0.40 + 0.02), 0.15, -0.043)
+        joint(arm, "Body", a)
+        joint(forearm, arm, b)
+        joint(leg, "Body", d)
+        joint(shin, leg, e)
+        joint(foot, shin, f)
+
+        for name, group, mat, center, size, lean, twist in [
+            (
+                "Upper arm",
+                arm,
                 "slate",
-                (side * (0.12 + i * 0.115), 1.28 + i * 0.19, 0.29 - i * 0.014),
-                (0.22, 0.035, 0.076),
-                0.012,
-                side * 27,
+                (0.59, 1.41, 0.02),
+                (0.39, 0.40, 0.40),
+                (-0.11, -0.02),
+                0,
+            ),
+            (
+                "Great shoulder slab",
+                arm,
+                "stone",
+                (0.60, 1.62, 0.00),
+                (0.55, 0.33, 0.67),
+                (-0.15, -0.08),
+                0.10,
+            ),
+            (
+                "Shoulder crest",
+                arm,
+                "stone",
+                (0.58, 1.735, -0.09),
+                (0.47, 0.24, 0.56),
+                (-0.12, -0.13),
+                0.45,
+            ),
+            (
+                "Vein exposed at shoulder",
+                arm,
+                "slate",
+                (0.72, 1.717, -0.185),
+                (0.30, 0.29, 0.41),
+                (-0.23, -0.15),
+                -0.30,
+            ),
+            (
+                "Shoulder face of vein",
+                arm,
+                "stone",
+                (0.77, 1.733, -0.246),
+                (0.25, 0.24, 0.35),
+                (0.04, -0.23),
+                -0.31,
+            ),
+            (
+                "Shoulder scarp",
+                arm,
+                "slate",
+                (0.738, 1.55, -0.05),
+                (0.31, 0.24, 0.57),
+                (-0.12, 0.10),
+                0.20,
+            ),
+            (
+                "Elbow joint",
+                forearm,
+                "slate",
+                (0.62, 1.19, 0.02),
+                (0.30, 0.24, 0.29),
+                (0, 0),
+                0,
+            ),
+            (
+                "Heavy forearm",
+                forearm,
+                "stone",
+                (0.67, 1.06, 0.035),
+                (0.46, 0.36, 0.42),
+                (-0.10, -0.06),
+                -0.16,
+            ),
+            (
+                "Palm",
+                forearm,
+                "slate",
+                (0.70, 0.90, 0.044),
+                (0.45, 0.28, 0.39),
+                (-0.06, -0.03),
+                0.08,
+            ),
+            (
+                "Folded thumb",
+                forearm,
+                "stone",
+                (0.508, 0.92, 0.125),
+                (0.17, 0.235, 0.23),
+                (0.06, -0.09),
+                0.25,
+            ),
+            (
+                "Upper leg",
+                leg,
+                "stone",
+                (0.29, 0.682, 0.025),
+                (0.38, 0.405, 0.43),
+                (-0.075, -0.07),
+                0.12,
+            ),
+            (
+                "Knee joint",
+                shin,
+                "slate",
+                (0.325, 0.445, 0.062),
+                (0.33, 0.236, 0.35),
+                (0, 0),
+                0,
+            ),
+            (
+                "Shin column",
+                shin,
+                "stone",
+                (0.338, 0.279, -0.012),
+                (0.36, 0.362, 0.40),
+                (-0.05, 0.065),
+                -0.18,
+            ),
+            (
+                "Heel",
+                foot,
+                "slate",
+                (0.348, 0.101, 0.026),
+                (0.38, 0.175, 0.42),
+                (0, -0.05),
+                0,
+            ),
+            (
+                "Instep",
+                foot,
+                "stone",
+                (0.348, 0.130, 0.043),
+                (0.31, 0.145, 0.25),
+                (0, -0.12),
+                -0.12,
+            ),
+        ]:
+            basalt(
+                tag + " " + name,
+                group,
+                mat,
+                (center[0] * side, center[1], center[2]),
+                size,
+                (lean[0] * side, lean[1]),
+                twist * side,
             )
-    panel(
-        "Magma seam",
+
+        for i, size in enumerate((0.13, 0.15, 0.125)):
+            x = (0.584 + i * 0.115) * side
+            basalt(
+                f"{tag} knuckle {i}",
+                forearm,
+                "stone",
+                (x, 0.882 + 0.015 * i, 0.169 - i * 0.017),
+                (size, 0.24 - i * 0.014, 0.22),
+                (-0.04 * side, -0.07),
+                -0.12 * side,
+            )
+        for i, width in enumerate((0.14, 0.13, 0.12)):
+            basalt(
+                f"{tag} toe {i}",
+                foot,
+                "stone",
+                ((0.237 + i * 0.111) * side, 0.070, 0.155 - i * 0.026),
+                (width, 0.121, 0.29 - i * 0.030),
+                (0, -0.07),
+                -0.11 * side,
+            )
+
+    for name, outline in [
+        (
+            "Upper chest stratum",
+            [
+                (-0.424, 1.504, 0.240),
+                (-0.270, 1.612, 0.259),
+                (-0.044, 1.622, 0.315),
+                (0.205, 1.590, 0.301),
+                (0.389, 1.505, 0.276),
+                (0.226, 1.438, 0.358),
+                (0.132, 1.390, 0.393),
+                (0.045, 1.355, 0.417),
+                (-0.033, 1.385, 0.407),
+                (-0.125, 1.379, 0.390),
+                (-0.177, 1.453, 0.362),
+                (-0.282, 1.438, 0.300),
+                (-0.329, 1.471, 0.285),
+            ],
+        ),
+        (
+            "Lower chest stratum",
+            [
+                (-0.432, 1.435, 0.240),
+                (-0.276, 1.395, 0.317),
+                (-0.182, 1.429, 0.348),
+                (-0.153, 1.352, 0.367),
+                (-0.034, 1.330, 0.417),
+                (0.010, 1.292, 0.407),
+                (0.101, 1.255, 0.353),
+                (0.076, 1.329, 0.402),
+                (0.168, 1.343, 0.368),
+                (0.256, 1.383, 0.299),
+                (0.426, 1.449, 0.243),
+                (0.357, 1.245, 0.251),
+                (0.232, 1.176, 0.291),
+                (0.035, 1.160, 0.334),
+                (-0.267, 1.189, 0.282),
+                (-0.413, 1.247, 0.254),
+            ],
+        ),
+    ]:
+        basalt_plate(name, "Body", "stone", outline, 0.17, 0.009)
+    basalt_plate(
+        "Amber seam",
         "Body",
         "amber",
         [
-            (-0.13, 1.43, 0.318),
-            (0.022, 1.36, 0.339),
-            (0.016, 1.29, 0.330),
-            (0.115, 1.20, 0.319),
-            (0.045, 1.213, 0.354),
-            (-0.05, 1.30, 0.365),
-            (-0.041, 1.356, 0.361),
+            (-0.178, 1.461, 0.351),
+            (-0.127, 1.388, 0.393),
+            (-0.034, 1.375, 0.419),
+            (0.043, 1.350, 0.424),
+            (0.135, 1.375, 0.397),
+            (0.186, 1.395, 0.378),
+            (0.139, 1.353, 0.402),
+            (0.071, 1.337, 0.428),
+            (0.086, 1.286, 0.373),
+            (0.098, 1.256, 0.351),
+            (0.053, 1.311, 0.401),
+            (-0.035, 1.337, 0.419),
+            (-0.154, 1.360, 0.378),
         ],
-        0.074,
-        0.009,
+        0.12,
+        0.004,
     )
+    basalt(
+        "Amber heart",
+        "Body",
+        "amber",
+        (0.015, 1.348, 0.407),
+        (0.118, 0.113, 0.071),
+        (0.05, 0.03),
+        0.13,
+    )
+    for i, (x, y, z, size, twist) in enumerate(
+        [
+            (-0.205, 1.50, -0.270, (0.49, 0.295, 0.25), -0.27),
+            (0.175, 1.46, -0.299, (0.51, 0.235, 0.22), 0.29),
+            (0.02, 1.275, -0.365, (0.52, 0.25, 0.18), -0.20),
+            (-0.20, 1.16, -0.279, (0.38, 0.29, 0.25), 0.33),
+            (0.20, 1.17, -0.270, (0.37, 0.30, 0.22), -0.23),
+        ]
+    ):
+        basalt(
+            f"Back strata {i}", "Body", "slate", (x, y, z), size, (0.07, 0.09), twist
+        )
 
 
 def quadruped(name, height, width, length, plate, inset, glow):
