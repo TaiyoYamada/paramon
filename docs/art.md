@@ -1,0 +1,30 @@
+# PARAMON の美術素材
+
+Unity が読み込むデータはリポジトリに含める。遊ぶときも、Unity で書き出すときも外部の画像サービスにアクセスしない。生成用の Blender は 5.2.3 LTS を使用した。撮影と見比べには `Logs/ArtDirection/` を使う。アプリに入れるのは採用した画像とモデルだけ。
+
+## 地面
+
+[Poly Haven の CC0 素材](https://polyhaven.com/license)から次の3点を選んだ。色と凹凸を別々に扱えるため、影や植生を変えても足元の土の粒や落ち葉の形が残る。配布元の 1K JPG の Diffuse と Normal (GL) をそのまま収録している。Unity では繰り返し表示し、法線は Normal Map として読み込む。
+
+| 会場 | 素材と作者 | 色の MD5 | 法線の MD5 |
+| --- | --- | --- | --- |
+| 草原 | [Park Dirt](https://polyhaven.com/a/park_dirt) · Christopher Melani | `886c84c87cc21d5379675dfa404c9cc9` | `ce48b10becd7bd2146771909a076b74d` |
+| 研究所 | [Forest Floor](https://polyhaven.com/a/forest_floor) · eye-candy.xyz | `d67f308e4b8be6a65989e8dc76ec40fe` | `7cb480d082527766acdf3b6c8cba50f4` |
+| 滝 | [Grass Path 2](https://polyhaven.com/a/grass_path_2) · Rob Tuytel | `48cebe95af233211c9469a9bfe2f42f2` | `aa04d930b6af2bd7e3252e31776822bd` |
+
+取得時に [Poly Haven の配布情報](https://polyhaven.com/our-api)と照合した。MD5 は配布元の同一ファイルを特定するための記録。ファイル名は `Assets/Game/Stage/Resources/<素材ID>_diff_1k.jpg` と `<素材ID>_nor_gl_1k.jpg`。射影と濃淡は `Enamel.shader`、風に動く草と小石は `Landscape.cs` と `Wild.shader` にある。勝敗の計算には使わない。
+
+## 撮影と再制作
+
+リポジトリ直下から次を実行する。キーは指を載せる面と外装を別々に作り、天面の高さを変えて照明を計算する。通常と押下を並べて7色を収録する。大きなパネルは9分割で描き、四隅の留め具が横に伸びないようにする。
+
+```sh
+blender=/Applications/Blender.app/Contents/MacOS/Blender
+"$blender" -b --python-exit-code 1 --python scripts/render_keys.py -- --height 288 --samples 192
+"$blender" -b --python-exit-code 1 --python scripts/render_keys.py -- --panel --height 768 --samples 192
+cp Logs/ArtDirection/Keys3D/{Keys,Panel}.png Assets/Game/Presentation/Resources/
+"$blender" -b --python-exit-code 1 --python scripts/render_hangar.py -- --width 4096 --samples 512 --output "$PWD/Logs/ArtDirection/LaunchBay.png"
+cp Logs/ArtDirection/LaunchBay.png Assets/Game/Stage/Resources/
+```
+
+格納庫はホームときせかえで共通。格納庫の戸口から草原の原画が見える。室内をあらかじめ描くため、主人公の足元に落ちる影とキャラクターの動きだけを端末上で計算できる。レンズを変更するときは `LaunchBay.cginc` とホームのカメラ、足元の床の境界を同時に確認する。
