@@ -69,6 +69,7 @@ public sealed partial class ParamonGame
     }
 
     private bool historyChangesOnly;
+    private bool largeSettings;
 
     private void History()
     {
@@ -143,31 +144,40 @@ public sealed partial class ParamonGame
         if (second != null)
             HistoryOpponent(R(909, 140, 236, 83), second, records.Count - secondRecord, "B", aqua);
 
-        const float resultX = 670;
-        const float resultSpacing = 249;
-        float maxHp = Paramon.Battle.BattleSimulation.MaxHp;
-        Text(R(409, 230, 243, 29), "じぶんの［残{のこ}］りHP", 18, muted);
-        HistoryBar(R(resultX, 230, 213, 29), first.PlayerHp, maxHp, orange);
-        if (second != null)
-            HistoryBar(R(resultX + resultSpacing, 230, 213, 29), second.PlayerHp, maxHp, aqua);
-        Text(R(409, 264, 243, 29), "［相手{あいて}］の［残{のこ}］りHP", 18, muted);
-        HistoryBar(R(resultX, 264, 213, 29), first.OpponentHp, maxHp, orange);
-        if (second != null)
-            HistoryBar(R(resultX + resultSpacing, 264, 213, 29), second.OpponentHp, maxHp, aqua);
-        Text(R(409, 298, 243, 29), "バトル［時間{じかん}］", 18, muted);
-        float maxTime = Mathf.Max(first.Time, second?.Time ?? 0);
-        HistoryBar(R(resultX, 298, 213, 29), first.Time, maxTime, orange, "［秒{びょう}］");
-        if (second != null)
-            HistoryBar(R(resultX + resultSpacing, 298, 213, 29), second.Time, maxTime, aqua,
-                       "［秒{びょう}］");
+        if (Button(R(386, 30, 169, 68), largeSettings ? "グラフにもどる" : "［設定{せってい}］を［拡大{かくだい}］",
+                   largeSettings ? gold : null, 21))
+            largeSettings = !largeSettings;
+        if (!largeSettings)
+        {
+            const float resultX = 670;
+            const float resultSpacing = 249;
+            float maxHp = Paramon.Battle.BattleSimulation.MaxHp;
+            Text(R(409, 230, 243, 29), "じぶんの［残{のこ}］りHP", 18, muted);
+            HistoryBar(R(resultX, 230, 213, 29), first.PlayerHp, maxHp, orange);
+            if (second != null)
+                HistoryBar(R(resultX + resultSpacing, 230, 213, 29), second.PlayerHp, maxHp, aqua);
+            Text(R(409, 264, 243, 29), "［相手{あいて}］の［残{のこ}］りHP", 18, muted);
+            HistoryBar(R(resultX, 264, 213, 29), first.OpponentHp, maxHp, orange);
+            if (second != null)
+                HistoryBar(R(resultX + resultSpacing, 264, 213, 29), second.OpponentHp, maxHp, aqua);
+            Text(R(409, 298, 243, 29), "バトル［時間{じかん}］", 18, muted);
+            float maxTime = Mathf.Max(first.Time, second?.Time ?? 0);
+            HistoryBar(R(resultX, 298, 213, 29), first.Time, maxTime, orange, "［秒{びょう}］");
+            if (second != null)
+                HistoryBar(R(resultX + resultSpacing, 298, 213, 29), second.Time, maxTime, aqua,
+                           "［秒{びょう}］");
+    
+            if (Button(R(409, 329, 243, 46), GameCopy.Metrics[historyMetric] + "  〉", null, 18))
+                historyMetric = historyMetric == GameCopy.Metrics.Length - 1 ? 3 : historyMetric + 1;
+            Text(R(resultX, 331, 213, 40), HistoryMetric(first, historyMetric), 21, white, false, true);
+            if (second != null)
+                Text(R(resultX + resultSpacing, 331, 213, 40), HistoryMetric(second, historyMetric), 21, white,
+                     false, true);
+        }
 
-        if (Button(R(409, 331, 243, 40), GameCopy.Metrics[historyMetric] + "  〉", null, 18))
-            historyMetric = historyMetric == GameCopy.Metrics.Length - 1 ? 3 : historyMetric + 1;
-        Text(R(resultX, 331, 213, 40), HistoryMetric(first, historyMetric), 21, white, false, true);
-        if (second != null)
-            Text(R(resultX + resultSpacing, 331, 213, 40), HistoryMetric(second, historyMetric), 21, white,
-                 false, true);
-
+        float heading = largeSettings ? 230 : 377;
+        float rowHeight = largeSettings ? 50 : 35;
+        int labelSize = largeSettings ? 26 : 20;
         bool legacy = first.Version == 1;
         bool mixed = second != null && (second.Version == 1) != legacy;
         bool comparable = second != null && !mixed;
@@ -194,58 +204,59 @@ public sealed partial class ParamonGame
             if (historyChangesOnly && comparable && !different)
                 continue;
 
-            float y = 414 + shown++ * 36;
+            float y = heading + 46 + shown++ * rowHeight;
+            float center = y + rowHeight * .5f;
             Color background = different        ? new Color32(82, 54, 36, 255)
                                : index % 2 == 0 ? new Color32(16, 21, 31, 158)
                                                 : new Color32(16, 21, 31, 84);
-            Plate(R(402, y, 755, 35), background, 7);
+            Plate(R(402, y, 755, rowHeight - 1), background, 7);
             if (different)
-                Plate(R(402, y + 6, 4, 23), gold, 2);
-            Text(R(415, y, 303, 35), legacy ? LegacyNames[index] : item.Name, 20, different ? white : muted,
+                Plate(R(402, y + 6, 4, rowHeight - 13), gold, 2);
+            Text(R(415, y, 295, rowHeight), legacy ? LegacyNames[index] : item.Name, labelSize, different || largeSettings ? white : muted,
                  false, different);
-            Text(R(714, y, 93, 35), displayA.ToString(format) + unit, 20, white, true, different);
+            Text(R(714, y, 93, rowHeight), displayA.ToString(format) + unit, labelSize, white, true, different);
             if (!comparable)
                 continue;
-            Text(R(821, y, 93, 35), displayB.ToString(format) + unit, 20, different ? white : muted, true,
+            Text(R(821, y, 93, rowHeight), displayB.ToString(format) + unit, labelSize, different ? white : muted, true,
                  different);
             if (different)
             {
                 float direction = delta > 0 ? -1 : 1;
-                float tip = y + 17 + direction * 6;
-                Beam(new Vector2(958, y + 17 - direction * 6), new Vector2(958, tip), 2, gold);
-                Beam(new Vector2(952, y + 17), new Vector2(958, tip), 2, gold);
-                Beam(new Vector2(964, y + 17), new Vector2(958, tip), 2, gold);
+                float tip = center + direction * 6;
+                Beam(new Vector2(958, center - direction * 6), new Vector2(958, tip), 2, gold);
+                Beam(new Vector2(952, center), new Vector2(958, tip), 2, gold);
+                Beam(new Vector2(964, center), new Vector2(958, tip), 2, gold);
                 string deltaUnit = ratio ? " ポイント" : unit;
                 string sign = delta > 0 ? "+" : "-";
-                Text(R(973, y, 171, 35), sign + Math.Abs(delta).ToString(format) + deltaUnit, 21, gold, false,
+                Text(R(973, y, 171, rowHeight), sign + Math.Abs(delta).ToString(format) + deltaUnit, labelSize, gold, false,
                      true);
             }
             else
-                Text(R(949, y, 24, 35), "=", 20, muted, true);
+                Text(R(949, y, 24, rowHeight), "=", 20, muted, true);
         }
 
-        Plate(R(401, 376, 756, 36), ink, 8);
-        Text(R(414, 376, 183, 36),
+        Plate(R(401, heading, 756, 45), ink, 8);
+        Text(R(414, heading, 183, 45),
              comparable ? "［設定{せってい}］の［違{ちが}］い  " + changed + "［個{こ}］"
                         : "［設定{せってい}］",
              21, white, false, true);
-        if (comparable && Button(R(595, 376, 113, 36), historyChangesOnly ? "すべて" : "［違{ちが}］いだけ",
-                                 historyChangesOnly ? gold : null, 16))
+        if (comparable && Button(R(584, heading, 128, 45), historyChangesOnly ? "すべて" : "［違{ちが}］いだけ",
+                                 historyChangesOnly ? gold : null, 18))
             historyChangesOnly = !historyChangesOnly;
         bool aBatch = !string.IsNullOrEmpty(first.Batch);
         bool bBatch = !string.IsNullOrEmpty(second?.Batch);
         bool aNext = comparable && !aBatch && !bBatch && secondRecord == firstRecord + 1;
         bool bNext = comparable && !aBatch && !bBatch && firstRecord == secondRecord + 1;
         string headingA = aNext ? "A ［次{つぎ}］" : bNext ? "A ［前{まえ}］" : "A";
-        Text(R(714, 376, 93, 36), headingA, 20, orange, true, true);
+        Text(R(714, heading, 93, 45), headingA, 20, orange, true, true);
         if (comparable)
         {
             string headingB = aNext ? "B ［前{まえ}］" : bNext ? "B ［次{つぎ}］" : "B";
-            Text(R(821, 376, 93, 36), headingB, 20, aqua, true, true);
-            Text(R(943, 376, 205, 36), "BからAへの［増減{ぞうげん}］", 18, white, false, true);
+            Text(R(821, heading, 93, 45), headingB, 20, aqua, true, true);
+            Text(R(943, heading, 205, 45), "BからAへの［増減{ぞうげん}］", 18, white, false, true);
         }
         if (shown == 0)
-            Text(R(415, 422, 717, 46), "2［件{けん}］の［設定{せってい}］は［同{おな}］じだよ。", 22, muted);
+            Text(R(415, heading + 53, 717, 46), "2［件{けん}］の［設定{せってい}］は［同{おな}］じだよ。", 22, muted);
 
         string note;
         if (mixed)
@@ -260,8 +271,8 @@ public sealed partial class ParamonGame
             note = (aNext ? "AはB" : "BはA") + "のすぐ［次{つぎ}］の［記録{きろく}］だよ。";
         else
             note = "AとBの［間{あいだ}］に［別{べつ}］の［記録{きろく}］があるよ。";
-        if (second != null || historyMetric == 5)
-            Text(R(409, 775, 741, 34), historyMetric == 5 ? GameCopy.DodgeRateHelp : note, 18, muted);
+        if (second != null || (!largeSettings && historyMetric == 5))
+            Text(R(409, 775, 741, 34), !largeSettings && historyMetric == 5 ? GameCopy.DodgeRateHelp : note, 18, muted);
     }
 
     private void HistoryOpponent(Rect area, Record record, int number, string marker, Color color)

@@ -107,6 +107,8 @@ public sealed partial class ParamonGame
             StartSolo(23088);
             Go(Page.Result);
             break;
+        case "Expanded":
+        case "Changes":
         case "Analysis":
         case "History":
             StartSolo(23088);
@@ -115,6 +117,8 @@ public sealed partial class ParamonGame
             player.Settings.SetStep(2, 4);
             StartSolo(23088);
             SaveResult();
+            largeSettings = requestedPage == "Expanded";
+            historyChangesOnly = requestedPage == "Changes";
             Go(Page.History);
             break;
         case "PresetEmpty":
