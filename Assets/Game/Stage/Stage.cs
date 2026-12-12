@@ -181,11 +181,11 @@ public sealed class Stage : MonoBehaviour
             Follow(age);
         else if (actors[1])
         {
-            actors[0].transform.SetPositionAndRotation(Vector3.left * 1.16f, Quaternion.Euler(0, 133, 0));
-            actors[1].transform.SetPositionAndRotation(Vector3.right * 1.16f, Quaternion.Euler(0, 227, 0));
-            lens.fieldOfView = selection ? 40 : 34;
+            actors[0].transform.SetPositionAndRotation(Vector3.left * 1.35f, Quaternion.Euler(0, 133, 0));
+            actors[1].transform.SetPositionAndRotation(Vector3.right * .84f, Quaternion.Euler(0, 219, 0));
+            lens.fieldOfView = selection ? 45 : 34;
             lens.transform.position = new Vector3(0, 1.73f, -7.3f);
-            lens.transform.LookAt(new Vector3(0, selection ? .20f : 1.02f, 0));
+            lens.transform.LookAt(new Vector3(0, selection ? .13f : 1.02f, 0));
         }
         else
         {
