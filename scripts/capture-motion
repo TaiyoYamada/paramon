@@ -1,0 +1,16 @@
+#!/bin/bash
+set -eu
+cd "$(dirname "$0")/.."
+page=${1:-Full}
+frames=${2:-180}
+folder=${3:-"$HOME/Desktop/PARAMON 4/動き"}
+mkdir -p "$folder" Logs/Motion
+folder=$(cd "$folder" && pwd)
+source=$(mktemp -d "$PWD/Logs/Motion/$page.XXXXXX")
+echo "Frames: $source"
+Builds/Paramon.app/Contents/MacOS/PARAMON -screen-fullscreen 0 -screen-width 1180 -screen-height 820 \
+    -paramonPage "$page" -paramonFrames "$frames" -paramonCapture "$source" \
+    -logFile "$source/player.log" > "$source/console.log" 2>&1
+/Applications/Blender.app/Contents/MacOS/Blender -b -t 2 --python-exit-code 1 --python scripts/encode_motion.py \
+    -- "$source" "$folder/$page.mp4" > "$source/blender.log" 2>&1
+echo "$folder/$page.mp4"

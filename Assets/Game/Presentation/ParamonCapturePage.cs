@@ -7,6 +7,8 @@ namespace Paramon.Presentation
 {
 public sealed partial class ParamonGame
 {
+    private float motionStart;
+
     private void PrepareCapture()
     {
         string[] args = Environment.GetCommandLineArgs();
@@ -82,6 +84,9 @@ public sealed partial class ParamonGame
             break;
         case "Enemies":
             Go(Page.Enemies);
+            break;
+        case "Full":
+            StartSolo(23088);
             break;
         case "Fire":
         case "Ice":
@@ -234,6 +239,7 @@ public sealed partial class ParamonGame
                 StartBattle(battle, GameCopy.EnemyName(enemy), seed);
                 frameIndex = i;
                 elapsed = frame.Time + .06f;
+                motionStart = Mathf.Max(0, frame.Time - .65f);
                 Stage.Display(result.Frames, i, false, elapsed, true);
                 Debug.Log($"Capture {moment} enemy={enemy} seed={seed} t={elapsed:F2}");
                 return;

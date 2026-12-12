@@ -8,6 +8,8 @@ namespace Paramon
 {
 public sealed class Capture : MonoBehaviour
 {
+    public static float MotionTime { get; private set; } = -1;
+
     [RuntimeInitializeOnLoadMethod]
     static void EnableOnRequest()
     {
@@ -33,6 +35,26 @@ public sealed class Capture : MonoBehaviour
             yield break;
         }
         var path = args[Array.IndexOf(args, "-paramonCapture") + 1];
+        int count = Array.IndexOf(args, "-paramonFrames");
+        if (count >= 0)
+        {
+            int total = int.Parse(args[count + 1]);
+            Directory.CreateDirectory(path);
+            var image = new Texture2D(Screen.width, Screen.height, TextureFormat.RGB24, false);
+            var end = new WaitForEndOfFrame();
+            Time.captureFramerate = 60;
+            yield return end;
+            for (int index = 0; index < total; index++)
+            {
+                MotionTime = index / 60f;
+                yield return end;
+                image.ReadPixels(new Rect(0, 0, Screen.width, Screen.height), 0, 0, false);
+                File.WriteAllBytes(Path.Combine(path, $"{index:D5}.jpg"), image.EncodeToJPG(97));
+            }
+            Destroy(image);
+            Application.Quit();
+            yield break;
+        }
         if (Array.IndexOf(args, "-paramonIcon") >= 0)
         {
             var camera = Camera.main;

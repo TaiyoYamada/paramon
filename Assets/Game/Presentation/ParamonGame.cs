@@ -294,7 +294,18 @@ public sealed partial class ParamonGame : MonoBehaviour
         if (page != Page.Battle)
             return;
         if (capture)
+        {
+            if (Capture.MotionTime >= 0)
+            {
+                elapsed = Mathf.Min(motionStart + Capture.MotionTime, result.Duration);
+                if (Capture.MotionTime == 0)
+                    frameIndex = 0;
+                while (frameIndex + 1 < result.Frames.Count && result.Frames[frameIndex + 1].Time <= elapsed)
+                    frameIndex++;
+                Stage.Display(result.Frames, frameIndex, localSecond, elapsed, Capture.MotionTime == 0);
+            }
             return;
+        }
 
         float now = Time.unscaledTime;
         if (finishing)
