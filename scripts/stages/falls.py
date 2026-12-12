@@ -10,7 +10,7 @@ from mathutils import Vector
 
 
 def falling_light():
-    mat = material("Ionized filaments", "9CF8FF", roughness=0.32, glow=2.6)
+    mat = material("Ionized filaments", "9CF8FF", roughness=0.32, glow=1.78)
     tree = mat.node_tree
     xyz = tree.nodes.new("ShaderNodeTexCoord").outputs["Object"]
     filaments = noise(tree, xyz, 2.1, 4, (1.9, 1.25, 0.036), 0.52)
@@ -194,6 +194,141 @@ def skeletal_terrace(sides, origin, angle, width, height, front, structure):
             )
 
 
+def aqueduct(start, end, structure, amber):
+    start_angle, start_distance, _, start_height, _ = start
+    end_angle, end_distance, _, end_height, _ = end
+    enamel, basalt, titanium, _, _ = structure
+    vertices = []
+    faces = []
+    sections = 48
+    profile = (
+        (-1.00, 0.28, 2),
+        (-0.95, 0.54, 0),
+        (-0.75, 0.57, 2),
+        (-0.68, 0.38, 1),
+        (-0.60, 0.02, 1),
+        (-0.42, -0.22, 1),
+        (0.42, -0.22, 1),
+        (0.60, 0.02, 1),
+        (0.68, 0.38, 2),
+        (0.75, 0.57, 0),
+        (0.95, 0.54, 2),
+        (1.00, 0.28, 2),
+        (0.82, -0.30, 1),
+        (0.54, -0.65, 1),
+        (-0.54, -0.65, 1),
+        (-0.82, -0.30, 2),
+    )
+    columns = len(profile)
+    for i in range(sections + 1):
+        t = i / sections
+        bow = math.sin(math.pi * t) ** 2
+        angle = start_angle + (end_angle - start_angle) * t
+        distance = start_distance + (end_distance - start_distance) * t
+        height = start_height + (end_height - start_height) * t
+        center = point(angle, distance + 10 + bow * 27, height + 5 - bow * 8)
+        across = point(angle, 1)
+        width = 3.4 + bow * 1.8
+        for offset, elevation, _ in profile:
+            vertices.append(
+                center + across * (width * offset) + Vector((0, 0, 3 * elevation))
+            )
+        if i:
+            row = i * columns
+            for j in range(columns):
+                k = (j + 1) % columns
+                faces.append((row - columns + j, row + j, row + k, row - columns + k))
+        if 0 < i < sections and i % 6 == 0:
+            box(
+                "Aqueduct inspection light",
+                amber,
+                center - across * (width * 1.005) + Vector((0, 0, 0.95)),
+                (1.25, 0.24, 0.30),
+                angle,
+                0.08,
+            )
+    channel = mesh("Suspended recirculation channel", basalt, vertices, faces)
+    channel.data.materials.append(enamel)
+    channel.data.materials.append(titanium)
+    for face in channel.data.polygons:
+        face.material_index = profile[face.index % columns][2]
+
+
+def cistern(bay, side, radius, structure, amber):
+    angle, distance, width, height, _ = bay
+    enamel, basalt, titanium, _, _ = structure
+    right = point(angle + 90, 1)
+    forward = point(angle, 1)
+    center = point(angle, distance + 13, height + 10) + right * (side * width * 0.57)
+    # 開口部を上流側に残し、吐出スロットの上へ張り出す。
+    start = math.radians(145 - angle)
+    span = math.radians(250)
+    ring(
+        "Cistern rolled exterior",
+        titanium,
+        center,
+        (0, 0, 1),
+        radius,
+        (
+            (-8, -6.8),
+            (-5.9, -7.4),
+            (-3.2, -6.3),
+            (0, -3.1),
+            (0.8, -0.9),
+            (0.4, 0.2),
+            (-0.7, 0.5),
+            (-1.8, -1.1),
+            (-3.8, -4.1),
+            (-8, -5.4),
+        ),
+        start,
+        span,
+        72,
+    )
+    ring(
+        "Cistern enamel coping",
+        enamel,
+        center,
+        (0, 0, 1),
+        radius,
+        ((-0.88, 0.18), (0.36, 0.18), (0.2, 0.62), (-0.7, 0.65)),
+        start,
+        span,
+        72,
+    )
+    ring(
+        "Cistern filter bed",
+        basalt,
+        center,
+        (0, 0, 1),
+        radius,
+        ((-9.2, -6), (-3.8, -4.3), (-3.5, -4.1), (-9.2, -4.8)),
+        start,
+        span,
+        72,
+    )
+    for offset in (-0.72, 0, 0.72):
+        seat = point(angle, distance + 7, height + 1) + right * (
+            offset * (width * 0.5 + 7)
+        )
+        mount = center + right * (offset * (radius - 6)) - forward * (radius * 0.38)
+        mount.z -= 5.8
+        link(basalt, seat, mount, 1.32, 0.55, 8)
+    for fraction in (0.07, 0.21, 0.35, 0.49, 0.63, 0.77, 0.91):
+        theta = start + span * fraction
+        ring(
+            "Cistern rim service marker",
+            amber,
+            center,
+            (0, 0, 1),
+            radius,
+            ((0.46, -0.68), (0.74, -0.68), (0.74, -0.39), (0.42, -0.39)),
+            theta,
+            1.3 / radius,
+            3,
+        )
+
+
 def build(scene):
     rng = Random(131)
     sky(
@@ -251,48 +386,12 @@ def build(scene):
         origin = point(angle, distance)
         skeletal_terrace(6, origin, angle, width, height, False, structure)
         curtain(water, origin, angle, width, height, -62, rng.randrange(8192))
-    for angle, distance, width, height in (
-        (-5, 289, 50, 48),
-        (11, 340, 58, 52),
-        (-28, 429, 46, 63),
-        (36, 444, 50, 71),
-        (-96, 485, 61, 57),
-        (161, 334, 48, 69),
-    ):
-        origin = point(angle, distance)
-        right = point(angle + 90, 1)
-        for side in (-1, 1):
-            anchor = origin + right * (side * width * 0.57)
-            anchor.z = height - 54
-            tip = origin + right * (side * width * 0.34)
-            tip.z = height + 13
-            link(structure[1], anchor, tip, 5.2, 0.24, 8)
-            link(
-                structure[0],
-                anchor + point(angle, -3),
-                tip + point(angle, -1),
-                0.77,
-                0.28,
-                8,
-            )
-        for level in (height - 14, height - 10, height):
-            hub = origin + Vector((0, 0, level))
-            ring(
-                "Heat exchange saucer",
-                structure[2],
-                hub,
-                (0.13, -0.18, 1),
-                width * 0.56,
-                ((-2.8, -0.3), (0.3, -0.8), (0.7, 0.66), (-2.4, 2.2)),
-            )
-            ring(
-                "Radiator running light",
-                structure[4],
-                hub,
-                (0.13, -0.18, 1),
-                width * 0.56 + 0.55,
-                ((-0.24, -0.56), (0.18, -0.56), (0.12, -0.4), (-0.2, -0.4)),
-            )
+    amber = material("Amber inspection glass", "DE9754", 0.16, 0.37, 1.4)
+    for start, end in ((0, 1), (4, 3), (2, 5), (6, 8), (7, 9)):
+        aqueduct(scenes[start], scenes[end], structure, amber)
+    for index, side, radius in ((0, -1, 23), (5, 1, 27), (7, -1, 25), (8, 1, 27)):
+        cistern(scenes[index], side, radius, structure, amber)
     clouds("4B8FA7", "233B50", 1080, -75)
     aerial(structure, "4E6A7D", 1020, 0.81)
+    aerial((amber,), "4E6A7D", 820, 0.88)
     aerial([water], "547F8D", 1360, 0.72)
