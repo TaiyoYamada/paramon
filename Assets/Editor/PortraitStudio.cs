@@ -65,6 +65,9 @@ public static class PortraitStudio
                 Object.DestroyImmediate(actor.gameObject);
             }
 
+            foreach (var light in studio.GetComponentsInChildren<Light>())
+                light.intensity *= .60f;
+
             for (int slot = 0; slot < 6; slot++)
                 for (int option = 1; option <= 2; option++)
                 {
@@ -75,7 +78,52 @@ public static class PortraitStudio
                     var parts = Array.FindAll(
                         actor.GetComponentsInChildren<MeshFilter>(),
                         part => part.transform.parent.name.StartsWith(piece, StringComparison.Ordinal));
-                    var view = new Vector3(.32f, slot == 0 || slot == 4 ? .39f : .14f, slot == 5 ? -1 : 1);
+                    foreach (var renderer in actor.GetComponentsInChildren<MeshRenderer>())
+                        renderer.enabled = renderer.transform.parent.name.StartsWith(piece, StringComparison.Ordinal);
+
+                    if (piece == "Wear21" || slot == 3 || slot == 4)
+                    {
+                        foreach (var joint in actor.GetComponentsInChildren<Transform>())
+                        {
+                            if (!joint.name.StartsWith(piece, StringComparison.Ordinal))
+                                continue;
+                            if (joint.name == "Wear21")
+                                continue;
+
+                            bool left = joint.name.EndsWith("Left", StringComparison.Ordinal);
+                            float side = left ? -1 : 1;
+                            if (slot == 2)
+                            {
+                                joint.localPosition += new Vector3(-side * .037f, .104f, -.018f);
+                            }
+                            else if (slot == 3)
+                            {
+                                // 素体の股関節と膝の間隔を詰め、左右の布を一着に見せる。
+                                float lift = joint.name.StartsWith("Wear32Knee", StringComparison.Ordinal) ? .139f : 0;
+                                joint.localPosition += new Vector3(-side * (option == 1 ? .039f : .052f), lift, 0);
+                            }
+                            else
+                            {
+                                // 片足を少し手前に出し、甲と側面の両方が読めるように並べる。
+                                float lower = joint.name.StartsWith("Wear42Top", StringComparison.Ordinal) ? -.022f : 0;
+                                joint.localPosition += new Vector3(side * .025f, lower, side * .058f);
+                            }
+                        }
+                    }
+
+                    var view = (slot, option) switch
+                    {
+                        (0, 1) => new Vector3(.72f, .47f, 1),
+                        (0, 2) => new Vector3(.38f, .25f, 1),
+                        (1, 1) => new Vector3(.18f, .14f, 1),
+                        (1, 2) => new Vector3(.25f, .20f, 1),
+                        (2, 1) => new Vector3(.16f, .14f, 1),
+                        (2, 2) => new Vector3(1.6f, .14f, 1),
+                        (3, _) => new Vector3(.14f, .13f, 1),
+                        (4, _) => new Vector3(.62f, .42f, 1),
+                        (5, 1) => new Vector3(.16f, .14f, -1),
+                        _ => new Vector3(.24f, .17f, -1),
+                    };
                     Frame(camera, parts, view, false);
                     Write(camera, target, readback, image, piece);
                     Object.DestroyImmediate(actor.gameObject);
