@@ -15,6 +15,7 @@ public sealed partial class ParamonGame : MonoBehaviour
         Settings,
         Enemies,
         Battle,
+        Replay,
         Result,
         History,
         Multiplayer,
@@ -86,6 +87,7 @@ public sealed partial class ParamonGame : MonoBehaviour
     private Notebook notebook;
     private BattleResult result;
     private Record latest;
+    private int[] recordedPeerOutfit;
     private LocalMultiplayer multiplayer;
     private SessionState previousSessionState;
     private bool networkBattle;
@@ -248,6 +250,12 @@ public sealed partial class ParamonGame : MonoBehaviour
         case Page.Enemies:
             ShowEnemy();
             break;
+        case Page.Result:
+            Stage.Celebrate(player.Outfit, latest.Outcome, latest.Arena);
+            break;
+        case Page.Replay:
+            BeginReplay();
+            break;
         case Page.Battle:
             Stage.Show(0, networkBattle ? 0 : enemy + 1, player.Outfit, networkBattle ? peer.Outfit : null,
                        networkBattle ? 0 : arena);
@@ -279,6 +287,8 @@ public sealed partial class ParamonGame : MonoBehaviour
             previousSessionState = state;
         }
 
+        if (page == Page.Replay && !capture)
+            AdvanceReplay();
         if (page != Page.Battle)
             return;
         if (capture)
@@ -318,7 +328,7 @@ public sealed partial class ParamonGame : MonoBehaviour
         frameIndex = result.Frames.Count - 1;
         Stage.Play(result.Frames[frameIndex], localSecond);
         Stage.Finish(latest.Outcome == 0 ? -1 : latest.Outcome == 1 ? 0 : 1);
-        meter.PlayOneShot(finish);
+        meter.PlayOneShot(latest.Outcome < 0 ? defeat : finish);
         finishing = true;
         finishedAt = Time.unscaledTime + 1.8f;
     }
@@ -337,6 +347,7 @@ public sealed partial class ParamonGame : MonoBehaviour
     private void StartBattle(BattleResult battle, string opponent, int seed)
     {
         result = battle;
+        recordedPeerOutfit = networkBattle ? peer.Outfit : null;
         latest = MakeRecord(battle, opponent, enemy, seed);
         saved = false;
         finishing = false;

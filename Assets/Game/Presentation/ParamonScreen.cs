@@ -38,7 +38,7 @@ public sealed partial class ParamonGame
             Home();
         else
         {
-            if (page != Page.Battle)
+            if (page != Page.Battle && page != Page.Result && page != Page.Replay)
                 Header();
             switch (page)
             {
@@ -53,6 +53,9 @@ public sealed partial class ParamonGame
                 break;
             case Page.Battle:
                 Battle();
+                break;
+            case Page.Replay:
+                Replay();
                 break;
             case Page.Result:
                 Result();
@@ -170,158 +173,6 @@ public sealed partial class ParamonGame
         Beam(new Vector2(56, 60), new Vector2(93, 60), 7, white);
         Beam(new Vector2(55, 62), new Vector2(72, 45), 7, white);
         Beam(new Vector2(55, 58), new Vector2(72, 75), 7, white);
-    }
-    private void Enemies()
-    {
-        Panel(R(30, 123, 295, 691));
-        Text(R(48, 138, 255, 44), "［相手{あいて}］", 25, white, false, true);
-        for (int model = 0; model < GameCopy.Models.Length; model++)
-        {
-            if (Button(R(48, 193 + model * 59, 257, 50), GameCopy.Models[model],
-                       enemy / 5 == model ? orange : null, 22))
-            {
-                enemy = model * 5 + enemy % 5;
-                ShowEnemy();
-            }
-        }
-
-        ArenaPicker();
-        Panel(R(345, 501, 825, 313));
-        for (int style = 0; style < GameCopy.Styles.Length; style++)
-        {
-            if (Button(R(366 + style * 156, 518, 146, 51), GameCopy.Styles[style],
-                       enemy % 5 == style ? orange : null, 21))
-            {
-                enemy = enemy / 5 * 5 + style;
-                ShowEnemy();
-            }
-        }
-        Text(R(369, 580, 773, 42), GameCopy.EnemyName(enemy), 28, orange, false, true);
-        Text(R(369, 622, 773, 41), GameCopy.Traits[enemy % 5], 22);
-        Text(R(369, 664, 773, 42), GameCopy.Abilities[enemy / 5], 20, muted);
-        if (Button(R(369, 730, 245, 61), "まとめて［対戦{たいせん}］", null, 23))
-        {
-            batchModel = enemy / 5;
-            batchEnemies[enemy] = true;
-            Go(Page.Batch);
-        }
-        if (Button(R(630, 730, 235, 61), randomSeed ? "ばらばら" : "［同{おな}］じはじまり", null, 23))
-            randomSeed = !randomSeed;
-        if (Button(R(881, 730, 267, 61), "バトル［開始{かいし}］", orange, 26))
-            StartSolo(SoloSeed(enemy));
-    }
-
-    private void ArenaPicker()
-    {
-        Panel(R(895, 126, 275, 250));
-        Text(R(912, 133, 240, 46), "バトルする［場所{ばしょ}］", 23, white, false, true);
-        for (int index = 0; index < GameCopy.Arenas.Length; index++)
-        {
-            if (Button(R(912, 187 + index * 59, 240, 50), GameCopy.Arenas[index],
-                       arena == index ? orange : null, 19))
-            {
-                arena = index;
-                if (page == Page.Enemies)
-                    ShowEnemy();
-            }
-        }
-    }
-
-    private void Meter(Rect area, string label, float hp, float max, Color color)
-    {
-        Text(R(area.x + 15, area.y + 1, area.width - 30, 44), label, 26, color, false, true);
-        Rect track = R(area.x + 15, area.y + 46, area.width - 30, 19);
-        Fill(track, ink);
-        Fill(R(track.x + 3, track.y + 3, (track.width - 6) * Mathf.Clamp01(hp / max), 13), color);
-        Text(R(area.x + 15, area.y + 66, area.width - 30, 34),
-             $"HP {Mathf.CeilToInt(hp)} / {Mathf.CeilToInt(max)}", 21, white, false, true);
-    }
-
-    private void Battle()
-    {
-        var frame = result.Frames[frameIndex];
-        float leftHp = localSecond ? frame.EnemyHp : frame.PlayerHp;
-        float rightHp = localSecond ? frame.PlayerHp : frame.EnemyHp;
-        var leftAction = localSecond ? frame.EnemyAction : frame.PlayerAction;
-        var rightAction = localSecond ? frame.PlayerAction : frame.EnemyAction;
-        Rect left = R(33, 122, 407, 110);
-        Rect right = R(760, 122, 407, 110);
-        Panel(left);
-        Panel(right);
-        Meter(left, "じぶん", leftHp, localSecond ? result.EnemyMaxHp : result.PlayerMaxHp, orange);
-        Meter(right, latest.Opponent, rightHp, localSecond ? result.PlayerMaxHp : result.EnemyMaxHp, coral);
-        Fill(R(499, 142, 202, 68), ink);
-        Text(R(499, 139, 202, 68), $"{elapsed:0.0}" + "［秒{びょう}］", 33, gold, true, true);
-
-        Panel(R(33, 668, 407, 151));
-        Panel(R(760, 668, 407, 151));
-        Text(R(53, 681, 367, 68), GameCopy.Action(leftAction), 36, orange, true, true);
-        Text(R(780, 681, 367, 68), GameCopy.Action(rightAction), 36, coral, true, true);
-        Text(R(53, 757, 367, 46), Energy(localSecond ? frame.EnemyAmmo : frame.Ammo), 22, muted, true);
-        Text(R(780, 757, 367, 46), Energy(localSecond ? frame.Ammo : frame.EnemyAmmo), 22, muted, true);
-        if (Button(R(494, 685, 212, 57), $"×{speed} スピード", null, 21))
-            speed = speed == 1 ? 2 : 1;
-        if (Button(R(494, 756, 212, 57), "［結果{けっか}］へ", gold, 22))
-        {
-            FinishBattle();
-        }
-    }
-
-    private static string Energy(int level) =>
-        $"エネルギー {level} / {Paramon.Battle.BattleSimulation.MaxAmmo}";
-
-    private void Result()
-    {
-        Panel(R(33, 127, 1134, 563));
-        Text(R(58, 159, 1084, 148), Outcome(latest.Outcome), 85, OutcomeColor(latest.Outcome), true, true);
-        Text(R(58, 322, 1084, 68), "［相手{あいて}］　" + latest.Opponent, 34, white, true);
-        Summary(R(72, 412, 1054, 115), latest);
-        Text(R(72, 595, 1054, 48),
-             GameCopy.Metrics[resultMetric] + "   " +
-                 GameCopy.MetricValue(resultMetric, latest.Metrics[resultMetric]),
-             25, white, true, true);
-        if (Button(R(892, 594, 267, 50), "［別{べつ}］の［数{かず}］を［見{み}］る", null, 20))
-            resultMetric = resultMetric == GameCopy.Metrics.Length - 1 ? 3 : resultMetric + 1;
-        Text(R(72, 646, 1054, 40),
-             resultMetric == 5 ? GameCopy.DodgeRateHelp
-                               : "［対戦成績{たいせんせいせき}］に［保存{ほぞん}］したよ。",
-             24, white, true, true);
-        if (Button(R(35, 698, 352, 99), "［対戦成績{たいせんせいせき}］", null, 29))
-            Go(Page.History);
-        if (Button(R(424, 698, 352, 99), networkBattle ? "ホーム" : "パラメータ［調整{ちょうせい}］", orange,
-                   29))
-        {
-            if (networkBattle)
-                LeaveMultiplayer();
-            else
-                Go(Page.Settings);
-        }
-        if (Button(R(813, 698, 352, 99), networkBattle ? "ルームへ" : "もう［一度{いちど}］", gold, 29))
-        {
-            if (networkBattle)
-                Go(Page.Multiplayer);
-            else
-                StartSolo(latest.Seed);
-        }
-    }
-
-    private void Summary(Rect area, Record record)
-    {
-        float cell = area.width / 3;
-        Metric(R(area.x, area.y, cell - 6, area.height), "じぶんの［残{のこ}］りHP", $"{record.PlayerHp:0}",
-               orange);
-        Metric(R(area.x + cell, area.y, cell - 6, area.height), "［相手{あいて}］の［残{のこ}］りHP",
-               $"{record.OpponentHp:0}", coral);
-        Metric(R(area.x + 2 * cell, area.y, cell - 6, area.height), "バトル［時間{じかん}］",
-               $"{record.Time:0.0}" + "［秒{びょう}］", gold);
-    }
-
-    private void Metric(Rect rect, string label, string value, Color color)
-    {
-        Fill(rect, ink);
-        Text(R(rect.x + 6, rect.y + 3, rect.width - 12, rect.height * .43f), label, 19, muted, true);
-        Text(R(rect.x + 6, rect.y + rect.height * .43f, rect.width - 12, rect.height * .56f), value, 34,
-             color, true, true);
     }
 }
 }
