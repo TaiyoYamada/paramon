@@ -27,7 +27,11 @@ CSEd’27 AIコースで使用する、iPad横画面の3Dオートバトル。�
 | `scripts/editor IOS` | iPad・ARM64向けXcodeプロジェクトを生成 |
 | `scripts/capture` | Mac版から3舞台、勝利と敗北、振り返りを含む15枚を撮影し、Desktopの「PARAMON 4」に保存 |
 | `scripts/capture /保存先 settings` | 10項目の実演画面を1枚ずつ撮影 |
-| `scripts/capture /保存先 effects` | 対戦記録から弾・ガード・命中・回復・補充の瞬間を撮影し、シードと時刻をログに残す |
+| `scripts/capture /保存先 effects` | 弾、ガード、命中、回復、補充、炎、氷、雷、直接攻撃、回避を撮影し、シードと時刻を記録 |
+| `scripts/capture /保存先 clothes` | 着替える6か所と装備なしの姿を撮影 |
+| `scripts/capture /保存先 details` | 保存枠が空・満杯の状態や比較や変更前の値を含む10画面を撮影 |
+| `scripts/capture-models /保存先 variants` | 10種類の相手を戦い方別に50枚撮影 |
+| `scripts/capture-motion Melee 132` | 直接攻撃の前後を毎秒60コマ、132枚（2.2秒）で撮影し、Blenderで無音のMP4に変換 |
 | `scripts/capture-models` | 敵10種類の選択画面を1枚ずつ保存 |
 | `scripts/editor Portraits` | 3Dモデルから敵、顔、服の透過画像を再生成 |
 | `scripts/font` | 画面に使う文字を集め、日本語フォント2種を再生成 |
@@ -36,6 +40,8 @@ CSEd’27 AIコースで使用する、iPad横画面の3Dオートバトル。�
 | `make lint` | 形式と静的検査 |
 | `make test` | アセット、ルビ、戦闘、通信を検証 |
 | `make verify` | Lint・形式・テストをまとめて実行 |
+
+動きの確認には `scripts/capture-motion ページ名 コマ数 保存先` を使う。Mac版を事前にビルドする。`Full` で開幕から、`Melee`、`Evading`、`Guard`、`Salvo`、`Fire`、`Ice`、`Lightning`、`Heal`、`Refill`、`Impact` で対象の動きの0.65秒前から記録を描画する。保存先の既定値はDesktopの「PARAMON 4/動き」。`Logs/Motion` に確認用の連番を残すので、長い録画では空き容量に注意する。書き出し時は[コマごとに時間を進める](https://docs.unity3d.com/6000.3/Documentation/ScriptReference/Time-captureFramerate.html)ため、表示性能の計測には使わない。
 
 撮影先は `scripts/capture /絶対パス` で変更できる。撮影用の対戦は一時プロフィールで実行する。Unityのログは `Logs/` に残る。Macでの画面撮影にはログイン中のグラフィカルセッションを使う。Xcodeのビルド・テストには `xcb` が必要。実験環境にはUnity内蔵のMonoとPythonのvenvを使う。
 
