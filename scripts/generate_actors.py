@@ -1,0 +1,2336 @@
+"""Blender で主人公と対戦相手の形状を作る。
+
+実行: Blender -b --python scripts/generate_actors.py
+引数: -- hero で主人公のみ。preview で主人公を一枚レンダリングする。
+"""
+
+import math
+import random
+import struct
+import sys
+from pathlib import Path
+from tempfile import gettempdir
+
+import bmesh
+import bpy
+from mathutils import Vector
+
+ROOT = (
+    Path(__file__).resolve().parents[1] / "Assets/Game/Actors/Resources/ParamonActors"
+)
+PALETTE = {
+    "porcelain": ("E8ECE8", 0.32, 0.26, 0),
+    "carbon": ("20252B", 0.26, 0.42, 0),
+    "black": ("10171D", 0.31, 0.17, 0),
+    "aluminum": ("839394", 0.72, 0.24, 0),
+    "orange": ("FF681C", 0.20, 0.30, 0),
+    "amber": ("FF942B", 0.10, 0.32, 0.95),
+    "blue": ("77ECFF", 0.04, 0.22, 1.5),
+    "stone": ("696468", 0.03, 0.68, 0),
+    "slate": ("38343D", 0.05, 0.71, 0),
+    "lavender": ("A19AAC", 0.2, 0.41, 0),
+    "ruby": ("742C34", 0.26, 0.36, 0),
+    "sand": ("D2AF82", 0.1, 0.43, 0),
+    "moss": ("395D3B", 0.06, 0.47, 0),
+    "leaf": ("88AB55", 0.04, 0.43, 0),
+    "lime": ("D3F583", 0.04, 0.28, 1.1),
+    "teal": ("244C57", 0.27, 0.35, 0),
+    "violet": ("5F4C89", 0.25, 0.34, 0),
+    "gold": ("E0AE53", 0.40, 0.30, 0),
+    "ocean": ("294477", 0.31, 0.24, 0),
+    "wine": ("502646", 0.22, 0.28, 0),
+    "pink": ("FF8FCD", 0.06, 0.28, 1.3),
+}
+parts = []
+pivots = {}
+materials = {}
+
+
+def blender(point):
+    x, y, z = point
+    return Vector((x, -z, y))
+
+
+def unity(point):
+    x, y, z = point
+    return x, z, -y
+
+
+def material(name):
+    if name not in materials:
+        color, metallic, roughness, emission = PALETTE[name]
+        rgb = [int(color[i : i + 2], 16) / 255 for i in (0, 2, 4)]
+        linear = tuple(
+            ((c + 0.055) / 1.055) ** 2.4 if c > 0.04045 else c / 12.92 for c in rgb
+        )
+        mat = bpy.data.materials.new(name)
+        mat.diffuse_color = (*linear, 1)
+        mat.use_nodes = True
+        surface = mat.node_tree.nodes.get("Principled BSDF")
+        surface.inputs["Base Color"].default_value = (*linear, 1)
+        surface.inputs["Metallic"].default_value = metallic
+        surface.inputs["Roughness"].default_value = roughness
+        surface.inputs["Emission Color"].default_value = (*linear, 1)
+        surface.inputs["Emission Strength"].default_value = emission
+        materials[name] = mat
+    return materials[name]
+
+
+def joint(group, parent, point):
+    pivots[group] = (parent, point)
+
+
+def mesh(name, group, mat, vertices, faces, smooth):
+    data = bpy.data.meshes.new(name)
+    data.from_pydata([tuple(blender(p)) for p in vertices], [], faces)
+    obj = bpy.data.objects.new(name, data)
+    bpy.context.collection.objects.link(obj)
+    obj.data.materials.append(material(mat))
+    for polygon in obj.data.polygons:
+        polygon.use_smooth = smooth
+    parts.append((group, mat, obj))
+    return obj
+
+
+def round_box(name, group, mat, center, size, bevel=0.045, angle=0):
+    bpy.ops.mesh.primitive_cube_add(size=1, location=blender(center))
+    obj = bpy.context.object
+    obj.name = name
+    obj.scale = (size[0], size[2], size[1])
+    obj.rotation_euler.y = math.radians(angle)
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    modifier = obj.modifiers.new("Rounded metal edge", "BEVEL")
+    modifier.width = bevel
+    modifier.segments = 3
+    modifier.harden_normals = True
+    for face in obj.data.polygons:
+        face.use_smooth = True
+    modifier = obj.modifiers.new("Machine-polished faces", "WEIGHTED_NORMAL")
+    modifier.keep_sharp = True
+    obj.data.materials.append(material(mat))
+    parts.append((group, mat, obj))
+    return obj
+
+
+def ellipse(name, group, mat, center, size, angle=0):
+    bpy.ops.mesh.primitive_uv_sphere_add(
+        segments=24, ring_count=12, location=blender(center)
+    )
+    obj = bpy.context.object
+    obj.name = name
+    obj.scale = (size[0] / 2, size[2] / 2, size[1] / 2)
+    obj.rotation_euler.y = math.radians(angle)
+    for face in obj.data.polygons:
+        face.use_smooth = True
+    obj.data.materials.append(material(mat))
+    parts.append((group, mat, obj))
+    return obj
+
+
+def shell(name, group, mat, center, rings, power=1, segments=28):
+    vertices = []
+    for height, width, depth, offset in rings:
+        for i in range(segments):
+            theta = i * 2 * math.pi / segments
+            c, s = math.cos(theta), math.sin(theta)
+            vertices.append(
+                (
+                    center[0] + width * math.copysign(abs(c) ** power, c),
+                    center[1] + height,
+                    center[2] + offset + depth * math.copysign(abs(s) ** power, s),
+                )
+            )
+    faces = [tuple(range(segments))]
+    for level in range(len(rings) - 1):
+        start = level * segments
+        for i in range(segments):
+            a, b = start + i, start + (i + 1) % segments
+            faces.append((a, a + segments, b + segments, b))
+    faces.append(tuple(reversed(range(len(vertices) - segments, len(vertices)))))
+    return mesh(name, group, mat, vertices, faces, True)
+
+
+def rod(name, group, mat, start, end, radius, tip=None, sides=12):
+    direction = blender(end) - blender(start)
+    bpy.ops.mesh.primitive_cone_add(
+        vertices=sides,
+        radius1=radius,
+        radius2=radius if tip is None else tip,
+        depth=direction.length,
+        location=blender(start).lerp(blender(end), 0.5),
+    )
+    obj = bpy.context.object
+    obj.name = name
+    obj.rotation_euler = direction.to_track_quat("Z", "Y").to_euler()
+    for face in obj.data.polygons:
+        face.use_smooth = len(face.vertices) <= 4 and sides > 7
+    obj.data.materials.append(material(mat))
+    parts.append((group, mat, obj))
+    return obj
+
+
+def panel(name, group, mat, outline, depth, bevel=0.015):
+    n = len(outline)
+    vertices = outline + [(x, y, z - depth) for x, y, z in outline]
+    faces = [tuple(range(n)), tuple(reversed(range(n, 2 * n)))]
+    faces.extend((a, a + n, b + n, b) for a, b in ((i, (i + 1) % n) for i in range(n)))
+    obj = mesh(name, group, mat, vertices, faces, False)
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+    bm.to_mesh(obj.data)
+    bm.free()
+    modifier = obj.modifiers.new("Soft plate edges", "BEVEL")
+    modifier.width = bevel
+    modifier.segments = 3
+    return obj
+
+
+def mirrored(outline, side):
+    return [(x * side, y, z) for x, y, z in outline]
+
+
+def hero():
+    joint("Body", "", (0, 0, 0))
+    joint("Head", "Body", (0, 1.65, 0.03))
+    joint("Tail", "Body", (0, 0.98, -0.17))
+    joint("Base2", "Body", (0, 0, 0))
+    shell(
+        "Torso ceramic shell",
+        "Body",
+        "porcelain",
+        (0, 1.25, -0.01),
+        [
+            (-0.28, 0.12, 0.10, 0),
+            (-0.24, 0.18, 0.14, 0),
+            (-0.09, 0.20, 0.16, 0.01),
+            (0.08, 0.28, 0.18, 0),
+            (0.21, 0.27, 0.15, -0.02),
+            (0.26, 0.17, 0.10, -0.02),
+            (0.27, 0.10, 0.08, -0.02),
+        ],
+        0.78,
+    )
+    shell(
+        "Waist gasket",
+        "Body",
+        "carbon",
+        (0, 0.98, 0),
+        [
+            (-0.09, 0.15, 0.105, 0),
+            (-0.055, 0.205, 0.133, 0),
+            (0.06, 0.191, 0.126, 0),
+            (0.095, 0.13, 0.10, 0),
+        ],
+        0.75,
+    )
+    ellipse("Neck seal", "Head", "carbon", (0, 1.54, 0.015), (0.24, 0.18, 0.24))
+    panel(
+        "Sternal armor",
+        "Base2",
+        "carbon",
+        [
+            (-0.16, 1.36, 0.193),
+            (-0.113, 1.18, 0.193),
+            (0, 1.14, 0.215),
+            (0.113, 1.18, 0.193),
+            (0.16, 1.36, 0.193),
+            (0.09, 1.44, 0.184),
+            (-0.09, 1.44, 0.184),
+        ],
+        0.033,
+    )
+    panel(
+        "Sternal light",
+        "Base2",
+        "amber",
+        [
+            (-0.098, 1.36, 0.213),
+            (-0.073, 1.32, 0.222),
+            (0, 1.30, 0.230),
+            (0.073, 1.32, 0.222),
+            (0.098, 1.36, 0.213),
+            (0, 1.34, 0.239),
+        ],
+        0.010,
+        0.006,
+    )
+    for side, tag in [(-1, "Left"), (1, "Right")]:
+        shoulder = (0.245 * side, 1.37, -0.02)
+        elbow = (0.338 * side, 1.105, 0.017)
+        fist = (0.392 * side, 0.891, 0.070)
+        hip = (0.132 * side, 0.92, 0.005)
+        knee = (0.166 * side, 0.535, 0.034)
+        ankle = (0.173 * side, 0.175, -0.025)
+        arm, forearm, leg, shin, foot = (
+            tag + name for name in ("Arm", "Forearm", "Leg", "Shin", "Foot")
+        )
+        joint(arm, "Body", shoulder)
+        joint(forearm, arm, elbow)
+        joint(leg, "Body", hip)
+        joint(shin, leg, knee)
+        joint(foot, shin, ankle)
+        base_shoe = "Base4" + tag
+        joint(base_shoe, foot, ankle)
+        ellipse("Shoulder bearing", arm, "carbon", shoulder, (0.19, 0.21, 0.20))
+        ellipse(
+            "Shoulder cover",
+            arm,
+            "porcelain",
+            (0.274 * side, 1.358, 0.007),
+            (0.215, 0.166, 0.244),
+            20 * side,
+        )
+        panel(
+            "Shoulder slash",
+            arm,
+            "orange",
+            mirrored(
+                [
+                    (0.300, 1.42, 0.103),
+                    (0.333, 1.38, 0.093),
+                    (0.312, 1.316, 0.110),
+                    (0.278, 1.339, 0.118),
+                ],
+                side,
+            ),
+            0.021,
+            0.010,
+        )
+        rod("Upper arm sleeve", arm, "carbon", shoulder, elbow, 0.068)
+        ellipse("Elbow socket", forearm, "orange", elbow, (0.135, 0.132, 0.15))
+        shell(
+            "Forearm shell",
+            forearm,
+            "porcelain",
+            (0.362 * side, 1.01, 0.044),
+            [
+                (-0.077, 0.055, 0.054, 0.014),
+                (-0.054, 0.078, 0.072, 0.012),
+                (0.047, 0.082, 0.085, -0.005),
+                (0.080, 0.057, 0.054, -0.014),
+            ],
+            0.77,
+        )
+        round_box(
+            "Gauntlet",
+            forearm,
+            "carbon",
+            fist,
+            (0.147, 0.145, 0.168),
+            0.043,
+            -13 * side,
+        )
+        for i in range(3):
+            round_box(
+                "Finger pad",
+                forearm,
+                "aluminum",
+                (fist[0] + (i - 1) * 0.034, fist[1] - 0.038, fist[2] + 0.072),
+                (0.027, 0.064, 0.024),
+                0.009,
+            )
+        rod("Thigh joint", leg, "carbon", hip, knee, 0.062)
+        shell(
+            "Thigh shell",
+            leg,
+            "porcelain",
+            (0.145 * side, 0.714, 0.006),
+            [
+                (-0.124, 0.064, 0.067, 0.015),
+                (-0.104, 0.088, 0.086, 0.013),
+                (0.04, 0.111, 0.101, 0),
+                (0.108, 0.096, 0.087, -0.004),
+                (0.132, 0.071, 0.067, -0.008),
+            ],
+            0.83,
+        )
+        ellipse("Knee hinge", shin, "carbon", knee, (0.176, 0.170, 0.16))
+        round_box(
+            "Knee plate",
+            shin,
+            "orange",
+            (0.168 * side, 0.535, 0.110),
+            (0.136, 0.12, 0.058),
+            0.034,
+            side * 7,
+        )
+        rod("Lower shin gasket", shin, "carbon", knee, ankle, 0.046)
+        shell(
+            "Shin shell",
+            shin,
+            "porcelain",
+            (0.172 * side, 0.338, 0),
+            [
+                (-0.133, 0.063, 0.071, -0.022),
+                (-0.098, 0.089, 0.072, -0.014),
+                (0.07, 0.097, 0.096, 0.026),
+                (0.129, 0.072, 0.074, 0.031),
+            ],
+            0.74,
+        )
+        round_box(
+            "Flexible foot",
+            base_shoe,
+            "carbon",
+            (0.173 * side, 0.095, 0.040),
+            (0.199, 0.17, 0.28),
+            0.055,
+        )
+        round_box(
+            "Toe cover",
+            base_shoe,
+            "porcelain",
+            (0.173 * side, 0.078, 0.108),
+            (0.181, 0.117, 0.208),
+            0.047,
+        )
+        for toe in range(2):
+            round_box(
+                "Toe seam",
+                base_shoe,
+                "carbon",
+                ((0.146 + 0.054 * toe) * side, 0.093, 0.208),
+                (0.009, 0.049, 0.014),
+                0.003,
+            )
+        ear = tag + "Ear"
+        joint(ear, "Head", (0.208 * side, 1.888, -0.045))
+        panel(
+            "Angular ear shell",
+            ear,
+            "porcelain",
+            mirrored(
+                [
+                    (0.126, 1.87, -0.053),
+                    (0.256, 1.86, -0.061),
+                    (0.323, 2.105, -0.092),
+                    (0.294, 2.184, -0.095),
+                    (0.238, 2.151, -0.081),
+                    (0.169, 2.055, -0.064),
+                ],
+                side,
+            ),
+            0.102,
+            0.022,
+        )
+        panel(
+            "Ear lining",
+            ear,
+            "carbon",
+            mirrored(
+                [
+                    (0.167, 1.906, -0.043),
+                    (0.242, 1.905, -0.047),
+                    (0.296, 2.110, -0.081),
+                    (0.280, 2.139, -0.081),
+                    (0.214, 2.057, -0.051),
+                ],
+                side,
+            ),
+            0.012,
+            0.013,
+        )
+        panel(
+            "Ear inlay",
+            ear,
+            "orange",
+            mirrored(
+                [
+                    (0.211, 1.942, -0.038),
+                    (0.24, 1.965, -0.046),
+                    (0.28, 2.110, -0.071),
+                    (0.229, 2.048, -0.047),
+                ],
+                side,
+            ),
+            0.008,
+            0.009,
+        )
+        ellipse(
+            "Cheek gasket",
+            "Head",
+            "carbon",
+            (0.226 * side, 1.727, 0.079),
+            (0.149, 0.149, 0.219),
+        )
+        round_box(
+            "Cheek bone shield",
+            "Head",
+            "porcelain",
+            (0.245 * side, 1.712, 0.129),
+            (0.121, 0.085, 0.18),
+            0.037,
+            17 * side,
+        )
+        for vent in range(3):
+            round_box(
+                "Cheek air slot",
+                "Head",
+                "aluminum",
+                ((0.219 + vent * 0.020) * side, 1.714, 0.215 - 0.006 * vent),
+                (0.008, 0.026, 0.008),
+                0.002,
+            )
+        panel(
+            "Iris",
+            "Head",
+            "amber",
+            mirrored(
+                [
+                    (0.042, 1.824, 0.284),
+                    (0.080, 1.798, 0.285),
+                    (0.164, 1.802, 0.266),
+                    (0.199, 1.846, 0.247),
+                    (0.141, 1.830, 0.279),
+                    (0.068, 1.835, 0.294),
+                ],
+                side,
+            ),
+            0.016,
+            0.009,
+        )
+    shell(
+        "Cranial ceramic",
+        "Head",
+        "porcelain",
+        (0, 1.765, 0),
+        [
+            (-0.194, 0.095, 0.12, 0.027),
+            (-0.163, 0.20, 0.176, 0.05),
+            (-0.078, 0.273, 0.20, 0.022),
+            (0.066, 0.278, 0.218, -0.005),
+            (0.145, 0.228, 0.17, -0.034),
+            (0.184, 0.148, 0.121, -0.038),
+            (0.195, 0.070, 0.067, -0.038),
+        ],
+        0.86,
+    )
+    shell(
+        "Gloss visor",
+        "Head",
+        "black",
+        (0, 1.799, 0.119),
+        [
+            (-0.084, 0.127, 0.099, 0.004),
+            (-0.059, 0.196, 0.117, 0.012),
+            (0.014, 0.233, 0.134, 0.015),
+            (0.080, 0.200, 0.131, 0.013),
+            (0.102, 0.137, 0.093, 0.008),
+        ],
+        0.78,
+    )
+    panel(
+        "Forehead sweep",
+        "Head",
+        "orange",
+        [
+            (-0.102, 1.913, 0.15),
+            (-0.055, 1.928, 0.176),
+            (-0.028, 1.954, 0.098),
+            (0.030, 1.954, 0.098),
+            (0.055, 1.928, 0.176),
+            (0.102, 1.913, 0.15),
+            (0, 1.903, 0.216),
+        ],
+        0.018,
+        0.007,
+    )
+    ellipse("Muzzle", "Head", "porcelain", (0, 1.662, 0.191), (0.227, 0.145, 0.239))
+    round_box(
+        "Black ceramic nose",
+        "Head",
+        "black",
+        (0, 1.709, 0.300),
+        (0.100, 0.050, 0.057),
+        0.021,
+    )
+    round_box(
+        "Muzzle parting seam",
+        "Head",
+        "carbon",
+        (0, 1.650, 0.302),
+        (0.098, 0.010, 0.014),
+        0.004,
+    )
+    rod(
+        "Tail root",
+        "Tail",
+        "carbon",
+        (0, 0.994, -0.152),
+        (0, 0.946, -0.343),
+        0.093,
+        0.103,
+    )
+    ellipse(
+        "Tail middle", "Tail", "porcelain", (0, 0.973, -0.510), (0.222, 0.214, 0.456)
+    )
+    ellipse("Tail tip", "Tail", "orange", (0, 1.060, -0.719), (0.141, 0.145, 0.235))
+    outfit()
+
+
+def outfit():
+    for slot, parent, point in [
+        (0, "Head", (0, 1.65, 0.03)),
+        (1, "Head", (0, 1.65, 0.03)),
+        (2, "Body", (0, 0, 0)),
+        (5, "Body", (0, 0, 0)),
+    ]:
+        for option in (1, 2):
+            joint(f"Wear{slot}{option}", parent, point)
+    shell(
+        "Cap crown",
+        "Wear01",
+        "orange",
+        (0, 1.91, -0.025),
+        [
+            (-0.02, 0.235, 0.175, 0),
+            (0.03, 0.23, 0.174, -0.013),
+            (0.092, 0.182, 0.153, -0.015),
+            (0.132, 0.118, 0.098, -0.02),
+            (0.143, 0.043, 0.052, -0.025),
+        ],
+        0.82,
+    )
+    ellipse("Cap bill", "Wear01", "carbon", (0, 1.896, 0.150), (0.404, 0.049, 0.352))
+    panel(
+        "Cap badge",
+        "Wear01",
+        "porcelain",
+        [
+            (-0.070, 1.957, 0.153),
+            (0, 1.94, 0.160),
+            (0.070, 1.957, 0.153),
+            (0.064, 1.987, 0.128),
+            (0, 1.973, 0.151),
+            (-0.064, 1.987, 0.128),
+        ],
+        0.008,
+        0.005,
+    )
+    shell(
+        "Helmet shell",
+        "Wear02",
+        "carbon",
+        (0, 1.89, -0.036),
+        [
+            (-0.058, 0.252, 0.188, -0.003),
+            (-0.03, 0.268, 0.200, 0),
+            (0.067, 0.250, 0.181, 0),
+            (0.125, 0.184, 0.128, -0.015),
+            (0.149, 0.135, 0.095, -0.020),
+            (0.159, 0.054, 0.056, -0.022),
+        ],
+        0.78,
+    )
+    panel(
+        "Helmet chevron",
+        "Wear02",
+        "orange",
+        [
+            (-0.166, 1.883, 0.176),
+            (0, 1.93, 0.200),
+            (0.166, 1.883, 0.176),
+            (0.139, 1.938, 0.164),
+            (0, 1.965, 0.184),
+            (-0.139, 1.938, 0.164),
+        ],
+        0.030,
+    )
+    for side in (-1, 1):
+        ellipse(
+            "Helmet earpiece",
+            "Wear02",
+            "orange",
+            (0.269 * side, 1.828, -0.012),
+            (0.096, 0.155, 0.144),
+        )
+        ellipse(
+            "Goggle frame",
+            "Wear11",
+            "orange",
+            (0.121 * side, 1.826, 0.242),
+            (0.244, 0.152, 0.109),
+            9 * side,
+        )
+        ellipse(
+            "Goggle lens",
+            "Wear11",
+            "teal",
+            (0.127 * side, 1.829, 0.272),
+            (0.197, 0.119, 0.074),
+            9 * side,
+        )
+        round_box(
+            "Goggle glint",
+            "Wear11",
+            "blue",
+            (0.125 * side, 1.849, 0.304),
+            (0.097, 0.010, 0.013),
+            0.004,
+            9 * side,
+        )
+    round_box(
+        "Goggle bridge", "Wear11", "carbon", (0, 1.826, 0.265), (0.084, 0.028, 0.035)
+    )
+    panel(
+        "Filter mask",
+        "Wear12",
+        "carbon",
+        [
+            (-0.172, 1.706, 0.269),
+            (-0.130, 1.592, 0.265),
+            (0, 1.566, 0.312),
+            (0.130, 1.592, 0.265),
+            (0.172, 1.706, 0.269),
+            (0.115, 1.75, 0.308),
+            (0, 1.735, 0.372),
+            (-0.115, 1.75, 0.308),
+        ],
+        0.052,
+        0.021,
+    )
+    for side in (-1, 1):
+        rod(
+            "Mask orange filter",
+            "Wear12",
+            "orange",
+            (0.112 * side, 1.645, 0.266),
+            (0.117 * side, 1.645, 0.307),
+            0.061,
+            0.048,
+        )
+        round_box(
+            "Mask vents",
+            "Wear12",
+            "aluminum",
+            (0.119 * side, 1.645, 0.306),
+            (0.059, 0.016, 0.018),
+            0.005,
+        )
+    shell(
+        "Textile jacket",
+        "Wear21",
+        "carbon",
+        (0, 1.24, 0),
+        [
+            (-0.276, 0.144, 0.131, 0),
+            (-0.24, 0.201, 0.165, 0),
+            (-0.072, 0.228, 0.176, 0.015),
+            (0.104, 0.301, 0.195, 0),
+            (0.212, 0.265, 0.176, -0.005),
+            (0.262, 0.191, 0.106, 0),
+        ],
+        0.78,
+    )
+    for side in (-1, 1):
+        panel(
+            "Jacket chest stripe",
+            "Wear21",
+            "orange",
+            mirrored(
+                [
+                    (0.019, 1.391, 0.210),
+                    (0.199, 1.369, 0.175),
+                    (0.181, 1.300, 0.189),
+                    (0.018, 1.326, 0.218),
+                ],
+                side,
+            ),
+            0.021,
+        )
+        panel(
+            "Chest protector",
+            "Wear22",
+            "porcelain",
+            mirrored(
+                [
+                    (0.018, 1.452, 0.202),
+                    (0.205, 1.403, 0.157),
+                    (0.234, 1.312, 0.166),
+                    (0.118, 1.207, 0.210),
+                    (0.029, 1.242, 0.227),
+                ],
+                side,
+            ),
+            0.056,
+            0.024,
+        )
+        round_box(
+            "Chest protector hinge",
+            "Wear22",
+            "orange",
+            (0.158 * side, 1.392, 0.196),
+            (0.060, 0.073, 0.040),
+            0.016,
+        )
+    rod(
+        "Jacket zipper",
+        "Wear21",
+        "aluminum",
+        (0, 1.03, 0.178),
+        (0, 1.412, 0.222),
+        0.011,
+    )
+    for side, tag in [(-1, "Left"), (1, "Right")]:
+        hip = (0.132 * side, 0.92, 0.005)
+        knee = (0.166 * side, 0.535, 0.034)
+        ankle = (0.173 * side, 0.175, -0.025)
+        joint("Wear31" + tag, tag + "Leg", hip)
+        joint("Wear32" + tag, tag + "Leg", hip)
+        joint("Wear32Knee" + tag, tag + "Shin", knee)
+        joint("Wear41" + tag, tag + "Foot", ankle)
+        joint("Wear42" + tag, tag + "Foot", ankle)
+        joint("Wear42Top" + tag, tag + "Shin", knee)
+        shell(
+            "Running shorts",
+            "Wear31" + tag,
+            "orange",
+            (0.147 * side, 0.785, 0),
+            [
+                (-0.085, 0.108, 0.113, 0.015),
+                (-0.061, 0.126, 0.12, 0.012),
+                (0.068, 0.131, 0.118, 0),
+                (0.118, 0.114, 0.113, -0.005),
+            ],
+            0.76,
+        )
+        shell(
+            "Cargo twill",
+            "Wear32" + tag,
+            "carbon",
+            (0.150 * side, 0.756, 0),
+            [
+                (-0.162, 0.083, 0.098, 0.023),
+                (-0.132, 0.111, 0.118, 0.017),
+                (0.084, 0.130, 0.124, 0.01),
+                (0.146, 0.115, 0.111, 0.003),
+            ],
+            0.79,
+        )
+        round_box(
+            "Cargo pocket",
+            "Wear32" + tag,
+            "orange",
+            (0.239 * side, 0.751, 0.063),
+            (0.106, 0.146, 0.142),
+            0.025,
+        )
+        shell(
+            "Cargo cuff",
+            "Wear32Knee" + tag,
+            "carbon",
+            (0.172 * side, 0.358, 0),
+            [
+                (-0.152, 0.073, 0.092, -0.022),
+                (-0.102, 0.101, 0.098, -0.011),
+                (0.087, 0.115, 0.106, 0.024),
+            ],
+            0.76,
+        )
+        x = 0.173 * side
+        round_box(
+            "Trainer outsole",
+            "Wear41" + tag,
+            "orange",
+            (x, 0.034, 0.073),
+            (0.235, 0.058, 0.379),
+            0.025,
+        )
+        round_box(
+            "Trainer upper",
+            "Wear41" + tag,
+            "porcelain",
+            (x, 0.089, 0.081),
+            (0.226, 0.137, 0.348),
+            0.051,
+        )
+        for i in range(3):
+            round_box(
+                "Trainer lacing",
+                "Wear41" + tag,
+                "carbon",
+                (x, 0.155, 0.071 + i * 0.026),
+                (0.100, 0.015, 0.014),
+                0.007,
+            )
+        round_box(
+            "Boot outsole",
+            "Wear42" + tag,
+            "carbon",
+            (x, 0.031, 0.049),
+            (0.233, 0.061, 0.360),
+            0.025,
+        )
+        round_box(
+            "Boot toe armor",
+            "Wear42" + tag,
+            "aluminum",
+            (x, 0.096, 0.116),
+            (0.217, 0.148, 0.227),
+            0.048,
+        )
+        shell(
+            "Boot ankle cuff",
+            "Wear42Top" + tag,
+            "carbon",
+            (x, 0.213, -0.026),
+            [
+                (-0.071, 0.092, 0.103, 0.007),
+                (-0.046, 0.108, 0.116, 0.005),
+                (0.088, 0.119, 0.123, 0.013),
+                (0.106, 0.103, 0.115, 0.016),
+            ],
+            0.76,
+        )
+        round_box(
+            "Boot buckle",
+            "Wear42Top" + tag,
+            "orange",
+            (x, 0.242, 0.103),
+            (0.143, 0.051, 0.035),
+            0.014,
+        )
+    round_box(
+        "Sport backpack",
+        "Wear51",
+        "carbon",
+        (0, 1.27, -0.246),
+        (0.391, 0.418, 0.245),
+        0.064,
+    )
+    round_box(
+        "Backpack front pocket",
+        "Wear51",
+        "orange",
+        (0, 1.25, -0.366),
+        (0.302, 0.250, 0.072),
+        0.036,
+    )
+    for side in (-1, 1):
+        rod(
+            "Backpack stitch",
+            "Wear51",
+            "porcelain",
+            (0.108 * side, 1.18, -0.401),
+            (0.108 * side, 1.30, -0.401),
+            0.009,
+        )
+        rod(
+            "Shoulder strap",
+            "Wear51",
+            "carbon",
+            (0.19 * side, 1.454, -0.129),
+            (0.198 * side, 1.425, 0.135),
+            0.026,
+        )
+        rod(
+            "Booster casing",
+            "Wear52",
+            "carbon",
+            (0.207 * side, 1.06, -0.271),
+            (0.154 * side, 1.52, -0.271),
+            0.094,
+            0.075,
+        )
+        rod(
+            "Booster heat shield",
+            "Wear52",
+            "orange",
+            (0.197 * side, 1.143, -0.271),
+            (0.156 * side, 1.494, -0.271),
+            0.101,
+            0.077,
+        )
+        rod(
+            "Booster nozzle",
+            "Wear52",
+            "aluminum",
+            (0.211 * side, 1.012, -0.271),
+            (0.207 * side, 1.104, -0.271),
+            0.066,
+            0.091,
+        )
+        rod(
+            "Booster core",
+            "Wear52",
+            "blue",
+            (0.212 * side, 1.004, -0.271),
+            (0.213 * side, 1.029, -0.271),
+            0.044,
+        )
+    round_box(
+        "Booster spine",
+        "Wear52",
+        "porcelain",
+        (0, 1.283, -0.234),
+        (0.235, 0.381, 0.173),
+        0.041,
+    )
+
+
+def torso(group, mat, center, width, height, depth, power=0.85):
+    shell(
+        "Carapace",
+        group,
+        mat,
+        center,
+        [
+            (-height * 0.50, width * 0.51, depth * 0.58, 0),
+            (-height * 0.37, width * 0.79, depth * 0.83, 0),
+            (-height * 0.12, width * 0.96, depth * 0.97, 0),
+            (height * 0.23, width, depth, 0),
+            (height * 0.44, width * 0.80, depth * 0.79, 0),
+            (height * 0.50, width * 0.48, depth * 0.50, 0),
+        ],
+        power,
+    )
+
+
+def basalt(name, group, center, size):
+    rng = random.Random(name)
+    vertices = []
+    count = 9
+    for height, radius in ((-0.49, 0.65), (-0.32, 1), (0.27, 1), (0.49, 0.68)):
+        for i in range(count):
+            theta = 2 * math.pi * i / count + rng.uniform(-0.10, 0.10)
+            deviation = rng.uniform(0.86, 1.12)
+            vertices.append(
+                (
+                    center[0] + 0.50 * size[0] * math.cos(theta) * radius * deviation,
+                    center[1] + size[1] * (height + rng.uniform(-0.038, 0.038)),
+                    center[2] + 0.50 * size[2] * math.sin(theta) * radius * deviation,
+                )
+            )
+    faces = [tuple(range(count))]
+    for ring in range(3):
+        for i in range(count):
+            a = ring * count + i
+            b = ring * count + (i + 1) % count
+            faces.extend(((a, a + count, b), (b, a + count, b + count)))
+    faces.append(tuple(reversed(range(len(vertices) - count, len(vertices)))))
+    return mesh(name, group, "stone", vertices, faces, False)
+
+
+def humanoid(wide, hip, shoulder, fore, skull, colors, rock=False):
+    plate, inset, glow = colors
+    joint("Body", "", (0, 0, 0))
+    joint("Head", "Body", skull)
+    if rock:
+        basalt(
+            "Igneous torso",
+            "Body",
+            (0, (hip + shoulder) / 2, -0.026),
+            (wide * 1.40, shoulder - hip + 0.2, wide * 0.89),
+        )
+    else:
+        torso(
+            "Body",
+            plate,
+            (0, (hip + shoulder) / 2, -0.026),
+            wide * 0.65,
+            shoulder - hip + 0.14,
+            wide * 0.39,
+        )
+    ellipse(
+        "Waist bearing", "Body", "carbon", (0, hip, -0.009), (wide * 0.99, 0.24, 0.37)
+    )
+    for side, tag in [(-1, "Left"), (1, "Right")]:
+        a = (side * wide * 0.65, shoulder, -0.01)
+        b = (side * (wide * 0.65 + fore * 0.23), shoulder - fore, 0.020)
+        c = (side * (wide * 0.65 + fore * 0.31), shoulder - fore * 1.74, 0.06)
+        d = (side * wide * 0.32, hip, -0.005)
+        e = (side * (wide * 0.37 + 0.02), hip * 0.57, 0.065)
+        f = (side * (wide * 0.40 + 0.02), 0.15, -0.043)
+        arm, forearm, leg, shin, foot = (
+            tag + name for name in ("Arm", "Forearm", "Leg", "Shin", "Foot")
+        )
+        joint(arm, "Body", a)
+        joint(forearm, arm, b)
+        joint(leg, "Body", d)
+        joint(shin, leg, e)
+        joint(foot, shin, f)
+        for group, origin, end, radius in [
+            (arm, a, b, 0.15),
+            (forearm, b, c, 0.14),
+            (leg, d, e, 0.145),
+            (shin, e, f, 0.124),
+        ]:
+            rod("Joint piston", group, "carbon", origin, end, radius * 0.68)
+            ellipse(
+                "Joint cap",
+                group,
+                inset,
+                origin,
+                (radius * 1.79, radius * 1.64, radius * 1.80),
+            )
+            center = tuple(0.42 * x + 0.58 * y for x, y in zip(origin, end))
+            if rock:
+                basalt(
+                    group + " boulder",
+                    group,
+                    center,
+                    (radius * 2.65, 0.48, radius * 2.57),
+                )
+            else:
+                ellipse(
+                    "Molded armor",
+                    group,
+                    plate,
+                    center,
+                    (radius * 1.69, 0.37, radius * 1.91),
+                    side * 10,
+                )
+        if rock:
+            basalt(tag + " granite hand", forearm, c, (0.34, 0.28, 0.31))
+        else:
+            round_box(
+                "Hand armor", forearm, plate, c, (0.19, 0.19, 0.235), 0.058, -side * 12
+            )
+        for i in range(3):
+            round_box(
+                "Hand pads",
+                forearm,
+                inset,
+                (c[0] + (i - 1) * 0.054, c[1] - 0.055, c[2] + 0.093),
+                (0.038, 0.077, 0.038),
+                0.011,
+            )
+        round_box(
+            "Sole", foot, "carbon", (f[0], 0.054, 0.074), (0.258, 0.101, 0.386), 0.030
+        )
+        round_box(
+            "Foot armor",
+            foot,
+            plate,
+            (f[0], 0.119, 0.071),
+            (0.254, 0.133, 0.345),
+            0.053,
+        )
+        rod(
+            "Signal blade",
+            arm,
+            glow,
+            (a[0] * 1.20, a[1] + 0.041, 0.086),
+            (a[0] * 1.22, a[1] - 0.127, 0.103),
+            0.014,
+        )
+
+
+def golem():
+    humanoid(0.82, 0.82, 1.57, 0.37, (0, 1.78, 0.05), ("stone", "slate", "amber"), True)
+    basalt("Igneous skull", "Head", (0, 1.842, 0.067), (0.72, 0.46, 0.59))
+    round_box(
+        "Brow shadow", "Head", "slate", (0, 1.814, 0.261), (0.46, 0.127, 0.145), 0.036
+    )
+    for side, tag in [(-1, "Left"), (1, "Right")]:
+        panel(
+            "Thermal visor",
+            "Head",
+            "amber",
+            mirrored(
+                [
+                    (0.048, 1.817, 0.345),
+                    (0.186, 1.826, 0.326),
+                    (0.198, 1.793, 0.322),
+                    (0.052, 1.779, 0.346),
+                ],
+                side,
+            ),
+            0.026,
+            0.012,
+        )
+        x = 0.57 * side
+        for i in range(3):
+            rod(
+                "Shoulder crystal",
+                tag + "Arm",
+                "lavender",
+                (x + i * side * 0.079, 1.59, -0.082),
+                (x + i * side * 0.14, 1.95 - i * 0.091, -0.131 - i * 0.073),
+                0.090,
+                0.011,
+                5,
+            )
+        for i in range(2):
+            round_box(
+                "Chest fault",
+                "Body",
+                "slate",
+                (side * (0.12 + i * 0.115), 1.28 + i * 0.19, 0.29 - i * 0.014),
+                (0.22, 0.035, 0.076),
+                0.012,
+                side * 27,
+            )
+    panel(
+        "Magma seam",
+        "Body",
+        "amber",
+        [
+            (-0.13, 1.43, 0.318),
+            (0.022, 1.36, 0.339),
+            (0.016, 1.29, 0.330),
+            (0.115, 1.20, 0.319),
+            (0.045, 1.213, 0.354),
+            (-0.05, 1.30, 0.365),
+            (-0.041, 1.356, 0.361),
+        ],
+        0.074,
+        0.009,
+    )
+
+
+def quadruped(name, height, width, length, plate, inset, glow):
+    joint("Body", "", (0, 0, 0))
+    joint("Head", "Body", (0, height + 0.19, length * 0.43))
+    joint("Tail", "Body", (0, height - 0.12, -length * 0.53))
+    ellipse(
+        "Axial frame",
+        "Body",
+        "carbon",
+        (0, height, 0.013),
+        (width, height * 0.58, length * 1.4),
+    )
+    round_box(
+        "Dorsal armor",
+        "Body",
+        plate,
+        (0, height + 0.09, 0),
+        (width * 0.94, height * 0.36, length),
+        0.13,
+    )
+    for side, tag in [(-1, "Left"), (1, "Right")]:
+        for rear in (False, True):
+            suffix = "RearLeg" if rear else "Leg"
+            shin_suffix = "RearShin" if rear else "Shin"
+            d = (
+                side * width * 0.42,
+                height - 0.073,
+                (-0.39 if rear else 0.37) * length,
+            )
+            e = (side * width * 0.55, height * 0.51, (-0.27 if rear else 0.42) * length)
+            f = (side * width * 0.57, 0.129, (-0.50 if rear else 0.35) * length)
+            joint(tag + suffix, "Body", d)
+            joint(tag + shin_suffix, tag + suffix, e)
+            coat = 1.35 if name == "ocean" else 1
+            ellipse(
+                "Quadruped shoulder",
+                tag + suffix,
+                inset,
+                d,
+                (0.31 * coat, 0.38, 0.36 * coat),
+            )
+            rod(
+                "Quadruped upper limb",
+                tag + suffix,
+                plate,
+                d,
+                e,
+                0.138 * coat,
+                0.091 * coat,
+            )
+            rod(
+                "Quadruped tibia",
+                tag + shin_suffix,
+                "carbon",
+                e,
+                f,
+                0.092 * coat,
+                0.059 * coat,
+            )
+            ellipse(
+                "Tibial bearing",
+                tag + shin_suffix,
+                inset,
+                e,
+                (0.195 * coat, 0.193, 0.20),
+            )
+            round_box(
+                "Foot palm",
+                tag + shin_suffix,
+                plate,
+                (f[0], 0.085, f[2] + 0.033),
+                (0.228 * coat, 0.147, 0.303),
+                0.045,
+            )
+            for digit in (-1, 0, 1):
+                rod(
+                    "Foot claw",
+                    tag + shin_suffix,
+                    inset,
+                    (f[0] + digit * 0.055, 0.075, f[2] + 0.147),
+                    (f[0] + digit * 0.062, 0.047, f[2] + 0.203),
+                    0.022,
+                    0.010,
+                )
+        x = side * width * 0.47
+        for i in range(4):
+            rod(
+                "Flank seam",
+                "Body",
+                glow,
+                (x, height + 0.097, (0.22 - i * 0.14) * length),
+                (x, height - 0.041, (0.27 - i * 0.14) * length),
+                0.014,
+            )
+
+
+def wolf():
+    quadruped("wolf", 1.09, 0.61, 1.35, "ocean", "aluminum", "blue")
+    torso("Head", "ocean", (0, 1.35, 0.69), 0.288, 0.444, 0.263, 0.75)
+    joint("Jaw", "Head", (0, 1.24, 0.77))
+    panel(
+        "Upper muzzle",
+        "Head",
+        "aluminum",
+        [
+            (-0.230, 1.37, 0.785),
+            (-0.12, 1.249, 1.025),
+            (0.12, 1.249, 1.025),
+            (0.230, 1.37, 0.785),
+            (0.116, 1.423, 0.942),
+            (-0.116, 1.423, 0.942),
+        ],
+        0.19,
+        0.036,
+    )
+    round_box(
+        "Lower jaw", "Jaw", "carbon", (0, 1.22, 0.891), (0.288, 0.075, 0.347), 0.037
+    )
+    round_box("Nose", "Head", "black", (0, 1.328, 1.025), (0.195, 0.077, 0.069), 0.027)
+    for side, tag in [(-1, "Left"), (1, "Right")]:
+        joint(tag + "Ear", "Head", (side * 0.20, 1.52, 0.56))
+        panel(
+            "Wolf ear",
+            tag + "Ear",
+            "ocean",
+            mirrored(
+                [
+                    (0.102, 1.51, 0.586),
+                    (0.26, 1.49, 0.539),
+                    (0.31, 1.83, 0.356),
+                    (0.244, 1.829, 0.369),
+                    (0.171, 1.672, 0.493),
+                ],
+                side,
+            ),
+            0.135,
+            0.020,
+        )
+        panel(
+            "Wolf lens",
+            "Head",
+            "blue",
+            mirrored(
+                [
+                    (0.078, 1.453, 0.956),
+                    (0.222, 1.474, 0.891),
+                    (0.245, 1.434, 0.883),
+                    (0.116, 1.403, 0.959),
+                ],
+                side,
+            ),
+            0.031,
+            0.008,
+        )
+    for i in range(6):
+        a = (0, 0.97 - i * 0.030, -0.61 - i * 0.134)
+        b = (0, 0.96 - i * 0.030, -0.76 - i * 0.134)
+        rod(
+            "Flex tail",
+            "Tail",
+            "aluminum" if i % 2 else "ocean",
+            a,
+            b,
+            0.12 - i * 0.014,
+            0.110 - i * 0.016,
+            8,
+        )
+
+
+def wing_pair(plate, inner, glow, dragon):
+    height = 1.39 if dragon else 1.21
+    for side, tag in [(-1, "Left"), (1, "Right")]:
+        g = tag + "Wing"
+        outer = tag + "Outer"
+        joint(g, "Body", (side * 0.26, height, -0.098))
+        joint(outer, g, (side * 0.86, height + 0.22, -0.355))
+        if dragon:
+            pts = [
+                (0.23, height, -0.13),
+                (0.59, height + 0.40, -0.20),
+                (0.96, height + 0.48, -0.30),
+                (1.44, height + 0.315, -0.42),
+                (1.18, height + 0.05, -0.49),
+                (0.99, height - 0.32, -0.47),
+                (0.74, height - 0.17, -0.30),
+                (0.40, height - 0.30, -0.24),
+            ]
+            panel("Wing membrane", g, inner, mirrored(pts[:3] + pts[6:], side), 0.057)
+            panel("Outer wing membrane", outer, inner, mirrored(pts[2:7], side), 0.048)
+            for i, j in [(0, 1), (1, 2), (2, 6), (1, 7), (2, 3), (3, 4), (3, 5)]:
+                rod(
+                    "Cast wing spar",
+                    outer if i >= 2 and j < 6 else g,
+                    plate,
+                    *mirrored([pts[i], pts[j]], side),
+                    0.055 if i < 2 else 0.038,
+                    0.019,
+                    9,
+                )
+            rod(
+                "Wing node",
+                outer,
+                glow,
+                *mirrored([pts[2], pts[3]], side),
+                0.023,
+                0.014,
+            )
+        else:
+            for i in range(8):
+                length = 0.58 + 0.079 * i
+                x = 0.37 + 0.053 * i
+                y = height + 0.19 - 0.038 * i
+                group = g if i < 4 else outer
+                panel(
+                    "Ceramic flight feather",
+                    group,
+                    plate if i % 3 else inner,
+                    mirrored(
+                        [
+                            (x, y + 0.08, -0.09),
+                            (x + 0.29, y + 0.15, -0.23),
+                            (x + length, y + 0.22 - 0.041 * i, -0.34),
+                            (x + length - 0.07, y + 0.091 - 0.044 * i, -0.37),
+                            (x + 0.15, y - 0.039, -0.19),
+                        ],
+                        side,
+                    ),
+                    0.06,
+                    0.021,
+                )
+            rod(
+                "Flight light",
+                g,
+                glow,
+                (side * 0.32, height + 0.263, -0.119),
+                (side * 0.81, height + 0.41, -0.272),
+                0.027,
+                0.017,
+            )
+
+
+def dragon():
+    humanoid(0.57, 0.67, 1.36, 0.29, (0, 1.65, 0.10), ("ruby", "sand", "amber"))
+    wing_pair("sand", "ruby", "amber", True)
+    joint("Tail", "Body", (0, 0.83, -0.19))
+    joint("Jaw", "Head", (0, 1.55, 0.18))
+    ellipse("Neck scales", "Head", "ruby", (0, 1.53, -0.020), (0.359, 0.50, 0.39), 7)
+    shell(
+        "Drake skull",
+        "Head",
+        "ruby",
+        (0, 1.75, 0.123),
+        [
+            (-0.157, 0.163, 0.24, 0.08),
+            (-0.105, 0.211, 0.249, 0.073),
+            (0.044, 0.239, 0.23, 0.023),
+            (0.126, 0.168, 0.176, 0),
+            (0.155, 0.099, 0.13, -0.045),
+        ],
+        0.78,
+    )
+    round_box(
+        "Lower snout", "Jaw", "sand", (0, 1.592, 0.275), (0.37, 0.099, 0.351), 0.038
+    )
+    round_box(
+        "Armored nasal face",
+        "Head",
+        "ruby",
+        (0, 1.661, 0.421),
+        (0.33, 0.127, 0.21),
+        0.045,
+    )
+    for side in (-1, 1):
+        rod(
+            "Crown horn",
+            "Head",
+            "sand",
+            (side * 0.155, 1.835, 0.037),
+            (side * 0.279, 2.082, -0.177),
+            0.077,
+            0.014,
+            8,
+        )
+        rod(
+            "Curved horn tip",
+            "Head",
+            "sand",
+            (side * 0.279, 2.082, -0.177),
+            (side * 0.267, 2.203, -0.271),
+            0.023,
+            0.004,
+        )
+        panel(
+            "Drake pupil",
+            "Head",
+            "amber",
+            mirrored(
+                [
+                    (0.089, 1.813, 0.376),
+                    (0.217, 1.844, 0.288),
+                    (0.222, 1.800, 0.322),
+                    (0.142, 1.774, 0.377),
+                ],
+                side,
+            ),
+            0.032,
+            0.010,
+        )
+        for i in range(4):
+            rod(
+                "Tooth",
+                "Jaw",
+                "porcelain",
+                (side * 0.136, 1.626, 0.25 + 0.046 * i),
+                (side * 0.139, 1.672 - 0.004 * i, 0.26 + 0.047 * i),
+                0.017,
+                0.001,
+            )
+    for i in range(7):
+        z = -0.184 - i * 0.137
+        y = 0.76 - 0.054 * i + 0.008 * i * i
+        rod(
+            "Tail scale",
+            "Tail",
+            "ruby",
+            (0, y, z),
+            (0, y + 0.016, z - 0.153),
+            0.158 - i * 0.017,
+            0.144 - i * 0.018,
+        )
+        rod(
+            "Tail thorn",
+            "Tail",
+            "sand",
+            (0, y + 0.116 - 0.017 * i, z - 0.026),
+            (0, y + 0.219 - 0.017 * i, z - 0.115),
+            0.064 - i * 0.006,
+            0.004,
+            7,
+        )
+
+
+def plant():
+    humanoid(0.62, 0.73, 1.37, 0.29, (0, 1.64, 0.07), ("moss", "leaf", "lime"))
+    torso("Head", "moss", (0, 1.691, 0.036), 0.294, 0.484, 0.233)
+    ellipse("Plant core", "Head", "lime", (0, 1.674, 0.218), (0.304, 0.247, 0.130))
+    for side, tag in [(-1, "Left"), (1, "Right")]:
+        panel(
+            "Petal guard",
+            "Head",
+            "leaf",
+            mirrored(
+                [
+                    (0.043, 1.534, 0.219),
+                    (0.276, 1.635, 0.193),
+                    (0.312, 1.828, 0.126),
+                    (0.238, 1.997, 0.071),
+                    (0.137, 1.856, 0.247),
+                    (0.089, 1.603, 0.280),
+                ],
+                side,
+            ),
+            0.077,
+            0.020,
+        )
+        for i in range(4):
+            offset = i * 0.064
+            panel(
+                "Leaf armor blade",
+                tag + "Arm",
+                "leaf" if i % 2 else "moss",
+                mirrored(
+                    [
+                        (0.355, 1.19 + offset, 0.070),
+                        (0.48, 1.22 + offset, 0.045),
+                        (0.65 + i * 0.040, 1.52 + offset, -0.031 - i * 0.024),
+                        (0.467, 1.40 + offset, -0.015),
+                    ],
+                    side,
+                ),
+                0.039,
+                0.019,
+            )
+        for i in range(3):
+            x = 0.071 + i * 0.052
+            panel(
+                "Leaf bib",
+                "Body",
+                "leaf" if i % 2 == 0 else "moss",
+                mirrored(
+                    [
+                        (x, 1.345, 0.262),
+                        (x + 0.06, 1.280, 0.269),
+                        (x + 0.076, 1.146 + 0.019 * i, 0.248),
+                        (x + 0.012, 1.184, 0.274),
+                        (x - 0.026, 1.269, 0.268),
+                    ],
+                    side,
+                ),
+                0.056,
+                0.014,
+            )
+            rod(
+                "Leaf rib",
+                "Body",
+                "lime",
+                (side * x, 1.311, 0.275),
+                (side * (x + 0.054), 1.194 + 0.017 * i, 0.274),
+                0.010,
+                0.002,
+            )
+        for i in range(5):
+            rod(
+                "Root fingers",
+                tag + "Forearm",
+                "moss",
+                (0.46 * side, 0.96, 0.018),
+                ((0.42 + i * 0.023) * side, 0.70 + i * 0.028, 0.20 - 0.037 * i),
+                0.053,
+                0.018,
+            )
+            z = -0.075 - i * 0.070
+            rod(
+                "Shoot stem",
+                "Head",
+                "moss",
+                (side * 0.138, 1.77, z),
+                (side * (0.225 + i * 0.026), 2.152 - 0.033 * i, z - 0.059),
+                0.035,
+                0.011,
+            )
+            ellipse(
+                "Growing seed",
+                "Head",
+                "lime",
+                (side * (0.225 + i * 0.026), 2.145 - 0.032 * i, z - 0.053),
+                (0.067, 0.092, 0.067),
+            )
+    for i in range(5):
+        x = (i - 2) * 0.055
+        rod(
+            "Bioluminescent ribs",
+            "Body",
+            "lime",
+            (x, 1.22, 0.226),
+            (x * 1.21, 1.35, 0.230),
+            0.016,
+            0.008,
+        )
+
+
+def android():
+    humanoid(0.506, 0.971, 1.57, 0.29, (0, 1.82, 0.012), ("aluminum", "violet", "blue"))
+    round_box(
+        "Android hex helmet",
+        "Head",
+        "aluminum",
+        (0, 1.859, 0.026),
+        (0.383, 0.416, 0.389),
+        0.081,
+    )
+    round_box(
+        "Android face glass",
+        "Head",
+        "black",
+        (0, 1.839, 0.189),
+        (0.303, 0.299, 0.101),
+        0.045,
+    )
+    for side, tag in [(-1, "Left"), (1, "Right")]:
+        ellipse(
+            "Headset",
+            "Head",
+            "violet",
+            (side * 0.190, 1.854, 0.015),
+            (0.049, 0.230, 0.208),
+        )
+        rod(
+            "Headset antenna",
+            "Head",
+            "aluminum",
+            (side * 0.197, 1.919, -0.036),
+            (side * 0.241, 2.160, -0.055),
+            0.021,
+            0.011,
+        )
+        ellipse(
+            "Antenna receiver",
+            "Head",
+            "blue",
+            (side * 0.241, 2.160, -0.055),
+            (0.055, 0.053, 0.053),
+        )
+        round_box(
+            "Diode eye",
+            "Head",
+            "blue",
+            (side * 0.075, 1.874, 0.249),
+            (0.106, 0.041, 0.019),
+            0.014,
+            8 * side,
+        )
+        rod(
+            "Underarm cable",
+            tag + "Arm",
+            "violet",
+            (side * 0.375, 1.6, -0.061),
+            (side * 0.428, 1.287, -0.086),
+            0.034,
+        )
+    rod(
+        "Circular processor",
+        "Body",
+        "violet",
+        (0, 1.418, 0.180),
+        (0, 1.416, 0.242),
+        0.137,
+        0.124,
+    )
+    rod(
+        "Processor core",
+        "Body",
+        "blue",
+        (0, 1.416, 0.239),
+        (0, 1.416, 0.254),
+        0.063,
+        0.052,
+        9,
+    )
+
+
+def insect():
+    quadruped("insect", 1.02, 0.65, 1.26, "gold", "carbon", "lime")
+    for side, tag in [(-1, "Left"), (1, "Right")]:
+        joint(tag + "Wing", "Body", (side * 0.24, 1.21, -0.31))
+        joint(tag + "Arm", "Body", (side * 0.302, 1.14, 0.369))
+        joint(tag + "Forearm", tag + "Arm", (side * 0.57, 1.31, 0.62))
+        start = (side * 0.302, 1.14, 0.369)
+        mid = (side * 0.57, 1.31, 0.62)
+        rod("Mandible strut", tag + "Arm", "carbon", start, mid, 0.105)
+        ellipse("Mandible cam", tag + "Forearm", "gold", mid, (0.25, 0.22, 0.28))
+        panel(
+            "Scythe claw",
+            tag + "Forearm",
+            "gold",
+            mirrored(
+                [
+                    (0.49, 1.43, 0.54),
+                    (0.64, 1.34, 0.76),
+                    (0.612, 1.22, 1.02),
+                    (0.37, 1.16, 1.18),
+                    (0.425, 1.25, 0.98),
+                    (0.433, 1.36, 0.72),
+                ],
+                side,
+            ),
+            0.11,
+            0.023,
+        )
+        ellipse(
+            "Beetle elytron",
+            tag + "Wing",
+            "gold",
+            (side * 0.229, 1.26, -0.36),
+            (0.385, 0.356, 1.01),
+        )
+        joint(tag + "Ear", "Head", (side * 0.16, 1.41, 0.63))
+        rod(
+            "Insect antenna",
+            tag + "Ear",
+            "carbon",
+            (side * 0.15, 1.38, 0.65),
+            (side * 0.237, 1.77, 0.79),
+            0.027,
+            0.009,
+        )
+        rod(
+            "Antenna tip",
+            tag + "Ear",
+            "lime",
+            (side * 0.237, 1.77, 0.79),
+            (side * 0.282, 1.87, 0.89),
+            0.012,
+            0.008,
+        )
+        side_x = 0.235 * side
+        ellipse(
+            "Compound eye",
+            "Head",
+            "lime",
+            (side_x, 1.326, 0.736),
+            (0.149, 0.194, 0.186),
+        )
+        for i in range(3):
+            rod(
+                "Eye cell separator",
+                "Head",
+                "moss",
+                (side_x - 0.05, 1.285 + i * 0.041, 0.814),
+                (side_x + 0.065, 1.302 + i * 0.041, 0.807),
+                0.008,
+                0.005,
+                6,
+            )
+    ellipse(
+        "Insect head shield", "Head", "carbon", (0, 1.301, 0.679), (0.493, 0.362, 0.414)
+    )
+    for i in range(4):
+        z = -0.40 - i * 0.132
+        ellipse(
+            "Abdominal segment",
+            "Body",
+            "gold" if i % 2 == 0 else "carbon",
+            (0, 0.997 - i * 0.041, z),
+            (0.686 - i * 0.069, 0.49 - i * 0.060, 0.332),
+        )
+    rod(
+        "Abdominal spur",
+        "Tail",
+        "carbon",
+        (0, 0.87, -0.88),
+        (0, 0.668, -1.19),
+        0.121,
+        0.013,
+        8,
+    )
+
+
+def ocean():
+    quadruped("ocean", 0.81, 0.85, 1.37, "teal", "ocean", "blue")
+    ellipse("Deep diver shell", "Body", "ocean", (0, 1.04, -0.056), (1.09, 0.530, 1.40))
+    ellipse("Diver facemask", "Head", "teal", (0, 1.151, 0.637), (0.71, 0.59, 0.67))
+    ellipse(
+        "Diver face glass", "Head", "black", (0, 1.173, 0.903), (0.595, 0.444, 0.258)
+    )
+    rod(
+        "Analytic lamp housing",
+        "Head",
+        "aluminum",
+        (0, 1.333, 0.882),
+        (0, 1.348, 0.985),
+        0.097,
+        0.088,
+    )
+    rod(
+        "Analytic lamp",
+        "Head",
+        "blue",
+        (0, 1.348, 0.985),
+        (0, 1.348, 1.006),
+        0.077,
+        0.068,
+    )
+    joint("Jaw", "Head", (0, 1.02, 0.84))
+    round_box(
+        "Air exchanger", "Jaw", "carbon", (0, 1.018, 0.93), (0.427, 0.121, 0.19), 0.045
+    )
+    for i in range(5):
+        round_box(
+            "Air slot",
+            "Jaw",
+            "aluminum",
+            ((i - 2) * 0.068, 1.016, 1.023),
+            (0.021, 0.057, 0.014),
+            0.007,
+        )
+    for side, tag in [(-1, "Left"), (1, "Right")]:
+        joint(tag + "Wing", "Body", (side * 0.285, 1.10, -0.039))
+        panel(
+            "Ray fin",
+            tag + "Wing",
+            "teal",
+            mirrored(
+                [
+                    (0.29, 0.94, 0.321),
+                    (0.55, 1.142, -0.019),
+                    (0.94, 1.268, -0.305),
+                    (1.14, 1.117, -0.563),
+                    (0.84, 0.965, -0.59),
+                    (0.442, 0.92, -0.47),
+                ],
+                side,
+            ),
+            0.109,
+            0.035,
+        )
+        for i in range(4):
+            rod(
+                "Fin photophore",
+                tag + "Wing",
+                "blue",
+                (side * (0.488 + i * 0.125), 1.086 + i * 0.019, -0.185 - i * 0.097),
+                (side * (0.542 + i * 0.133), 1.101 + i * 0.023, -0.189 - i * 0.10),
+                0.022,
+                0.017,
+            )
+        rod(
+            "Glass eye",
+            "Head",
+            "blue",
+            (side * 0.113, 1.18, 0.991),
+            (side * 0.206, 1.21, 0.986),
+            0.027,
+            0.022,
+        )
+    for i in range(5):
+        rod(
+            "Ray tail segment",
+            "Tail",
+            "teal",
+            (0, 0.93 + i * 0.056, -0.57 - i * 0.174),
+            (0, 0.963 + i * 0.057, -0.78 - i * 0.174),
+            0.127 - 0.019 * i,
+            0.118 - 0.019 * i,
+        )
+    rod(
+        "Ray tail tip",
+        "Tail",
+        "blue",
+        (0, 1.20, -1.441),
+        (0, 1.31, -1.663),
+        0.036,
+        0.011,
+    )
+
+
+def bird():
+    humanoid(0.48, 0.697, 1.279, 0.21, (0, 1.50, 0.121), ("porcelain", "ocean", "blue"))
+    wing_pair("porcelain", "ocean", "blue", False)
+    joint("Tail", "Body", (0, 0.986, -0.179))
+    for i in range(5):
+        x = (i - 2) * 0.078
+        rod(
+            "Tail vane",
+            "Tail",
+            "ocean",
+            (x * 0.55, 1.03, -0.212),
+            (x * 1.84, 0.848 + abs(x), -0.846 + abs(x)),
+            0.082,
+            0.031,
+            7,
+        )
+    ellipse(
+        "Raptor crown", "Head", "porcelain", (0, 1.587, 0.159), (0.571, 0.457, 0.506)
+    )
+    shell(
+        "Hooked beak",
+        "Head",
+        "gold",
+        (0, 1.493, 0.375),
+        [
+            (-0.145, 0.045, 0.039, 0.16),
+            (-0.095, 0.084, 0.067, 0.117),
+            (-0.041, 0.145, 0.133, 0.066),
+            (0.049, 0.170, 0.148, 0.018),
+            (0.121, 0.109, 0.101, -0.009),
+            (0.148, 0.052, 0.057, -0.017),
+        ],
+        0.83,
+    )
+    for side in (-1, 1):
+        panel(
+            "Raptor brow",
+            "Head",
+            "ocean",
+            mirrored(
+                [
+                    (0.063, 1.651, 0.382),
+                    (0.203, 1.699, 0.318),
+                    (0.269, 1.665, 0.258),
+                    (0.172, 1.597, 0.365),
+                    (0.097, 1.598, 0.398),
+                ],
+                side,
+            ),
+            0.041,
+        )
+        rod(
+            "Raptor eye",
+            "Head",
+            "blue",
+            (side * 0.124, 1.626, 0.405),
+            (side * 0.208, 1.646, 0.357),
+            0.022,
+            0.016,
+        )
+        for i in range(2):
+            rod(
+                "Feather crest",
+                "Head",
+                "ocean",
+                (side * (0.122 + i * 0.052), 1.741, 0.039),
+                (side * (0.177 + i * 0.083), 1.991 - i * 0.045, -0.186 - i * 0.028),
+                0.069,
+                0.011,
+                8,
+            )
+
+
+def dinosaur():
+    humanoid(0.73, 0.76, 1.229, 0.22, (0, 1.46, 0.107), ("moss", "sand", "amber"))
+    joint("Jaw", "Head", (0, 1.39, 0.229))
+    joint("Tail", "Body", (0, 0.86, -0.25))
+    torso("Head", "moss", (0, 1.537, 0.249), 0.333, 0.54, 0.37, 0.73)
+    round_box(
+        "Thunder lizard snout",
+        "Head",
+        "moss",
+        (0, 1.505, 0.516),
+        (0.586, 0.248, 0.559),
+        0.095,
+    )
+    round_box(
+        "Thunder lizard mandible",
+        "Jaw",
+        "sand",
+        (0, 1.332, 0.456),
+        (0.505, 0.143, 0.600),
+        0.071,
+    )
+    for side in (-1, 1):
+        panel(
+            "Lizard brow shield",
+            "Head",
+            "sand",
+            mirrored(
+                [
+                    (0.12, 1.628, 0.646),
+                    (0.282, 1.655, 0.634),
+                    (0.343, 1.624, 0.373),
+                    (0.226, 1.699, 0.422),
+                ],
+                side,
+            ),
+            0.050,
+            0.022,
+        )
+        ellipse(
+            "Lizard lens",
+            "Head",
+            "amber",
+            (side * 0.306, 1.610, 0.470),
+            (0.113, 0.099, 0.154),
+        )
+        for i in range(5):
+            rod(
+                "Lizard tooth",
+                "Jaw",
+                "porcelain",
+                (side * 0.205, 1.389, 0.308 + 0.091 * i),
+                (side * 0.212, 1.456 - 0.005 * i, 0.351 + 0.086 * i),
+                0.032,
+                0.004,
+            )
+    for i in range(7):
+        y = 0.83 - 0.079 * i + 0.007 * i * i
+        z = -0.17 - i * 0.204
+        ellipse(
+            "Armored tail segment",
+            "Tail",
+            "moss",
+            (0, y, z),
+            (0.414 - 0.048 * i, 0.361 - 0.041 * i, 0.37),
+        )
+        rod(
+            "Tail blade",
+            "Tail",
+            "sand",
+            (0, y + 0.13 - i * 0.015, z),
+            (0, y + 0.3 - 0.022 * i, z - 0.158),
+            0.079,
+            0.010,
+            6,
+        )
+    for i in range(3):
+        rod(
+            "Dorsal plate",
+            "Body",
+            "sand",
+            (0, 1.289 - i * 0.15, -0.213),
+            (0, 1.372 - i * 0.134, -0.545),
+            0.112,
+            0.016,
+            6,
+        )
+
+
+def alien():
+    humanoid(0.48, 0.79, 1.39, 0.28, (0, 1.82, 0.038), ("wine", "violet", "pink"))
+    joint("Tail", "Body", (0, 0.85, -0.153))
+    rod(
+        "Alien cervical coupling",
+        "Head",
+        "black",
+        (0, 1.379, -0.025),
+        (0, 1.688, 0.044),
+        0.089,
+        0.106,
+    )
+    for i in range(4):
+        ellipse(
+            "Cervical link",
+            "Head",
+            "violet",
+            (0, 1.438 + i * 0.052, -0.014 + i * 0.016),
+            (0.209, 0.040, 0.208),
+        )
+    shell(
+        "Alien pressure skull",
+        "Head",
+        "wine",
+        (0, 1.843, 0.035),
+        [
+            (-0.226, 0.126, 0.156, 0.07),
+            (-0.167, 0.19, 0.196, 0.088),
+            (-0.064, 0.309, 0.247, 0.018),
+            (0.078, 0.368, 0.290, -0.045),
+            (0.207, 0.332, 0.261, -0.139),
+            (0.267, 0.224, 0.195, -0.209),
+            (0.293, 0.116, 0.091, -0.217),
+        ],
+        0.83,
+    )
+    for side, tag in [(-1, "Left"), (1, "Right")]:
+        panel(
+            "Alien eye glass",
+            "Head",
+            "black",
+            mirrored(
+                [
+                    (0.036, 1.779, 0.263),
+                    (0.102, 1.855, 0.292),
+                    (0.188, 1.933, 0.251),
+                    (0.274, 1.936, 0.174),
+                    (0.263, 1.855, 0.199),
+                    (0.143, 1.778, 0.268),
+                ],
+                side,
+            ),
+            0.040,
+            0.013,
+        )
+        rod(
+            "Alien eye fiber",
+            "Head",
+            "pink",
+            (side * 0.074, 1.812, 0.296),
+            (side * 0.254, 1.918, 0.231),
+            0.018,
+            0.013,
+        )
+        joint(tag + "Wing", "Body", (side * 0.231, 1.275, -0.063))
+        joint(tag + "Outer", tag + "Wing", (side * 0.562, 1.429, -0.397))
+        for i in range(4):
+            x = 0.23 + i * 0.087
+            rod(
+                "Dorsal feeler",
+                tag + "Wing",
+                "violet",
+                (side * x, 1.23, -0.085 - i * 0.062),
+                (side * (x + 0.185), 1.582 + 0.047 * i, -0.269 - 0.037 * i),
+                0.061,
+                0.024,
+            )
+            rod(
+                "Feeler emitter",
+                tag + "Outer",
+                "pink",
+                (side * (x + 0.185), 1.582 + 0.047 * i, -0.269 - 0.037 * i),
+                (side * (x + 0.250), 1.645 + 0.061 * i, -0.407 - 0.068 * i),
+                0.022,
+                0.008,
+            )
+        for i in range(4):
+            rod(
+                "Floating palm tendril",
+                tag + "Forearm",
+                "violet",
+                (side * (0.373 + 0.028 * i), 0.985, 0.081),
+                (side * (0.44 + 0.044 * i), 0.784 - 0.04 * i, 0.17 - 0.027 * i),
+                0.028,
+                0.010,
+            )
+    for i in range(5):
+        rod(
+            "Tail barb",
+            "Tail",
+            "wine",
+            (0, 0.855 - 0.023 * i, -0.12 - 0.138 * i),
+            (0, 0.829 - 0.023 * i, -0.271 - 0.138 * i),
+            0.086 - 0.013 * i,
+            0.074 - 0.013 * i,
+        )
+
+
+def save(index):
+    path = ROOT / f"{index:02d}.bytes"
+    skeleton = list(pivots)
+    palettes = list(PALETTE)
+    output = bytearray()
+
+    def write(fmt, *values):
+        output.extend(struct.pack("<" + fmt, *values))
+
+    def name(value):
+        data = value.encode("ascii")
+        write("B", len(data))
+        output.extend(data)
+
+    write("H", len(skeleton))
+    for group, (parent, point) in pivots.items():
+        name(group)
+        old = pivots[parent][1] if parent else (0, 0, 0)
+        write(
+            "hfff",
+            skeleton.index(parent) if parent else -1,
+            *(i - j for i, j in zip(point, old)),
+        )
+    write("H", len(palettes))
+    for color, metallic, roughness, emission in PALETTE.values():
+        write("BBBfff", *bytes.fromhex(color), metallic, 1 - roughness, emission)
+    meshes = {}
+    bpy.context.view_layer.update()
+    deps = bpy.context.evaluated_depsgraph_get()
+    for group, mat, obj in parts:
+        vertices, triangles, lookup = meshes.setdefault((group, mat), ([], [], {}))
+        evaluated = obj.evaluated_get(deps)
+        data = evaluated.to_mesh()
+        data.calc_loop_triangles()
+        matrix = evaluated.matrix_world
+        normal_matrix = matrix.to_3x3().inverted().transposed()
+        pivot = pivots[group][1]
+        for face in data.loop_triangles:
+            for loop in face.loops:
+                vertex = data.vertices[data.loops[loop].vertex_index]
+                position = tuple(
+                    p - t for p, t in zip(unity(matrix @ vertex.co), pivot)
+                )
+                normal = unity(
+                    (normal_matrix @ data.corner_normals[loop].vector).normalized()
+                )
+                point = tuple(round(v, 5) for v in position + normal)
+                tri_index = lookup.get(point)
+                if tri_index is None:
+                    tri_index = len(vertices)
+                    vertices.append(point)
+                    lookup[point] = tri_index
+                triangles.append(tri_index)
+        evaluated.to_mesh_clear()
+    write("H", len(meshes))
+    for (group, mat), (vertices, triangles, _) in meshes.items():
+        write(
+            "HHHI",
+            skeleton.index(group),
+            palettes.index(mat),
+            len(vertices),
+            len(triangles),
+        )
+        for vertex in vertices:
+            write("fffhhh", *vertex[:3], *(round(n * 32767) for n in vertex[3:]))
+        for triangle in triangles:
+            write("H", triangle)
+    path.write_bytes(output)
+    print(
+        f"{path.name}: {sum(len(v) for v, _, _ in meshes.values())} points; {len(meshes)} draw groups"
+    )
+
+
+def clear():
+    bpy.ops.object.select_all(action="SELECT")
+    bpy.ops.object.delete(use_global=False)
+    parts.clear()
+    pivots.clear()
+
+
+def preview(worn, filename="paramon-hero.png"):
+    for group, _, obj in parts:
+        obj.hide_render = (
+            group.startswith("Wear")
+            and int(group[5]) != worn
+            or group.startswith("Base")
+            and worn != 0
+        )
+    world = bpy.context.scene.world
+    world.use_nodes = True
+    world.node_tree.nodes.get("Background").inputs[0].default_value = (
+        0.27,
+        0.35,
+        0.42,
+        1,
+    )
+    world.node_tree.nodes.get("Background").inputs[1].default_value = 0.45
+    bpy.ops.mesh.primitive_plane_add(size=200)
+    bpy.context.object.data.materials.append(material("teal"))
+    for at, strength, size, color in [
+        ((-3, 4, 5), 420, 4, (1, 0.78, 0.60)),
+        ((4, 3, 4), 330, 3, (0.48, 0.70, 1)),
+        ((0, 4, -3), 730, 2, (0.85, 0.92, 1)),
+    ]:
+        bpy.ops.object.light_add(type="AREA", location=blender(at))
+        lamp = bpy.context.object
+        lamp.data.energy = strength
+        lamp.data.shape = "DISK"
+        lamp.data.size = size
+        lamp.data.color = color
+        lamp.rotation_euler = (
+            (blender((0, 1.2, 0)) - lamp.location).to_track_quat("-Z", "Y").to_euler()
+        )
+    bpy.ops.object.camera_add(location=blender((2.25, 1.43, 4.6)))
+    camera = bpy.context.object
+    camera.rotation_euler = (
+        (blender((0, 1.10, 0.015)) - camera.location)
+        .to_track_quat("-Z", "Y")
+        .to_euler()
+    )
+    camera.data.lens = 63
+    scene = bpy.context.scene
+    scene.camera = camera
+    scene.render.engine = "CYCLES"
+    scene.cycles.samples = 16
+    scene.render.resolution_x = 600
+    scene.render.resolution_y = 700
+    scene.render.resolution_percentage = 100
+    scene.render.filepath = str(Path(gettempdir()) / filename)
+    bpy.ops.render.render(write_still=True)
+
+
+def main():
+    args = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
+    clear()
+    hero()
+    save(0)
+    if "preview" in args:
+        preview(1 if "wear1" in args else 2 if "wear2" in args else 0)
+    if "hero" not in args:
+        enemies = (
+            golem,
+            wolf,
+            dragon,
+            plant,
+            android,
+            insect,
+            ocean,
+            bird,
+            dinosaur,
+            alien,
+        )
+        for i, build in enumerate(enemies, 1):
+            clear()
+            build()
+            save(i)
+
+
+if __name__ == "__main__":
+    main()
