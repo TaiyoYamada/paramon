@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Paramon.Battle;
 using UnityEngine;
 
@@ -63,6 +64,10 @@ public sealed partial class ParamonGame
         case "Home":
             Go(Page.Home);
             break;
+        case "Plain":
+            player.Outfit = new int[6];
+            Go(Page.Dress);
+            break;
         case "Dress":
             player.Outfit = new[] { 1, 1, 1, 1, 1, 1 };
             Go(Page.Dress);
@@ -77,6 +82,21 @@ public sealed partial class ParamonGame
             break;
         case "Enemies":
             Go(Page.Enemies);
+            break;
+        case "Fire":
+        case "Ice":
+        case "Lightning":
+            player.Settings.SetStep(0, 8);
+            player.Settings.SetStep(1, requestedPage == "Fire" ? 3 : requestedPage == "Ice" ? 4 : 5);
+            CaptureBattle(requestedPage);
+            break;
+        case "Melee":
+            player.Settings.SetStep(0, 0);
+            CaptureBattle(requestedPage);
+            break;
+        case "Evading":
+            player.Settings.SetStep(5, 8);
+            CaptureBattle(requestedPage);
             break;
         case "Battle":
         case "Ruins":
@@ -196,6 +216,11 @@ public sealed partial class ParamonGame
                 var frame = battle.Frames[i];
                 var before = battle.Frames[i - 2];
                 bool visible = moment switch {
+                    "Fire" or "Ice" or "Lightning" => frame.PlayerAction == BattleAction.Attack &&
+                        before.PlayerAction == BattleAction.Attack &&
+                        frame.Projectiles.Any(shot => shot.PlayerOwned && shot.Element == frame.PlayerElement),
+                    "Melee" => frame.PlayerAction == BattleAction.Melee && before.PlayerAction == BattleAction.Melee,
+                    "Evading" => frame.PlayerAction == BattleAction.Dodge,
                     "Impact" => frame.PlayerHit || frame.EnemyHit,
                     "Guard" => frame.PlayerAction == BattleAction.Guard && before.PlayerAction == BattleAction.Guard,
                     "Heal" => frame.PlayerAction == BattleAction.Heal && before.PlayerAction == BattleAction.Heal,

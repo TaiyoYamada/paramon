@@ -10,11 +10,11 @@ if [[ ${2:-} == settings ]]; then
     pages=(Setting{1..10})
     labels=(相手との距離 ためる時間 続けて攻撃する回数 攻撃をやめるダメージ ガードを始めるダメージ 横によける距離 ガードする時間 回復を始めるHP 回復する時間 エネルギーをためる時間)
 elif [[ ${2:-} == effects ]]; then
-    pages=(Salvo Guard Impact Heal Refill)
-    labels=(弾の軌跡 ガード 命中 回復 エネルギー補充)
+    pages=(Salvo Guard Impact Heal Refill Fire Ice Lightning Melee Evading)
+    labels=(弾の軌跡 ガード 命中 回復 エネルギー補充 炎 氷 雷 直接攻撃 回避)
 elif [[ ${2:-} == clothes ]]; then
-    pages=(Clothes{1..6})
-    labels=(帽子 顔 上着 ズボン 靴 背中)
+    pages=(Clothes{1..6} Plain)
+    labels=(帽子 顔 上着 ズボン 靴 背中 装備を外した姿)
 elif [[ ${2:-} == details ]]; then
     pages=(PresetEmpty PresetFull PresetConfirm BatchAll BatchHealth BatchHistory Expanded Changes Far EvadeFirst)
     labels=(保存前 保存した20件 保存の確認 全員との対戦 残りHPの比較 前回との比較 設定を拡大 変更項目だけ 距離の変更 よける設定)
