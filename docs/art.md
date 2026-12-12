@@ -72,13 +72,14 @@ cp Logs/ArtDirection/WorkshopRoom.png Assets/Game/Presentation/Resources/Hangar.
 
 ## 全周の遠景と圧縮
 
-Blenderの正距円筒カメラで俯角15度から仰角30度までを描く。手前は実際の3Dの草、地面、影で、奥の森と建物は全周画像。水平だけを繰り返し、`Backdrop.shader` で経度の境界をまたぐ微分の差を直す。試作は `--width 3072 --samples 3`。草原と研究所を作り直すには次を実行する。
+Blenderの正距円筒カメラで俯角15度から仰角30度までを描く。手前は実際の3Dの草、地面、影で、奥の森と建物は全周画像。水平だけを繰り返し、`Backdrop.shader` で経度の境界をまたぐ微分の差を直す。試作は `--width 3072 --samples 3`。草原、研究所、滝を作り直すには次を実行する。
 
 ```sh
 mkdir -p Logs/ArtDirection/World
 "$blender" -b --python-exit-code 1 --python scripts/stages/panorama.py -- Grassland --width 14336 --samples 160 --output "$PWD/Logs/ArtDirection/World/GrasslandSky.png"
 "$blender" -b --python-exit-code 1 --python scripts/stages/panorama.py -- Ruins --width 12288 --samples 112 --output "$PWD/Logs/ArtDirection/World/RuinsSky.png"
-cp Logs/ArtDirection/World/{GrasslandSky,RuinsSky}.png Assets/Game/Stage/Resources/
+"$blender" -b --python-exit-code 1 --python scripts/stages/panorama.py -- Falls --width 16384 --samples 256 --output "$PWD/Logs/ArtDirection/World/FallsSky.png"
+cp Logs/ArtDirection/World/{GrasslandSky,RuinsSky,FallsSky}.png Assets/Game/Stage/Resources/
 ```
 
 滝では水のメッシュに[頂点の色属性](https://docs.blender.org/api/main/bpy.types.AttributeGroupMesh.html)を付け、同じカメラで水の見える割合、落下時間、筋ごとの位相をRGBに保存する。上端との高低差を h m として、緑は `sqrt(2h/9.81)/4`。二段の滝では各段で時間がゼロに戻る。手前の枝や岩で隠れた場所は黒、霧や輪郭は見える割合で3成分すべてが小さくなる。
