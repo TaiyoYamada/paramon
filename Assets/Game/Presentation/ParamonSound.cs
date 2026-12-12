@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Paramon.Battle;
 using UnityEngine;
 
@@ -6,6 +7,8 @@ namespace Paramon.Presentation
 public sealed partial class ParamonGame
 {
     private const int SoundRate = 44100;
+    private readonly List<AudioClip> generatedSounds = new();
+    private AudioClip tap;
     private AudioClip confirm;
     private AudioClip[] stepTaps;
     private AudioClip victory;
@@ -14,7 +17,8 @@ public sealed partial class ParamonGame
     private AudioClip[] battleSounds;
     private BattleCue lastBattleCue;
     private float lastBattleSoundAt = float.NegativeInfinity;
-    private float lastStepSoundAt = float.NegativeInfinity;
+    private float lastUiSoundAt = float.NegativeInfinity;
+    private float lastConfirmSoundAt = float.NegativeInfinity;
 
     // 同時に起きたときは、発射よりも命中や防御の手応えを優先する。
     private enum BattleCue
@@ -31,17 +35,19 @@ public sealed partial class ParamonGame
 
     private void LoadSounds()
     {
-        var tap = SoundBuffer(.092f);
-        AddVoice(tap, 0, .075f, 370, 280, .26f, .22f, .23f);
-        AddVoice(tap, .008f, .044f, 760, 675, .07f, .33f, .12f);
-        AddNoise(tap, 0, .026f, .13f, .26f, .045f);
-        click = CreateSound("Tap", tap);
+        var pressed = SoundBuffer(.084f);
+        AddVoice(pressed, 0, .066f, 296, 212, .24f, .31f, .26f);
+        AddVoice(pressed, 0, .031f, 487, 355, .075f, .22f, .24f);
+        AddVoice(pressed, .026f, .053f, 430, 380, .075f, .11f, .27f);
+        AddNoise(pressed, 0, .022f, .075f, .19f, .06f);
+        tap = CreateSound("Tap", pressed);
 
-        var accepted = SoundBuffer(.232f);
-        AddVoice(accepted, 0, .103f, 330, 296, .23f, .24f, .20f);
-        AddVoice(accepted, .038f, .177f, 494, 494, .27f, .16f, .18f);
-        AddVoice(accepted, .059f, .147f, 659, 659, .13f, .12f, .25f);
-        AddNoise(accepted, 0, .045f, .11f, .28f, .07f);
+        var accepted = SoundBuffer(.174f);
+        AddVoice(accepted, 0, .066f, 330, 258, .18f, .24f, .23f);
+        AddVoice(accepted, .013f, .141f, 523, 523, .22f, .10f, .32f);
+        AddVoice(accepted, .028f, .141f, 659, 659, .13f, .08f, .31f);
+        AddVoice(accepted, .028f, .071f, 1047, 1047, .037f, .07f, .22f);
+        AddNoise(accepted, 0, .024f, .065f, .19f, .06f);
         confirm = CreateSound("Confirm", accepted);
 
         stepTaps = new AudioClip[BattleSettings.StepCount];
@@ -127,15 +133,30 @@ public sealed partial class ParamonGame
         draw = CreateSound("Draw", tied);
     }
 
+    private void PlayTap(bool primary)
+    {
+        float now = Time.unscaledTime;
+        // 直前の操作音にかかわらず決定音を鳴らし、決定音どうしの重なりを抑える。
+        float previous = primary ? lastConfirmSoundAt : lastUiSoundAt;
+        float interval = primary ? .09f : .045f;
+        if (meter.mute || now - previous < interval)
+            return;
+
+        meter.PlayOneShot(primary ? confirm : tap, primary ? .75f : .64f);
+        lastUiSoundAt = now;
+        if (primary)
+            lastConfirmSoundAt = now;
+    }
+
     private void PlayStepSound(int step)
     {
         float now = Time.unscaledTime;
         // 速くなぞっても、68 ms の段の音が同時に3つ重ならないようにする。
-        if (meter.mute || now - lastStepSoundAt < .036f)
+        if (meter.mute || now - lastUiSoundAt < .036f)
             return;
 
-        meter.PlayOneShot(stepTaps[step], .78f);
-        lastStepSoundAt = now;
+        meter.PlayOneShot(stepTaps[step], .70f);
+        lastUiSoundAt = now;
     }
 
     private void PlayBattleSounds(int previousIndex, int currentIndex, float now, float playbackSpeed)
@@ -195,9 +216,11 @@ public sealed partial class ParamonGame
         }
     }
 
-    private void PlayOutcomeSound(int outcome) => meter.PlayOneShot(outcome > 0   ? victory
-                                                                    : outcome < 0 ? defeat
-                                                                                  : draw);
+    private void PlayOutcomeSound(int outcome)
+    {
+        if (!meter.mute)
+            meter.PlayOneShot(outcome > 0 ? victory : outcome < 0 ? defeat : draw);
+    }
 
     private static float[] SoundBuffer(float seconds) => new float[Mathf.RoundToInt(seconds * SoundRate)];
 
@@ -240,7 +263,7 @@ public sealed partial class ParamonGame
         }
     }
 
-    private static AudioClip CreateSound(string name, float[] samples)
+    private AudioClip CreateSound(string name, float[] samples)
     {
         float peak = 0;
         foreach (float sample in samples)
@@ -251,8 +274,16 @@ public sealed partial class ParamonGame
             for (int i = 0; i < samples.Length; i++)
                 samples[i] *= .46f / peak;
         var clip = AudioClip.Create(name, samples.Length, 1, SoundRate, false);
+        generatedSounds.Add(clip);
         clip.SetData(samples, 0);
         return clip;
+    }
+
+    private void DestroySounds()
+    {
+        foreach (AudioClip clip in generatedSounds)
+            Destroy(clip);
+        generatedSounds.Clear();
     }
 }
 }

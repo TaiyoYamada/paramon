@@ -128,7 +128,6 @@ public sealed partial class ParamonGame : MonoBehaviour
     private string roomName = "パラモンルーム";
     private string playerName;
     private AudioSource meter;
-    private AudioClip click;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Boot()
@@ -216,7 +215,11 @@ public sealed partial class ParamonGame : MonoBehaviour
         PersistPlayer();
     }
 
-    private void OnDestroy() => multiplayer?.Dispose();
+    private void OnDestroy()
+    {
+        DestroySounds();
+        multiplayer?.Dispose();
+    }
 
     private void Go(Page destination)
     {

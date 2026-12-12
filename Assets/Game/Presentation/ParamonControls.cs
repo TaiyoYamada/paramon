@@ -183,7 +183,7 @@ public sealed partial class ParamonGame
         tapTime = Time.unscaledTime;
         tapPoint = e.mousePosition;
         if (playSound)
-            meter.PlayOneShot(primary ? confirm : click);
+            PlayTap(primary);
         return true;
     }
 

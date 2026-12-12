@@ -45,9 +45,11 @@ public sealed partial class ParamonGame
             Go(Page.History);
 
         Rect sound = R(1086, 28, 84, 76);
-        if (Press(sound))
+        if (Press(sound, playSound: false))
         {
             meter.mute = !meter.mute;
+            if (!meter.mute)
+                PlayTap(false);
             if (!capture)
                 PlayerPrefs.SetInt("Paramon.Muted", meter.mute ? 1 : 0);
         }
