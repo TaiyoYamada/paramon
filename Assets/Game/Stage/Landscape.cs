@@ -279,8 +279,11 @@ internal sealed class Landscape
         float climb = Mathf.Sin(bank);
         float turn = Mathf.Cos(bank);
         const float speed = 4.1f;
-        var position = new Vector3(t * speed, 3.35f - .86f * climb, 35 - 4.15f * turn);
-        var velocity = new Vector3(speed, -.86f * .51f * turn, 4.15f * .51f * climb);
+        // スカーフの上を越え、右側の吹き出しに届く前に降りる。
+        float crest = t + 1.03f;
+        float rise = .86f * Mathf.Exp(-.5f * crest * crest);
+        var position = new Vector3(t * speed, 3.35f - .86f * climb + rise, 35 - 4.15f * turn);
+        var velocity = new Vector3(speed, -.86f * .51f * turn - crest * rise, 4.15f * .51f * climb);
         float yaw = -Mathf.Atan2(velocity.z, velocity.x) * Mathf.Rad2Deg;
         float pitch = Mathf.Asin(velocity.y / velocity.magnitude) * Mathf.Rad2Deg;
         ferry.transform.SetPositionAndRotation(position, Quaternion.Euler(10 * turn, yaw, pitch));
