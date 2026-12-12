@@ -97,19 +97,25 @@ public sealed partial class ParamonGame
         {
             var record = records[index];
             float y = 202 + (index - historyOffset) * 108;
-            Plate(R(46, y, 307, 96), ink, 14);
-            Text(R(57, y + 5, 61, 34), "#" + (records.Count - index), 19, gold, false, true);
-            Text(R(119, y + 5, 121, 34), record.Date, 17, muted);
-            Plate(R(47, y + 16, 5, 64), OutcomeColor(record.Outcome), 2);
-            Text(R(57, y + 41, 166, 49), record.Opponent, 19, white, false, true);
-            if (Button(R(233, y + 23, 49, 49), "A", index == firstRecord ? orange : null, 23))
+            bool selectedA = index == firstRecord;
+            bool selectedB = records.Count > 1 && index == secondRecord;
+            Rect card = R(46, y, 307, 96);
+            if (selectedA || selectedB)
+                Plate(card, selectedA ? orange : aqua, 14);
+            Plate(Inset(card, 3), ink, 11);
+            Text(R(59, y + 4, 61, 31), "#" + (records.Count - index), 20, white, false, true);
+            Text(R(123, y + 4, 118, 31), record.Date, 16, muted);
+            Color outcome = OutcomeColor(record.Outcome);
+            Plate(R(253, y + 6, 88, 28), new Color(outcome.r, outcome.g, outcome.b, .13f), 6);
+            Text(R(256, y + 6, 82, 28), Outcome(record.Outcome), 17, outcome, true, true);
+            HistoryOpponentName(R(59, y + 35, 160, 54), record);
+            if (Button(R(224, y + 39, 57, 51), "A", selectedA ? orange : null, 24))
             {
                 if (secondRecord == index)
                     secondRecord = firstRecord;
                 firstRecord = index;
             }
-            if (Button(R(291, y + 23, 49, 49), "B", index == secondRecord ? aqua : null, 23,
-                       records.Count > 1))
+            if (Button(R(286, y + 39, 57, 51), "B", selectedB ? aqua : null, 24, records.Count > 1))
             {
                 if (firstRecord == index)
                     firstRecord = secondRecord;
@@ -134,12 +140,7 @@ public sealed partial class ParamonGame
                 LoadSettings(second.Settings);
         }
         Text(R(409, 140, 239, 39), "バトルの［結果{けっか}］", 25, white, false, true);
-        string conditions = second == null ? "もう1［件{けん}］あると［比{くら}］べられるよ。"
-                            : first.Multiplayer || second.Multiplayer || first.Enemy != second.Enemy ||
-                                    first.Seed != second.Seed
-                                ? "［相手{あいて}］とはじまりが\nそろっていないよ。"
-                                : "［相手{あいて}］とはじまりが\n［同{おな}］じバトルだよ。";
-        Text(R(409, 177, 244, 51), conditions, 16, muted);
+        Text(R(409, 177, 244, 51), HistoryConditions(first, second), 17, muted);
         HistoryOpponent(R(660, 140, 236, 83), first, records.Count - firstRecord, "A", orange);
         if (second != null)
             HistoryOpponent(R(909, 140, 236, 83), second, records.Count - secondRecord, "B", aqua);
@@ -278,13 +279,61 @@ public sealed partial class ParamonGame
     private void HistoryOpponent(Rect area, Record record, int number, string marker, Color color)
     {
         Plate(area, ink, 12);
-        Plate(R(area.x + 3, area.y + 3, 5, area.height - 6), color, 2);
-        Plate(R(area.x + 16, area.y + 11, 34, 34), color, 8);
-        Text(R(area.x + 16, area.y + 11, 34, 34), marker, 20, ink, true, true);
-        Text(R(area.x + 13, area.y + 48, 40, 27), "#" + number, 16, muted, true, true);
-        Text(R(area.x + 59, area.y + 3, area.width - 69, 43), record.Opponent, 18, white, false, true);
-        Text(R(area.x + 59, area.y + 44, area.width - 69, 36), Outcome(record.Outcome), 23,
-             OutcomeColor(record.Outcome), false, true);
+        Rect badge = R(area.x + 8, area.y + 6, 57, 70);
+        Plate(badge, new Color(color.r, color.g, color.b, .14f), 8);
+        int styles = GameCopy.Styles.Length;
+        bool hasPortrait = record.Version == ProfileVersion && !record.Multiplayer && record.Enemy >= 0 &&
+                           record.Enemy < GameCopy.Models.Length * styles &&
+                           record.Opponent == GameCopy.EnemyName(record.Enemy);
+        if (hasPortrait)
+            Portrait(R(badge.x - 1, badge.y - 2, 59, 55), record.Enemy / styles + 1, record.Enemy % styles);
+        Rect tab = hasPortrait ? R(badge.x, badge.y + 50, badge.width, 20) : badge;
+        Plate(tab, color, 7);
+        Text(tab, marker, hasPortrait ? 16 : 30, ink, true, true);
+        Text(R(area.x + 76, area.y + 4, 55, 26), "#" + number, 18, color, false, true);
+        Text(R(area.x + 139, area.y + 4, 87, 26), Outcome(record.Outcome), 17,
+             OutcomeColor(record.Outcome), true, true);
+        HistoryOpponentName(R(area.x + 76, area.y + 30, area.width - 86, 51), record);
+    }
+
+    private void HistoryOpponentName(Rect area, Record record)
+    {
+        const string separator = " / ";
+        string opponent = record.Opponent;
+        int split = record.Multiplayer || string.IsNullOrEmpty(opponent)
+                        ? -1
+                        : opponent.IndexOf(separator, StringComparison.Ordinal);
+        if (split < 0)
+        {
+            Text(area, opponent, 19, white, false, true);
+            return;
+        }
+
+        const float nameHeight = 28;
+        Text(R(area.x, area.y, area.width, nameHeight), opponent.Substring(0, split), 18, white, false, true);
+        Text(R(area.x, area.y + nameHeight, area.width, area.height - nameHeight),
+             opponent.Substring(split + separator.Length), 16, muted, false, true);
+    }
+
+    private static string HistoryConditions(Record first, Record second)
+    {
+        if (second == null)
+            return "もう1［件{けん}］あると［比{くら}］べられるよ。";
+        if (first.Multiplayer != second.Multiplayer)
+            return (first.Multiplayer ? "A" : "B") + "だけ\n「みんなでバトル」だよ。";
+        if (first.Multiplayer)
+            return "どちらも みんなでバトル。\n［相手{あいて}］の［設定{せってい}］はわからないよ。";
+        if (first.Version != second.Version)
+            return "ゲームの［版{はん}］が［違{ちが}］うよ。";
+        if (first.Version != ProfileVersion)
+            return "［前{まえ}］の［版{はん}］の［記録{きろく}］。\nはじまりは わからないよ。";
+        bool sameOpponent = first.Enemy == second.Enemy && first.Opponent == second.Opponent;
+        bool sameSeed = first.Seed == second.Seed;
+        if (sameOpponent && sameSeed)
+            return "［相手{あいて}］とはじまりが\n［同{おな}］じだよ。";
+        if (!sameOpponent && !sameSeed)
+            return "［相手{あいて}］とはじまりが\n［違{ちが}］うよ。";
+        return sameOpponent ? "はじまりが［違{ちが}］うよ。" : "［相手{あいて}］が［違{ちが}］うよ。";
     }
 
     private static string HistoryMetric(Record record, int metric)
