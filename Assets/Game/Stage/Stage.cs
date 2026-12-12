@@ -32,6 +32,9 @@ public sealed partial class Stage : MonoBehaviour
     const int RibbonCount = 64;
     readonly Vector3[] ribbonVertices = new Vector3[RibbonCount * 4];
     BattleFrame frame;
+    BattleFrame nextFrame;
+    int enemySide = 1;
+    float enemyRelease = -10;
     float frameStarted;
     float frameDuration;
     int preview = -1;
@@ -76,6 +79,8 @@ public sealed partial class Stage : MonoBehaviour
         instance.drawnPreview = -1;
         instance.previewReadout = "";
         instance.frame = null;
+        instance.nextFrame = null;
+        instance.enemyRelease = -10;
         instance.finished = false;
         instance.started = Time.time;
         if (!dress)
@@ -175,12 +180,15 @@ public sealed partial class Stage : MonoBehaviour
         instance.lens.transform.rotation = Quaternion.identity;
         instance.lens.fieldOfView = 30;
         instance.cameraReady = false;
+        Shader.SetGlobalFloat("_ParamonIgnition", 0);
         instance.gameObject.SetActive(false);
     }
 
     public static void FaceOutfit(bool back) => instance.turn = (back ? 0 : 180) - ShowcaseFacing;
 
     public static void Turn(float degrees) => instance.turn += degrees;
+
+    internal static int RaisedFeet => instance.actors[0].RaisedFeet | (instance.actors[1].RaisedFeet << 4);
 
     public static void React() => instance.reacted = Time.time;
 
@@ -214,12 +222,14 @@ public sealed partial class Stage : MonoBehaviour
         bool restore = seek || stage.frame != previous;
         if (restore)
         {
-            while (first > 0 && clock - frames[first - 1].Time < ImpactDuration)
+            // 発芽と跳躍の途中でも、技を放った刻みを復元する。
+            while (first > 0 && clock - frames[first - 1].Time < EnemyReleaseMemory)
                 first--;
             // 最初に表示する命中や弾にも、一つ前のフレームを渡して進行方向を復元する。
             stage.frame = first > 0 ? frames[first - 1] : null;
             stage.lastImpact[0] = -10;
             stage.lastImpact[1] = -10;
+            stage.enemyRelease = -10;
         }
 
         for (int i = first; i <= index; i++)
@@ -237,6 +247,8 @@ public sealed partial class Stage : MonoBehaviour
         var next = frames[nextIndex];
         int playerSide = localSecond ? 1 : 0;
         int enemySide = 1 - playerSide;
+        stage.enemySide = enemySide;
+        stage.nextFrame = next;
         stage.nextPositions[playerSide] = new Vector3(next.PlayerX, 0, next.PlayerZ);
         stage.nextPositions[enemySide] = new Vector3(next.EnemyX, 0, next.EnemyZ);
         stage.nextDirections[playerSide] = Quaternion.Euler(0, next.PlayerFacing, 0);
@@ -287,11 +299,14 @@ public sealed partial class Stage : MonoBehaviour
         if (stage.frame == current)
             return;
         bool first = stage.frame == null;
+        if (!first && current.EnemyAmmo < stage.frame.EnemyAmmo &&
+            stage.frame.EnemyAction == BattleAction.Ability)
+            stage.enemyRelease = current.Time;
         stage.MatchProjectiles(current);
-        stage.Sync(localSecond ? 1 : 0, current.PlayerX, current.PlayerZ, current.PlayerFacing,
+        stage.Sync(current, localSecond ? 1 : 0, current.PlayerX, current.PlayerZ, current.PlayerFacing,
                    current.PlayerAction, current.PlayerHit, current.PlayerElement, first, playerOwned: true,
                    restart: !first && ActionBegan(stage.frame, current, true));
-        stage.Sync(localSecond ? 0 : 1, current.EnemyX, current.EnemyZ, current.EnemyFacing,
+        stage.Sync(current, localSecond ? 0 : 1, current.EnemyX, current.EnemyZ, current.EnemyFacing,
                    current.EnemyAction, current.EnemyHit, current.EnemyElement, first, playerOwned: false,
                    restart: !first && ActionBegan(stage.frame, current, false));
         stage.frame = current;
@@ -320,7 +335,7 @@ public sealed partial class Stage : MonoBehaviour
         }
     }
 
-    void Sync(int side, float x, float z, float bearing, BattleAction action, bool hit, BattleElement element,
+    void Sync(BattleFrame current, int side, float x, float z, float bearing, BattleAction action, bool hit, BattleElement element,
               bool first, bool playerOwned, bool restart)
     {
         targets[side] = new Vector3(x, 0, z);
@@ -331,9 +346,24 @@ public sealed partial class Stage : MonoBehaviour
                                              : new Vector3(frame.EnemyX, 0, frame.EnemyZ);
         dodgeMotion[side] = targets[side] - previousPosition;
         if (hit)
-            RecordImpact(side, action == BattleAction.Guard, playerOwned);
-        SetPose(side, action == BattleAction.Move ? "run" : action.ToString().ToLowerInvariant(), restart);
+            RecordImpact(current, side, action == BattleAction.Guard, playerOwned);
+        SetPose(side, ActionPose(action), restart);
     }
+
+    static string ActionPose(BattleAction action) => action switch
+    {
+        BattleAction.Attack => "attack",
+        BattleAction.Charge => "charge",
+        BattleAction.Guard => "guard",
+        BattleAction.Dodge => "dodge",
+        BattleAction.Heal => "heal",
+        BattleAction.Refill => "refill",
+        BattleAction.Wait => "wait",
+        BattleAction.Move => "run",
+        BattleAction.Melee => "melee",
+        BattleAction.Ability => "ability",
+        _ => "idle"
+    };
 
     public static void LineUp(float progress)
     {
@@ -440,8 +470,12 @@ public sealed partial class Stage : MonoBehaviour
         effectTriangles.Clear();
         float age = Time.time - started;
         bool home = !actors[1] && !dress && !celebration;
+        if (home && Capture.MotionTime >= 0)
+            age = Capture.MotionTime;
+        Shader.SetGlobalFloat("_ParamonIgnition", home ? Mathf.Clamp01(1 - age / .8f) : 0);
         atmosphere = Mathf.MoveTowards(atmosphere, home || celebration ? 1 : 0, Time.deltaTime * 3);
         float sceneTime = selection && Capture.MotionTime >= 0 ? Capture.MotionTime : ActionTime;
+        Shader.SetGlobalFloat("_ParamonClothTime", home ? age : sceneTime);
         landscape.Atmosphere(frame == null ? atmosphere : 0, sceneTime);
         if (celebration)
             PresentResult(age);
@@ -469,9 +503,14 @@ public sealed partial class Stage : MonoBehaviour
             else
                 Aim(new Vector3(.05f, 1.31f, -5.82f), new Vector3(.05f, .965f, 0), 32);
         }
+        bool enemyHidden = frame != null && !finished && frame.EnemyHidden;
+        if (actors[enemySide] && actors[enemySide].gameObject.activeSelf == enemyHidden)
+            actors[enemySide].gameObject.SetActive(!enemyHidden);
         for (int side = 0; side < 2; side++)
             if (actors[side])
             {
+                if (enemyHidden && side == enemySide)
+                    continue;
                 float impact = ActionTime - lastImpact[side];
                 var actor = actors[side];
                 var pose = poses[side];
@@ -499,11 +538,16 @@ public sealed partial class Stage : MonoBehaviour
                         frame == null
                             ? -1
                             : Mathf.Sign(Vector3.Dot(directions[side] * Vector3.right, dodgeMotion[side]));
-                    actor.Pose(pose, phase, jolt, dodgeSide);
+                    if (frame != null && side == enemySide &&
+                        (pose == "ability" || (pose == "wait" && ActionTime - enemyRelease < .24f)))
+                        PoseEnemy(actor, phase, jolt, dodgeSide);
+                    else
+                        actor.Pose(pose, phase, jolt, dodgeSide);
                 }
                 DrawActionEffect(side, actor.transform, pose, phase, impact);
             }
-        landscape.Shadows(lens, actors[0], actors[1]);
+        landscape.Shadows(lens, enemyHidden ? actors[1 - enemySide] : actors[0],
+                          enemyHidden ? null : actors[1]);
         PresentEffects();
     }
 
@@ -517,8 +561,14 @@ public sealed partial class Stage : MonoBehaviour
             body.position = Vector3.Lerp(targets[i], nextPositions[i], blend);
             body.rotation = Quaternion.Slerp(directions[i], nextDirections[i], blend);
         }
+        if (!finished)
+            actors[enemySide].transform.position += Vector3.up *
+                Mathf.Lerp(frame.EnemyHeight, nextFrame?.EnemyHeight ?? frame.EnemyHeight, progress);
         Vector3 a = actors[0].transform.position, b = actors[1].transform.position;
+        a.y = b.y = 0;
         var focus = (a + b) * .5f + Vector3.up;
+        if (!finished)
+            focus.y += actors[enemySide].transform.position.y * .32f;
         float orbit = Mathf.LerpAngle(orbitStart, orbitEnd, progress);
         float distance = Mathf.Max(7.8f, Vector3.Distance(a, b) * 1.08f + 3.30f);
         if (!replay && finished && winner >= 0)
@@ -545,7 +595,10 @@ public sealed partial class Stage : MonoBehaviour
             focus -= angle * Vector3.up * (distance * .049f);
         Aim(focus + angle * Vector3.back * distance + offset, focus + offset, 36);
         if (!finished && lineUp >= 1)
+        {
             DrawProjectiles();
+            DrawEnemyAttacks(progress);
+        }
     }
 }
 }

@@ -33,10 +33,12 @@ Shader "PARAMON/Pulse"
             half4 frag(Output input) : SV_Target
             {
                 half falloff = saturate(1.0h - dot(input.profile, input.profile));
-                falloff *= falloff;
-                // 弱い外光で背景を透かし、芯だけが色を持つ。
-                half alpha = input.tint.a * falloff;
-                return half4(input.tint.rgb * falloff, alpha * (0.37h + 0.57h * alpha));
+                half halo = falloff * falloff;
+                half core = halo * halo;
+                half emission = lerp(halo, core, 0.48h);
+                // 光の裾は加算に近づけ、芯の重なりだけを抑える。
+                half alpha = input.tint.a * emission;
+                return half4(input.tint.rgb * emission, alpha * (0.25h + 0.66h * alpha));
             }
             ENDCG
         }

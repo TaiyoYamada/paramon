@@ -364,6 +364,21 @@ public sealed partial class Stage
                 previousColor = color;
             }
         }
+
+        // 弾から離れた後流を先に広げ、細い筋が後ろへ抜けるようにする。
+        for (int i = 0; i < 6; i++)
+        {
+            float cycle = Mathf.Repeat(ActionTime * (2.7f + i * .11f) + i * .381966f, 1);
+            float t = .15f + cycle * .85f;
+            float angle = i * 2.39996f + cycle * (element == BattleElement.Fire ? 2.1f : .65f);
+            Vector3 radial = up * Mathf.Cos(angle) + side * Mathf.Sin(angle);
+            float reach = (.07f + cycle * cycle * .28f) * visibility;
+            Vector3 head = point - forward * (length * t) + radial * reach;
+            Vector3 tail = head - forward * (length * (.08f + .13f * cycle)) + radial * (.045f * cycle);
+            float fade = Mathf.Sin(cycle * Mathf.PI) * visibility;
+            Color hot = Opacity(Color.Lerp(tint, Ivory, .37f), fade * .56f);
+            Streak(head, tail, .017f * fade, .003f, hot, Opacity(tint, 0), soft: true);
+        }
     }
 
     void DrawProjectiles()
@@ -402,7 +417,9 @@ public sealed partial class Stage
         AddPulseLight(point, color, ProjectileLightStrength);
     }
 
-    void RecordImpact(int side, bool guarded, bool playerOwned)
+    readonly int[] impactModels = new int[2];
+
+    void RecordImpact(BattleFrame current, int side, bool guarded, bool playerOwned)
     {
         Vector3 center = targets[side] + Vector3.up * ProjectileHeight;
         var direction = directions[side] * Vector3.forward;
@@ -424,6 +441,7 @@ public sealed partial class Stage
                 }
             }
 
+        impactModels[side] = playerOwned ? EnemyImpact(current, center, ref direction, ref tint) : 0;
         lastImpact[side] = ActionTime;
         guardedImpacts[side] = guarded;
         impactDirections[side] = direction;
@@ -443,6 +461,8 @@ public sealed partial class Stage
         Vector3 direction = impactDirections[side];
         bool guarded = guardedImpacts[side];
         Color tint = guarded ? GuardLight : impactColors[side];
+        if (impactModels[side] != 0)
+            DrawEnemyImpact(impactModels[side], point, direction, tint, age, guarded);
         if (age < ImpactLightDuration)
             AddPulseLight(point, tint, 1.1f * (1 - age / ImpactLightDuration));
         float fade = 1 - age / ImpactDuration;
@@ -458,20 +478,24 @@ public sealed partial class Stage
         FieldRing(point + direction * .025f, right, Vector3.up, .09f + distance * (guarded ? .48f : .32f),
                   .085f * fade, .42f, guarded ? 3 : 2,
                   Opacity(Color.Lerp(tint, Ivory, .55f), fade * (guarded ? .95f : .65f)));
-        for (int i = 0; i < 9; i++)
+        int sparks = guarded ? 11 : 15;
+        for (int i = 0; i < sparks; i++)
         {
-            float angle = i * 2.4f + (side == 0 ? 0 : .6f);
+            float angle = i * 2.39996f + side * .6f;
             Vector3 spread = right * Mathf.Cos(angle) + Vector3.up * Mathf.Sin(angle);
-            Vector3 velocity = spread * (.52f + (i % 4) * .14f) + direction * (guarded ? .44f : .24f);
-            var tip = point + velocity * (.05f + distance * (guarded ? .53f : .72f)) +
-                      Vector3.down * (age * age * 2.3f);
-            var tail = tip - velocity * (.26f * fade + .04f);
-            var cross = Vector3.Cross(velocity, view.forward).normalized * (.047f * fade);
-            Color hot = Opacity(Color.Lerp(tint, Ivory, .7f), fade * .94f);
-            Color ember = Opacity(tint, 0);
-            EffectTip(tail, tip + cross, tip - cross, ember, hot);
-            if (i % 3 == 0)
-                GlowDisc(tip, view.right * .078f, view.up * .078f, Opacity(tint, fade * .64f));
+            float speed = 1.25f + (i % 7) * .39f;
+            Vector3 velocity = spread * speed + direction * (guarded ? 1.42f : .60f + (i % 3) * .34f);
+            float gravity = guarded ? 2.9f : 7.4f;
+            float ageTail = Mathf.Max(0, age - (.028f + (i % 4) * .014f));
+            Vector3 tip = point + velocity * age + Vector3.down * (.5f * gravity * age * age);
+            Vector3 tail = point + velocity * ageTail + Vector3.down * (.5f * gravity * ageTail * ageTail);
+            float intensity = Mathf.Pow(fade, 1.05f + (i % 5) * .22f);
+            float width = (.015f + (i % 3) * .008f) * fade;
+            Color hot = Opacity(Color.Lerp(tint, Ivory, .72f), intensity * .94f);
+            Streak(tip, tail, width, .003f, hot, Opacity(tint, 0), soft: true);
+            if (i % 4 == 0)
+                GlowDisc(tip, view.right * (.04f + width), view.up * (.04f + width),
+                         Opacity(tint, intensity * .67f));
         }
 
         if (!guarded)
@@ -482,11 +506,13 @@ public sealed partial class Stage
         }
     }
 
-    void DrawGuard(Vector3 center, Vector3 forward, float phase, float impact, bool guarded)
+    void DrawGuard(int side, Vector3 center, Vector3 forward, float phase, float impact)
     {
         const int bands = 5;
         float arrive = Mathf.SmoothStep(.53f, 1, phase / .11f);
+        bool guarded = guardedImpacts[side];
         float flare = guarded && impact >= 0 ? Mathf.Clamp01(1 - impact / .20f) : 0;
+        float reflectionRadius = .045f + .93f * (1 - flare);
         // 着弾の反射が消えてから球面の反射を戻す。
         float light = guarded && impact >= 0 ? Mathf.Clamp01((impact - ImpactLightDuration) / .06f) : 1;
         AddPulseLight(center + forward * .65f, GuardLight, .23f * arrive * light);
@@ -503,9 +529,16 @@ public sealed partial class Stage
                 Vector3 radial = ShellRing[i];
                 Vector3 offset = right * (radial.x * .66f) + Vector3.up * (radial.y * .78f);
                 float highlight = row == bands ? Mathf.Max(0, radial.y + radial.x * .23f) : 0;
-                Color tint = Color.Lerp(GuardLight, Ivory, .32f * highlight + .32f * flare);
-                EffectVertex(center + offset * spread + forward * depth,
-                             Opacity(tint, Mathf.Min(.92f, rim + flare * .12f) * arrive));
+                Vector3 surface = center + offset * spread + forward * depth;
+                float reflection = 0;
+                if (flare > 0)
+                {
+                    float distance = Vector3.Distance(surface, impactPoints[side]);
+                    reflection = flare * Mathf.Clamp01(1 - Mathf.Abs(distance - reflectionRadius) / .24f);
+                    reflection *= reflection;
+                }
+                Color tint = Color.Lerp(GuardLight, Ivory, .32f * highlight + .50f * reflection);
+                EffectVertex(surface, Opacity(tint, Mathf.Min(.92f, rim + reflection * .39f) * arrive));
                 if (row == bands)
                     continue;
                 int a = start + row * ShellSides + i;
@@ -515,8 +548,9 @@ public sealed partial class Stage
             }
         }
 
-        FieldRing(center + forward * .71f, right * .91f, Vector3.up * 1.10f, .51f, .035f, .30f, 3,
-                  Opacity(GuardLight, arrive * (.61f + flare * .24f)));
+        float rotation = .38f + .18f * Mathf.Sin(phase * 2.6f);
+        FieldRing(center + forward * .71f, right * .91f, Vector3.up * 1.10f, .51f, .035f, rotation, 3,
+                  Opacity(GuardLight, arrive * (.42f + flare * .28f)));
     }
 
     void DrawRestore(Vector3 ground, float phase, bool heal)
@@ -539,6 +573,22 @@ public sealed partial class Stage
             var point = ground + radial * (heal ? .72f : .83f - progress * .36f) + Vector3.up * height;
             var across = view.right * .106f;
             var up = view.up * .106f;
+            var trail = point;
+            float angularSpeed = heal ? .65f : 1.65f;
+            for (int segment = 1; segment <= 4; segment++)
+            {
+                float behind = segment * .047f;
+                float previousAngle = angle - behind * angularSpeed;
+                var previousRadial = new Vector3(Mathf.Cos(previousAngle), 0, Mathf.Sin(previousAngle));
+                float previousHeight = height + behind * (heal ? -1.36f : 1.64f);
+                float reach = heal ? .72f : .83f - (progress - behind) * .36f;
+                var next = ground + previousRadial * reach + Vector3.up * previousHeight;
+                Color start = Opacity(tint, fade * .69f * (1 - (segment - 1) / 4f));
+                Color end = Opacity(tint, fade * .69f * (1 - segment / 4f));
+                Streak(trail, next, .039f - (segment - 1) * .008f, .039f - segment * .008f, start, end,
+                       soft: true);
+                trail = next;
+            }
             GlowDisc(point, across * 1.55f, up * 1.55f, Opacity(tint, fade * .6f));
             Color solid = Opacity(Color.Lerp(tint, Ivory, .55f), fade);
             if (heal)
@@ -650,14 +700,14 @@ public sealed partial class Stage
         Vector3 forward = actor.forward;
         var center = ground + Vector3.up * 1.02f;
         if (pose == "guard")
-            DrawGuard(center, forward, phase, impact, guardedImpacts[side]);
+            DrawGuard(side, center, forward, phase, impact);
         else if (pose == "heal" || pose == "refill")
             DrawRestore(ground, phase, pose == "heal");
         else if (pose == "melee")
             DrawMelee(actors[side], phase);
         else if (pose == "dodge")
             DrawDodge(side, actors[side], phase);
-        else if (pose == "charge" || pose == "ability")
+        else if (pose == "charge" || (pose == "ability" && (frame == null || side != enemySide)))
         {
             bool charging = pose == "charge";
             var point = center + forward * .52f;
@@ -720,14 +770,22 @@ public sealed partial class Stage
                 FieldRing(point, view.right, view.up, radius * 1.36f, radius * .31f, phase * 4, 3,
                           Opacity(tint, .89f));
             }
-            for (int i = 0; i < 3; i++)
+            int count = charging ? 9 : 3;
+            for (int i = 0; i < count; i++)
             {
-                float cycle = Mathf.Repeat(phase * 1.72f + i * .37f, 1);
-                float angle = phase * 3 + i * (2 * Mathf.PI / 3);
-                var ray = view.right * Mathf.Cos(angle) + view.up * Mathf.Sin(angle);
-                var spark = point + ray * (radius * (2.1f - 1.4f * cycle));
-                GlowDisc(spark, view.right * .044f, view.up * .044f,
-                         Opacity(Color.Lerp(tint, Ivory, .58f), Mathf.Sin(Mathf.PI * cycle)));
+                float cycle = Mathf.Repeat(phase * (1.38f + i * .057f) + i * .381966f, 1);
+                float angle = phase * 2.5f + i * 2.39996f + cycle * cycle * 2.9f;
+                Vector3 ray = view.right * Mathf.Cos(angle) + view.up * Mathf.Sin(angle);
+                float reach = radius * (2.9f - 2.45f * cycle);
+                var spark = point + ray * reach + view.forward * (radius * Mathf.Sin(angle * .5f) * .49f);
+                float previousAngle = angle - .15f - cycle * .36f;
+                Vector3 previousRay = view.right * Mathf.Cos(previousAngle) + view.up * Mathf.Sin(previousAngle);
+                var tail = spark - ray * reach + previousRay * (reach + radius * .42f);
+                float fade = Mathf.Sin(Mathf.PI * cycle) * (.46f + energy * .46f);
+                Color hot = Opacity(Color.Lerp(tint, Ivory, .63f), fade);
+                Streak(spark, tail, .015f, .003f, hot, Opacity(tint, 0), soft: true);
+                if (i % 3 == 0)
+                    GlowDisc(spark, view.right * .036f, view.up * .036f, hot);
             }
         }
 
