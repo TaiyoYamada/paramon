@@ -182,7 +182,7 @@ public sealed class Stage : MonoBehaviour
         else if (actors[1])
         {
             actors[0].transform.SetPositionAndRotation(Vector3.left * 1.35f, Quaternion.Euler(0, 133, 0));
-            actors[1].transform.SetPositionAndRotation(Vector3.right * .84f, Quaternion.Euler(0, 219, 0));
+            actors[1].transform.SetPositionAndRotation(Vector3.right * .49f, Quaternion.Euler(0, 233, 0));
             lens.fieldOfView = selection ? 45 : 34;
             lens.transform.position = new Vector3(0, 1.73f, -7.3f);
             lens.transform.LookAt(new Vector3(0, selection ? .13f : 1.02f, 0));
