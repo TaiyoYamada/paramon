@@ -548,7 +548,7 @@ public sealed class ActorModel : MonoBehaviour
 
             breath = .81f * Mathf.Sin(phase * 2.31f) + .19f * Mathf.Sin(phase * 4.89f - .45f);
             breathScale = Mathf.Lerp(.35f, 1, wake) * (1 - .54f * encouragement);
-            weightX = Mathf.Lerp(.012f, .036f, wake) + (.038f * adjust - .028f * listen) * idle +
+            weightX = Mathf.Lerp(.012f, .063f, wake) + (.029f * adjust - .042f * listen) * idle +
                       .016f * wave - .040f * encouragement;
             weightZ = -.031f + (.016f * checkDeck + .020f * straighten) * idle - .028f * anticipation +
                       .072f * encouragement;
@@ -556,7 +556,7 @@ public sealed class ActorModel : MonoBehaviour
                    .007f * straighten * idle;
             tilt = Mathf.Lerp(5, 1.5f, wake) + (3 * checkDeck - 3 * straighten) * idle +
                    9.5f * encouragement - 4 * anticipation;
-            lean = 1.8f + (4 * adjust + 2 * listen) * idle - 4 * wave + 2.8f * encouragement;
+            lean = 3.8f + (3 * adjust + 2 * listen) * idle - 4 * wave + 2.8f * encouragement;
             twist = -5 + (13 * followScan - 4 * adjust) * idle - 2 * wave + encouragement - promptFocus;
             look = Mathf.Lerp(12, 1, wake) + (-4 * scan + 8 * checkDeck - 3 * straighten) * idle +
                    11 * nod - 4 * notice;
@@ -582,7 +582,7 @@ public sealed class ActorModel : MonoBehaviour
             guard = -13 - 3 * breath;
             spread = 7 + 3 * wave;
             shoulder = 8 * adjust * idle;
-            hip = .20f * wake * (1 - wave) * (1 - encouragement) * (1 + adjust * idle);
+            hip = wake * (1 - wave) * (1 - encouragement) * (1 - .72f * listen * idle);
             break;
         case "dress":
             float inspect = Mathf.SmoothStep(0, 1, reactionAge / .14f) *
@@ -599,12 +599,19 @@ public sealed class ActorModel : MonoBehaviour
                 Mathf.SmoothStep(0, 1, phase / .19f) * (1 - Mathf.SmoothStep(0, 1, (phase - .19f) / .21f));
             victory = Mathf.SmoothStep(0, 1, (phase - .15f) / .32f) *
                       Mathf.SmoothStep(1, .79f, (phase - .53f) / .50f);
-            twist = 8 * victory;
-            sink = .049f * gatherVictory;
-            look = -7 + 8 * gatherVictory - 6 * victory;
-            headYaw = -5;
-            hip = 1;
-            spread = 9 + 4 * victory;
+            float pump = HomeGesture(phase, .73f, .17f, .03f, .25f);
+            float proud = Mathf.SmoothStep(0, 1, (phase - .62f) / .62f);
+            victory += .16f * pump;
+            twist = 13 * victory - 12 * gatherVictory;
+            sink = .094f * gatherVictory + .019f * proud - .013f * pump;
+            look = -4 + 13 * gatherVictory - 13 * victory + 17 * proud;
+            lean = 7 * victory - 3 * gatherVictory;
+            weightX = .067f * victory;
+            headYaw = Mathf.Lerp(-18, 3, proud);
+            headRoll = -7 * proud;
+            wink = HomeGesture(phase, 1.25f, .056f, .079f, .13f);
+            hip = .35f + .65f * proud;
+            spread = 11 - 7 * proud;
             break;
         case "tryAgain":
             float disappointment =
@@ -819,7 +826,8 @@ public sealed class ActorModel : MonoBehaviour
         else
         {
             body.localPosition = weight + pelvis - body.localRotation * pelvis;
-            float stagger = FourLegged ? .015f : home ? -.158f : action == "dress" ? 0 : .10f;
+            float stagger = FourLegged ? .015f : home ? -.182f : action == "dress" ? 0 :
+                            action == "award" ? -.128f : .10f;
             GroundLegs(body, phase * speed / (2 * Mathf.PI), pace * launch, stagger, sidestep);
         }
         Turn("Head", look - tilt * .54f, headYaw - twist * .55f, headRoll - stride * 5 - lean * .45f);
@@ -919,15 +927,18 @@ public sealed class ActorModel : MonoBehaviour
             float encouragementFist = i == 0 ? encouragement : 0;
             float shoulderShift = i == 0 ? shoulder : -shoulder * .55f;
             float sway = i == 1 ? waveSway : 0;
-            Turn(side + "Arm",
-                 mass * (-step * 32 + arms - strike) - 82 * salute - handOnHip * 7 - fist * 111 -
-                     28 * encouragementFist + shoulderShift,
+            // 腰に手を置く間は、呼吸で手袋がベルトから離れないようにする。
+            float armPitch = mass * (-step * 32 + arms - strike) - 82 * salute - fist * 111 -
+                             28 * encouragementFist + shoulderShift;
+            float armRoll = mirror * (spread + 23 * salute + fist * 9 + shoulderShift * .4f) + sway * .35f;
+            Turn(side + "Arm", Mathf.Lerp(armPitch, 14, handOnHip),
                  i == 1 ? handYaw : 27 * encouragementFist,
-                 mirror * (spread + 23 * salute + handOnHip * 20 + fist * 9 + shoulderShift * .4f) + sway * .35f);
-            Turn(side + "Forearm",
-                 mass * (-Mathf.Abs(step) * 28 + guard - (i == 1 ? handCurl : 0)) - 58 * salute -
-                     handOnHip * 9 - fist * 36 - 75 * encouragementFist,
-                 mirror * guard * .34f + 10 * encouragementFist, -mirror * handOnHip * 65 + sway);
+                 Mathf.Lerp(armRoll, 12, handOnHip));
+            float elbow = mass * (-Mathf.Abs(step) * 28 + guard - (i == 1 ? handCurl : 0)) -
+                          58 * salute - fist * 36 - 75 * encouragementFist;
+            Turn(side + "Forearm", Mathf.Lerp(elbow, -42, handOnHip),
+                 Mathf.Lerp(mirror * guard * .34f + 10 * encouragementFist, -4, handOnHip),
+                 -handOnHip * 59 + sway);
             if (species == 0 && i == 1)
             {
                 // 前腕の装甲を保ったまま、手のひらだけをこちらへ向ける。

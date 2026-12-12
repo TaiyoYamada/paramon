@@ -27,10 +27,8 @@ public sealed partial class Stage : MonoBehaviour
     bool celebration;
     bool compareResults;
     int outcome;
-    Mesh confetti;
     GameObject ribbons;
-    const int RibbonCount = 64;
-    readonly Vector3[] ribbonVertices = new Vector3[RibbonCount * 4];
+    Material foil;
     BattleFrame frame;
     BattleFrame nextFrame;
     int enemySide = 1;
@@ -51,6 +49,10 @@ public sealed partial class Stage : MonoBehaviour
     float orbitStart, orbitEnd;
     float lineUp;
     float reacted = -10;
+    bool homeEncouragement;
+    float homePromptFocus;
+    bool promptHeld;
+    float ReactionClock => Capture.MotionTime >= 0 ? Capture.MotionTime : Time.time;
     bool cameraReady;
     float atmosphere;
 
@@ -86,6 +88,9 @@ public sealed partial class Stage : MonoBehaviour
         if (!dress)
             instance.turn = 0;
         instance.reacted = -10;
+        instance.homeEncouragement = false;
+        instance.homePromptFocus = 0;
+        instance.promptHeld = false;
         instance.Spawn(0, leftModel, outfit);
         instance.Spawn(1, rightModel, otherOutfit ?? new int[6]);
         instance.lens.rect = new Rect(0, 0, 1, 1);
@@ -131,16 +136,16 @@ public sealed partial class Stage : MonoBehaviour
 
     void LightStage(bool indoor, int arena)
     {
-        RenderSettings.ambientSkyColor = indoor ? new Color(.77f, .80f, .84f) : new Color(.86f, .87f, .91f);
+        RenderSettings.ambientSkyColor = indoor ? new Color(.69f, .77f, .85f) : new Color(.86f, .87f, .91f);
         RenderSettings.ambientEquatorColor =
-            indoor ? new Color(.59f, .58f, .57f) : new Color(.68f, .63f, .57f);
+            indoor ? new Color(.59f, .59f, .61f) : new Color(.68f, .63f, .57f);
         RenderSettings.ambientGroundColor =
-            indoor ? new Color(.37f, .32f, .27f) : new Color(.39f, .35f, .30f);
-        sun.color = indoor ? new Color(1, .94f, .87f) : new Color(1, .91f, .79f);
-        sun.intensity = indoor ? .84f : 1.10f;
-        sun.transform.rotation = indoor ? Quaternion.Euler(34, 41, 0) : Quaternion.Euler(43, 26, 0);
-        rim.color = indoor ? new Color(1, .90f, .78f) : new Color(.73f, .85f, 1);
-        rim.intensity = indoor ? .91f : .77f;
+            indoor ? new Color(.42f, .36f, .32f) : new Color(.39f, .35f, .30f);
+        sun.color = indoor ? new Color(1, .89f, .75f) : new Color(1, .91f, .79f);
+        sun.intensity = indoor ? .78f : 1.10f;
+        sun.transform.rotation = indoor ? Quaternion.Euler(35, -133, 0) : Quaternion.Euler(43, 26, 0);
+        rim.color = indoor ? new Color(.71f, .88f, 1) : new Color(.73f, .85f, 1);
+        rim.intensity = indoor ? .48f : .77f;
         if (!indoor && arena != 0)
         {
             bool orbit = arena == 1;
@@ -154,7 +159,7 @@ public sealed partial class Stage : MonoBehaviour
             rim.intensity = 1.05f;
             sun.color = orbit ? new Color(1, .87f, .82f) : new Color(1, .98f, .95f);
         }
-        rim.transform.rotation = indoor ? Quaternion.Euler(21, 212, 0) : Quaternion.Euler(25, 213, 0);
+        rim.transform.rotation = indoor ? Quaternion.Euler(27, 29, 0) : Quaternion.Euler(25, 213, 0);
     }
 
     void Spawn(int side, int model, int[] outfit)
@@ -190,7 +195,17 @@ public sealed partial class Stage : MonoBehaviour
 
     internal static int RaisedFeet => instance.actors[0].RaisedFeet | (instance.actors[1].RaisedFeet << 4);
 
-    public static void React() => instance.reacted = Time.time;
+    public static void LookAtPrompt(bool pressed) => instance.promptHeld = pressed;
+
+    public static bool React()
+    {
+        var stage = instance;
+        if (!stage.dress && stage.ReactionClock - stage.reacted < 1.05f)
+            return false;
+        stage.reacted = stage.ReactionClock;
+        stage.homeEncouragement = !stage.homeEncouragement;
+        return true;
+    }
 
     public static void Preview(int index, BattleSettings settings, bool replay = false)
     {
@@ -399,25 +414,47 @@ public sealed partial class Stage : MonoBehaviour
     {
         ribbons = new GameObject("Paper confetti");
         ribbons.transform.SetParent(transform, false);
-        confetti = ribbons.AddComponent<MeshFilter>().mesh;
-        confetti.MarkDynamic();
-        confetti.vertices = ribbonVertices;
-        var paper = new Color32[ribbonVertices.Length];
-        var shades =
-            new[] { new Color32(255, 199, 38, 0), new Color32(255, 131, 30, 0), new Color32(80, 206, 221, 0),
-                    new Color32(255, 237, 174, 0), new Color32(239, 100, 73, 0) };
-        var triangles = new List<int>();
-        for (int i = 0; i < RibbonCount; i++)
+        const int strips = 96;
+        const int folds = 6;
+        const int stride = (folds + 1) * 2;
+        var stripsMesh = new Mesh { name = "Confetti" };
+        var vertices = new Vector3[strips * stride];
+        var paper = new Color32[vertices.Length];
+        var shades = new[] { new Color32(255, 189, 33, 255), new Color32(255, 116, 31, 255),
+                             new Color32(64, 216, 202, 255), new Color32(255, 225, 131, 255),
+                             new Color32(255, 95, 61, 255) };
+        var triangles = new int[strips * folds * 6];
+        int index = 0;
+        for (int i = 0; i < strips; i++)
         {
-            int start = i * 4;
-            for (int corner = 0; corner < 4; corner++)
-                paper[start + corner] = shades[i % shades.Length];
-            triangles.AddRange(new[] { start, start + 1, start + 2, start, start + 2, start + 3 });
+            // z に紙ごとの番号を渡す。曲げと飛び方はシェーダーで時刻から求める。
+            for (int segment = 0; segment <= folds; segment++)
+            {
+                int start = i * stride + 2 * segment;
+                float along = 2f * segment / folds - 1;
+                vertices[start] = new Vector3(-1, along, i);
+                vertices[start + 1] = new Vector3(1, along, i);
+                paper[start] = paper[start + 1] = shades[i % shades.Length];
+                if (segment == folds)
+                    continue;
+                triangles[index++] = start;
+                triangles[index++] = start + 1;
+                triangles[index++] = start + 2;
+                triangles[index++] = start + 2;
+                triangles[index++] = start + 1;
+                triangles[index++] = start + 3;
+            }
         }
-        confetti.colors32 = paper;
-        confetti.SetTriangles(triangles, 0);
+
+        stripsMesh.vertices = vertices;
+        stripsMesh.colors32 = paper;
+        stripsMesh.triangles = triangles;
+        stripsMesh.bounds = new Bounds(Vector3.up * 2, new Vector3(9, 6, 6));
+        stripsMesh.UploadMeshData(true);
+        ribbons.AddComponent<MeshFilter>().sharedMesh = stripsMesh;
         var renderer = ribbons.AddComponent<MeshRenderer>();
-        renderer.sharedMaterial = new Material(Resources.Load<Shader>("Wild"));
+        foil = new Material(Resources.Load<Shader>("Wild"));
+        renderer.sharedMaterial = foil;
         renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         renderer.receiveShadows = false;
     }
@@ -432,29 +469,12 @@ public sealed partial class Stage : MonoBehaviour
         Aim(new Vector3(center, 1.34f, -distance), new Vector3(center, compareResults ? .41f : .97f, 0), 32);
         if (outcome <= 0)
             return;
-        ribbons.SetActive(age < 6.2f);
-        if (!ribbons.activeSelf)
-            return;
-        for (int i = 0; i < RibbonCount; i++)
+        if (ribbons.activeSelf)
         {
-            float fall = age - .10f - (i % 17) * .125f;
-            int start = i * 4;
-            float angle = i * 2.39996f;
-            float spread = .21f + Mathf.Min(1.2f, fall * .73f);
-            float y = 2.67f + .42f * Mathf.Cos(angle) - fall * (.57f + (i % 7) * .072f);
-            var point = new Vector3(.24f + Mathf.Sin(angle) * spread + .13f * Mathf.Sin(fall * 3 + angle), y,
-                                    -.18f + Mathf.Cos(angle) * spread);
-            var turn = Quaternion.Euler(fall * 187 + i * 19, fall * 97 + i * 52, fall * 124 + i * 31);
-            float size = fall >= 0 && y > .06f ? .020f + (i % 5) * .003f : 0;
-            Vector3 side = turn * Vector3.right * size;
-            Vector3 end = turn * Vector3.up * (size * 1.6f);
-            ribbonVertices[start] = point - side - end;
-            ribbonVertices[start + 1] = point + side - end;
-            ribbonVertices[start + 2] = point + side + end;
-            ribbonVertices[start + 3] = point - side + end;
+            foil.SetFloat("_WindTime", age);
+            if (age > 4.4f)
+                ribbons.SetActive(false);
         }
-        confetti.vertices = ribbonVertices;
-        confetti.RecalculateBounds();
     }
 
     void LateUpdate()
@@ -469,25 +489,33 @@ public sealed partial class Stage : MonoBehaviour
         bool home = !actors[1] && !dress && !celebration;
         if (home && Capture.MotionTime >= 0)
             age = Capture.MotionTime;
+        if (Capture.Still && (home || celebration))
+            age = home ? 1.18f : 1.1f;
         Shader.SetGlobalFloat("_ParamonIgnition", home ? Mathf.Clamp01(1 - age / .8f) : 0);
         atmosphere = Mathf.MoveTowards(atmosphere, home || celebration ? 1 : 0, Time.deltaTime * 3);
         float sceneTime = selection && Capture.MotionTime >= 0 ? Capture.MotionTime : ActionTime;
-        Shader.SetGlobalFloat("_ParamonClothTime", home ? age : sceneTime);
+        Shader.SetGlobalFloat("_ParamonClothTime", home ? ActorModel.HomeClothTime(age) : sceneTime);
         landscape.Atmosphere(frame == null ? atmosphere : 0, sceneTime);
+        float motion = 0;
         if (celebration)
             PresentResult(age);
         else if (preview >= 0)
             Demonstrate(age);
         else if (frame != null)
-            Follow(age);
+        {
+            motion = Mathf.Clamp01((ActionTime - frameStarted) / motionDuration);
+            Follow(age, motion);
+        }
         else if (actors[1])
         {
-            actors[0].transform.SetPositionAndRotation(Vector3.left * 1.29f, Quaternion.Euler(0, 133, 0));
+            actors[0].transform.SetPositionAndRotation(Vector3.left * (selection ? 1.32f : 1.29f), Quaternion.Euler(0, 133, 0));
             float enemyOffset = selection ? actors[1].DisplayOffset : .58f;
             actors[1].transform.SetPositionAndRotation(
                 Vector3.right * enemyOffset, Quaternion.Euler(0, selection ? actors[1].DisplayYaw : 227, 0));
-            Aim(new Vector3(0, 1.70f, -7.0f), new Vector3(0, selection ? .14f : 1.02f, 0),
-                selection ? 46 : 34);
+            if (selection)
+                Aim(new Vector3(1.82f, 1.75f, -7.2f), new Vector3(1.82f, .17f, 0), 48);
+            else
+                Aim(new Vector3(0, 1.70f, -7.0f), new Vector3(0, 1.02f, 0), 34);
         }
         else
         {
@@ -498,7 +526,7 @@ public sealed partial class Stage : MonoBehaviour
             if (dress)
                 Aim(new Vector3(0, 1.37f, -5.82f), new Vector3(0, 1.02f, 0), 35);
             else
-                Aim(new Vector3(.05f, 1.31f, -5.82f), new Vector3(.05f, .965f, 0), 32);
+                Aim(new Vector3(.05f, 1.31f, -5.82f), new Vector3(.05f, .976f, 0), 29.6f);
         }
         bool enemyHidden = frame != null && !finished && frame.EnemyHidden;
         if (actors[enemySide] && actors[enemySide].gameObject.activeSelf == enemyHidden)
@@ -512,15 +540,21 @@ public sealed partial class Stage : MonoBehaviour
                 var actor = actors[side];
                 var pose = poses[side];
                 float phase = ActionTime - posesSince[side];
-                // 色違いを並べたとき、起動速度によって一体だけ目を閉じないようにする。
-                if (selection && Capture.Active)
+                // 立ち姿を比べるとき、読み込み時間によって一体だけ目を閉じないようにする。
+                if (selection && frame == null && Capture.Active)
                     phase = Capture.MotionTime < 0 ? 1.25f : Capture.MotionTime;
                 if (celebration)
                     actor.Pose(outcome > 0 ? "award" : outcome < 0 ? "tryAgain" : "draw", age);
                 else if (home)
-                    actor.Pose("home", age, reactionAge: Time.time - reacted);
+                {
+                    homePromptFocus = Mathf.MoveTowards(homePromptFocus, promptHeld ? 1 : 0,
+                                                        Time.unscaledDeltaTime / (promptHeld ? .15f : .25f));
+                    actor.Pose("home", age, reactionAge: ReactionClock - reacted,
+                               promptFocus: Mathf.SmoothStep(0, 1, homePromptFocus),
+                               encourage: homeEncouragement);
+                }
                 else if (dress && preview < 0 && frame == null)
-                    actor.Pose("dress", age, reactionAge: Time.time - reacted);
+                    actor.Pose("dress", age, reactionAge: ReactionClock - reacted);
                 else if (lineUp < 1)
                 {
                     actor.Pose("idle", lineUp);
@@ -543,14 +577,19 @@ public sealed partial class Stage : MonoBehaviour
                 }
                 DrawActionEffect(side, actor.transform, pose, phase, impact);
             }
+        // 口やツノから出る光は、今のフレームの関節が動き終わってから置く。
+        if (frame != null && preview < 0 && !celebration && !finished && lineUp >= 1)
+        {
+            DrawProjectiles();
+            DrawEnemyAttacks(motion);
+        }
         landscape.Shadows(lens, enemyHidden ? actors[1 - enemySide] : actors[0],
                           enemyHidden ? null : actors[1]);
         PresentEffects();
     }
 
-    void Follow(float age)
+    void Follow(float age, float progress)
     {
-        float progress = Mathf.Clamp01((ActionTime - frameStarted) / motionDuration);
         float blend = Mathf.Lerp(progress, Mathf.SmoothStep(0, 1, progress), .3f);
         for (int i = 0; i < 2; i++)
         {
@@ -591,12 +630,10 @@ public sealed partial class Stage : MonoBehaviour
         Quaternion angle = Quaternion.Euler(9 - 6 * approach, orbit + 8 * approach, 0);
         if (replay)
             focus -= angle * Vector3.up * (distance * .049f);
-        Aim(focus + angle * Vector3.back * distance + offset, focus + offset, 36);
-        if (!finished && lineUp >= 1)
-        {
-            DrawProjectiles();
-            DrawEnemyAttacks(progress);
-        }
+        if (selection)
+            AimMovePreview(a, b, orbit);
+        else
+            Aim(focus + angle * Vector3.back * distance + offset, focus + offset, 36);
     }
 }
 }

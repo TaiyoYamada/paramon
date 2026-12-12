@@ -274,7 +274,7 @@ public sealed partial class Stage
         if (model is 6 or 7 or 8 or 10 or 15 or 16 or 21 or 22 or 24 or 25 or 29)
             center = MovingAttackPoint(attack, center, progress);
         Vector3 suspended = center + up * ProjectileHeight;
-        Vector3 source = start + up * ProjectileHeight;
+        Vector3 source;
         Color hot = Opacity(Color.Lerp(tint, Ivory, .68f), .92f);
 
         switch (model)
@@ -298,6 +298,8 @@ public sealed partial class Stage
             }
             break;
         case 3:
+            source = actors[enemySide].AbilityOrigin;
+            GlowDisc(source, lens.transform.right * .21f, lens.transform.up * .18f, Opacity(Amber, .88f));
             for (int i = -2; i <= 2; i++)
             {
                 Vector3 tip = end + side * (radius * i * .45f) + up * (.46f + .23f * Mathf.Sin(tick * 7 + i));
@@ -306,11 +308,22 @@ public sealed partial class Stage
                 Streak(mid, tip, .32f, .12f, Opacity(tint, .85f), Opacity(tint, .27f), true);
                 GlowDisc(tip, lens.transform.right * .38f, lens.transform.up * .43f, Opacity(Fire, .58f));
             }
+            // 高温の中心から舞い上がる火の粉。リプレイでもその時刻の位置を再現する。
+            for (int i = 0; i < 19; i++)
+            {
+                float flight = Mathf.Repeat(tick * .69f + i * .618f, 1);
+                float spread = Mathf.Sin(i * 7.14f);
+                Vector3 path = end + side * (radius * spread) + up * (.52f + .12f * (i % 5));
+                Vector3 ember = Vector3.Lerp(source, path, flight) + up * (.48f * flight * flight);
+                Streak(ember, ember - forward * (.05f + .09f * flight) - up * (.07f * flight), .024f,
+                       .006f, Opacity(Amber, .92f), Opacity(tint, .16f), true);
+            }
             break;
         case 4:
             DrawSeed(end, clock, true);
             break;
         case 5:
+            source = actors[enemySide].AbilityOrigin;
             Lance(source, end + up * ProjectileHeight, .24f + .053f * Mathf.Sin(clock * 38), tint);
             DrawOrb(source, forward, .27f, tint, null);
             break;
@@ -406,6 +419,7 @@ public sealed partial class Stage
             AttackBurst(end, StoneDust, tick, 5, 1.12f, .31f);
             break;
         case 18:
+            source = actors[enemySide].AbilityOrigin;
             for (int i = 0; i < 3; i++)
             {
                 float reach = .34f + i * .26f + tick * .075f;
@@ -457,6 +471,7 @@ public sealed partial class Stage
             Petal(thorn - forward * .33f, thorn + forward * .32f, up, .095f, tint);
             break;
         case 26:
+            source = actors[enemySide].AbilityOrigin;
             Lance(source, end + up * ProjectileHeight, .17f, tint);
             Petal(source, end + up * ProjectileHeight, up, .22f * (1 - tick), tint);
             FieldRing(source + forward * .57f, side, up, .26f + tick * .26f, .085f, clock * 8, 3, hot);

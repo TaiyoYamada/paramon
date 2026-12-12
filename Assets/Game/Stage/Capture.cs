@@ -11,6 +11,7 @@ public sealed class Capture : MonoBehaviour
 {
     public static float MotionTime { get; private set; } = -1;
     public static bool Active { get; private set; }
+    public static bool Still { get; private set; }
 
     BinaryWriter audioOutput;
     bool recordingAudio;
@@ -31,10 +32,12 @@ public sealed class Capture : MonoBehaviour
     [RuntimeInitializeOnLoadMethod]
     static void EnableOnRequest()
     {
-        if (Array.IndexOf(Environment.GetCommandLineArgs(), "-paramonCapture") >= 0 ||
+        var args = Environment.GetCommandLineArgs();
+        if (Array.IndexOf(args, "-paramonCapture") >= 0 ||
             Environment.GetEnvironmentVariable("PARAMON_CAPTURE_READY") == "1")
         {
             Active = true;
+            Still = Array.IndexOf(args, "-paramonProfile") < 0 && Array.IndexOf(args, "-paramonFrames") < 0;
             new GameObject("Capture").AddComponent<Capture>();
         }
     }
