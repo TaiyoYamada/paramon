@@ -17,7 +17,9 @@ def read_sizes(log):
     content = log.read_text(encoding="utf-8", errors="replace")
     prefix, header, section = content.rpartition(HEADER)
     if not header:
-        raise ValueError(f"{log} に Used Assets がありません。ビルド時のログを指定してください。")
+        raise ValueError(
+            f"{log} に Used Assets がありません。ビルド時のログを指定してください。"
+        )
 
     sizes = {}
     first_row = prefix.count("\n") + 2
@@ -31,13 +33,19 @@ def read_sizes(log):
         folder, _, name = path.rpartition("/")
         if folder in FOLDERS and name.lower().endswith(".png"):
             sizes[path] = float(value) * UNIT_KIB[unit.lower()]
-    raise ValueError(f"{log} の Used Assets が途中で終わっています。終端の破線がありません。")
+    raise ValueError(
+        f"{log} の Used Assets が途中で終わっています。終端の破線がありません。"
+    )
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("log", type=Path, help="Unity のビルドログ。比較時は古い方を指定")
-    parser.add_argument("new_log", type=Path, nargs="?", help="比較する新しいビルドログ")
+    parser.add_argument(
+        "log", type=Path, help="Unity のビルドログ。比較時は古い方を指定"
+    )
+    parser.add_argument(
+        "new_log", type=Path, nargs="?", help="比較する新しいビルドログ"
+    )
     args = parser.parse_args()
     try:
         old = read_sizes(args.log)
@@ -64,11 +72,15 @@ def main():
 
     print("\nフォルダ別の合計（直下のPNG）")
     for folder in FOLDERS:
-        before = sum(size for path, size in old.items() if path.startswith(folder + "/"))
+        before = sum(
+            size for path, size in old.items() if path.startswith(folder + "/")
+        )
         if new is None:
             print(f"{before:12,.3f}  {folder}")
         else:
-            after = sum(size for path, size in new.items() if path.startswith(folder + "/"))
+            after = sum(
+                size for path, size in new.items() if path.startswith(folder + "/")
+            )
             print(f"{before:12,.3f} {after:12,.3f} {after - before:+12,.3f}  {folder}")
 
 

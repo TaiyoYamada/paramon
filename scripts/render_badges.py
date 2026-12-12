@@ -15,7 +15,6 @@ from mathutils import Matrix, Vector
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import generate_actors as actor
 
-
 OUTPUT = Path(__file__).resolve().parents[1] / "Logs/ArtDirection/Badges"
 
 
@@ -185,7 +184,14 @@ def players():
     actor.hero()
     bpy.context.view_layer.update()
     for group, material, obj in actor.parts:
-        is_head = group in {"Head", "LeftEar", "RightEar", "LeftEye", "RightEye", "Wear01"}
+        is_head = group in {
+            "Head",
+            "LeftEar",
+            "RightEar",
+            "LeftEye",
+            "RightEye",
+            "Wear01",
+        }
         if not is_head or obj.name == "Cap badge":
             obj.hide_render = True
             continue

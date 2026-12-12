@@ -159,6 +159,14 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--samples", type=int, default=40)
     parser.add_argument("--output", type=Path, default=OUTPUT)
-    args = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else [])
+    args = parser.parse_args(
+        sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
+    )
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    render_keys.render(make_tags(), ATLAS_WIDTH * SCALE, ATLAS_HEIGHT * SCALE, args.samples, args.output)
+    render_keys.render(
+        make_tags(),
+        ATLAS_WIDTH * SCALE,
+        ATLAS_HEIGHT * SCALE,
+        args.samples,
+        args.output,
+    )

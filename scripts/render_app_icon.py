@@ -13,8 +13,7 @@ import bpy
 from mathutils import Euler, Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import generate_actors as actor  # noqa: E402
-
+import generate_actors as actor
 
 OUTPUT = Path(__file__).resolve().parents[1] / "Logs/ArtDirection/AppIcon"
 DESIGNS = {
@@ -68,20 +67,26 @@ def build_hero(name):
     actor.hero()
     pivots = {group: actor.blender(point) for group, (_, point) in actor.pivots.items()}
     rotations = {
-        name: Euler(tuple(math.radians(angle) for angle in design[key])).to_matrix().to_4x4()
+        name: Euler(tuple(math.radians(angle) for angle in design[key]))
+        .to_matrix()
+        .to_4x4()
         for name, key in (("Body", "body"), ("Head", "head"))
     }
     pivots["Body"] = actor.blender((0, 1.27, 0))
     for side, (upper, lower) in design["arms"].items():
         arm = side + "Arm"
         forearm = side + "Forearm"
-        elbow_to_fist = actor.blender((0.054 if side == "Right" else -0.054, -0.214, 0.053))
+        elbow_to_fist = actor.blender(
+            (0.054 if side == "Right" else -0.054, -0.214, 0.053)
+        )
         upper_rotation = (pivots[forearm] - pivots[arm]).rotation_difference(
             actor.blender(upper)
         )
         lower_rotation = elbow_to_fist.rotation_difference(actor.blender(lower))
         rotations[arm] = upper_rotation.to_matrix().to_4x4()
-        rotations[forearm] = (upper_rotation.inverted() @ lower_rotation).to_matrix().to_4x4()
+        rotations[forearm] = (
+            (upper_rotation.inverted() @ lower_rotation).to_matrix().to_4x4()
+        )
 
     # 装備と瞳も、元モデルの関節に沿って一緒に動かす。
     poses = {}
@@ -190,7 +195,9 @@ def render(name, size, samples):
     bpy.ops.object.camera_add(location=actor.blender(design["camera"]))
     camera = bpy.context.object
     camera.data.lens = design["lens"]
-    camera.rotation_euler = (target - camera.location).to_track_quat("-Z", "Y").to_euler()
+    camera.rotation_euler = (
+        (target - camera.location).to_track_quat("-Z", "Y").to_euler()
+    )
     bpy.context.view_layer.update()
     backdrop(camera, design["background"])
 
@@ -202,7 +209,9 @@ def render(name, size, samples):
     ):
         bpy.ops.object.light_add(type="AREA", location=target + actor.blender(at))
         light = bpy.context.object
-        light.rotation_euler = (target - light.location).to_track_quat("-Z", "Y").to_euler()
+        light.rotation_euler = (
+            (target - light.location).to_track_quat("-Z", "Y").to_euler()
+        )
         light.data.shape = "DISK"
         light.data.size = diameter
         light.data.energy = power
@@ -232,7 +241,9 @@ def main():
     parser.add_argument("--design", choices=DESIGNS)
     parser.add_argument("--size", type=int, default=384)
     parser.add_argument("--samples", type=int, default=24)
-    args = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else [])
+    args = parser.parse_args(
+        sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
+    )
     OUTPUT.mkdir(parents=True, exist_ok=True)
     for name in (args.design,) if args.design else DESIGNS:
         render(name, args.size, args.samples)

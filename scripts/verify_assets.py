@@ -109,7 +109,10 @@ for relative in (
         for base in ("park_dirt", "forest_floor", "grass_path_2")
         for layer in ("diff", "nor_gl")
     ),
-    *(f"Game/Stage/Resources/{base}Sky.png" for base in ("Grassland", "Ruins", "Falls")),
+    *(
+        f"Game/Stage/Resources/{base}Sky.png"
+        for base in ("Grassland", "Ruins", "Falls")
+    ),
     "Game/Stage/Resources/Backdrop.shader",
     "Game/Stage/Resources/LaunchBay.cginc",
     "Game/Stage/Resources/LaunchBay.png",
@@ -161,7 +164,15 @@ for relative in (
                 errors.append("水の落下時間は色補正せずに読み込んでください")
     elif resource.name == "HangarLight.exr":
         importer = Path(f"{resource}.meta").read_text()
-        if not all(entry in importer for entry in ("textureShape: 2", "cubemapConvolution: 1", "sRGBTexture: 0", "enableMipMap: 1")):
+        if not all(
+            entry in importer
+            for entry in (
+                "textureShape: 2",
+                "cubemapConvolution: 1",
+                "sRGBTexture: 0",
+                "enableMipMap: 1",
+            )
+        ):
             errors.append("格納庫の反射にはリニアの鏡面反射用キューブマップが必要です")
     elif relative.endswith("_nor_gl_1k.jpg"):
         importer = Path(f"{resource}.meta").read_text()
@@ -177,7 +188,9 @@ for relative in (
 
 portraits = assets / "Game/Presentation/Resources/Portraits"
 for species in range(1, 11):
-    group = [portraits / f"{species}{suffix}.png" for suffix in ("", "-1", "-2", "-3", "-4")]
+    group = [
+        portraits / f"{species}{suffix}.png" for suffix in ("", "-1", "-2", "-3", "-4")
+    ]
     if len({file.read_bytes() for file in group if file.is_file()}) != len(group):
         errors.append(f"相手{species}の5種類の色がそろっていません")
 

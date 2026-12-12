@@ -50,8 +50,10 @@ def coating(species, group, mat, position, normal):
         lip = max(0.0, 0.58 * side + 0.82 * ny)
         return -0.06 + 0.15 * lip, 0.04 + 0.11 * lip
 
-    if species == 6 and mat == "gold" and (
-        group == "Body" or group.endswith(("Wing", "Outer"))
+    if (
+        species == 6
+        and mat == "gold"
+        and (group == "Body" or group.endswith(("Wing", "Outer")))
     ):
         ribbon = max(0.0, cos(8 * across - 4 * z + 0.9 * cos(5 * z))) ** 2
         gleam = ribbon * (0.55 + 0.45 * max(0.0, ny))
@@ -65,8 +67,10 @@ def coating(species, group, mat, position, normal):
         sheen = max(0.0, ribbon) * (0.4 + 0.6 * side)
         return 0.10 * ribbon + 0.07 * sheen, -0.07 + 0.25 * sheen
 
-    if species == 8 and mat in ("porcelain", "ocean") and (
-        group in ("Body", "Tail") or group.endswith(("Wing", "Outer"))
+    if (
+        species == 8
+        and mat in ("porcelain", "ocean")
+        and (group in ("Body", "Tail") or group.endswith(("Wing", "Outer")))
     ):
         sweep = cos(8 * z - 5 * across + 3 * y)
         return 0.075 * sweep + 0.035 * ny, 0.06 + 0.06 * sweep

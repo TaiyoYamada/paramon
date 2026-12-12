@@ -6,13 +6,12 @@ from pathlib import Path
 
 import bpy
 
-SCRIPTS = Path(__file__).resolve().parent
-sys.path.insert(0, str(SCRIPTS))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from render_gauges import HEIGHT, UNIT, WIDTH, cut, machined_part, octagon
 from render_keys import finish, render, studio
 
-ROOT = SCRIPTS.parent
+ROOT = Path(__file__).resolve().parents[1]
 PREVIEW = ROOT / "Logs/ArtDirection/Timecode/Timecode.png"
 RESOURCE = ROOT / "Assets/Game/Presentation/Resources/Timecode.png"
 TIMECODE_HEIGHT = 52

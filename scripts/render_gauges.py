@@ -7,17 +7,16 @@ from pathlib import Path
 import bpy
 import numpy as np
 
-SCRIPTS = Path(__file__).resolve().parent
-sys.path.insert(0, str(SCRIPTS))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from render_keys import finish, render, studio
 
-ROOT = SCRIPTS.parent
+ROOT = Path(__file__).resolve().parents[1]
 PREVIEW = ROOT / "Logs/ArtDirection/Gauges"
 RESOURCE = ROOT / "Assets/Game/Presentation/Resources/Gauges.png"
 WIDTH = 450
 HEIGHT = 144
-UNIT = .013
+UNIT = 0.013
 PALETTES = (
     ("Orange", False, "56331F", "BC551E", "FFAD55"),
     ("Mint", True, "23473D", "298571", "77E2C4"),
@@ -26,10 +25,14 @@ PALETTES = (
 
 def octagon(x, y, width, height, cut):
     return [
-        (x + cut, y), (x + width - cut, y),
-        (x + width, y + cut), (x + width, y + height - cut),
-        (x + width - cut, y + height), (x + cut, y + height),
-        (x, y + height - cut), (x, y + cut),
+        (x + cut, y),
+        (x + width - cut, y),
+        (x + width, y + cut),
+        (x + width, y + height - cut),
+        (x + width - cut, y + height),
+        (x + cut, y + height),
+        (x, y + height - cut),
+        (x, y + cut),
     ]
 
 
@@ -47,7 +50,9 @@ def machined_part(name, outline, profile, materials, mirrored):
             x = center_x + (x - center_x) * (half_width - inset) / half_width
             y = center_y + (y - center_y) * (half_height - inset) / half_height
             x = WIDTH - x if mirrored else x
-            vertices.append(((x - WIDTH / 2) * UNIT, (HEIGHT / 2 - y) * UNIT, depth * UNIT))
+            vertices.append(
+                ((x - WIDTH / 2) * UNIT, (HEIGHT / 2 - y) * UNIT, depth * UNIT)
+            )
 
     count = len(contour)
     faces = [tuple(reversed(range(count)))]
@@ -84,7 +89,7 @@ def gauge(palette):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
     scene.world = bpy.data.worlds.new("Workshop")
-    scene.world.color = (.09, .105, .12)
+    scene.world.color = (0.09, 0.105, 0.12)
     studio(scene, False)
     scene.render.threads_mode = "FIXED"
     scene.render.threads = 3
@@ -93,44 +98,111 @@ def gauge(palette):
     scene.camera.rotation_euler = (0, 0, 0)
     scene.camera.data.ortho_scale = WIDTH * UNIT
 
-    rubber = finish("Gasket", "121319", .06, .62)
-    metal = finish("Brushed case", "535455", .57, .35)
-    dark_metal = finish("Dark sidewall", "33343A", .41, .46)
-    graphite = finish("Matte graphite", "2B2D32", .06, .73)
-    bezel = finish("Bead blasted bevel", "414246", .37, .44)
-    enamel = finish(name, painted, .36, .34, bright, .22)
-    well = finish("Portrait well", tint, .08, .65)
-    slot = finish("HP rail floor", "15171C", .07, .66)
+    rubber = finish("Gasket", "121319", 0.06, 0.62)
+    metal = finish("Brushed case", "535455", 0.57, 0.35)
+    dark_metal = finish("Dark sidewall", "33343A", 0.41, 0.46)
+    graphite = finish("Matte graphite", "2B2D32", 0.06, 0.73)
+    bezel = finish("Bead blasted bevel", "414246", 0.37, 0.44)
+    enamel = finish(name, painted, 0.36, 0.34, bright, 0.22)
+    well = finish("Portrait well", tint, 0.08, 0.65)
+    slot = finish("HP rail floor", "15171C", 0.07, 0.66)
     outline = [
-        (18, 1), (430, 1), (448, 17), (448, 121), (435, 143),
-        (16, 143), (1, 129), (1, 21),
+        (18, 1),
+        (430, 1),
+        (448, 17),
+        (448, 121),
+        (435, 143),
+        (16, 143),
+        (1, 129),
+        (1, 21),
     ]
-    machined_part("Seal", outline, [
-        (1.3, 0, 0), (0, 1.2, 0), (0, 5.6, 0), (1.2, 6.3, 0),
-    ], [rubber], mirrored)
-    case = machined_part("Milled case", outline, [
-        (1.8, 4, 0), (1.4, 5, 0), (1.4, 9.6, 0),
-        (2.6, 11.8, 1), (4.5, 13, 1), (6.5, 13.2, 2),
-    ], [dark_metal, metal, graphite], mirrored)
+    machined_part(
+        "Seal",
+        outline,
+        [
+            (1.3, 0, 0),
+            (0, 1.2, 0),
+            (0, 5.6, 0),
+            (1.2, 6.3, 0),
+        ],
+        [rubber],
+        mirrored,
+    )
+    case = machined_part(
+        "Milled case",
+        outline,
+        [
+            (1.8, 4, 0),
+            (1.4, 5, 0),
+            (1.4, 9.6, 0),
+            (2.6, 11.8, 1),
+            (4.5, 13, 1),
+            (6.5, 13.2, 2),
+        ],
+        [dark_metal, metal, graphite],
+        mirrored,
+    )
 
-    cut(case, "Portrait cavity", octagon(11, 11, 92, 122, 10), [
-        (4.3, 7.1, 0), (3.4, 8.1, 1), (2, 11, 2),
-        (0, 13.4, 2), (0, 14, 2),
-    ], [well, enamel, bezel], mirrored)
-    cut(case, "HP rail", octagon(112, 47, 321, 18, 4), [
-        (2, 10.7, 0), (1.3, 11.3, 1), (0, 13.4, 1), (0, 14, 1),
-    ], [slot, bezel], mirrored)
+    cut(
+        case,
+        "Portrait cavity",
+        octagon(11, 11, 92, 122, 10),
+        [
+            (4.3, 7.1, 0),
+            (3.4, 8.1, 1),
+            (2, 11, 2),
+            (0, 13.4, 2),
+            (0, 14, 2),
+        ],
+        [well, enamel, bezel],
+        mirrored,
+    )
+    cut(
+        case,
+        "HP rail",
+        octagon(112, 47, 321, 18, 4),
+        [
+            (2, 10.7, 0),
+            (1.3, 11.3, 1),
+            (0, 13.4, 1),
+            (0, 14, 1),
+        ],
+        [slot, bezel],
+        mirrored,
+    )
 
     # 側面の溝を低い位置で止め、顔窓と文字に色が入り込まないようにする。
     for offset in (0, 3.8):
-        groove = [(5 + offset, 33), (7 + offset, 29), (7 + offset, 109), (5 + offset, 113)]
-        cut(case, "Anodized groove", groove, [
-            (.25, 11.6, 0), (.16, 12.2, 0), (0, 14, 1),
-        ], [enamel, dark_metal], mirrored)
+        groove = [
+            (5 + offset, 33),
+            (7 + offset, 29),
+            (7 + offset, 109),
+            (5 + offset, 113),
+        ]
+        cut(
+            case,
+            "Anodized groove",
+            groove,
+            [
+                (0.25, 11.6, 0),
+                (0.16, 12.2, 0),
+                (0, 14, 1),
+            ],
+            [enamel, dark_metal],
+            mirrored,
+        )
     signal = [(27, 136), (83, 136), (87, 134), (31, 134)]
-    cut(case, "Anodized lip", signal, [
-        (.3, 12.6, 0), (0, 14, 1),
-    ], [enamel, dark_metal], mirrored)
+    cut(
+        case,
+        "Anodized lip",
+        signal,
+        [
+            (0.3, 12.6, 0),
+            (0, 14, 1),
+        ],
+        [enamel, dark_metal],
+        mirrored,
+    )
     return scene
 
 
@@ -138,7 +210,9 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--preview", action="store_true")
     parser.add_argument("--samples", type=int)
-    args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
+    args = parser.parse_args(
+        sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
+    )
     scale = 1 if args.preview else 4
     samples = args.samples if args.samples else (32 if args.preview else 512)
     width, height = WIDTH * scale, HEIGHT * scale
@@ -152,9 +226,11 @@ def main():
         image.pixels.foreach_get(pixels)
         # Blenderは下から並べるので、左側のオレンジを後半へ入れる。
         bottom = (len(PALETTES) - row - 1) * height
-        atlas[bottom:bottom + height] = pixels.reshape(height, width, 4)
+        atlas[bottom : bottom + height] = pixels.reshape(height, width, 4)
 
-    image = bpy.data.images.new("Gauges", width=width, height=height * len(PALETTES), alpha=True)
+    image = bpy.data.images.new(
+        "Gauges", width=width, height=height * len(PALETTES), alpha=True
+    )
     image.pixels.foreach_set(atlas.ravel())
     image.filepath_raw = str(PREVIEW / "Gauges.png" if args.preview else RESOURCE)
     image.file_format = "PNG"

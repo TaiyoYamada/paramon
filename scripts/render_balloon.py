@@ -147,7 +147,9 @@ if __name__ == "__main__":
     parser.add_argument("--width", type=int, default=FRAME_WIDTH * 4)
     parser.add_argument("--samples", type=int, default=256)
     parser.add_argument("--output", type=Path, default=OUTPUT)
-    args = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else [])
+    args = parser.parse_args(
+        sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
+    )
     height, remainder = divmod(args.width * FRAME_HEIGHT, FRAME_WIDTH)
     if args.width <= 0 or remainder:
         parser.error("--width は9の正の倍数を指定してください")

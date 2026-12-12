@@ -37,10 +37,14 @@ def shell(name, center_y, rings, surface):
         vertices.extend(
             (x * UNIT, (y + center_y) * UNIT, depth * UNIT)
             for x, y in (
-                (width, height - clip), (width - clip, height),
-                (-width + clip, height), (-width, height - clip),
-                (-width, -height + clip), (-width + clip, -height),
-                (width - clip, -height), (width, -height + clip),
+                (width, height - clip),
+                (width - clip, height),
+                (-width + clip, height),
+                (-width, height - clip),
+                (-width, -height + clip),
+                (-width + clip, -height),
+                (width - clip, -height),
+                (width, -height + clip),
             )
         )
 
@@ -67,7 +71,7 @@ def shell(name, center_y, rings, surface):
 
 
 def foil_material(low, high):
-    material = finish("Embossed foil", low, .42, .49, clear=.14)
+    material = finish("Embossed foil", low, 0.42, 0.49, clear=0.14)
     nodes = material.node_tree.nodes
     links = material.node_tree.links
     shader = nodes.get("Principled BSDF")
@@ -78,8 +82,8 @@ def foil_material(low, high):
     links.new(coordinates.outputs["Object"], wave.inputs["Vector"])
 
     bump = nodes.new("ShaderNodeBump")
-    bump.inputs["Strength"].default_value = .36
-    bump.inputs["Distance"].default_value = .014
+    bump.inputs["Strength"].default_value = 0.36
+    bump.inputs["Distance"].default_value = 0.014
     links.new(wave.outputs["Fac"], bump.inputs["Height"])
     links.new(bump.outputs["Normal"], shader.inputs["Normal"])
 
@@ -90,20 +94,20 @@ def foil_material(low, high):
     links.new(coordinates.outputs["Object"], distance.inputs[0])
     falloff = nodes.new("ShaderNodeMath")
     falloff.operation = "MULTIPLY"
-    falloff.inputs[1].default_value = .62
+    falloff.inputs[1].default_value = 0.62
     links.new(distance.outputs["Value"], falloff.inputs[0])
     halo = nodes.new("ShaderNodeValToRGB")
     halo.color_ramp.interpolation = "EASE"
-    halo.color_ramp.elements[0].position = .05
+    halo.color_ramp.elements[0].position = 0.05
     halo.color_ramp.elements[0].color = rgb(high)
     halo.color_ramp.elements[1].position = 1
     halo.color_ramp.elements[1].color = rgb(low)
     links.new(falloff.outputs[0], halo.inputs[0])
 
     cuts = nodes.new("ShaderNodeValToRGB")
-    cuts.color_ramp.elements[0].color = (.68, .68, .68, 1)
-    cuts.color_ramp.elements[0].position = .26
-    cuts.color_ramp.elements[1].position = .64
+    cuts.color_ramp.elements[0].color = (0.68, 0.68, 0.68, 1)
+    cuts.color_ramp.elements[0].position = 0.26
+    cuts.color_ramp.elements[1].position = 0.64
     links.new(wave.outputs["Fac"], cuts.inputs[0])
     tint = nodes.new("ShaderNodeMixRGB")
     tint.blend_type = "MULTIPLY"
@@ -112,7 +116,7 @@ def foil_material(low, high):
     links.new(cuts.outputs["Color"], tint.inputs[2])
     links.new(tint.outputs[0], shader.inputs["Base Color"])
     links.new(tint.outputs[0], shader.inputs["Emission Color"])
-    shader.inputs["Emission Strength"].default_value = .14
+    shader.inputs["Emission Strength"].default_value = 0.14
     return material
 
 
@@ -120,47 +124,65 @@ def card(colors, selected):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
     scene.world = bpy.data.worlds.new("Collector studio")
-    scene.world.color = (.09, .095, .11)
+    scene.world.color = (0.09, 0.095, 0.11)
 
     low, high = colors
-    gasket = finish("Graphite gasket", "101017", .04, .63)
-    chamfer = finish("Cut metal", "D89821" if selected else "373B45", .57, .34)
-    rim = finish("Satin frame", "FFCE3B" if selected else "555D6A", .43, .37, clear=.12)
-    lip = finish("Polished rim", "FFE780" if selected else "939CAB", .62, .31)
-    joint = finish("Recess", "241A12" if selected else "14161D", .19, .50)
-    reflection = finish("Tinted foil edge", low, .26, .41, high, .16)
+    gasket = finish("Graphite gasket", "101017", 0.04, 0.63)
+    chamfer = finish("Cut metal", "D89821" if selected else "373B45", 0.57, 0.34)
+    rim = finish(
+        "Satin frame", "FFCE3B" if selected else "555D6A", 0.43, 0.37, clear=0.12
+    )
+    lip = finish("Polished rim", "FFE780" if selected else "939CAB", 0.62, 0.31)
+    joint = finish("Recess", "241A12" if selected else "14161D", 0.19, 0.50)
+    reflection = finish("Tinted foil edge", low, 0.26, 0.41, high, 0.16)
     foil = foil_material(low, high)
 
-    shell("Card body", 0, [
-        (62.0, 48.0, 6.0, 0, gasket),
-        (63.5, 49.5, 7.0, 1.2, gasket),
-        (63.5, 49.5, 7.0, 2.0, chamfer),
-        (62.8, 48.8, 6.7, 3.8, chamfer),
-        (61.7, 47.7, 6.2, 5.25, lip),
-        (60.8, 46.8, 5.7, 5.7, rim),
-        (59.1, 45.1, 4.9, 5.7, chamfer),
-        (57.9, 43.9, 4.5, 4.9, joint),
-        (57.4, 43.4, 4.2, 4.2, joint),
-    ], joint)
-    shell("Foil insert", 14, [
-        (57.5, 29.3, 3.9, 4.1, reflection),
-        (57.5, 29.3, 3.9, 4.7, reflection),
-        (56.2, 28.5, 3.3, 5.05, reflection),
-        (55.5, 28, 2.9, 5.1, foil),
-    ], foil)
+    shell(
+        "Card body",
+        0,
+        [
+            (62.0, 48.0, 6.0, 0, gasket),
+            (63.5, 49.5, 7.0, 1.2, gasket),
+            (63.5, 49.5, 7.0, 2.0, chamfer),
+            (62.8, 48.8, 6.7, 3.8, chamfer),
+            (61.7, 47.7, 6.2, 5.25, lip),
+            (60.8, 46.8, 5.7, 5.7, rim),
+            (59.1, 45.1, 4.9, 5.7, chamfer),
+            (57.9, 43.9, 4.5, 4.9, joint),
+            (57.4, 43.4, 4.2, 4.2, joint),
+        ],
+        joint,
+    )
+    shell(
+        "Foil insert",
+        14,
+        [
+            (57.5, 29.3, 3.9, 4.1, reflection),
+            (57.5, 29.3, 3.9, 4.7, reflection),
+            (56.2, 28.5, 3.3, 5.05, reflection),
+            (55.5, 28, 2.9, 5.1, foil),
+        ],
+        foil,
+    )
 
     plaque = (
-        finish("Gold nameplate", "FFBD25", .16, .44, "FFDE58", .09)
-        if selected else finish("Graphite nameplate", "171A21", .13, .51, "2B2F38", .07)
+        finish("Gold nameplate", "FFBD25", 0.16, 0.44, "FFDE58", 0.09)
+        if selected
+        else finish("Graphite nameplate", "171A21", 0.13, 0.51, "2B2F38", 0.07)
     )
-    seat = finish("Cut plaque rim", "B97513" if selected else "343944", .40, .36)
-    shell("Recessed nameplate", -29.1, [
-        (57.7, 16.7, 4.2, 4.1, joint),
-        (57.7, 16.7, 4.2, 5.0, seat),
-        (56.8, 16, 3.7, 5.45, seat),
-        (56.2, 15.4, 3.3, 5.25, plaque),
-        (55.4, 14.6, 2.9, 4.8, plaque),
-    ], plaque)
+    seat = finish("Cut plaque rim", "B97513" if selected else "343944", 0.40, 0.36)
+    shell(
+        "Recessed nameplate",
+        -29.1,
+        [
+            (57.7, 16.7, 4.2, 4.1, joint),
+            (57.7, 16.7, 4.2, 5.0, seat),
+            (56.8, 16, 3.7, 5.45, seat),
+            (56.2, 15.4, 3.3, 5.25, plaque),
+            (55.4, 14.6, 2.9, 4.8, plaque),
+        ],
+        plaque,
+    )
 
     studio(scene, False)
     scene.camera.location = (0, 0, 10)
@@ -174,7 +196,9 @@ def main():
     parser.add_argument("--scale", type=int, default=4)
     parser.add_argument("--samples", type=int, default=384)
     parser.add_argument("--output", type=Path, default=FRAMES / "Collectors.png")
-    args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
+    args = parser.parse_args(
+        sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
+    )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     frames = FRAMES / f"{args.scale}x"
     frames.mkdir(parents=True, exist_ok=True)
@@ -192,9 +216,11 @@ def main():
             bpy.data.images.remove(image)
             row, column = divmod(index, columns)
             y, x = (rows - row - 1) * height, column * width
-            atlas[y:y + height, x:x + width] = pixels.reshape(height, width, 4)
+            atlas[y : y + height, x : x + width] = pixels.reshape(height, width, 4)
 
-    image = bpy.data.images.new("Collectors", width=columns * width, height=rows * height, alpha=True)
+    image = bpy.data.images.new(
+        "Collectors", width=columns * width, height=rows * height, alpha=True
+    )
     image.pixels.foreach_set(atlas.ravel())
     image.filepath_raw = str(args.output)
     image.file_format = "PNG"

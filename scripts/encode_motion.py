@@ -1,4 +1,5 @@
 """Macで撮った連番とゲームの効果音を、毎秒60コマの確認用動画にする。"""
+
 import struct
 import sys
 import wave
@@ -6,7 +7,7 @@ from pathlib import Path
 
 import bpy
 
-source, destination = [Path(arg) for arg in sys.argv[sys.argv.index("--")+1:]]
+source, destination = [Path(arg) for arg in sys.argv[sys.argv.index("--") + 1 :]]
 files = sorted(source.glob("*.jpg"))
 scene = bpy.context.scene
 strips = scene.sequence_editor_create().strips
