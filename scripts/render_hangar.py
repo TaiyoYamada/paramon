@@ -523,18 +523,19 @@ def architecture():
     case(4.32, 3.27, 0, pale)
 
 
-def flight_bay():
-    skyport.sky()
-    skyport.apron_haze()
-    skyport.cloud_deck("Cloud sea", -13, 0.10, (7, 11, 0), 0.31)
-    skyport.cloud_deck("Cloud banks", -5.8, 0.08, (-14, 8, 0), 0.45)
-    for location, size in (
-        ((-26, 72, 1.1), (43, 32, 17)),
-        ((27, 81, 2.5), (41, 47, 16)),
-        ((-8.8, 108, -5), (42, 33, 19)),
-        ((31, 137, 6.6), (51, 35, 16)),
-    ):
-        skyport.billowing_cloud("Weather bank", location, size)
+def flight_bay(opening=False):
+    if not opening:
+        skyport.sky()
+        skyport.apron_haze()
+        skyport.cloud_deck("Cloud sea", -13, 0.10, (7, 11, 0), 0.31)
+        skyport.cloud_deck("Cloud banks", -5.8, 0.08, (-14, 8, 0), 0.45)
+        for location, size in (
+            ((-26, 72, 1.1), (43, 32, 17)),
+            ((27, 81, 2.5), (41, 47, 16)),
+            ((-8.8, 108, -5), (42, 33, 19)),
+            ((31, 137, 6.6), (51, 35, 16)),
+        ):
+            skyport.billowing_cloud("Weather bank", location, size)
 
     haze = (0.57, 0.75, 0.78)
     for depth, location, size in (
@@ -990,7 +991,7 @@ def workshop():
     links.new(fade.outputs[0], nodes["Material Output"].inputs[0])
 
 
-def render(width, samples, output, bench, reflection, preview, launch):
+def render(width, samples, output, bench, reflection, preview, launch, opening=False):
     position = (1.44, -4.34, 0.966) if bench else (0.05, -5.82, 1.31)
     target = Vector((-2.74, 3.487, 1.32) if bench else (0.05, 0, 0.965))
     bpy.ops.object.camera_add(location=(0, 0, 1.4) if reflection else position)
@@ -1045,6 +1046,35 @@ def render(width, samples, output, bench, reflection, preview, launch):
         scene.render.image_settings.file_format = "OPEN_EXR"
         scene.render.image_settings.color_mode = "RGB"
         scene.render.image_settings.color_depth = "16"
+    if opening:
+        # 排気の立体は噴流の範囲なので、船体と同じ黒を被せる前に隠す。
+        for obj in scene.objects:
+            if obj.type == "LIGHT" or (
+                obj.type == "MESH"
+                and any(
+                    material.node_tree.nodes["Material Output"].inputs["Volume"].is_linked
+                    for material in obj.data.materials
+                )
+            ):
+                obj.hide_render = True
+        mask = bpy.data.materials.new("Opening silhouette")
+        nodes, links = mask.node_tree.nodes, mask.node_tree.links
+        emission = nodes.new("ShaderNodeEmission")
+        emission.inputs["Color"].default_value = (0, 0, 0, 1)
+        links.new(emission.outputs[0], nodes["Material Output"].inputs["Surface"])
+        bpy.context.view_layer.material_override = mask
+        background = scene.world.node_tree.nodes["Background"]
+        background.inputs["Color"].default_value = (1, 1, 1, 1)
+        background.inputs["Strength"].default_value = 1
+        scene.cycles.max_bounces = 0
+        scene.cycles.use_adaptive_sampling = False
+        scene.cycles.use_denoising = False
+        scene.view_settings.view_transform = "Raw"
+        scene.view_settings.look = "None"
+        scene.view_settings.exposure = 0
+        scene.render.dither_intensity = 0
+        scene.render.image_settings.color_mode = "BW"
+        scene.render.image_settings.color_depth = "8"
     scene.render.filepath = str(output)
     bpy.ops.render.render(write_still=True)
     if preview:
@@ -1061,6 +1091,7 @@ if __name__ == "__main__":
     mode.add_argument("--workshop", action="store_true")
     mode.add_argument("--reflection", action="store_true")
     mode.add_argument("--launch", action="store_true")
+    mode.add_argument("--opening", action="store_true")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--preview", type=Path)
     args = parser.parse_args(
@@ -1073,6 +1104,8 @@ if __name__ == "__main__":
     output = args.output
     if args.launch and not output:
         output = ROOT / "Logs/ArtDirection/Launch.png"
+    if args.opening and not output:
+        output = ROOT / "Logs/ArtDirection/Opening.png"
     if output is None:
         output = (
             ROOT
@@ -1108,7 +1141,7 @@ if __name__ == "__main__":
         architecture()
     else:
         scuff(pale, 28, 0.0018, 0.13)
-        flight_bay()
+        flight_bay(args.opening)
         flight_architecture()
     if args.reflection:
         reflection_back_wall()
@@ -1122,4 +1155,5 @@ if __name__ == "__main__":
         args.reflection,
         args.preview,
         args.launch,
+        args.opening,
     )

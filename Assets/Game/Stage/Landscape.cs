@@ -13,6 +13,9 @@ internal sealed class Landscape
     readonly Material sky;
     readonly Material rail;
     readonly GameObject edge;
+    readonly GameObject ferry;
+    readonly Mesh ferryMesh;
+    readonly Material hull;
     readonly Texture2D launchBay;
     bool indoor;
     int location = -1;
@@ -63,6 +66,19 @@ internal sealed class Landscape
         renderer.sharedMaterial = rail;
         renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         renderer.receiveShadows = false;
+
+        ferry = new GameObject("Skyport shuttle");
+        ferry.transform.SetParent(root, false);
+        ferryMesh = SkyFerry.Build();
+        ferry.AddComponent<MeshFilter>().sharedMesh = ferryMesh;
+        hull = new Material(Resources.Load<Shader>("Shuttle"));
+        hull.SetTexture("_LaunchBay", launchBay);
+        hull.SetTexture("_Opening", Resources.Load<Texture2D>("Opening"));
+        var shuttle = ferry.AddComponent<MeshRenderer>();
+        shuttle.shadowCastingMode = ShadowCastingMode.Off;
+        shuttle.receiveShadows = false;
+        shuttle.sharedMaterial = hull;
+        ferry.SetActive(false);
     }
 
     public void Select(int index, bool inBay)
@@ -71,6 +87,7 @@ internal sealed class Landscape
         {
             indoor = inBay;
             edge.SetActive(!indoor);
+            ferry.SetActive(indoor);
             RenderSettings.reflectionIntensity = indoor ? .98f : 0;
             sky.SetFloat("_Indoor", indoor ? 1 : 0);
             ground.SetFloat("_Indoor", indoor ? 1 : 0);
@@ -252,12 +269,30 @@ internal sealed class Landscape
         sky.SetFloat("_WindTime", time);
         sky.SetFloat("_Portrait", strength);
         ground.SetFloat("_Portrait", strength);
+        if (!indoor)
+            return;
+
+        // 奥から手前へゆるく旋回する。両端は窓の外なので、次の便との切り替えは見えない。
+        float flight = Capture.MotionTime >= 0 ? Capture.MotionTime : Capture.Still ? 1.85f : time;
+        float t = Mathf.Repeat(flight + 3.9f, 16) - 8;
+        float bank = t * .51f;
+        float climb = Mathf.Sin(bank);
+        float turn = Mathf.Cos(bank);
+        const float speed = 4.1f;
+        var position = new Vector3(t * speed, 3.35f - .86f * climb, 35 - 4.15f * turn);
+        var velocity = new Vector3(speed, -.86f * .51f * turn, 4.15f * .51f * climb);
+        float yaw = -Mathf.Atan2(velocity.z, velocity.x) * Mathf.Rad2Deg;
+        float pitch = Mathf.Asin(velocity.y / velocity.magnitude) * Mathf.Rad2Deg;
+        ferry.transform.SetPositionAndRotation(position, Quaternion.Euler(10 * turn, yaw, pitch));
+        hull.SetFloat("_Flight", flight);
     }
 
     public void Release()
     {
         mirror.targetTexture = null;
         Object.Destroy(actors);
+        Object.Destroy(ferryMesh);
+        Object.Destroy(hull);
     }
 
     public void Shadows(Camera lens, ActorModel a, ActorModel b)

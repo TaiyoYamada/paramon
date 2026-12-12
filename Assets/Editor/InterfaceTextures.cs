@@ -48,12 +48,13 @@ public sealed class InterfaceTextures : AssetPostprocessor
             return;
         }
         bool flow = assetPath == "Assets/Game/Stage/Resources/RiverFlow.png";
+        bool opening = assetPath == "Assets/Game/Stage/Resources/Opening.png";
         bool panorama =
             flow || (assetPath.StartsWith("Assets/Game/Stage/Resources/") && assetPath.EndsWith("Sky.png"));
-        if (panorama || assetPath == "Assets/Game/Stage/Resources/LaunchBay.png")
+        if (panorama || opening || assetPath == "Assets/Game/Stage/Resources/LaunchBay.png")
         {
             var scene = (TextureImporter)assetImporter;
-            scene.sRGBTexture = !flow;
+            scene.sRGBTexture = !flow && !opening;
             scene.npotScale = panorama ? TextureImporterNPOTScale.ToLarger : TextureImporterNPOTScale.None;
             scene.wrapModeU = panorama ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
             scene.wrapModeV = TextureWrapMode.Clamp;
