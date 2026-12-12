@@ -127,8 +127,6 @@ public sealed partial class ParamonGame : MonoBehaviour
     private string playerName;
     private AudioSource meter;
     private AudioClip click;
-    private AudioClip attack;
-    private AudioClip finish;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Boot()
@@ -288,7 +286,11 @@ public sealed partial class ParamonGame : MonoBehaviour
         }
 
         if (page == Page.Replay && !capture)
+        {
+            int previousReplayIndex = replayIndex;
             AdvanceReplay();
+            PlayBattleSounds(previousReplayIndex, replayIndex, Time.unscaledTime, .5f);
+        }
         if (page != Page.Battle)
             return;
         if (capture)
@@ -306,16 +308,11 @@ public sealed partial class ParamonGame : MonoBehaviour
             Mathf.Min(elapsed + (now - battleStart) * speed * (result.Duration - elapsed <= .55f ? .45f : 1f),
                       result.Duration);
         battleStart = now;
-        bool hit = false;
+        int previousFrameIndex = frameIndex;
         while (frameIndex + 1 < result.Frames.Count && result.Frames[frameIndex + 1].Time <= elapsed)
-        {
             frameIndex++;
-            var frame = result.Frames[frameIndex];
-            hit |= frame.PlayerHit || frame.EnemyHit;
-        }
         Stage.Display(result.Frames, frameIndex, localSecond, elapsed, false);
-        if (hit)
-            meter.PlayOneShot(attack);
+        PlayBattleSounds(previousFrameIndex, frameIndex, now, speed);
         if (elapsed >= result.Duration)
             FinishBattle();
     }
@@ -328,7 +325,7 @@ public sealed partial class ParamonGame : MonoBehaviour
         frameIndex = result.Frames.Count - 1;
         Stage.Display(result.Frames, frameIndex, localSecond, elapsed, false);
         Stage.Finish(latest.Outcome == 0 ? -1 : latest.Outcome == 1 ? 0 : 1);
-        meter.PlayOneShot(latest.Outcome < 0 ? defeat : finish);
+        PlayOutcomeSound(latest.Outcome);
         finishing = true;
         finishedAt = Time.unscaledTime + 1.8f;
     }

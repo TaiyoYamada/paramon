@@ -1,3 +1,4 @@
+using Paramon.Battle;
 using UnityEngine;
 
 namespace Paramon.Presentation
@@ -7,70 +8,197 @@ public sealed partial class ParamonGame
     private const int SoundRate = 44100;
     private AudioClip confirm;
     private AudioClip stepTap;
+    private AudioClip victory;
     private AudioClip defeat;
+    private AudioClip draw;
+    private AudioClip[] battleSounds;
+    private BattleCue lastBattleCue;
+    private float lastBattleSoundAt = float.NegativeInfinity;
+
+    // 同時に起きたときは、発射よりも命中や防御の手応えを優先する。
+    private enum BattleCue
+    {
+        None,
+        Launch,
+        Refill,
+        Heal,
+        Dodge,
+        Guard,
+        Impact,
+        Block
+    }
 
     private void LoadSounds()
     {
-        var tap = new float[SoundRate * 12 / 100];
-        AddTone(tap, 0, .076f, 465, 344, .18f, .23f);
-        AddTone(tap, .011f, .088f, 703, 651, .057f, .16f);
-        AddNoise(tap, 0, .043f, .15f, .27f, .07f);
+        var tap = SoundBuffer(.092f);
+        AddVoice(tap, 0, .075f, 370, 280, .26f, .22f, .23f);
+        AddVoice(tap, .008f, .044f, 760, 675, .07f, .33f, .12f);
+        AddNoise(tap, 0, .026f, .13f, .26f, .045f);
         click = CreateSound("Tap", tap);
 
-        var accepted = new float[SoundRate * 26 / 100];
-        AddTone(accepted, 0, .10f, 369.99f, 369.99f, .16f, .22f);
-        AddTone(accepted, .052f, .166f, 554.37f, 554.37f, .18f, .20f);
-        AddTone(accepted, .065f, .161f, 739.99f, 739.99f, .068f, .12f);
-        AddNoise(accepted, 0, .042f, .1f, .22f, .08f);
+        var accepted = SoundBuffer(.232f);
+        AddVoice(accepted, 0, .103f, 330, 296, .23f, .24f, .20f);
+        AddVoice(accepted, .038f, .177f, 494, 494, .27f, .16f, .18f);
+        AddVoice(accepted, .059f, .147f, 659, 659, .13f, .12f, .25f);
+        AddNoise(accepted, 0, .045f, .11f, .28f, .07f);
         confirm = CreateSound("Confirm", accepted);
 
-        var notch = new float[SoundRate * 7 / 100];
-        AddTone(notch, 0, .048f, 620, 520, .11f, .15f);
-        AddNoise(notch, .001f, .029f, .10f, .23f, .08f);
+        var notch = SoundBuffer(.045f);
+        AddVoice(notch, 0, .039f, 540, 430, .12f, .20f, .17f);
+        AddNoise(notch, 0, .021f, .11f, .24f, .05f);
         stepTap = CreateSound("Notch", notch);
 
-        var impact = new float[SoundRate * 24 / 100];
-        AddTone(impact, 0, .176f, 126, 51, .33f, .24f);
-        AddTone(impact, 0, .105f, 260, 150, .14f, .31f);
-        AddNoise(impact, 0, .079f, .38f, .44f, .075f);
-        AddNoise(impact, .025f, .184f, .15f, .075f, .016f);
-        attack = CreateSound("Impact", impact);
+        battleSounds = new AudioClip[(int)BattleCue.Block + 1];
 
-        var victory = new float[SoundRate * 74 / 100];
-        AddTone(victory, 0, .26f, 392, 392, .16f, .26f);
-        AddTone(victory, .095f, .28f, 493.88f, 493.88f, .165f, .22f);
-        AddTone(victory, .194f, .52f, 587.33f, 587.33f, .21f, .26f);
-        AddTone(victory, .194f, .54f, 196, 196, .12f, .17f);
-        AddTone(victory, .229f, .46f, 783.99f, 783.99f, .10f, .12f);
-        AddNoise(victory, .194f, .22f, .065f, .19f, .06f);
-        finish = CreateSound("Victory", victory);
+        var launch = SoundBuffer(.178f);
+        AddVoice(launch, 0, .108f, 212, 82, .30f, .64f, .22f);
+        AddVoice(launch, .004f, .149f, 730, 326, .18f, .96f, .27f);
+        AddNoise(launch, 0, .122f, .35f, .29f, .035f);
+        battleSounds[(int)BattleCue.Launch] = CreateSound("Launch", launch);
 
-        var setback = new float[SoundRate * 66 / 100];
-        AddTone(setback, 0, .28f, 392, 390, .15f, .22f);
-        AddTone(setback, .132f, .39f, 293.66f, 292, .17f, .16f);
-        AddTone(setback, .147f, .46f, 196, 196, .146f, .15f);
-        AddTone(setback, .188f, .42f, 392, 390, .046f, .06f);
-        AddNoise(setback, .13f, .174f, .054f, .17f, .045f);
-        defeat = CreateSound("Defeat", setback);
+        var refill = SoundBuffer(.213f);
+        AddVoice(refill, 0, .093f, 228, 362, .24f, .42f, .33f);
+        AddVoice(refill, .068f, .131f, 427, 570, .18f, .21f, .30f);
+        AddNoise(refill, 0, .081f, .14f, .29f, .065f);
+        battleSounds[(int)BattleCue.Refill] = CreateSound("Refill", refill);
+
+        var heal = SoundBuffer(.376f);
+        AddVoice(heal, 0, .247f, 392, 392, .18f, .17f, .34f);
+        AddVoice(heal, .063f, .241f, 587, 587, .16f, .12f, .31f);
+        AddVoice(heal, .129f, .233f, 784, 784, .115f, .16f, .27f);
+        AddVoice(heal, .146f, .216f, 1175, 1175, .046f, .11f, .30f);
+        battleSounds[(int)BattleCue.Heal] = CreateSound("Heal", heal);
+
+        var dodge = SoundBuffer(.191f);
+        AddVoice(dodge, 0, .138f, 160, 260, .19f, .61f, .20f);
+        AddVoice(dodge, .02f, .153f, 430, 276, .065f, 1.18f, .28f);
+        AddNoise(dodge, .008f, .173f, .56f, .40f, .064f);
+        battleSounds[(int)BattleCue.Dodge] = CreateSound("Dodge", dodge);
+
+        var guard = SoundBuffer(.176f);
+        AddVoice(guard, 0, .119f, 152, 223, .27f, .42f, .24f);
+        AddVoice(guard, .015f, .144f, 529, 527, .13f, .27f, .37f);
+        AddNoise(guard, 0, .037f, .15f, .28f, .08f);
+        battleSounds[(int)BattleCue.Guard] = CreateSound("Guard", guard);
+
+        var impact = SoundBuffer(.18f);
+        AddVoice(impact, 0, .162f, 154, 59, .42f, .52f, .22f);
+        AddVoice(impact, 0, .082f, 312, 147, .21f, .63f, .20f);
+        AddNoise(impact, 0, .097f, .58f, .36f, .042f);
+        battleSounds[(int)BattleCue.Impact] = CreateSound("Impact", impact);
+
+        var block = SoundBuffer(.203f);
+        AddVoice(block, 0, .133f, 249, 192, .28f, .51f, .23f);
+        AddVoice(block, .005f, .182f, 608, 589, .24f, .56f, .33f);
+        AddVoice(block, .008f, .127f, 1012, 941, .076f, .25f, .19f);
+        AddNoise(block, 0, .079f, .33f, .34f, .055f);
+        battleSounds[(int)BattleCue.Block] = CreateSound("Block", block);
+
+        var won = SoundBuffer(.816f);
+        AddVoice(won, 0, .24f, 392, 392, .23f, .32f, .32f);
+        AddVoice(won, .104f, .26f, 494, 494, .24f, .25f, .31f);
+        AddVoice(won, .216f, .56f, 784, 784, .29f, .20f, .40f);
+        AddVoice(won, .216f, .56f, 196, 196, .22f, .21f, .36f);
+        AddVoice(won, .233f, .49f, 587, 587, .15f, .16f, .32f);
+        AddVoice(won, .25f, .48f, 988, 988, .078f, .10f, .31f);
+        AddNoise(won, .216f, .098f, .18f, .23f, .043f);
+        victory = CreateSound("Victory", won);
+
+        var lost = SoundBuffer(.747f);
+        AddVoice(lost, 0, .258f, 440, 440, .21f, .20f, .30f);
+        AddVoice(lost, .123f, .292f, 349, 349, .22f, .18f, .29f);
+        AddVoice(lost, .272f, .45f, 294, 294, .21f, .16f, .32f);
+        AddVoice(lost, .284f, .424f, 147, 147, .17f, .14f, .31f);
+        defeat = CreateSound("Defeat", lost);
+
+        var tied = SoundBuffer(.636f);
+        AddVoice(tied, 0, .283f, 392, 392, .21f, .19f, .35f);
+        AddVoice(tied, .165f, .434f, 392, 392, .21f, .19f, .35f);
+        AddVoice(tied, .171f, .426f, 587, 587, .135f, .15f, .36f);
+        AddVoice(tied, .184f, .412f, 294, 294, .11f, .11f, .35f);
+        draw = CreateSound("Draw", tied);
     }
 
-    private static void AddTone(float[] samples, float start, float duration, float from, float to,
-                                float gain, float harmonics)
+    private void PlayBattleSounds(int previousIndex, int currentIndex, float now, float playbackSpeed)
+    {
+        if (meter.mute || currentIndex <= previousIndex || now - lastBattleSoundAt < .072f)
+            return;
+
+        var frames = result.Frames;
+        BattleCue cue = BattleCue.None;
+        // フレーム落ちで過ぎた音が、現在の動きに重なって鳴らないようにする。
+        for (int i = Mathf.Max(previousIndex + 1, currentIndex - 1); i <= currentIndex; i++)
+        {
+            BattleFrame previous = frames[i - 1];
+            BattleFrame current = frames[i];
+            BattleCue playerCue = ActionCue(previous.PlayerAction, current.PlayerAction, previous.Ammo,
+                                            current.Ammo, current.PlayerHit);
+            BattleCue enemyCue = ActionCue(previous.EnemyAction, current.EnemyAction, previous.EnemyAmmo,
+                                           current.EnemyAmmo, current.EnemyHit);
+            if (playerCue > cue)
+                cue = playerCue;
+            if (enemyCue > cue)
+                cue = enemyCue;
+        }
+
+        float interval = playbackSpeed > 1 ? .21f : .13f;
+        if (cue == BattleCue.None || cue <= lastBattleCue && now - lastBattleSoundAt < interval)
+            return;
+
+        float volume = playbackSpeed > 1 ? .59f : playbackSpeed < 1 ? .67f : .84f;
+        meter.PlayOneShot(battleSounds[(int)cue], volume);
+        lastBattleCue = cue;
+        lastBattleSoundAt = now;
+    }
+
+    private static BattleCue ActionCue(BattleAction previous, BattleAction current, int previousAmmo,
+                                       int ammo, bool hit)
+    {
+        if (hit)
+            return current == BattleAction.Guard ? BattleCue.Block : BattleCue.Impact;
+        if (current == BattleAction.Attack && ammo < previousAmmo)
+            return BattleCue.Launch;
+        if (current == previous)
+            return BattleCue.None;
+
+        switch (current)
+        {
+        case BattleAction.Guard:
+            return BattleCue.Guard;
+        case BattleAction.Dodge:
+            return BattleCue.Dodge;
+        case BattleAction.Heal:
+            return BattleCue.Heal;
+        case BattleAction.Refill:
+            return BattleCue.Refill;
+        default:
+            return BattleCue.None;
+        }
+    }
+
+    private void PlayOutcomeSound(int outcome) => meter.PlayOneShot(outcome > 0   ? victory
+                                                                    : outcome < 0 ? defeat
+                                                                                  : draw);
+
+    private static float[] SoundBuffer(float seconds) => new float[Mathf.RoundToInt(seconds * SoundRate)];
+
+    private static void AddVoice(float[] samples, float start, float duration, float from, float to,
+                                 float gain, float modulation, float sustain)
     {
         int offset = Mathf.RoundToInt(start * SoundRate);
         int count = Mathf.Min(Mathf.RoundToInt(duration * SoundRate), samples.Length - offset);
         float phase = 0;
         for (int index = 0; index < count; index++)
         {
-            float position = (float)index / count;
             float time = (float)index / SoundRate;
+            float position = (float)index / count;
             float frequency = Mathf.Lerp(from, to, position * (2 - position));
             phase += frequency * (2 * Mathf.PI / SoundRate);
-            float partials = harmonics * Mathf.Exp(-time * 15);
-            float voice = Mathf.Sin(phase) + partials * (Mathf.Sin(phase * 2) + .38f * Mathf.Sin(phase * 3));
-            float onset = Mathf.SmoothStep(0, 1, time / .007f);
-            float decay = Mathf.Exp(-position * 3.1f) * (1 - position);
-            samples[offset + index] += voice * gain * onset * decay;
+            float color = modulation * Mathf.Exp(-time * 24);
+            float voice = Mathf.Sin(phase + color * Mathf.Sin(phase * 2.03f));
+            float attack = Mathf.SmoothStep(0, 1, time / .006f);
+            float decay = Mathf.Exp(-position / sustain) * (1 - position);
+            samples[offset + index] += voice * gain * attack * decay;
         }
     }
 
@@ -88,13 +216,21 @@ public sealed partial class ParamonGame
             fast += (noise - fast) * fastRate;
             slow += (noise - slow) * slowRate;
             float remaining = 1 - (float)index / count;
-            float onset = Mathf.Clamp01(index / (SoundRate * .0025f));
+            float onset = Mathf.SmoothStep(0, 1, index / (SoundRate * .005f));
             samples[offset + index] += (fast - slow) * gain * onset * remaining * remaining;
         }
     }
 
     private static AudioClip CreateSound(string name, float[] samples)
     {
+        float peak = 0;
+        foreach (float sample in samples)
+            peak = Mathf.Max(peak, Mathf.Abs(sample));
+
+        // 操作音や勝敗音が余韻に重なる分の音量を残す。
+        if (peak > .46f)
+            for (int i = 0; i < samples.Length; i++)
+                samples[i] *= .46f / peak;
         var clip = AudioClip.Create(name, samples.Length, 1, SoundRate, false);
         clip.SetData(samples, 0);
         return clip;
