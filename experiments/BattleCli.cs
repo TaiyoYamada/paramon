@@ -1,6 +1,5 @@
 using System;
 using System.Globalization;
-using System.Linq;
 using Paramon.Battle;
 
 internal static class BattleCli
@@ -8,8 +7,9 @@ internal static class BattleCli
     public static void Main()
     {
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
-        Console.WriteLine("id,seed,enemy,won,draw,duration,player_hp,enemy_hp,attack_ticks,guard_ticks," +
-                          "dodge_ticks,heal_ticks,refill_ticks,wait_ticks,timeout,trace");
+        Console.WriteLine(
+            "id,seed,enemy,won,draw,duration,player_hp,enemy_hp,attacks,hit_rate,dodge_rate,healing,energy_depletions," +
+            "enemy_attacks,enemy_hit_rate,enemy_dodge_rate,enemy_healing,enemy_energy_depletions,timeout,trace,reverse_trace");
         string line;
         while ((line = Console.ReadLine()) != null)
         {
@@ -20,34 +20,61 @@ internal static class BattleCli
             BattleResult result = enemy >= 0
                                       ? BattleSimulation.Run(settings, enemy, seed)
                                       : BattleSimulation.Run(settings, ReadSettings(columns, 13), seed);
-            int[] ticks = new int[7];
-            uint trace = 2166136261;
-            foreach (BattleFrame frame in result.Frames.Skip(1))
-            {
-                ticks[(int)frame.PlayerAction]++;
-                trace = unchecked((trace ^ (uint)(frame.PlayerHp * 1000)) * 16777619);
-                trace = unchecked((trace ^ (uint)(frame.EnemyHp * 1000)) * 16777619);
-                trace = unchecked((trace ^ (uint)((int)frame.PlayerAction + 7 * (int)frame.EnemyAction)) *
-                                  16777619);
-            }
-            Console.WriteLine(string.Join(
-                ",", new object[] { columns[0], seed, enemy, result.Won ? 1 : 0, result.Draw ? 1 : 0,
-                                    result.Duration, result.PlayerHp, result.EnemyHp,
-                                    ticks[(int)BattleAction.Attack] + ticks[(int)BattleAction.Charge],
-                                    ticks[(int)BattleAction.Guard], ticks[(int)BattleAction.Dodge],
-                                    ticks[(int)BattleAction.Heal], ticks[(int)BattleAction.Refill],
-                                    ticks[(int)BattleAction.Wait],
-                                    result.Duration >= BattleSimulation.MaxTicks / 10f ? 1 : 0, trace }));
+            BattleStats stats = result.PlayerStats;
+            BattleStats opponent = result.EnemyStats;
+            Console.WriteLine(
+                string.Join(",", new object[] { columns[0],
+                                                seed,
+                                                enemy,
+                                                result.Won ? 1 : 0,
+                                                result.Draw ? 1 : 0,
+                                                result.Duration,
+                                                result.PlayerHp,
+                                                result.EnemyHp,
+                                                stats.Attacks,
+                                                stats.HitRate,
+                                                stats.DodgeRate,
+                                                stats.Healing,
+                                                stats.EnergyDepletions,
+                                                opponent.Attacks,
+                                                opponent.HitRate,
+                                                opponent.DodgeRate,
+                                                opponent.Healing,
+                                                opponent.EnergyDepletions,
+                                                result.Duration >= BattleSimulation.MaxTicks / 10f ? 1 : 0,
+                                                Trace(result, false),
+                                                Trace(result, true) }));
         }
     }
 
+    private static uint Trace(BattleResult result, bool reverse)
+    {
+        uint hash = 2166136261;
+        foreach (BattleFrame frame in result.Frames)
+        {
+            hash = Mix(hash, reverse ? frame.EnemyHp : frame.PlayerHp);
+            hash = Mix(hash, reverse ? frame.PlayerHp : frame.EnemyHp);
+            hash = Mix(hash, reverse ? frame.EnemyAmmo : frame.Ammo);
+            hash = Mix(hash, reverse ? frame.Ammo : frame.EnemyAmmo);
+            hash = Mix(hash, (int)(reverse ? frame.EnemyAction : frame.PlayerAction));
+            hash = Mix(hash, (int)(reverse ? frame.PlayerAction : frame.EnemyAction));
+            int sign = reverse ? -1 : 1;
+            hash = Mix(hash, sign * (reverse ? frame.EnemyX : frame.PlayerX));
+            hash = Mix(hash, sign * (reverse ? frame.EnemyZ : frame.PlayerZ));
+            hash = Mix(hash, sign * (reverse ? frame.PlayerX : frame.EnemyX));
+            hash = Mix(hash, sign * (reverse ? frame.PlayerZ : frame.EnemyZ));
+        }
+        return hash;
+    }
+
+    private static uint Mix(uint hash,
+                            float value) => unchecked((hash ^ (uint)(int)(value * 10000)) * 16777619);
+
     private static BattleSettings ReadSettings(string[] columns, int start)
     {
-        float[] values = columns.Skip(start).Take(10).Select(float.Parse).ToArray();
-        return new BattleSettings { ChargeTime = values[0],         BurstShots = values[1],
-                                    InterruptThreshold = values[2], GuardThreshold = values[3],
-                                    DodgeThreshold = values[4],     GuardDuration = values[5],
-                                    HealStart = values[6],          HealEnd = values[7],
-                                    RefillStart = values[8],        RefillEnd = values[9] };
+        var settings = BattleSettings.Default();
+        for (int index = 0; index < BattleSettings.ParameterCount; index++)
+            settings.SetStep(index, int.Parse(columns[start + index]));
+        return settings;
     }
 }

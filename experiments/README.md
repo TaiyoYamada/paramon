@@ -1,67 +1,45 @@
-# 戦闘設定の実験
+# 戦闘の数値実験
 
-既定設定は、5 体の敵との 160 戦で平均 17.89 秒、勝ち点は 0.453 だった。1 は勝利、0.5 は引き分け、0 は敗北を表す。平均型はシェルに全敗した。最大最小型は全敵に勝利を挙げ、最も苦手なステップへの勝ち点は 0.344 だった。
+Unity の対戦と同じ [C# の戦闘ルール](../Assets/Game/Battle/BattleSimulation.cs)をコマンドラインから実行する。[画面と同じ 10 段階](../docs/parameters.md)を入力し、設定、敵、シードをそろえて比較する。
 
 ## 戦闘の方式
 
-戦闘では 0.1 秒ごとに両者の状態を読み、両者の攻撃を確定してから被害を同時に反映する。Unity の表示と実験は同じ C# を使う。固定刻みは描画の間隔による結果の変化を避けるために採用した。15 秒から疲労が進み、攻撃の威力が上がり、回復量が下がる。40 秒を超えると、疲労で HP も減る。安全上限の 90 秒までに決着がつかなければ、残り HP で勝敗を決める。[Unity の固定更新](https://docs.unity.com/en-us/engine/6000.7/manual/scripting/managing-time-and-frame-rate/fixed-updates)
+0.1 秒刻みで両者が同じ時点の相手の位置と攻撃の予告を読み、移動や行動を選ぶ。双方が選んだあとに攻撃を処理し、同じ刻みの攻撃のばらつきと弾の方向のずれを共有する。左右を入れ替えた対人戦は、座標を 180 度回すと同じ経過になる。16 秒ごろから攻撃が次第に強まり、23.5 秒を超えると両者の HP を少しずつ減らす。どちらかの HP が 0 になるか 32 秒で終了し、残り HP で勝敗を決める。
 
-行動の継続には有限状態機械を使い、行動の選択には閾値と優先順位を使った。たとえば、攻撃のため時間中は、中断閾値を満たす脅威に反応できる。回避の判定を先に行い、回避できなければガードを判定する。回復と補充には開始と終了の閾値があり、一度始めると終了まで繰り返す。回復は 1 戦で 5 回まで使える。攻撃は 1 発でエネルギー 1、回避は 1 回で 2 を消費する。回避には 0.3 秒の硬直があり、連射の後半が当たりうる。長いため時間で 2 発以下の攻撃はガードを貫き、ダメージの 74% が通る。それ以外の攻撃は 14% が通る。
+| モデル | 弾 | 固有能力 |
+| --- | --- | --- |
+| 岩巨人 | 雷 | ガード時、炎・氷・近接から受けるダメージを 18% に抑える。通常のガードは 32%。 |
+| 機械狼 | 氷 | 通常の移動が毎秒 4.5 m。通常は毎秒 3.4 m。 |
+| ドラゴン | 炎 | 弾が当たる半径が 0.40 m。通常の炎は 0.22 m。 |
+| 植物 | 炎 | 体力の回復量が 35% 増える。 |
+| アンドロイド | 雷 | 1 回のエネルギー補充で通常より 2 多く戻る。 |
+| 昆虫 | 炎 | 横回避から次の横回避まで 1.1 秒。通常は横回避距離に応じて 1.6〜2.5 秒。 |
+| 深海 | 氷 | 当たった相手の移動を 1.4 秒間遅くする。通常の氷は 0.7 秒。 |
+| 鳥 | 雷 | 弾の速さが 40% 増える。 |
+| 恐竜 | 炎 | 近接攻撃が 2.65 m まで届く。通常は 2.05 m。 |
+| 異星 | 雷 | 弾が飛んでいる間、少しずつ相手の方向へ曲がる。 |
 
-ビヘイビアツリーは行動の階層や分岐が増えた際に整理しやすい。効用ベースの選択は、複数の行動のスコアを比較できる。今回は 5 行動と 10 設定で、設定から判断理由を追えるよう、閾値と状態遷移を直接記述した。[Game AI Pro の効用とビヘイビアツリーの解説](https://www.gameaipro.com/GameAIPro/GameAIPro_Chapter10_Building_Utility_Decisions_into_Your_Existing_Behavior_Tree.pdf)
+全モデルに、先手、大技、守り、横移動、回復の 5 型がある。先手は短いためで連続攻撃を狙い、大技は離れて長くためる。守りは早いガードを長く続け、横移動は大きく横へ動き、回復は HP が多いうちに回復を始める。岩巨人と機械狼は基本の 5 型。ドラゴンから昆虫までは連続攻撃や短い補充を重視し、深海から異星までは間合いや防御の設定を変えて、同じ型でも対策が変わる。練習相手の番号はモデル順に 5 型ずつ並ぶ。
 
-## 実験の方式
+## 再現手順
 
-| 実験 | 条件 | 戦闘数 |
-| --- | --- | ---: |
-| 感度 | 10 設定を 1 つずつ 5 水準で動かす。既定値も測る | 8,160 |
-| 相互作用 | 45 組を低・高の 2 水準ずつで比較する | 28,800 |
-| 敵の選定 | 264 候補から異なる 2 件を選び、8 シードで対戦する | 277,728 |
-| 探索 | 128 候補と既定値を 5 体 × 12 シードで評価する | 7,740 |
-| 留保評価 | 既定、5 体への特化、平均型、最大最小型を 5 体 × 32 シードで評価する | 1,280 |
-| 独立候補 | 別の Sobol 列で取った 256 件を 5 体 × 32 シードで評価する | 40,960 |
-
-格子探索は 5 水準でも 10 設定で 9,765,625 候補になる。一様乱数探索は実装が単純で、候補数を決めて回せる。今回は 128 点の候補を空間に広く置くために、SciPy のスクランブル付き Sobol 列を選んだ。Optuna の TPE はスコアに基づいて候補分布を更新するため、追加の実験で同じ目的を詰める場合に使える。今回は 5 体への特化、平均、最大最小を同じ候補集合で比較した。[SciPy の Sobol API](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.qmc.Sobol.html) [Optuna の TPE API](https://optuna.readthedocs.io/en/stable/reference/samplers/generated/optuna.samplers.TPESampler.html)
-
-勝ち点が同じ候補は HP 差で順位を決めた。相互作用では低・高の組み合わせ 4 通りから HP 差の差の差を求めた。95% 信頼区間には同一シードで組にした 5 体分を再標本化するブートストラップを使った。感度の両端比較 10 本と相互作用 45 本に、系列ごとに Wilcoxon 符号付順位検定と Holm 補正を適用した。
-
-## 結果
-
-- 10 設定の感度を測った。5 水準間の平均 HP 差の幅が大きかった設定は、ため時間 34.03、ガード時間 29.65、補充開始 22.17 だった。
-- ガード時間と補充終了の相互作用は HP 差で 25.03 だった。95% 信頼区間は 22.57 から 27.61 だった。
-- 敵の選定に用いた 264 候補では、最も苦手な敵への勝ち点を最大化しても 0.375 だった。選定行列の外から取った 256 候補での最大値は 0.500 だった。試した設定と 5 体から得た値である。
-- 既定設定の敵別勝ち点はラッシュ 0.016、バスター 0.875、シェル 0.344、ステップ 0.063、リペア 0.969 だった。
-- 平均型の勝ち点は 0.763 で、最大最小型は 0.731 だった。平均型が勝てなかったシェルに、最大最小型は 32 戦すべて勝った。
-- 5 体への特化は、どの設定も対象との 32 戦にすべて勝った。バスターへの特化は他の 4 体に全敗し、ラッシュへの特化はシェルにも全勝した。
-- 既定、感度、相互作用、探索、先後の公平性の確認では 90 秒に達した戦闘はなかった。先後の公平性を調べた試合の最長は 72.9 秒だった。
-- 既定の戦闘時間は攻撃 64.2%、ガード 4.0%、回避 0%、回復 22.7%、補充 8.4%、待機 0.8% だった。既定の回避閾値は 0.8 で、回避の条件を満たさなかった。
-- 対戦の引数を入れ替えた 256 組で、HP と勝敗が反転し、時間は一致した。同設定同士の 256 戦はすべて引き分けた。別プロセスで再実行した 32 戦は経過ハッシュまで一致した。この確認は同じ Mac と Mono で行った。
-
-[感度と信頼区間](results/latest/sensitivity.pdf) · [相互作用](results/latest/interactions.pdf) · [留保評価](results/latest/validation.pdf) · [敵ごとの成績](results/latest/specialization.pdf) · [行動と戦闘時間](results/latest/action_and_duration.pdf) · [独立候補](results/latest/independent_candidates.pdf)
-
-## 全項目の端と 5 行動の優先
-
-10 項目を同時に最小または最大にした設定と、5 行動を一つずつ優先した設定を、既定設定と同じ敵・留保シードで比べた。8 設定で計 1,280 戦を行い、既定設定の 160 戦は本実験の経過ハッシュと一致した。
-
-- 全最小のバスター戦の勝ち点は 0.188 で、既定設定の 0.875 を下回った。組にした差は −0.688、95% 信頼区間は −0.875 から −0.469 だった。
-- 全最大のバスター戦とリペア戦の勝ち点は 0 だった。どちらも既定設定との差は −0.875、95% 信頼区間は −0.969 から −0.750 だった。
-- 攻撃優先はバスターに 0.906、ガード優先はラッシュに 0.688、回避優先はラッシュに 0.156 だった。回復優先はステップに 1.000、補充優先はシェルに 0.250 だった。5 設定すべてで、勝ち点が既定設定を下回る敵がいた。
-- 攻撃・ガード・回避・補充の優先設定では、それぞれの行動時間の割合が 5 体平均で増えた。回復優先ではステップ戦の回復時間の割合が増えた。1 戦で回復できる回数は 5 回で、5 体平均の回復時間の割合は 22.4% だった。既定設定では 22.7% だった。
-
-[固定した設定](results/latest/extremes_settings.csv) · [生データ](results/latest/extremes_matches.csv.gz) · [敵別の組比較](results/latest/extremes_paired.csv) · [敵別の行動時間](results/latest/extremes_actions.csv)
-
-## 再実行
-
-Unity 6000.3.29f1 の Mac 版に同梱された Mono と C# コンパイラを使った。別の場所に Unity を入れている場合は、`UNITY_MONO` に `MonoBleedingEdge` フォルダを指定する。リポジトリのルートで実行する。
+リポジトリのルートで実行する。Unity の同梱 Mono の場所がインストール環境で異なる場合は、`UNITY_MONO` で `MonoBleedingEdge` の場所を指定する。
 
 ```sh
-uv venv --python 3.15.2 experiments/.venv
-uv pip sync --python experiments/.venv/bin/python experiments/requirements.txt
-experiments/.venv/bin/python -m ipykernel install --prefix experiments/.venv --name paramon --display-name 'Paramon (.venv)'
-experiments/.venv/bin/jupyter nbconvert --to notebook --execute experiments/notebooks/experiment.ipynb --output /tmp/paramon_experiment.ipynb
-experiments/.venv/bin/jupyter nbconvert --to notebook --execute experiments/notebooks/roster.ipynb --output /tmp/paramon_roster.ipynb
-experiments/.venv/bin/jupyter nbconvert --to notebook --execute experiments/notebooks/figures.ipynb --output /tmp/paramon_figures.ipynb
-experiments/.venv/bin/jupyter nbconvert --to notebook --execute experiments/notebooks/extremes.ipynb --output /tmp/paramon_extremes.ipynb
+cd experiments
+uv venv
+uv pip sync requirements.txt
+.venv/bin/python -m ipykernel install --sys-prefix --name paramon --display-name "Paramon (.venv)"
+.venv/bin/jupyter nbconvert --to notebook --execute notebooks/experiment.ipynb --output /tmp/paramon-experiment.ipynb
+.venv/bin/jupyter nbconvert --to notebook --execute notebooks/figures.ipynb --output /tmp/paramon-figures.ipynb
 ```
 
-`results/runs/<日時>/` に生データ、条件、集計、図を保存する。図は 300 dpi の PNG、SVG、PDF の 3 形式で出力する。`results/latest` は直近の実験を指す。過去のフォルダは戦闘方式や敵設定の調整途中の結果を含む。中断時は `PARAMON_RUN=<日時>` を指定すると完了済みバッチを読み直す。同じ条件とソースのハッシュで再開する。
+実行ごとに `results/runs` に戦闘の CSV、エンジンと実験条件の記録、図を保存する。 [最新の実験](results/latest/) は、全 50 体との留保評価、10 項目各 10 段階の感度、4 組ごとの相互作用、極値 1,024 設定、対人 128 組の再戦と先後を含む。実験の勝ち点は引き分けを 0.5 勝として扱う。候補の選定と評価でシードを分ける。設定の探索は計 96 件で、調べた範囲内の結果である。
+
+## 2026-12-12 の結果
+
+- 全体向けに選んだ同じ候補の留保勝率は調整前の 97.3% から 76.8% に下がり、植物の大技、植物の回復、ドラゴンの回復、昆虫の回復には勝利がなかった。独立の 32 設定にもそれぞれ勝ち点 0 の相手が 1 体以上おり、平均勝ち点の最高は 0.820。調整前は最も苦手な相手にも 0.625 を取る設定があった。 [調整前の敵別成績](results/runs/20261212T020539Z/enemy_scores.csv) [調整後の敵別成績](results/latest/enemy_scores.csv) [独立候補の結果](results/latest/probe_scores.csv)
+- 初期設定は留保した 24 シードと 50 体の 1,200 戦で平均 16.79 秒、勝率 42.2%。制限時間に達した試合は 0 戦。極値の 5,920 戦も時間切れは 0 戦。 [留保評価の生データ](results/latest/validation.csv.gz) [極値の生データ](results/latest/extremes.csv.gz)
+- 初期設定から 1 項目だけ変えた計 30,000 戦では、10 項目すべてで平均残り HP 差が変わった。最大と最小の差が最も大きいのは連続攻撃回数の 47.18 HP、次はため時間の 24.73 HP。 [感度の図](results/latest/sensitivity.svg) [感度の数値](results/latest/sensitivity_ranges.csv) [4 組の相互作用](results/latest/interactions.svg)
+- 守り型に合わせた設定は同型に 99.2% 勝ち、大技型には勝率 37.1%。全体向け候補に比べ、同型での平均残り HP 差が 34.90 増えた。先手型に合わせた設定も同型で 11.32 増えた。いずれもシードごとの平均差に対する Wilcoxon の符号付順位検定で Holm 補正後の p 値は 0.001 未満。 [型別成績](results/latest/type_scores.csv) [対にした比較](results/latest/paired_tests.csv)
+- 対人の設定 128 組すべてで、同じ設定とシードでの再戦、先後を入れ替えた場合の経過と成績が一致した。 [再現性の生データ](results/latest/mirror.csv.gz)
