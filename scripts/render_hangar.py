@@ -11,6 +11,7 @@ from mathutils import Vector
 ROOT = Path(__file__).resolve().parents[1]
 STAGE = ROOT / "Assets/Game/Stage/Resources"
 DEGREES = math.pi / 180
+pieces = {}
 
 
 def finish(name, tint, steel=0.0, roughness=0.45, glow=0):
@@ -305,7 +306,6 @@ if __name__ == "__main__":
     args=parser.parse_args(sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else [])
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.scene.world = bpy.data.worlds.new("Day")
-    pieces={}
     orange=finish("Marigold","EF5209",.18,.33)
     metal=finish("Gunmetal","5B626A",.62,.32)
     charcoal=finish("Charcoal","30363E",.41)
