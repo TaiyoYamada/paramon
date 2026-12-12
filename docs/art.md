@@ -24,6 +24,9 @@ blender=/Applications/Blender.app/Contents/MacOS/Blender
 "$blender" -b --python-exit-code 1 --python scripts/render_keys.py -- --panel --height 768 --samples 192
 "$blender" -b --python-exit-code 1 --python scripts/render_mark.py -- --width 2016 --samples 128
 cp Logs/ArtDirection/Mark.png Assets/Game/Presentation/Resources/
+"$blender" -b --python-exit-code 1 --python scripts/render_header.py -- --height 320 --samples 192
+"$blender" -b --python-exit-code 1 --python scripts/render_fader.py -- --size 256 --samples 128
+cp Logs/ArtDirection/Controls/{Header,Fader}.png Assets/Game/Presentation/Resources/
 cp Logs/ArtDirection/Keys3D/{Keys,Panel}.png Assets/Game/Presentation/Resources/
 "$blender" -b --python-exit-code 1 --python scripts/render_hangar.py -- --width 4096 --samples 512 --output "$PWD/Logs/ArtDirection/LaunchBay.png"
 cp Logs/ArtDirection/LaunchBay.png Assets/Game/Stage/Resources/
