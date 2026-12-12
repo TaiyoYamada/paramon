@@ -41,3 +41,9 @@ cp Logs/ArtDirection/LaunchBay.png Assets/Game/Stage/Resources/
 [モデルを再制作](architecture.md#3d素材)するとき、`scripts/generate_actors.py` の `PALETTE` がスピード型と主人公の色、`COATINGS` が大技・ガード・よける・回復の順で並べた色になる。目や口、白い反射、ゴム部分には色を上書きしない。材質ごとに金属度・滑らかさ・発光の3値を単精度で書き、続く15バイトに5通りのRGBを書く。同じ形状を戦い方の数だけ複製せずに、共有するメッシュに対応する材質を割り当てる。
 
 元の色の写真は `Portraits/1.png` から `10.png`、残りは番号の後に `-1` から `-4` を付ける。会場での姿と顔の表示を見比べるときは、Mac版のビルド後に `scripts/capture-models "$HOME/Desktop/PARAMON 4/相手50体" variants` で全50枚を保存する。戦闘結果の計算や記録の形式には、色の情報は加えていない。
+
+## 服と関節の陰影
+
+密着した部分と、体から離れて動く部分を分けるために、Blenderで各頂点の周りの空間を調べる。法線方向ほど密に半球に1,024本の光線を飛ばし、近くで遮られた量から開放度を定める。服や装備が外れたあとも影が残るのを避けるため、素体には取り外せる服の影を焼かない。同じ関節は18 cm、親子の関節は10.5 cm、その他の組み合わせは6.5 cmまでの影を使う。
+
+`scripts/generate_actors.py` の引数 `-- --ao-samples 64 --output Logs/ArtDirection/Contact/64` で低サンプルの試作を別の場所へ書き出せる。本番は標準の1,024本。Unityでは [Mesh.colors32](https://docs.unity3d.com/6000.3/Documentation/ScriptReference/Mesh-colors32.html) のアルファに入れ、`ActorSurface.shader` で明るさと反射を調整する。目やランプの光には掛けない。
