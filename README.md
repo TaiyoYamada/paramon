@@ -27,6 +27,7 @@ CSEd’27 AIコースで使用する、iPad横画面の3Dオートバトル。�
 | `scripts/editor IOS` | iPad・ARM64向けXcodeプロジェクトを生成 |
 | `scripts/capture` | Mac版から3舞台、勝利と敗北、振り返りを含む15枚を撮影し、Desktopの「PARAMON 4」に保存 |
 | `scripts/capture /保存先 settings` | 10項目の実演画面を1枚ずつ撮影 |
+| `scripts/capture /保存先 effects` | 対戦記録から弾・ガード・命中・回復・補充の瞬間を撮影し、シードと時刻をログに残す |
 | `scripts/capture-models` | 敵10種類の選択画面を1枚ずつ保存 |
 | `scripts/editor Portraits` | 3Dモデルから敵、顔、服の透過画像を再生成 |
 | `scripts/font` | 画面に使う文字を集め、日本語フォント2種を再生成 |

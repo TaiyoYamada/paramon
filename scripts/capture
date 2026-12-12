@@ -9,6 +9,9 @@ source scripts/capture-pages
 if [[ ${2:-} == settings ]]; then
     pages=(Setting{1..10})
     labels=(相手との距離 ためる時間 続けて攻撃する回数 攻撃をやめるダメージ ガードを始めるダメージ 横によける距離 ガードする時間 回復を始めるHP 回復する時間 エネルギーをためる時間)
+elif [[ ${2:-} == effects ]]; then
+    pages=(Salvo Guard Impact Heal Refill)
+    labels=(弾の軌跡 ガード 命中 回復 エネルギー補充)
 fi
 for i in "${!pages[@]}"; do
     printf -v image '%s/%02d-%s.png' "$folder" "$((i+1))" "${labels[$i]}"

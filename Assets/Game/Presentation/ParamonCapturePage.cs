@@ -1,4 +1,5 @@
 using System;
+using Paramon.Battle;
 using UnityEngine;
 
 namespace Paramon.Presentation
@@ -59,6 +60,11 @@ public sealed partial class ParamonGame
         case "Battle":
         case "Ruins":
         case "Falls":
+        case "Impact":
+        case "Guard":
+        case "Heal":
+        case "Refill":
+        case "Salvo":
             if (requestedPage == "Ruins")
             {
                 arena = 1;
@@ -69,11 +75,7 @@ public sealed partial class ParamonGame
                 arena = 2;
                 enemy = 30;
             }
-            StartSolo(SoloSeed(enemy));
-            elapsed = Mathf.Min(2.5f, result.Duration);
-            while (frameIndex + 1 < result.Frames.Count && result.Frames[frameIndex + 1].Time <= elapsed)
-                frameIndex++;
-            Stage.Play(result.Frames[frameIndex], false);
+            CaptureBattle(requestedPage);
             break;
         case "Replay":
             StartSolo(23088);
@@ -126,6 +128,37 @@ public sealed partial class ParamonGame
             OpenMultiplayer();
             break;
         }
+    }
+
+    private void CaptureBattle(string moment)
+    {
+        for (int offset = 0; offset < 50; offset++)
+        {
+            int seed = 23087 + enemy + offset;
+            var battle = BattleSimulation.Run(player.Settings, enemy, seed);
+            for (int i = 2; i < battle.Frames.Count; i++)
+            {
+                var frame = battle.Frames[i];
+                var before = battle.Frames[i - 2];
+                bool visible = moment switch {
+                    "Impact" => frame.PlayerHit || frame.EnemyHit,
+                    "Guard" => frame.PlayerAction == BattleAction.Guard && before.PlayerAction == BattleAction.Guard,
+                    "Heal" => frame.PlayerAction == BattleAction.Heal && before.PlayerAction == BattleAction.Heal,
+                    "Refill" => frame.PlayerAction == BattleAction.Refill && before.PlayerAction == BattleAction.Refill,
+                    "Salvo" => frame.Projectiles.Count >= 2,
+                    _ => frame.Time >= 2.5f && frame.Projectiles.Count > 0
+                };
+                if (!visible)
+                    continue;
+                StartBattle(battle, GameCopy.EnemyName(enemy), seed);
+                frameIndex = i;
+                elapsed = frame.Time + .06f;
+                Stage.CaptureMoment(result.Frames, i, elapsed);
+                Debug.Log($"Capture {moment} enemy={enemy} seed={seed} t={elapsed:F2}");
+                return;
+            }
+        }
+        throw new InvalidOperationException($"No matching frame for {moment}");
     }
 }
 }

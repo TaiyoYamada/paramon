@@ -21,8 +21,9 @@ public sealed partial class Stage : MonoBehaviour
     bool selection;
     bool dress;
     bool replay;
+    bool freezeForCapture;
     float replayClock;
-    float ActionTime => replay ? replayClock : Time.time;
+    float ActionTime => replay || freezeForCapture ? replayClock : Time.time;
     bool celebration;
     int outcome;
     Mesh confetti;
@@ -55,6 +56,7 @@ public sealed partial class Stage : MonoBehaviour
         instance.selection = selection;
         instance.dress = dress;
         instance.replay = replay;
+        instance.freezeForCapture = false;
         instance.replayClock = 0;
         instance.celebration = false;
         if (replay)
@@ -162,6 +164,12 @@ public sealed partial class Stage : MonoBehaviour
         instance.preview = index;
         instance.setting = value;
         instance.started = Time.time;
+    }
+
+    public static void CaptureMoment(IReadOnlyList<BattleFrame> frames, int index, float clock)
+    {
+        instance.freezeForCapture = true;
+        Review(frames, index, false, clock, true);
     }
 
     public static void Review(IReadOnlyList<BattleFrame> frames, int index, bool localSecond, float clock,
