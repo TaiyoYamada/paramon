@@ -5,7 +5,7 @@ namespace Paramon.Presentation
 public sealed partial class ParamonGame
 {
     private readonly Texture2D[,] heads = new Texture2D[3, 3];
-    private Texture2D badges, wordmark, hangar, shade, enamel, graphite, highlight, cup, racing, shell;
+    private Texture2D badges, wordmark, hangar, shade, enamel, graphite, keys, cup, racing, shell;
     private readonly Texture2D[] faces = new Texture2D[11];
     private Rect held;
     private float tapTime = -1;
@@ -18,7 +18,7 @@ public sealed partial class ParamonGame
         hangar = Resources.Load<Texture2D>("Hangar");
         enamel = Ramp(new Color32(255, 255, 255, 255), new Color32(255, 212, 142, 255));
         graphite = Ramp(new Color32(255, 255, 255, 255), new Color32(158, 172, 199, 255));
-        highlight = Ramp(new Color32(255, 255, 255, 36), new Color32(255, 255, 255, 0));
+        keys = Resources.Load<Texture2D>("Keys");
         cup = Resources.Load<Texture2D>("Cup");
         racing = new Texture2D(512, 128, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
         var stripes = new Color32[512 * 128];
@@ -144,31 +144,35 @@ public sealed partial class ParamonGame
     private bool Down(Rect rect) => GUIUtility.hotControl != 0 && held == rect
                                     && rect.Contains(Event.current.mousePosition);
 
-    private Rect Key(Rect rect, Color face, bool down, bool warm, bool enabled = true)
+    private Rect Key(Rect rect, Color face, bool down, bool enabled = true)
     {
-        float depth = Mathf.Clamp(rect.height * .09f, 4, 10);
-        float radius = Mathf.Min(23, rect.height * .28f);
-        float sink = down ? depth * .8f : 0;
-        rect.yMin += sink;
-        Plate(R(rect.x, rect.y + 4, rect.width, rect.height), new Color(0, 0, 0, .32f), radius);
-        Plate(rect, new Color32(13, 17, 26, 255), radius);
-        var baseRect = Inset(rect, 2.5f);
-        Plate(baseRect, Color.Lerp(face, ink, warm ? .47f : .64f), radius - 2);
-        baseRect.yMax -= depth - sink;
-        Plate(baseRect, Color.Lerp(face, Color.white, warm ? .56f : .32f), radius - 2);
-        var inner = Inset(baseRect, 1.6f);
-        inner.yMin += 1;
-        Plate(inner, down ? Color.Lerp(face, ink, .15f) : face, radius - 3, warm ? enamel : graphite);
-        if (enabled && !down)
+        int row = !enabled ? 6 : face == slate ? 0 : face == white ? 2 : face == aqua ? 3 :
+                  face == gold ? 4 : face == coral ? 5 : 1;
+        if(Event.current.type==EventType.Repaint)
         {
-            var gleam = Inset(inner, 1);
-            gleam.height *= .48f;
-            Plate(gleam, Color.white, radius - 5, highlight);
+            // 端と中央で同じ画素境界を使い、端数のある画面倍率でも隙間を作らない。
+            const float slice=.15f;
+            var matrix = GUI.matrix;
+            Vector2 min = matrix.MultiplyPoint3x4(rect.min);
+            Vector2 max = matrix.MultiplyPoint3x4(rect.max);
+            float x = Mathf.Round(min.x);
+            float y = Mathf.Round(min.y);
+            float width = Mathf.Round(max.x) - x;
+            float height = Mathf.Round(max.y) - y;
+            float cap=Mathf.Round(Mathf.Min(height*.75f,width*.46f));
+            float u=down?.5f:0;
+            float v=(6-row)/7f;
+            GUI.matrix = Matrix4x4.identity;
+            GUI.DrawTextureWithTexCoords(R(x,y,cap,height),keys,R(u,v,slice,1f/7));
+            GUI.DrawTextureWithTexCoords(R(x+cap,y,width-2*cap,height),
+                                         keys,R(u+slice,v,.5f-2*slice,1f/7));
+            GUI.DrawTextureWithTexCoords(R(x+width-cap,y,cap,height),
+                                         keys,R(u+.5f-slice,v,slice,1f/7));
+            GUI.matrix = matrix;
         }
-        if (warm && enabled && !down && face.r > .99f && face.b < .4f && rect.width > 240 &&
-            rect.height >= 66)
-            Plate(inner, Color.white, radius - 4, racing);
-        return inner;
+        float margin=Mathf.Min(10,rect.height*.085f);
+        return R(rect.x+margin,rect.y+rect.height*(down?.12f:.05f),
+                 rect.width-margin*2,rect.height*.79f);
     }
 
     private bool Button(Rect rect, string label, Color? color = null, int size = 26, bool enabled = true,
@@ -176,7 +180,7 @@ public sealed partial class ParamonGame
     {
         bool clicked = enabled && Press(rect, color.HasValue);
         Color face = enabled ? color ?? slate : new Color32(46, 54, 68, 255);
-        Rect content = Key(rect, face, enabled && Down(rect), enabled && color.HasValue, enabled);
+        Rect content = Key(rect, face, enabled && Down(rect), enabled);
         Color foreground = !enabled ? new Color32(145, 154, 165, 255) : color.HasValue ? ink : white;
         if (symbol.HasValue)
         {

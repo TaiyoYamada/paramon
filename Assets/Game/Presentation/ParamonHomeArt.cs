@@ -51,7 +51,7 @@ public sealed partial class ParamonGame
             if (!capture)
                 PlayerPrefs.SetInt("Paramon.Muted", meter.mute ? 1 : 0);
         }
-        var speaker = Key(sound, slate, Down(sound), false).center;
+        var speaker = Key(sound, slate, Down(sound)).center;
         Plate(R(speaker.x - 20, speaker.y - 8, 12, 16), white, 3);
         for (int i = 0; i < 6; i++)
             Plate(R(speaker.x - 12 + i * 2, speaker.y - 8 - i * 1.8f, 4, 16 + i * 3.6f), white, 1);
@@ -78,7 +78,7 @@ public sealed partial class ParamonGame
             Go(Page.Settings);
         var start = R(725, 690, 447, 126);
         bool clicked = Press(start, true);
-        var inside = Key(start, new Color32(255, 184, 45, 255), Down(start), true);
+        var inside = Key(start, orange, Down(start));
         float shine = Mathf.Repeat(Time.unscaledTime, 4.4f);
         if (shine < 1 && !Down(start))
         {
@@ -105,7 +105,7 @@ public sealed partial class ParamonGame
         bool click = Press(rect);
         float drop = Down(rect) ? 6 : 0;
         var backing = R(rect.x + 20, rect.y + 13, rect.width - 40, 108);
-        Key(backing, slate, Down(rect), false);
+        Key(backing, slate, Down(rect));
         Badge(R(rect.x + 20, rect.y - 14 + drop, 121, 121), icon);
         var tab = R(rect.x, rect.y + 92 + drop, rect.width, 57);
         Plate(tab, ink, 17);
