@@ -157,24 +157,49 @@ public sealed partial class ParamonGame
         {
             bool delete = pendingPresetAction == PresetAction.Delete;
             Color accent = delete ? coral : gold;
-            WorkshopIcon(R(755, 337, 122, 122), 2);
-            Text(R(502, 463, 628, 55),
-                 delete ? L.T("presets.delete_this_preset") : L.T("presets.replace_this_preset"), 32, accent,
-                 true, true);
-            Plate(R(482, 520, 668, 96), ink, 13);
+            if (delete)
+            {
+                WorkshopIcon(R(755, 337, 122, 122), 2);
+                Text(R(502, 463, 628, 55), L.T("presets.delete_this_preset"), 32, accent, true, true);
+            }
+            else
+            {
+                WorkshopIcon(R(494, 343, 72, 72), 2);
+                Text(R(581, 343, 551, 72), L.T("presets.replace_this_preset"), 32, accent, false, true);
+            }
+
+            float nameY = delete ? 520 : 423;
+            Plate(R(482, nameY, 668, 96), ink, 13);
             bool renaming = !delete && name != chosen.Name;
-            float originalNameY = renaming ? 526 : 548;
+            float originalNameY = nameY + (renaming ? 6 : 28);
             Text(R(502, originalNameY, 155, 40), L.T("presets.saved_name"), 18, muted, false, true);
-            Text(R(664, originalNameY, 466, 40), chosen.Name, 25, white, false, true);
+            Text(R(664, originalNameY, 466, 40), chosen.Name, 25, delete ? white : gold, false, true);
             if (renaming)
             {
-                Text(R(502, 570, 155, 40), L.T("presets.new_name"), 18, muted, false, true);
-                Text(R(664, 570, 466, 40), name, 25, white, false, true);
+                Text(R(502, nameY + 50, 155, 40), L.T("presets.new_name"), 18, muted, false, true);
+                Text(R(664, nameY + 50, 466, 40), name, 25, gold, false, true);
             }
-            Text(R(503, 623, 626, 45),
-                 delete ? L.T("presets.this_preset_will_be_gone")
-                        : L.T("presets.this_replaces_the_saved_values"),
-                 22, muted, true);
+
+            if (delete)
+                Text(R(503, 623, 626, 45), L.T("presets.this_preset_will_be_gone"), 22, muted, true);
+            else if (Event.current.type == EventType.Repaint)
+            {
+                var (count, settingName, before, after) = GameCopy.FirstChange(chosen.Settings, player.Settings);
+                Plate(R(482, 532, 668, 132), ink, 13);
+                if (count == 0)
+                    Text(R(502, 532, 628, 132), L.T("presets.values_stay_the_same"), 23, gold, true, true);
+                else
+                {
+                    Text(R(502, 538, 628, 38), L.T("presets.saved_values_to_current_values"), 21, gold,
+                         true, true);
+                    Text(R(502, 578, 376, 49), settingName, 22, white, false, true);
+                    Text(R(892, 578, 238, 49), $"{before} → {after}", 23, gold, true, true);
+                    if (count > 1)
+                        Text(R(502, 626, 628, 32), L.F("presets.more_values", count - 1), 17, muted, true);
+                }
+            }
+
+            // 通常の読み込み・上書き・削除ボタンと重ねず、連打による確定を防ぐ。
             if (Button(R(482, 680, 323, 55), L.T("presets.cancel"), null, 25))
                 pendingPresetAction = PresetAction.None;
             if (Button(R(826, 680, 324, 55), delete ? L.T("presets.delete") : L.T("presets.replace"), accent,
@@ -229,13 +254,7 @@ public sealed partial class ParamonGame
 
             string value = settingCopy.Format(afterValue);
             if (changed)
-            {
-                string before = settingCopy.Format(beforeValue);
-                // 旧データに段階の途中の値がある場合も、変わる値を表示する。
-                value = before == value ? beforeValue.ToString("G9") + " → " + afterValue.ToString("G9") +
-                                              settingCopy.Unit
-                                        : before + " → " + value;
-            }
+                value = $"{settingCopy.Format(beforeValue)} → {value}";
             Text(R(x + 114, y + 31, 203, 27), value, 17, valueColor, true, true);
         }
 

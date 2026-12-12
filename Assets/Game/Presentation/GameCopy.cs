@@ -1,4 +1,5 @@
 using Paramon.Battle;
+using UnityEngine;
 
 namespace Paramon.Presentation
 {
@@ -22,7 +23,11 @@ internal static class GameCopy
             Effects = effects;
         }
 
-        public string Format(float value) => value.ToString(Digits == 0 ? "0" : "0.0") + Unit;
+        // 旧データには目盛りの間の値も残る。上書きや比較で異なる値が同じ表示にならないようにする。
+        public string Format(float value) =>
+            Mathf.Approximately(value, (float)System.Math.Round(value, Digits))
+                ? value.ToString(Digits == 0 ? "0" : "0.0") + Unit
+                : value.ToString("R") + Unit;
     }
 
     internal static Setting[] Settings { get; private set; }
@@ -113,7 +118,7 @@ internal static class GameCopy
         int first = -1;
         for (int i = 0; i < Settings.Length; i++)
         {
-            if (before.GetStep(i) == after.GetStep(i))
+            if (Mathf.Approximately(before.GetValue(i), after.GetValue(i)))
                 continue;
             if (count == 0)
                 first = i;
@@ -122,7 +127,7 @@ internal static class GameCopy
         if (count == 0)
             return (0, "", "", "");
         var item = Settings[first];
-        return (count, item.Name, item.Values[before.GetStep(first)], item.Values[after.GetStep(first)]);
+        return (count, item.Name, item.Format(before.GetValue(first)), item.Format(after.GetValue(first)));
     }
 
     internal static string EnemyName(int enemy) => Models[enemy];
