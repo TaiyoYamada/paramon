@@ -58,18 +58,18 @@ public sealed partial class ParamonGame
             Rect card = R(46, y, 378, 57);
             bool active = presetIndex == index;
             Color foreground = active ? ink : white;
-            Tile(card, active);
+            y += Tile(card, active);
             Plate(R(56, y + 12, 32, 32), ink, 8);
             Text(R(56, y + 12, 32, 32), $"{index + 1}", 17, active ? gold : white, true, true);
-            Text(R(101, y + 2, 292, 28), sets[index].Name, 21, foreground, false, true);
+            Text(R(101, y + 2, 292, 28), sets[index].Name, 20, foreground, false, true);
             if (active)
                 Plate(R(401, y + 12, 9, 9), ink);
             for (int i = 0; i < BattleSettings.ParameterCount; i++)
             {
                 float x = 101 + i * 31;
-                float height = 3 + 2 * sets[index].Settings.GetStep(i);
-                Plate(R(x, y + 29, 25, 22), active ? gold : ink, 3);
-                Plate(R(x, y + 51 - height, 25, height), active ? ink : aqua, 3);
+                float height = 3 + 1.5f * sets[index].Settings.GetStep(i);
+                Plate(R(x, y + 32, 25, 16.5f), active ? gold : ink, 3);
+                Plate(R(x, y + 48.5f - height, 25, height), active ? ink : aqua, 3);
             }
             if (!confirming && Press(card))
             {

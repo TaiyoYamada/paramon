@@ -6,7 +6,7 @@ public sealed partial class ParamonGame
 {
     private Texture2D adjusters;
     private readonly Texture2D[,] heads = new Texture2D[3, 3];
-    private Texture2D navigation, badges, wordmark, hangar, shade, enamel, graphite, keys, cup, finishBoard, racing, panel, header, versus, lineup;
+    private Texture2D navigation, badges, wordmark, hangar, shade, enamel, graphite, keys, cup, finishBoard, switches, checks, panel, header, versus, lineup;
     private readonly Texture2D[,] faces = new Texture2D[11, ActorModel.Styles];
     private Texture2D workshop;
     private GUIStyle nameFieldStyle;
@@ -29,21 +29,6 @@ public sealed partial class ParamonGame
         finishBoard = Resources.Load<Texture2D>("Finish");
         versus = Resources.Load<Texture2D>("Versus");
         lineup = Resources.Load<Texture2D>("Lineup");
-        racing = new Texture2D(512, 128, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
-        var stripes = new Color32[512 * 128];
-        for (int y = 0; y < 128; y++)
-            for (int x = 0; x < 512; x++)
-            {
-                float u = (x - .55f * y) / 512;
-                float gleam = Mathf.Clamp01((y - 79) / 48f);
-                bool atEdge = u < .03f || u > .72f;
-                float stripe = atEdge && Mathf.Repeat(u * 17, 1) < .63f ? .11f : 0;
-                var tint = Color.Lerp(new Color(1, .42f, .04f), new Color(1, .81f, .21f), y / 127f);
-                tint = Color.Lerp(tint, new Color(1, .97f, .73f), gleam * .43f + stripe);
-                stripes[y * 512 + x] = tint;
-            }
-        racing.SetPixels32(stripes);
-        racing.Apply(false, true);
         shade = new Texture2D(128, 128, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
         var vignette = new Color32[128 * 128];
         for (int y = 0; y < 128; y++)
@@ -164,30 +149,23 @@ public sealed partial class ParamonGame
         GUI.matrix=saved;
     }
 
-    private void Tile(Rect area, bool selected)
+    private float Tile(Rect area, bool selected)
     {
-        if (Event.current.type != EventType.Repaint)
-            return;
-        bool down = Down(area);
-        if (!selected)
-        {
-            Plate(area,down? ink : new Color32(32,42,56,230),11,graphite);
-            return;
-        }
-        Plate(area, ink, 14);
-        Plate(Inset(area,1.5f),new Color32(255, 233, 154, 255),13,graphite);
-        var face=Inset(area,3);
-        face.yMin += down ? 2 : 0;
-        Plate(face, down ? new Color(.9f, .89f, .82f) : Color.white, 12, racing);
+        switches ??= Resources.Load<Texture2D>("Switches");
+        return InstrumentKey(area, switches, selected, stretch: true);
     }
 
-    private float InstrumentKey(Rect area, Texture2D sheet, bool selected)
+    private float InstrumentKey(Rect area, Texture2D sheet, bool selected, bool stretch = false)
     {
         bool pressed = Down(area);
         if (Event.current.type == EventType.Repaint)
         {
             int frame = (selected ? 1 : 0) + (pressed ? 2 : 0);
-            GUI.DrawTextureWithTexCoords(area, sheet, R(0, .75f - .25f * frame, 1, .25f));
+            Rect uv = R(0, .75f - .25f * frame, 1, .25f);
+            if (stretch)
+                Strip(area, sheet, uv, .05f, .05f);
+            else
+                GUI.DrawTextureWithTexCoords(area, sheet, uv);
         }
         return pressed ? 2 : 0;
     }

@@ -53,18 +53,17 @@ public sealed partial class ParamonGame
         {
             int opponent = batchModel * styles + style;
             bool chosen = batchEnemies[opponent];
-            float y = 199 + style * 77;
-            Rect card = R(443, y, 411, 68);
-            Tile(card, chosen);
-            Plate(R(457, y + 17, 34, 34), chosen ? ink : slate, 8);
-            if (chosen)
+            float y = 191 + style * 80;
+            Rect card = R(443, y, 411, 79);
+            y += Tile(card, chosen);
+            if (Event.current.type == EventType.Repaint)
             {
-                Beam(new Vector2(463, y + 32), new Vector2(471, y + 40), 5, white);
-                Beam(new Vector2(468, y + 40), new Vector2(484, y + 24), 5, white);
+                checks ??= Resources.Load<Texture2D>("Checks");
+                GUI.DrawTextureWithTexCoords(R(457, y + 19, 38, 38), checks, R(chosen ? .5f : 0, 0, .5f, 1));
             }
-            Portrait(R(499, y + 5, 56, 57), batchModel + 1, style);
-            Text(R(565, y + 1, 277, 35), GameCopy.Styles[style], 23, chosen ? ink : white, false, true);
-            Text(R(565, y + 33, 277, 33), GameCopy.Traits[style], 19, chosen ? ink : muted);
+            Portrait(R(502, y + 10, 56, 56), batchModel + 1, style);
+            Text(R(567, y + 8, 276, 30), GameCopy.Styles[style], 20, chosen ? ink : white, false, true);
+            Text(R(567, y + 38, 276, 30), GameCopy.Traits[style], 18, chosen ? ink : white);
             if (Press(card))
                 batchEnemies[opponent] = !chosen;
         }
@@ -148,7 +147,7 @@ public sealed partial class ParamonGame
             float y = 191 + metric * 65;
             Rect row = R(46, y, 266, 54);
             bool active = batchMetric == metric;
-            Tile(row, active);
+            y += Tile(row, active);
             Text(R(59, y, 240, 54), GameCopy.Metrics[metric], 21, active ? ink : white, false, active);
             if (Press(row))
                 batchMetric = metric;

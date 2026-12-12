@@ -604,10 +604,10 @@ public sealed partial class ParamonGame
         if (Press(area))
             resultMetric = resultMetric == metric ? -1 : metric;
         bool selected = metric == resultMetric;
-        Tile(area, selected);
+        area.y += Tile(area, selected);
         Text(R(area.x + 11, area.y, area.width - 97, area.height), GameCopy.Metrics[metric],
              20, selected ? ink : muted, false, true);
-        Text(R(area.xMax - 89, area.y, 84, area.height),
+        Text(R(area.xMax - 89, area.y, 80, area.height),
              GameCopy.MetricValue(metric, latest.Metrics[metric]), 26, selected ? ink : white, true, true);
     }
 
