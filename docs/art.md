@@ -42,6 +42,7 @@ done
 "$blender" -b --python-exit-code 1 --python scripts/render_header.py -- --height 320 --samples 192
 "$blender" -b --python-exit-code 1 --python scripts/render_fader.py -- --size 256 --samples 128
 "$blender" -b --python-exit-code 1 --python scripts/render_adjusters.py -- --scale 4 --samples 384 --output "$PWD/Assets/Game/Presentation/Resources/Adjusters.png"
+"$blender" -b --python-exit-code 1 --python scripts/render_gauges.py -- --samples 512
 cp Logs/ArtDirection/Controls/{Header,Fader}.png Assets/Game/Presentation/Resources/
 cp Logs/ArtDirection/Keys3D/{Keys,Panel}.png Assets/Game/Presentation/Resources/
 "$blender" -b --python-exit-code 1 --python scripts/render_hangar.py -- --width 4096 --samples 512 --output "$PWD/Logs/ArtDirection/LaunchBay.png"

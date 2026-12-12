@@ -7,6 +7,7 @@ public sealed partial class ParamonGame
 {
     private Texture2D[] arenaThumbnails;
     private Texture2D elements;
+    private Texture2D gauges;
     private static readonly Color32[] EnemyTints = {
         new Color32(105, 99, 151, 255), new Color32(52, 112, 143, 255), new Color32(166, 70, 61, 255),
         new Color32(62, 116, 76, 255),  new Color32(121, 111, 66, 255), new Color32(112, 69, 130, 255),
@@ -286,7 +287,7 @@ public sealed partial class ParamonGame
                 reaction = 1 - Mathf.Clamp01(age / .55f);
             }
 
-            float retained = 1 - Mathf.SmoothStep(0, 1, age / .42f);
+            float retained = 1 - Mathf.SmoothStep(0, 1, (age - .11f) / .44f);
             trail = Mathf.Max(trail, Mathf.Lerp(hp, FrameHp(previous, playerFrame), retained));
 
             var before = playerFrame ? previous.PlayerAction : previous.EnemyAction;
@@ -299,9 +300,9 @@ public sealed partial class ParamonGame
         float portraitX = left ? area.x + 13 : area.xMax - 101;
         float textX = left ? area.x + 112 : area.x + 17;
         Rect portrait = R(portraitX, area.y + 13, 88, 118);
-        Panel(area);
-        Plate(R(left ? area.x + 4 : area.xMax - 10, area.y + 28, 6, 80), team, 3);
-        MatchPortrait(portrait, left, team);
+        gauges ??= Resources.Load<Texture2D>("Gauges");
+        GUI.DrawTextureWithTexCoords(area, gauges, R(0, left ? .5f : 0, 1, .5f));
+        MatchPortrait(portrait, left, team, framed: false);
         Text(R(textX, area.y + 6, 197, 42), left ? "じぶん" : latest.Opponent, 24, white, false, true);
         Text(R(textX + 198, area.y + 10, 125, 32), $"HP {hp:0.#}/{max:0.#}", 19, team, true, true);
         HealthTrack(R(textX, area.y + 49, 321, 14), hp, max, trail,
@@ -322,34 +323,45 @@ public sealed partial class ParamonGame
             actionName = GameCopy.Action(action);
         }
         Text(R(textX + 48, area.y + 67, 272, 46), actionName, 22, white, false, true);
-        if (change != 0)
+        if (change != 0 && reaction > 0)
         {
-            Rect delta = R(portrait.x - 5, portrait.yMax - 35, 98, 34);
+            float bounce = Mathf.Sin(Mathf.Clamp01((1 - reaction) * 3.5f) * Mathf.PI);
+            Rect delta = R(portrait.x - 5, portrait.yMax - 35 - bounce * 3, 98, 34);
+            Plate(R(delta.x, delta.y + 3, delta.width, delta.height), ink, 8);
             Plate(delta, change > 0 ? aqua : coral, 8, enamel);
             Text(delta, "HP " + change.ToString("+0.#;−0.#"), 18, ink, true, true);
         }
+        else
+            Plate(R(portrait.x + 13, portrait.yMax - 10, portrait.width - 26, 3), team, 1.5f);
 
         Text(R(textX, area.y + 112, 105, 26), "エネルギー", 19, white);
+        Color battery = energy <= 2 ? gold : team;
         for (int pip = 0; pip < BattleSimulation.MaxAmmo; pip++)
-            Plate(R(textX + 106 + pip * 12, area.y + 118, 9, 14), pip < energy ? team : ink, 3);
-        Text(R(textX + 254, area.y + 110, 67, 30), $"{energy}/{BattleSimulation.MaxAmmo}", 21, team, true,
+            Plate(R(textX + 106 + pip * 12, area.y + 117, 9, 15), pip < energy ? battery : ink, 3, graphite);
+        Text(R(textX + 254, area.y + 110, 67, 30), $"{energy}/{BattleSimulation.MaxAmmo}", 21, battery, true,
              true);
     }
 
     private static float FrameHp(BattleFrame frame, bool playerFrame) => playerFrame ? frame.PlayerHp
                                                                                      : frame.EnemyHp;
 
-    private void MatchPortrait(Rect area, bool left, Color team)
+    private void MatchPortrait(Rect area, bool left, Color team, bool framed = true)
     {
-        Plate(area, Color.Lerp(ink, team, .55f), 13, graphite);
-        Plate(Inset(area, 3), Color.Lerp(ink, team, .27f), 10, graphite);
-        float size = Mathf.Min(area.width, area.height);
-        var face = R(area.center.x - size / 2, area.center.y - size / 2, size, size);
-        if (left || latest.Multiplayer)
+        if (framed)
+        {
+            Plate(area, Color.Lerp(ink, team, .55f), 13, graphite);
+            Plate(Inset(area, 3), Color.Lerp(ink, team, .27f), 10, graphite);
+        }
+        bool playerHead = left || latest.Multiplayer;
+        float size = framed ? Mathf.Min(area.width, area.height) : playerHead ? 95 : 82;
+        float y = area.center.y - (framed ? 0 : 10);
+        var face = R(area.center.x - size / 2, y - size / 2, size, size);
+        if (playerHead)
             Head(face, left ? player.Outfit : recordedPeerOutfit);
         else
             Portrait(face, latest.Enemy / GameCopy.Styles.Length + 1, latest.Enemy % GameCopy.Styles.Length);
-        Plate(R(area.x + 12, area.yMax - 8, area.width - 24, 3), team, 1.5f);
+        if (framed)
+            Plate(R(area.x + 12, area.yMax - 8, area.width - 24, 3), team, 1.5f);
     }
 
     private void HealthTrack(Rect track, float hp, float max, float trail, Color team)
@@ -359,6 +371,11 @@ public sealed partial class ParamonGame
         if (trail > hp)
             Plate(R(track.x, track.y, track.width * Mathf.Clamp01(trail / max), track.height), coral, 6);
         Plate(R(track.x, track.y, filled, track.height), team, 6, enamel);
+        if (filled > 11)
+        {
+            Plate(R(track.x + 5, track.y + 1, filled - 10, 2), new Color(1, 1, 1, .34f), 1);
+            Plate(R(track.x + filled - 5, track.y + 3, 3, track.height - 6), Color.Lerp(team, white, .8f), 1.5f);
+        }
     }
 
     private void ElementMark(Rect rect, BattleElement element)
