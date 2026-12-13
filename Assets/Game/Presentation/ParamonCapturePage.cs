@@ -193,6 +193,11 @@ public sealed partial class ParamonGame
             player.Settings.SetStep(5, 8);
             CaptureBattle(requestedPage);
             break;
+        case "Battle2x":
+        case "Battle3x":
+            CaptureBattle("Battle");
+            speed = requestedPage == "Battle2x" ? 2 : 3;
+            break;
         case "Battle":
         case "Ruins":
         case "Falls":
@@ -331,12 +336,17 @@ public sealed partial class ParamonGame
                     Enumerable.Range(0, BattleSimulation.Enemies.Count)
                         .First(opponent =>
                                    BattleSimulation.Run(player.Settings, opponent, FixedSeed(opponent)).Won);
-            if (requestedPage == "TimelineSame")
+            if (requestedPage is "TimelineSame" or "TimelineHeal")
             {
+                bool needHeal = requestedPage == "TimelineHeal";
                 enemy = Enumerable.Range(0, BattleSimulation.Enemies.Count)
                             .First(opponent =>
-                                       BattleSimulation.Run(player.Settings, opponent, FixedSeed(opponent))
-                                           .Frames.All(frame => frame.PlayerAction != BattleAction.Heal));
+                                   {
+                                       var battle = BattleSimulation.Run(player.Settings, opponent,
+                                                                         FixedSeed(opponent));
+                                       return battle.Frames.Any(frame => frame.PlayerAction ==
+                                                                         BattleAction.Heal) == needHeal;
+                                   });
             }
             StartSolo(SoloSeed(enemy));
             SaveResult();
