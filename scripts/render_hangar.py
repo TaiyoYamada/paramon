@@ -171,6 +171,7 @@ def outside(bench):
 
 def docking_arm(side, arm_scale=1, at=(0, 0, 0)):
     existing = set(bpy.context.collection.objects)
+
     # 肩・肘のモーターケースと、ケースを挟んで走るケーブル。
     def pivot(x, z, radius):
         for offset, scale, coat in (
@@ -580,7 +581,11 @@ def flight_bay(opening=False):
 
     bridge_material = finish("Weathered airside concrete", "ADBFB4", roughness=0.53)
     skyport.skybridge(
-        "Terminal access bridge", (-16.3, 68.6, -0.03), (-11.3, 62.65, -0.44), 0.83, bridge_material
+        "Terminal access bridge",
+        (-16.3, 68.6, -0.03),
+        (-11.3, 62.65, -0.44),
+        0.83,
+        bridge_material,
     )
     skyport.skybridge(
         "Terminal freight bridge",
@@ -607,11 +612,15 @@ def flight_bay(opening=False):
         x = side * 2.63
         part("Guideway", charcoal, (x, 13.3, 0.045), (0.35, 14.18, 0.19))
         for rail_x in (x - 0.102, x + 0.102):
-            part("Titanium guide rail", metal, (rail_x, 13.3, 0.14), (0.048, 14.2, 0.07))
+            part(
+                "Titanium guide rail", metal, (rail_x, 13.3, 0.14), (0.048, 14.2, 0.07)
+            )
         for y in (7.85, 10.95, 14.05, 17.15, 19.5):
             part("Guideway mount", rubber, (x, y, -0.025), (0.52, 0.66, 0.19))
             part("Guide indicator", cool, (x, y, 0.152), (0.058, 0.57, 0.065))
-        part("Apron marking", yellow, (side * 1.97, 13.25, 0.003), (0.052, 14.02, 0.008))
+        part(
+            "Apron marking", yellow, (side * 1.97, 13.25, 0.003), (0.052, 14.02, 0.008)
+        )
 
     # 桟橋を支柱の手前で広げ、荷重を床下の張り出しに落とす。
     for side, y in ((1, 15.1), (-1, 16.6)):
@@ -796,7 +805,9 @@ def flight_architecture():
                 0.025,
             )
         part("Hangar wall", charcoal, (side * 5.97, -0.78, 2.84), (0.44, 12.2, 5.7))
-        part("Low service raceway", black, (side * 5.26, -0.71, 0.38), (0.75, 12.3, 0.7))
+        part(
+            "Low service raceway", black, (side * 5.26, -0.71, 0.38), (0.75, 12.3, 0.7)
+        )
         part("Raceway guard", orange, (side * 4.93, -0.71, 0.41), (0.11, 12.3, 0.12))
     part("Ceiling", charcoal, (0, -1.31, 5.92), (12.5, 12.5, 0.25))
     docking_arm(1, 0.82, (1.05, 0.90, 0))
@@ -1052,7 +1063,9 @@ def render(width, samples, output, bench, reflection, preview, launch, opening=F
             if obj.type == "LIGHT" or (
                 obj.type == "MESH"
                 and any(
-                    material.node_tree.nodes["Material Output"].inputs["Volume"].is_linked
+                    material.node_tree.nodes["Material Output"]
+                    .inputs["Volume"]
+                    .is_linked
                     for material in obj.data.materials
                 )
             ):

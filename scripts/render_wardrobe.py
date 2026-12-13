@@ -42,18 +42,27 @@ def socket(card_width, window, shift, top, cloth, binding, metal):
     upper = HEIGHT / 2 - y - shift + 1.35
     lower = upper - height - 2.7
     profile = (
-        (left + 6, lower), (right - 9, lower), (right, lower + 9),
-        (right, upper - 5), (right - 5, upper), (left + 9, upper),
-        (left, upper - 9), (left, lower + 6),
+        (left + 6, lower),
+        (right - 9, lower),
+        (right, lower + 9),
+        (right, upper - 5),
+        (right - 5, upper),
+        (left + 9, upper),
+        (left, upper - 9),
+        (left, lower + 6),
     )
     return tray_shell(
         "衣装を収めるくぼみ",
         profile,
         1.9,
         (
-            (2.8, top - 5.0, 0), (2.6, top - 4.35, 0),
-            (1.45, top - 3.1, 0), (0.95, top - 1.9, 1),
-            (0.5, top - 0.65, 1), (0, top + 0.85, 2), (0, top + 3, 2),
+            (2.8, top - 5.0, 0),
+            (2.6, top - 4.35, 0),
+            (1.45, top - 3.1, 0),
+            (0.95, top - 1.9, 1),
+            (0.5, top - 0.65, 1),
+            (0, top + 0.85, 2),
+            (0, top + 3, 2),
         ),
         (cloth, binding, metal),
     )
@@ -104,21 +113,32 @@ def card(width, window, selected, pressed, fitting):
     links.new(grain.outputs["Normal"], nodes["Principled BSDF"].inputs["Normal"])
     binding = finish("内張りの折り返し", "151820", 0.08, 0.78)
     inner_rim = finish("写真窓の面取り", "93663A" if selected else "586472", 0.57, 0.39)
-    latch = finish("ラッチのサテン仕上げ", "CD9453" if selected else "6D7780", 0.62, 0.36)
+    latch = finish(
+        "ラッチのサテン仕上げ", "CD9453" if selected else "6D7780", 0.62, 0.36
+    )
 
     half = width / 2
     profile = (
-        (-half + 11, -86), (half - 17, -86), (half - 0.85, -69.85),
-        (half - 0.85, 79), (half - 8, 86), (-half + 16, 86),
-        (-half + 0.85, 70.85), (-half + 0.85, -76),
+        (-half + 11, -86),
+        (half - 17, -86),
+        (half - 0.85, -69.85),
+        (half - 0.85, 79),
+        (half - 8, 86),
+        (-half + 16, 86),
+        (-half + 0.85, 70.85),
+        (-half + 0.85, -76),
     )
     tray_shell(
         "防振ゴムと固定台",
         profile,
         4.2,
         (
-            (1.0, 0, 0), (0.2, 1.0, 0), (0.2, 2.35, 0),
-            (0.5, 3.35, 1), (1.58, 4.0, 1), (2.5, 4.2, 0),
+            (1.0, 0, 0),
+            (0.2, 1.0, 0),
+            (0.2, 2.35, 0),
+            (0.5, 3.35, 1),
+            (1.58, 4.0, 1),
+            (2.5, 4.2, 0),
         ),
         (rubber, casting),
     )
@@ -131,10 +151,15 @@ def card(width, window, selected, pressed, fitting):
         moving_profile,
         4.2,
         (
-            (1.4, 3.95 - depth, 0), (0.7, 5.9 - depth, 0),
-            (1.05, 7.35 - depth, 0), (1.8, 9.15 - depth, 1),
-            (2.4, 10.35 - depth, 1), (3.05, top - 0.42, 2),
-            (4.0, top, 2), (5.2, top - 0.15, 1), (5.55, top - 1.3, 1),
+            (1.4, 3.95 - depth, 0),
+            (0.7, 5.9 - depth, 0),
+            (1.05, 7.35 - depth, 0),
+            (1.8, 9.15 - depth, 1),
+            (2.4, 10.35 - depth, 1),
+            (3.05, top - 0.42, 2),
+            (4.0, top, 2),
+            (5.2, top - 0.15, 1),
+            (5.55, top - 1.3, 1),
         ),
         (casting, rail, polished),
     )
@@ -143,8 +168,10 @@ def card(width, window, selected, pressed, fitting):
         moving_profile,
         4.2,
         (
-            (4.7, top - 3.2, 0), (5.25, top - 1.1, 0),
-            (5.9, top - 0.42, 1), (6.8, top - 0.15, 1),
+            (4.7, top - 3.2, 0),
+            (5.25, top - 1.1, 0),
+            (5.9, top - 0.42, 1),
+            (6.8, top - 0.15, 1),
         ),
         (binding, slate),
     )
@@ -157,8 +184,12 @@ def card(width, window, selected, pressed, fitting):
     latch_x = window[0] + window[2] + 4 - half if fitting else 0
     latch_y = HEIGHT / 2 - (31 if fitting else 136.7) - shift
     bridge = (
-        (-0.5, -9.1), (2.9, -9.1), (4, -7.4), (4, 7.4),
-        (2.9, 9.1), (-0.5, 9.1),
+        (-0.5, -9.1),
+        (2.9, -9.1),
+        (4, -7.4),
+        (4, 7.4),
+        (2.9, 9.1),
+        (-0.5, 9.1),
     )
     if fitting:
         bridge = [(x + latch_x, y + latch_y) for x, y in bridge]
@@ -173,8 +204,13 @@ def card(width, window, selected, pressed, fitting):
     )
     for offset in (-4.1, 4.1):
         finger = (
-            (-5.7, -2.05), (2.5, -2.05), (3.25, -1.05),
-            (3.25, 1.05), (2.5, 2.05), (-4.5, 2.05), (-5.7, 0.85),
+            (-5.7, -2.05),
+            (2.5, -2.05),
+            (3.25, -1.05),
+            (3.25, 1.05),
+            (2.5, 2.05),
+            (-4.5, 2.05),
+            (-5.7, 0.85),
         )
         if fitting:
             finger = [(x + latch_x, y + latch_y + offset) for x, y in finger]
@@ -185,8 +221,10 @@ def card(width, window, selected, pressed, fitting):
             finger,
             0.52,
             (
-                (0, top - 1.05, 0), (0, top + 0.35, 0),
-                (0.25, top + 0.95, 1), (0.55, top + 1.35 - depth * 0.3, 1),
+                (0, top - 1.05, 0),
+                (0, top + 0.35, 0),
+                (0.25, top + 0.95, 1),
+                (0.55, top + 1.35 - depth * 0.3, 1),
             ),
             (casting, latch),
         )

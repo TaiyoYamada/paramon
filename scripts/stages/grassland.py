@@ -3,7 +3,18 @@
 import math
 from random import Random
 
-from atmosphere import aerial, hull, lookup, material, mix, noise, rgb, ring, signal, sky
+from atmosphere import (
+    aerial,
+    hull,
+    lookup,
+    material,
+    mix,
+    noise,
+    rgb,
+    ring,
+    signal,
+    sky,
+)
 from land import box, link, mesh, point
 from mathutils import Vector
 from render_skyport import shell
@@ -24,7 +35,13 @@ def tower(origin, height, radius, orientation, assets, detail=False):
     segments = 12 if detail else 8
     aspect = 0.64
     hull(
-        "Tapered concourse glazing", glass, origin, levels, segments, orientation, aspect
+        "Tapered concourse glazing",
+        glass,
+        origin,
+        levels,
+        segments,
+        orientation,
+        aspect,
     )
     if not detail:
         hull(
@@ -65,7 +82,10 @@ def tower(origin, height, radius, orientation, assets, detail=False):
                     )
                 )
         mesh(
-            "Folded compression spar", ceramic if side % 3 == 0 else alloy, vertices, faces
+            "Folded compression spar",
+            ceramic if side % 3 == 0 else alloy,
+            vertices,
+            faces,
         )
 
     for row, ((za, ra, xa, ta), (zb, rb, xb, tb)) in enumerate(zip(levels, levels[1:])):
@@ -206,7 +226,14 @@ def concourse(origin, radius, assets):
             link(alloy, root, top, radius * 0.026, 0.68, 6)
     for x in (-0.75, 0.67):
         start = origin + radius * Vector((x, -0.07, 0.16))
-        link(lights, start, start + radius * Vector((0, 0, 0.026)), radius * 0.009, 0.62, 6)
+        link(
+            lights,
+            start,
+            start + radius * Vector((0, 0, 0.026)),
+            radius * 0.009,
+            0.62,
+            6,
+        )
 
 
 def transit_ring(center, radius, axis, dock, assets):
@@ -514,7 +541,9 @@ def high_clouds(scene):
     factor = signal(tree, "MULTIPLY", outline, coverage)
     # 雲の散乱光には元の空を使い、カメラから見える薄雲だけを世界に重ねる。
     visible_sky = tree.nodes.new("ShaderNodeBackground")
-    visible_sky.inputs["Strength"].default_value = background.inputs["Strength"].default_value
+    visible_sky.inputs["Strength"].default_value = background.inputs[
+        "Strength"
+    ].default_value
     tree.links.new(mix(tree, base, tint, factor), visible_sky.inputs["Color"])
     camera = tree.nodes.new("ShaderNodeLightPath")
     layers = tree.nodes.new("ShaderNodeMixShader")
@@ -571,7 +600,9 @@ def mid_clouds():
         (145, 545, 32, (172, 51, 49)),
         (-110, 518, 5, (156, 53, 57)),
     ):
-        box("Ragged cloud bank", cloud, point(angle, distance, altitude), size, angle, 0)
+        box(
+            "Ragged cloud bank", cloud, point(angle, distance, altitude), size, angle, 0
+        )
 
 
 def cloud_sea():
@@ -664,7 +695,22 @@ def build(scene):
                 True,
             )
 
-    for azimuth in (-175, -151, -119, -94, -63, -36, -22, 22, 36, 60, 91, 115, 143, 170):
+    for azimuth in (
+        -175,
+        -151,
+        -119,
+        -94,
+        -63,
+        -36,
+        -22,
+        22,
+        36,
+        60,
+        91,
+        115,
+        143,
+        170,
+    ):
         for _ in range(6):
             angle = azimuth + rng.uniform(-9, 9)
             distance = rng.uniform(492, 1080)

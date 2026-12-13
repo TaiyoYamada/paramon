@@ -262,7 +262,9 @@ def orbit_theme():
         elif phrase == 2:
             for index, (offset, note, length) in enumerate(THEME[bar]):
                 pan = (0.31, 0.02, -0.32)[index]
-                score.note(beat + offset + 0.125, length * 0.53, note, "glass", 0.087, pan)
+                score.note(
+                    beat + offset + 0.125, length * 0.53, note, "glass", 0.087, pan
+                )
         else:
             score.note(beat + 1.18, 0.64, chord[3], "glass", 0.076, -0.15)
             score.note(beat + 2.47, 0.47, chord[0], "glass", 0.057, 0.23, octave=1)

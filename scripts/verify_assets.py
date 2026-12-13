@@ -157,7 +157,9 @@ for relative in (
         if header[:8] != b"\x89PNG\r\n\x1a\n" or struct.unpack(
             ">IIBB", header[16:26]
         ) != (2048, 1152, 8, 0):
-            errors.append(f"{relative} は空の範囲を記録する2048×1152の8bitグレー画像ではありません")
+            errors.append(
+                f"{relative} は空の範囲を記録する2048×1152の8bitグレー画像ではありません"
+            )
     elif resource.name == "FirstFrame.png":
         with resource.open("rb") as stream:
             header = stream.read(26)

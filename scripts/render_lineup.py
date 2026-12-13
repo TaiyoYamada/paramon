@@ -44,15 +44,29 @@ def lineup(palette):
 
     # 外周の折り返しとネームプレートの間に、顔写真をはめるスペースを残す。
     outline = [
-        (-4.41, -0.59), (-4.15, -0.90), (-2.63, -0.90),
-        (-2.47, -0.82), (3.58, -0.82), (4.37, -0.12), (4.42, 0.04),
-        (4.42, 0.47), (4.08, 0.81), (1.98, 0.81), (1.86, 0.89),
-        (-4.10, 0.89), (-4.41, 0.59),
+        (-4.41, -0.59),
+        (-4.15, -0.90),
+        (-2.63, -0.90),
+        (-2.47, -0.82),
+        (3.58, -0.82),
+        (4.37, -0.12),
+        (4.42, 0.04),
+        (4.42, 0.47),
+        (4.08, 0.81),
+        (1.98, 0.81),
+        (1.86, 0.89),
+        (-4.10, 0.89),
+        (-4.41, 0.59),
     ]
     inset = [
-        (-2.53, -0.57), (-2.37, -0.70), (3.12, -0.70),
-        (3.57, -0.29), (3.57, 0.39), (3.35, 0.62),
-        (-2.37, 0.62), (-2.53, 0.46),
+        (-2.53, -0.57),
+        (-2.37, -0.70),
+        (3.12, -0.70),
+        (3.57, -0.29),
+        (3.57, 0.39),
+        (3.35, 0.62),
+        (-2.37, 0.62),
+        (-2.53, 0.46),
     ]
     for label, mat, shape, scale_x, scale_y, z, depth, bevel in (
         ("Seal", rubber, outline, 0.998, 1.005, -0.044, 0.061, 0.046),
@@ -67,32 +81,39 @@ def lineup(palette):
 
     # 顔の窓に二重の縁。穴を左右で反転しても照明の方向はそろえる。
     for title, mat, radius, z, depth, bevel in (
-        ("Recess", rubber, .824, .205, .026, .044),
-        ("Brushed seat", steel, .778, .250, .028, .048),
-        ("Inner trim", shell, .738, .300, .025, .036),
-        ("Lens gasket", gasket, .694, .333, .021, .028),
+        ("Recess", rubber, 0.824, 0.205, 0.026, 0.044),
+        ("Brushed seat", steel, 0.778, 0.250, 0.028, 0.048),
+        ("Inner trim", shell, 0.738, 0.300, 0.025, 0.036),
+        ("Lens gasket", gasket, 0.694, 0.333, 0.021, 0.028),
     ):
         ring = []
         for i in range(64):
             angle = math.tau * i / 64
             c, s = math.cos(angle), math.sin(angle)
-            u = math.copysign(abs(c) ** .52, c)
-            v = math.copysign(abs(s) ** .52, s)
-            ring.append((direction * (-3.49 + radius * u), radius * v - .038))
+            u = math.copysign(abs(c) ** 0.52, c)
+            v = math.copysign(abs(s) ** 0.52, s)
+            ring.append((direction * (-3.49 + radius * u), radius * v - 0.038))
         plaque(title, mat, [ring], z, depth, bevel)
 
-    for x, y in [(-2.36, .71), (3.55, .55), (3.47, -.53)]:
-        for mat, radius, z, sides in [(rubber, .071, .249, 28), (steel, .054, .267, 28),
-                                       (gasket, .028, .281, 6)]:
-            bpy.ops.mesh.primitive_cylinder_add(vertices=sides, radius=radius, depth=.023,
-                                                location=(direction * x, y, z))
+    for x, y in [(-2.36, 0.71), (3.55, 0.55), (3.47, -0.53)]:
+        for mat, radius, z, sides in [
+            (rubber, 0.071, 0.249, 28),
+            (steel, 0.054, 0.267, 28),
+            (gasket, 0.028, 0.281, 6),
+        ]:
+            bpy.ops.mesh.primitive_cylinder_add(
+                vertices=sides,
+                radius=radius,
+                depth=0.023,
+                location=(direction * x, y, z),
+            )
             pin = bpy.context.object
             pin.data.materials.append(mat)
             edge = pin.modifiers.new("Recessed socket", "BEVEL")
-            edge.width, edge.segments = .006, 3
+            edge.width, edge.segments = 0.006, 3
 
     for offset in (0, 0.19):
-        slit = [(3.64, -.27), (3.74, -.27), (4.03, .34), (3.93, .34)]
+        slit = [(3.64, -0.27), (3.74, -0.27), (4.03, 0.34), (3.93, 0.34)]
         points = [((x + offset) * direction, y) for x, y in slit]
         plaque("Signal seat", rubber, [points], 0.235, 0.011, 0.020)
         plaque("Signal inlay", accent, [points], 0.258, 0.009, 0.010)

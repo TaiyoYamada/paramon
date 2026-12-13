@@ -13,15 +13,36 @@ from mathutils import Vector
 WIDTH = 448
 HEIGHT = 132
 FRAME_OUTLINE = (
-    (-4.18, -0.29), (-4.14, -0.77), (-3.72, -1.07), (-2.98, -1.07),
-    (-2.68, -1.00), (2.48, -1.00), (2.91, -0.91), (3.21, -0.61),
-    (3.47, -0.61), (4.19, -0.30), (4.19, 0.47), (3.63, 1.01),
-    (-2.78, 1.01), (-3.03, 1.08), (-3.71, 1.08), (-4.18, 0.76),
+    (-4.18, -0.29),
+    (-4.14, -0.77),
+    (-3.72, -1.07),
+    (-2.98, -1.07),
+    (-2.68, -1.00),
+    (2.48, -1.00),
+    (2.91, -0.91),
+    (3.21, -0.61),
+    (3.47, -0.61),
+    (4.19, -0.30),
+    (4.19, 0.47),
+    (3.63, 1.01),
+    (-2.78, 1.01),
+    (-3.03, 1.08),
+    (-3.71, 1.08),
+    (-4.18, 0.76),
 )
 CAP_OUTLINE = (
-    (-4.08, -0.63), (-3.88, -0.93), (-3.65, -1.00), (2.70, -1.00),
-    (2.98, -0.87), (3.24, -0.73), (3.44, -0.73), (4.11, -0.33),
-    (4.14, 0.49), (3.54, 1.00), (-3.55, 1.00), (-4.00, 0.75),
+    (-4.08, -0.63),
+    (-3.88, -0.93),
+    (-3.65, -1.00),
+    (2.70, -1.00),
+    (2.98, -0.87),
+    (3.24, -0.73),
+    (3.44, -0.73),
+    (4.11, -0.33),
+    (4.14, 0.49),
+    (3.54, 1.00),
+    (-3.55, 1.00),
+    (-4.00, 0.75),
 )
 
 
@@ -61,7 +82,9 @@ def softened_outline(outline, radius=0.13):
         after = corner.lerp(following, min(0.42, radius / (following - corner).length))
         for step in range(7):
             t = step / 6
-            points.append((1 - t) ** 2 * before + 2 * t * (1 - t) * corner + t ** 2 * after)
+            points.append(
+                (1 - t) ** 2 * before + 2 * t * (1 - t) * corner + t**2 * after
+            )
     return points
 
 
@@ -77,7 +100,14 @@ def shell(name, outline, profiles, materials):
         start = ring * count
         for i in range(count):
             following = (i + 1) % count
-            faces.append((start + i, start + following, start + count + following, start + count + i))
+            faces.append(
+                (
+                    start + i,
+                    start + following,
+                    start + count + following,
+                    start + count + i,
+                )
+            )
     faces.append(tuple(range(len(vertices) - count, len(vertices))))
     mesh = bpy.data.meshes.new(name)
     mesh.from_pydata(vertices, [], faces)
@@ -128,7 +158,12 @@ def build():
     scene.render.image_settings.color_mode = "RGBA"
     scene.view_settings.view_transform = "Khronos PBR Neutral"
     scene.world = bpy.data.worlds.new("格納庫の環境光")
-    scene.world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.34, 0.41, 0.54, 1)
+    scene.world.node_tree.nodes["Background"].inputs["Color"].default_value = (
+        0.34,
+        0.41,
+        0.54,
+        1,
+    )
     scene.world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.33
 
     enamel = material("黄橙のエナメル", "FF9C05", 0.02, 0.32, 0.18)
@@ -157,41 +192,61 @@ def build():
     cap_outline = softened_outline(CAP_OUTLINE, 0.19)
     for point in cap_outline:
         point.y -= max(0, 0.4 - point.y) * 0.13
-    shell("鋳造ハウジング", outline, (
-        (0.960, 0.980, 0, 0.06, 0),
-        (0.998, 1.070, 0, 0.13, 0),
-        (1.012, 1.097, 0, 0.21, 0),
-        (1.012, 1.097, 0, 0.30, 0),
-        (1.001, 1.052, 0, 0.43, 1),
-        (0.989, 1.008, 0, 0.49, 1),
-        (0.956, 0.929, 0, 0.50, 2),
-        (0.940, 0.894, 0, 0.45, 0),
-    ), (dark, ceramic, metal))
-    shell("ハウジングのゴム受け", outline, (
-        (0.789, 0.80, 0, 0.43, 0),
-        (0.948, 0.92, 0, 0.47, 0),
-        (0.934, 0.88, 0, 0.52, 0),
-        (0.860, 0.81, 0, 0.54, 0),
-    ), (rubber,))
-    stem = shell("キャップの根元", outline, (
-        (0.894, 0.77, 0.06, 0.50, 0),
-        (0.902, 0.79, 0.06, 0.55, 0),
-        (0.903, 0.79, 0.06, 0.68, 0),
-    ), (dark,))
-    cap = shell("押し面のホーロー成形", cap_outline, (
-        (0.907, 0.818, 0.076, 0.65, 0),
-        (0.934, 0.891, 0.076, 0.66, 0),
-        (0.951, 0.935, 0.076, 0.72, 0),
-        (0.953, 0.956, 0.076, 0.83, 0),
-        (0.930, 0.955, 0.076, 0.94, 0),
-        (0.908, 0.929, 0.076, 1.024, 1),
-        (0.875, 0.880, 0.076, 1.054, 1),
-        (0.836, 0.829, 0.076, 1.051, 1),
-        (0.767, 0.723, 0.076, 1.017, 1),
-        (0.635, 0.545, 0.076, 0.975, 1),
-        (0.458, 0.383, 0.076, 0.959, 1),
-        (0.219, 0.194, 0.076, 0.953, 1),
-    ), (shoulder, enamel))
+    shell(
+        "鋳造ハウジング",
+        outline,
+        (
+            (0.960, 0.980, 0, 0.06, 0),
+            (0.998, 1.070, 0, 0.13, 0),
+            (1.012, 1.097, 0, 0.21, 0),
+            (1.012, 1.097, 0, 0.30, 0),
+            (1.001, 1.052, 0, 0.43, 1),
+            (0.989, 1.008, 0, 0.49, 1),
+            (0.956, 0.929, 0, 0.50, 2),
+            (0.940, 0.894, 0, 0.45, 0),
+        ),
+        (dark, ceramic, metal),
+    )
+    shell(
+        "ハウジングのゴム受け",
+        outline,
+        (
+            (0.789, 0.80, 0, 0.43, 0),
+            (0.948, 0.92, 0, 0.47, 0),
+            (0.934, 0.88, 0, 0.52, 0),
+            (0.860, 0.81, 0, 0.54, 0),
+        ),
+        (rubber,),
+    )
+    stem = shell(
+        "キャップの根元",
+        outline,
+        (
+            (0.894, 0.77, 0.06, 0.50, 0),
+            (0.902, 0.79, 0.06, 0.55, 0),
+            (0.903, 0.79, 0.06, 0.68, 0),
+        ),
+        (dark,),
+    )
+    cap = shell(
+        "押し面のホーロー成形",
+        cap_outline,
+        (
+            (0.907, 0.818, 0.076, 0.65, 0),
+            (0.934, 0.891, 0.076, 0.66, 0),
+            (0.951, 0.935, 0.076, 0.72, 0),
+            (0.953, 0.956, 0.076, 0.83, 0),
+            (0.930, 0.955, 0.076, 0.94, 0),
+            (0.908, 0.929, 0.076, 1.024, 1),
+            (0.875, 0.880, 0.076, 1.054, 1),
+            (0.836, 0.829, 0.076, 1.051, 1),
+            (0.767, 0.723, 0.076, 1.017, 1),
+            (0.635, 0.545, 0.076, 0.975, 1),
+            (0.458, 0.383, 0.076, 0.959, 1),
+            (0.219, 0.194, 0.076, 0.953, 1),
+        ),
+        (shoulder, enamel),
+    )
 
     # スプリングはキャップと固定枠の間から見える幅に合わせる。
     springs = []
@@ -200,7 +255,9 @@ def build():
         for step in range(97):
             phase = step / 96
             angle = phase * math.tau * 3.25
-            coords.append((x + math.cos(angle) * 0.088, y + math.sin(angle) * 0.088, phase))
+            coords.append(
+                (x + math.cos(angle) * 0.088, y + math.sin(angle) * 0.088, phase)
+            )
         spring = rod("圧縮ばね", coords, 0.028, metal)
         spring.location.z = 0.46
         spring.scale.z = 0.27
@@ -210,31 +267,56 @@ def build():
         ((-4.17, -0.71), (-3.78, -0.89), (-3.73, 0.99), (-4.17, 0.73)),
         0.08,
     )
-    shell("左端の滑り止め", grip, (
-        (0.97, 0.91, 0, 0.38, 0),
-        (1.00, 1.00, 0, 0.46, 0),
-        (0.999, 0.98, 0, 0.53, 0),
-        (0.994, 0.91, 0, 0.57, 0),
-    ), (rubber,))
+    shell(
+        "左端の滑り止め",
+        grip,
+        (
+            (0.97, 0.91, 0, 0.38, 0),
+            (1.00, 1.00, 0, 0.46, 0),
+            (0.999, 0.98, 0, 0.53, 0),
+            (0.994, 0.91, 0, 0.57, 0),
+        ),
+        (rubber,),
+    )
     glow = material("左肩に埋めた導光材", "4DE1B6", 0.04, 0.28, 0.43)
     shader = glow.node_tree.nodes["Principled BSDF"]
     shader.inputs["Emission Color"].default_value = (0.02, 0.48, 0.28, 1)
     shader.inputs["Emission Strength"].default_value = 0.72
-    rod("準備灯の導光材", [
-        (-4.07, -0.47, 0.52), (-4.10, -0.33, 0.54),
-        (-4.10, 0.48, 0.55), (-3.98, 0.71, 0.55),
-    ], 0.035, glow)
+    rod(
+        "準備灯の導光材",
+        [
+            (-4.07, -0.47, 0.52),
+            (-4.10, -0.33, 0.54),
+            (-4.10, 0.48, 0.55),
+            (-3.98, 0.71, 0.55),
+        ],
+        0.035,
+        glow,
+    )
     for i in range(3):
         x = 3.60 + i * 0.17
         y = -0.65 + i * 0.081
-        rod("右端のグリップ", [
-            (x + 0.03, y - 0.031, 0.20), (x + 0.018, y - 0.039, 0.28),
-            (x - 0.038, y + 0.014, 0.42),
-        ], 0.029, rubber)
-    rod("切り欠きのガイド爪", [
-        (3.10, -0.80, 0.34), (3.20, -0.74, 0.38),
-        (3.26, -0.66, 0.52), (3.30, -0.62, 0.54),
-    ], 0.052, metal)
+        rod(
+            "右端のグリップ",
+            [
+                (x + 0.03, y - 0.031, 0.20),
+                (x + 0.018, y - 0.039, 0.28),
+                (x - 0.038, y + 0.014, 0.42),
+            ],
+            0.029,
+            rubber,
+        )
+    rod(
+        "切り欠きのガイド爪",
+        [
+            (3.10, -0.80, 0.34),
+            (3.20, -0.74, 0.38),
+            (3.26, -0.66, 0.52),
+            (3.30, -0.62, 0.54),
+        ],
+        0.052,
+        metal,
+    )
 
     bpy.ops.mesh.primitive_plane_add(size=200, location=(0, 0, 0))
     bpy.context.object.is_shadow_catcher = True
@@ -297,7 +379,9 @@ def main():
             atlas[:, index * width : (index + 1) * width] = frame_pixels
             bpy.data.images.remove(image)
 
-        image = bpy.data.images.new("Igniter", width=width * 2, height=height, alpha=True)
+        image = bpy.data.images.new(
+            "Igniter", width=width * 2, height=height, alpha=True
+        )
         image.pixels.foreach_set(atlas.ravel())
         image.filepath_raw = str(args.output.resolve())
         image.file_format = "PNG"

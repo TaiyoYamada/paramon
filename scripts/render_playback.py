@@ -49,19 +49,32 @@ def bar(name, center, width, length, rotation, paint):
     x, y = width / 2, length / 2
     cut = width * 0.2
     corners = [
-        (-x + cut, -y), (x - cut, -y), (x, -y + cut), (x, y - cut),
-        (x - cut, y), (-x + cut, y), (-x, y - cut), (-x, -y + cut),
+        (-x + cut, -y),
+        (x - cut, -y),
+        (x, -y + cut),
+        (x, y - cut),
+        (x - cut, y),
+        (-x + cut, y),
+        (-x, y - cut),
+        (-x, -y + cut),
     ]
     c, s = math.cos(rotation), math.sin(rotation)
-    outline = [(center[0] + a * c - b * s, center[1] + a * s + b * c) for a, b in corners]
+    outline = [
+        (center[0] + a * c - b * s, center[1] + a * s + b * c) for a, b in corners
+    ]
     casting(name, outline, 0.28, 0.24, min(0.075, 0.14 * width), paint)
 
 
 def arrow(name, center, width, height, direction, paint):
     # 切り詰めた先端と角の斜面で、太い輪郭のまま部品の厚みを見せる。
     points = [
-        (-0.50, -0.41), (-0.39, -0.50), (0.44, -0.067),
-        (0.50, 0), (0.44, 0.067), (-0.39, 0.50), (-0.50, 0.41),
+        (-0.50, -0.41),
+        (-0.39, -0.50),
+        (0.44, -0.067),
+        (0.50, 0),
+        (0.44, 0.067),
+        (-0.39, 0.50),
+        (-0.50, 0.41),
     ]
     outline = [(center + direction * x * width, y * height) for x, y in points]
     if direction < 0:
@@ -86,22 +99,38 @@ def dial(fast, ivory, amber, steel):
         distance = 1.29
         center = (distance * math.cos(angle), center_y + distance * math.sin(angle))
         color = amber if fast and index < 2 else steel
-        bar("Index mark", center, 0.21 if major else 0.16, 0.34 if major else 0.26,
-            angle - math.pi / 2, color)
+        bar(
+            "Index mark",
+            center,
+            0.21 if major else 0.16,
+            0.34 if major else 0.26,
+            angle - math.pi / 2,
+            color,
+        )
 
     angle = math.radians(10 if fast else 122)
     c, s = math.cos(angle), math.sin(angle)
     needle = [
-        (-0.31, -0.19), (1.44, -0.141), (1.67, -0.035),
-        (1.67, 0.035), (1.44, 0.141), (-0.31, 0.19),
+        (-0.31, -0.19),
+        (1.44, -0.141),
+        (1.67, -0.035),
+        (1.67, 0.035),
+        (1.44, 0.141),
+        (-0.31, 0.19),
     ]
     casting(
         "Pumpkin enamel needle",
         [(x * c - y * s, center_y + x * s + y * c) for x, y in needle],
-        0.49, 0.25, 0.063, amber,
+        0.49,
+        0.25,
+        0.063,
+        amber,
     )
     hub = [
-        (0.35 * math.cos(i * math.tau / 48), center_y + 0.35 * math.sin(i * math.tau / 48))
+        (
+            0.35 * math.cos(i * math.tau / 48),
+            center_y + 0.35 * math.sin(i * math.tau / 48),
+        )
         for i in range(48)
     ]
     casting("Polished pivot", hub, 0.55, 0.30, 0.072, ivory)
@@ -199,9 +228,9 @@ def main():
             image.pixels.foreach_get(pixels)
             column = index % 4
             row = 1 - index // 4
-            atlas[row * size : (row + 1) * size, column * size : (column + 1) * size] = (
-                pixels.reshape(size, size, 4)
-            )
+            atlas[
+                row * size : (row + 1) * size, column * size : (column + 1) * size
+            ] = pixels.reshape(size, size, 4)
 
     image = bpy.data.images.new("Playback", width=size * 4, height=size * 2, alpha=True)
     image.pixels.foreach_set(atlas.ravel())

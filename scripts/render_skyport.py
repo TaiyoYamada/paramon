@@ -241,18 +241,33 @@ def control_tower(name, at, size, coats):
     x, y, z = at
     hull, armor, glass = coats
     contours = (
-        (-1, -0.50), (-0.57, -0.82), (0.61, -0.82), (1, -0.44),
-        (1, 0.47), (0.64, 0.82), (-0.61, 0.82), (-1, 0.51),
+        (-1, -0.50),
+        (-0.57, -0.82),
+        (0.61, -0.82),
+        (1, -0.44),
+        (1, 0.47),
+        (0.64, 0.82),
+        (-0.61, 0.82),
+        (-1, 0.51),
     )
     for label, coat, profile in (
         (
-            "foundation", hull,
+            "foundation",
+            hull,
             ((0.06, 1.04, 0), (0.27, 0.91, 0), (0.46, 0.66, 0.012)),
         ),
         ("spine", armor, ((0.35, 0.73, 0), (0.65, 0.62, 0.07), (1.36, 0.38, 0.2))),
-        ("windows", glass, ((0.72, 0.56, 0.10), (1.38, 0.42, 0.21), (1.44, 0.43, 0.21))),
+        (
+            "windows",
+            glass,
+            ((0.72, 0.56, 0.10), (1.38, 0.42, 0.21), (1.44, 0.43, 0.21)),
+        ),
         ("brow", armor, ((1.40, 0.43, 0.21), (1.49, 0.44, 0.21), (1.55, 0.22, 0.21))),
-        ("aerial", hull, ((1.54, 0.105, 0.21), (1.62, 0.091, 0.22), (1.91, 0.025, 0.23))),
+        (
+            "aerial",
+            hull,
+            ((1.54, 0.105, 0.21), (1.62, 0.091, 0.22), (1.91, 0.025, 0.23)),
+        ),
     ):
         rows = [
             [
@@ -264,14 +279,23 @@ def control_tower(name, at, size, coats):
         shell(f"{name} {label}", coat, rows, 0.024)
     for u, v in ((-0.69, -0.80), (-0.20, -0.85), (0.28, -0.84), (0.7, -0.72)):
         rows = []
-        for lift, radius, lean in ((0.62, 0.62, 0.07), (1.01, 0.54, 0.12), (1.47, 0.43, 0.21)):
+        for lift, radius, lean in (
+            (0.62, 0.62, 0.07),
+            (1.01, 0.54, 0.12),
+            (1.47, 0.43, 0.21),
+        ):
             px = x + size * (lean + u * radius)
             py = y + size * v * radius
             pz = z + size * lift
             rows.append(
                 [
                     (px + dx * size, py + dy * size, pz)
-                    for dx, dy in ((-0.035, -0.027), (0.035, -0.027), (0.032, 0.02), (-0.032, 0.02))
+                    for dx, dy in (
+                        (-0.035, -0.027),
+                        (0.035, -0.027),
+                        (0.032, 0.02),
+                        (-0.032, 0.02),
+                    )
                 ]
             )
         shell(f"{name} glazing fin", armor, rows, 0.012)
@@ -314,14 +338,25 @@ def freighter(location, size, coats, beacon):
         rows.append(
             [
                 (
-                    x + size * (length * math.cos(heading) - u * width * math.sin(heading)),
-                    y + size * (length * math.sin(heading) + u * width * math.cos(heading)),
+                    x
+                    + size
+                    * (length * math.cos(heading) - u * width * math.sin(heading)),
+                    y
+                    + size
+                    * (length * math.sin(heading) + u * width * math.cos(heading)),
                     z + size * (v * lift + offset),
                 )
                 for u, v in (
-                    (0.96, 0.14), (0.77, 0.77), (0.27, 1), (-0.27, 1),
-                    (-0.77, 0.77), (-0.96, 0.14), (-0.62, -0.60), (-0.25, -0.97),
-                    (0.25, -0.97), (0.62, -0.60),
+                    (0.96, 0.14),
+                    (0.77, 0.77),
+                    (0.27, 1),
+                    (-0.27, 1),
+                    (-0.77, 0.77),
+                    (-0.96, 0.14),
+                    (-0.62, -0.60),
+                    (-0.25, -0.97),
+                    (0.25, -0.97),
+                    (0.62, -0.60),
                 )
             ]
         )
@@ -382,15 +417,22 @@ def freighter(location, size, coats, beacon):
         rows = [
             [
                 (
-                    x + size * (length * math.cos(heading) - side * span * math.sin(heading)),
-                    y + size * (length * math.sin(heading) + side * span * math.cos(heading)),
+                    x
+                    + size
+                    * (length * math.cos(heading) - side * span * math.sin(heading)),
+                    y
+                    + size
+                    * (length * math.sin(heading) + side * span * math.cos(heading)),
                     z + size * height,
                 )
                 for length, height in profile
             ]
             for span, profile in (
                 (0.16, ((-0.25, -0.12), (0.23, -0.11), (0.34, -0.033), (-0.14, -0.03))),
-                (0.31, ((-0.079, -0.12), (0.37, -0.091), (0.4, -0.046), (-0.08, -0.035))),
+                (
+                    0.31,
+                    ((-0.079, -0.12), (0.37, -0.091), (0.4, -0.046), (-0.08, -0.035)),
+                ),
                 (0.52, ((0.21, -0.10), (0.42, -0.076), (0.43, -0.054), (0.24, -0.052))),
             )
         ]
@@ -414,17 +456,28 @@ def freighter(location, size, coats, beacon):
                     span = side * 0.32 + radius * math.cos(angle)
                     points.append(
                         (
-                            x + size * (length * math.cos(heading) - span * math.sin(heading)),
-                            y + size * (length * math.sin(heading) + span * math.cos(heading)),
+                            x
+                            + size
+                            * (length * math.cos(heading) - span * math.sin(heading)),
+                            y
+                            + size
+                            * (length * math.sin(heading) + span * math.cos(heading)),
                             z + size * (-0.135 + radius * math.sin(angle)),
                         )
                     )
                 rows.append(points)
             shell(label, material, rows, 0.021)
-        trail_x = x + size * (0.71 * math.cos(heading) - 0.32 * side * math.sin(heading))
-        trail_y = y + size * (0.71 * math.sin(heading) + 0.32 * side * math.cos(heading))
+        trail_x = x + size * (
+            0.71 * math.cos(heading) - 0.32 * side * math.sin(heading)
+        )
+        trail_y = y + size * (
+            0.71 * math.sin(heading) + 0.32 * side * math.cos(heading)
+        )
         bpy.ops.mesh.primitive_uv_sphere_add(
-            segments=32, ring_count=12, radius=1, location=(trail_x, trail_y, z - size * 0.135)
+            segments=32,
+            ring_count=12,
+            radius=1,
+            location=(trail_x, trail_y, z - size * 0.135),
         )
         trail = bpy.context.object
         trail.name = "Tapered ion trail"
@@ -440,12 +493,19 @@ def skybridge(name, start, end, width, coat):
     rows = []
     for step in range(17):
         t = step / 16
-        x, y, z = (left + (right - left) * t for left, right in zip(start, end, strict=True))
+        x, y, z = (
+            left + (right - left) * t for left, right in zip(start, end, strict=True)
+        )
         z += 0.6 * math.sin(math.pi * t)
         rows.append(
             [
                 (x + normal_x * width * side, y + normal_y * width * side, z + height)
-                for side, height in ((-0.67, -0.29), (0.67, -0.29), (1, 0.12), (-1, 0.12))
+                for side, height in (
+                    (-0.67, -0.29),
+                    (0.67, -0.29),
+                    (1, 0.12),
+                    (-1, 0.12),
+                )
             ]
         )
     shell(name, coat, rows, 0.025)

@@ -46,7 +46,7 @@ def draw(species, parts, options):
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
     scene.cycles.samples = options.samples
-    scene.cycles.adaptive_threshold = .012
+    scene.cycles.adaptive_threshold = 0.012
     scene.cycles.use_denoising = True
     scene.cycles.max_bounces = 5
     scene.cycles.diffuse_bounces = 2
@@ -60,18 +60,27 @@ def draw(species, parts, options):
     scene.view_settings.view_transform = "AgX"
     scene.view_settings.look = "AgX - High Contrast"
     scene.world = bpy.data.worlds.new("Soft ceiling")
-    scene.world.color = (.18, .26, .4)
+    scene.world.color = (0.18, 0.26, 0.4)
     eyes = []
     for group, pigment, obj in parts:
         if group.endswith(("LidUpper", "LidLower", "ScreenRest")):
             obj.hide_render = True
         elif pigment.startswith("iris_") or obj.name.startswith("Pupil"):
-            eyes.append(obj.matrix_world @ (sum((Vector(p) for p in obj.bound_box), Vector()) / 8))
+            eyes.append(
+                obj.matrix_world
+                @ (sum((Vector(p) for p in obj.bound_box), Vector()) / 8)
+            )
     if not eyes:
         raise ValueError(f"Missing eyes on {species}")
     center = sum(eyes, Vector()) / len(eyes)
     yaw, elevation, roll, width, dx, dy = ANGLES[species]
-    direction = Vector((math.sin(math.radians(yaw)), -math.cos(math.radians(yaw)), math.tan(math.radians(elevation)))).normalized()
+    direction = Vector(
+        (
+            math.sin(math.radians(yaw)),
+            -math.cos(math.radians(yaw)),
+            math.tan(math.radians(elevation)),
+        )
+    ).normalized()
     rotation = (-direction).to_track_quat("-Z", "Y").to_euler()
     rotation.rotate_axis("Z", math.radians(roll))
     view = rotation.to_matrix()
@@ -84,11 +93,11 @@ def draw(species, parts, options):
     scene.camera = camera
     # 目の光点を小さな白板で出し、青い背面光で黒い耳や翼の縁を残す。
     lights = (
-        ((-2.4, 3.3, 3.7), 465, 2.85, 2.65, (1, .84, .66)),
-        ((2.8, .95, 2.7), 138, 1.65, 2.6, (.67, .87, 1)),
-        ((1.4, 2.3, -2.4), 415, 1.08, 3.7, (.43, .86, 1)),
-        ((-2.3, -.12, -1.3), 156, .35, 3.15, (1, .43, .16)),
-        ((-.45, .84, 2.5), 16, .30, .75, (1, .97, .89)),
+        ((-2.4, 3.3, 3.7), 465, 2.85, 2.65, (1, 0.84, 0.66)),
+        ((2.8, 0.95, 2.7), 138, 1.65, 2.6, (0.67, 0.87, 1)),
+        ((1.4, 2.3, -2.4), 415, 1.08, 3.7, (0.43, 0.86, 1)),
+        ((-2.3, -0.12, -1.3), 156, 0.35, 3.15, (1, 0.43, 0.16)),
+        ((-0.45, 0.84, 2.5), 16, 0.30, 0.75, (1, 0.97, 0.89)),
     )
     for offset, strength, w, h, tint in lights:
         bpy.ops.object.light_add(type="AREA", location=center + view @ Vector(offset))
@@ -98,6 +107,8 @@ def draw(species, parts, options):
         lamp.data.shape = "RECTANGLE"
         lamp.data.size = w
         lamp.data.size_y = h
-        lamp.rotation_euler = (center - lamp.location).to_track_quat("-Z", "Y").to_euler()
+        lamp.rotation_euler = (
+            (center - lamp.location).to_track_quat("-Z", "Y").to_euler()
+        )
     scene.render.filepath = str(options.output.resolve() / f"{species}.png")
     bpy.ops.render.render(write_still=True)

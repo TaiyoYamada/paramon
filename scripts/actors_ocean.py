@@ -337,8 +337,15 @@ def crab():
             side,
         )
         eye(
-            side, (0.266, eye_y, 0.573), (0.075, 0.069, 0.041),
-            "ruby", "gold", yaw=18, slope=-0.19, pinch=0.16, pupil=(0.43, 0.78),
+            side,
+            (0.266, eye_y, 0.573),
+            (0.075, 0.069, 0.041),
+            "ruby",
+            "gold",
+            yaw=18,
+            slope=-0.19,
+            pinch=0.16,
+            pupil=(0.43, 0.78),
         )
         claw = tag + "Arm"
         joint(claw, "Body", (side * 0.44, 0.82, 0.24))
@@ -451,8 +458,14 @@ def jellyfish():
         group = tag + "Arm"
         joint(group, "Body", (side * 0.24, 1.30, 0))
         eye(
-            side, (0.228, 1.621, 0.451), (0.077, 0.060, 0.042),
-            "wine", "violet", yaw=22, slope=0.14, pinch=0.24,
+            side,
+            (0.228, 1.621, 0.451),
+            (0.077, 0.060, 0.042),
+            "wine",
+            "violet",
+            yaw=22,
+            slope=0.14,
+            pinch=0.24,
             pupil=(0.49, 0.72),
         )
         for i in range(6):
@@ -633,8 +646,14 @@ def manta():
             guide=(0, 1, 0),
         )
         eye(
-            side, (0.234, 1.514, 0.618), (0.086, 0.053, 0.039),
-            "ocean", "blue", yaw=28, slope=-0.29, pinch=0.58,
+            side,
+            (0.234, 1.514, 0.618),
+            (0.086, 0.053, 0.039),
+            "ocean",
+            "blue",
+            yaw=28,
+            slope=-0.29,
+            pinch=0.58,
             pupil=(0.41, 0.63),
         )
         sweep(
@@ -776,9 +795,16 @@ def scorpion():
             guide=(0, 1, 0),
         )
         eye(
-            side, (0.136, 0.897, 0.630), (0.068, 0.044, 0.036),
-            "wine", "amber", yaw=22, slope=0.37, pinch=0.57,
-            pupil=(0.42, 0.67), white="sand",
+            side,
+            (0.136, 0.897, 0.630),
+            (0.068, 0.044, 0.036),
+            "wine",
+            "amber",
+            yaw=22,
+            slope=0.37,
+            pinch=0.57,
+            pupil=(0.42, 0.67),
+            white="sand",
         )
         sweep(
             "Chelicera",
@@ -911,9 +937,16 @@ def mushroom():
         )
     for side, tag in SIDES:
         eye(
-            side, (0.143, 1.249 + side * 0.016, 0.303), (0.072, 0.061, 0.039),
-            "sand", "leaf", yaw=22, slope=-0.17, pinch=0.14,
-            pupil=(0.49, 0.75), white="sand",
+            side,
+            (0.143, 1.249 + side * 0.016, 0.303),
+            (0.072, 0.061, 0.039),
+            "sand",
+            "leaf",
+            yaw=22,
+            slope=-0.17,
+            pinch=0.14,
+            pupil=(0.49, 0.75),
+            white="sand",
         )
         arm = tag + "Arm"
         joint(arm, "Body", (side * 0.22, 0.88, 0.01))
@@ -1099,9 +1132,16 @@ def cobra():
             sides=22,
         )
         eye(
-            side, (0.184, 1.789, 0.569), (0.084, 0.057, 0.044),
-            "leaf", "amber", yaw=46, slope=0.28, pinch=0.48,
-            pupil=(0.20, 0.82), white="leaf",
+            side,
+            (0.184, 1.789, 0.569),
+            (0.084, 0.057, 0.044),
+            "leaf",
+            "amber",
+            yaw=46,
+            slope=0.28,
+            pinch=0.48,
+            pupil=(0.20, 0.82),
+            white="leaf",
         )
         sweep(
             "Folded fang",
@@ -1255,9 +1295,17 @@ def turtle():
             guide=(0, 1, 0),
         )
         eye(
-            side, (0.189, 1.246, 0.934), (0.078, 0.064, 0.046),
-            "leaf", "gold", yaw=45, slope=-0.19, pinch=0.37,
-            pupil=(0.48, 0.63), white="sand", lower=0.18,
+            side,
+            (0.189, 1.246, 0.934),
+            (0.078, 0.064, 0.046),
+            "leaf",
+            "gold",
+            yaw=45,
+            slope=-0.19,
+            pinch=0.37,
+            pupil=(0.48, 0.63),
+            white="sand",
+            lower=0.18,
         )
         ellipse(
             "Beak nostril",
@@ -1516,8 +1564,14 @@ def bat():
                 sides=14,
             )
         eye(
-            side, (0.153, 1.577, 0.405), (0.084, 0.076, 0.042),
-            "slate", "violet", yaw=25, slope=0.17, pinch=0.30,
+            side,
+            (0.153, 1.577, 0.405),
+            (0.084, 0.076, 0.042),
+            "slate",
+            "violet",
+            yaw=25,
+            slope=0.17,
+            pinch=0.30,
             pupil=(0.51, 0.77),
         )
         sweep(
@@ -1606,9 +1660,16 @@ def squid():
             sides=26,
         )
         eye(
-            side, (0.193, 1.302, 0.468), (0.088, 0.085, 0.054),
-            "wine", "amber", yaw=38, slope=0.02, pinch=0.17,
-            pupil=(0.48, 0.57), white="sand",
+            side,
+            (0.193, 1.302, 0.468),
+            (0.088, 0.085, 0.054),
+            "wine",
+            "amber",
+            yaw=38,
+            slope=0.02,
+            pinch=0.17,
+            pupil=(0.48, 0.57),
+            white="sand",
         )
         wing = tag + "Wing"
         joint(wing, "Body", (side * 0.16, 1.80, -0.25))
@@ -1870,9 +1931,16 @@ def shark():
             sides=31,
         )
         eye(
-            side, (0.265, 1.327, 0.680), (0.079, 0.050, 0.038),
-            "teal", "blue", yaw=49, slope=0.28, pinch=0.64,
-            pupil=(0.48, 0.70), white="teal",
+            side,
+            (0.265, 1.327, 0.680),
+            (0.079, 0.050, 0.038),
+            "teal",
+            "blue",
+            yaw=49,
+            slope=0.28,
+            pinch=0.64,
+            pupil=(0.48, 0.70),
+            white="teal",
         )
         ellipse(
             "Shark nostril",
