@@ -222,7 +222,11 @@ public sealed partial class ParamonGame : MonoBehaviour
             return profile;
         JsonUtility.FromJsonOverwrite(json, profile);
         if (profile.Version == ProfileVersion)
+        {
+            // 目盛りの間に残った値は、ホームと実演でも対戦時と同じ目盛りにそろえる。
+            profile.Settings = profile.Settings.Normalized();
             return profile;
+        }
 
         var previous = new LegacyProfile();
         JsonUtility.FromJsonOverwrite(json, previous);

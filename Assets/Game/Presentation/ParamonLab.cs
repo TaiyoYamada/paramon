@@ -512,7 +512,7 @@ public sealed partial class ParamonGame
         RememberAdjustment();
         undoReference = referenceNumber;
         referenceNumber = recordNumber;
-        player.Settings = source.Clone();
+        player.Settings = source.Normalized();
         PersistPlayer();
         Go(Page.Settings);
     }
