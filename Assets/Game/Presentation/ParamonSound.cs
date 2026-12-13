@@ -420,7 +420,9 @@ public sealed partial class ParamonGame
             enemyMoveSource.Stop();
     }
 
-    private static float EnemyMovePitch(float playbackSpeed) => Mathf.Clamp(playbackSpeed, .78f, 1.65f);
+    private static float EnemyMovePitch(float playbackSpeed) => playbackSpeed == 3
+                                                                    ? 2.5f
+                                                                    : Mathf.Clamp(playbackSpeed, .78f, 1.65f);
 
     private AudioClip EnemyMoveCue(BattleFrame previous, BattleFrame current)
     {

@@ -20,7 +20,7 @@ public sealed partial class ParamonGame
         NextPage,
         // Playback の左上から右下の順。
         NormalSpeed,
-        DoubleSpeed,
+        FastSpeed,
         Skip,
         PreviousEvent,
         Play,

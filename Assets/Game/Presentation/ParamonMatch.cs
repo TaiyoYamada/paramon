@@ -231,6 +231,8 @@ public sealed partial class ParamonGame
         Beam(mark + new Vector2(-1, 3), mark + new Vector2(5, -4), 2.5f, gold);
     }
 
+    public static int NextBattleSpeed(int current) => current < 3 ? current + 1 : 1;
+
     private void Battle()
     {
         float openingAge = OpeningAge;
@@ -267,9 +269,9 @@ public sealed partial class ParamonGame
         }
         else if (!finishing)
         {
-            if (Button(R(28, 752, 237, 70), L.F("match.x_speed", speed), speed == 2 ? gold : slate, 23,
-                       symbol: speed == 1 ? ButtonIcon.NormalSpeed : ButtonIcon.DoubleSpeed))
-                speed = speed == 1 ? 2 : 1;
+            if (Button(R(28, 752, 237, 70), L.F("match.x_speed", speed), speed > 1 ? gold : slate, 23,
+                       symbol: speed == 1 ? ButtonIcon.NormalSpeed : ButtonIcon.FastSpeed))
+                speed = NextBattleSpeed(speed);
             if (Button(R(892, 752, 280, 70), L.T("match.skip_to_results"), null, 22, symbol: ButtonIcon.Skip))
                 FinishBattle();
         }
