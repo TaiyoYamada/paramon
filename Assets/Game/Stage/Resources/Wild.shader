@@ -68,7 +68,7 @@ Shader "PARAMON/Wild"
                 center += offsetOS * smoothstep(0., .1, time) * smoothstep(0., .16, y);
                 o.clip = UnityObjectToClipPos(float4(center,1));
                 float3 normal = normalize(cross(axis + 2. * tangent * bend, across));
-                float3 view = normalize(_WorldSpaceCameraPos - center);
+                float3 view = normalize(ObjSpaceViewDir(float4(center, 1)));
                 float3 halfAngle = normalize(view + float3(-.42, .81, -.40));
                 float sheen = pow(saturate(abs(dot(normal, halfAngle))), 14.);
                 o.color = fixed4(lerp(v.color.rgb * (.64 + .43 * abs(normal.z)), 1., sheen * .86), 1);
