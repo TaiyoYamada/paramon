@@ -39,8 +39,8 @@ public sealed partial class Stage
         float widthOnPlane = Mathf.Abs(Vector3.Dot(gap, side)) + 2.9f;
         float heightOnPlane = Mathf.Abs(Vector3.Dot(gap, up)) + top + .35f;
         float angleScale = 2 * Mathf.Tan(fieldOfView * .5f * Mathf.Deg2Rad);
-        float distance = Screen.height / (scale * angleScale) *
-                         Mathf.Max(widthOnPlane / width, heightOnPlane / height);
+        float distance =
+            Screen.height / (scale * angleScale) * Mathf.Max(widthOnPlane / width, heightOnPlane / height);
         distance += Mathf.Abs(Vector3.Dot(gap, forward)) * .5f + .65f;
 
         // 3D背景は画面いっぱいに残し、敵選択の窓に二体の中心を合わせる。

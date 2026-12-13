@@ -27,7 +27,10 @@ public sealed class BattleComparison
     }
 
     public static bool Matches(BattleResult battle, int outcome, float time, float hp, float enemyHp) =>
-        (battle.Draw ? 0 : battle.Won ? 1 : -1) == outcome && battle.Duration == time &&
-        Math.Abs(battle.PlayerHp - hp) < .0001f && Math.Abs(battle.EnemyHp - enemyHp) < .0001f;
+        (battle.Draw  ? 0
+         : battle.Won ? 1
+                      : -1) == outcome
+        && battle.Duration == time
+        && Math.Abs(battle.PlayerHp - hp) < .0001f && Math.Abs(battle.EnemyHp - enemyHp) < .0001f;
 }
 }

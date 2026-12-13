@@ -24,10 +24,10 @@ internal static class GameCopy
         }
 
         // 旧データには目盛りの間の値も残る。上書きや比較で異なる値が同じ表示にならないようにする。
-        public string Format(float value) =>
-            Mathf.Approximately(value, (float)System.Math.Round(value, Digits))
-                ? value.ToString(Digits == 0 ? "0" : "0.0") + Unit
-                : value.ToString("R") + Unit;
+        public string Format(float value) => Mathf.Approximately(value,
+                                                                 (float)System.Math.Round(value, Digits))
+                                                 ? value.ToString(Digits == 0 ? "0" : "0.0") + Unit
+                                                 : value.ToString("R") + Unit;
     }
 
     internal static Setting[] Settings { get; private set; }
@@ -111,8 +111,8 @@ internal static class GameCopy
         }
     }
 
-    internal static (int Count, string Name, string Before, string After) FirstChange(BattleSettings before,
-                                                                                     BattleSettings after)
+    internal static (int Count, string Name, string Before, string After)
+        FirstChange(BattleSettings before, BattleSettings after)
     {
         int count = 0;
         int first = -1;

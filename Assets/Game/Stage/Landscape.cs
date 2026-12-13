@@ -125,65 +125,45 @@ internal sealed class Landscape
         Color32 gasket = new Color32(46, 54, 63, 0);
         Color32 lens = new Color32(205, 215, 220, 255);
         // 断面の座標は高さと奥行き。3 番目の成分は折り曲げた面ごとの明度。
-        Vector3[] sill = {
-            new Vector3(0, 15.28f, .49f), new Vector3(.07f, 15.28f, .68f),
-            new Vector3(.17f, 15.40f, 1.02f), new Vector3(.17f, 15.92f, .93f),
-            new Vector3(.10f, 16.02f, .61f), new Vector3(0, 16.02f, .48f)
-        };
-        Vector3[] lip = {
-            new Vector3(.128f, 15.33f, .73f), new Vector3(.16f, 15.366f, 1.08f),
-            new Vector3(.174f, 15.405f, .98f), new Vector3(.158f, 15.425f, .64f)
-        };
-        Vector3[] handrail = {
-            new Vector3(.62f, 15.8f, .62f), new Vector3(.674f, 15.761f, .94f),
-            new Vector3(.723f, 15.81f, 1.12f), new Vector3(.723f, 15.93f, .9f),
-            new Vector3(.672f, 15.97f, .62f), new Vector3(.62f, 15.93f, .47f)
-        };
-        Vector3[] spine = {
-            new Vector3(.323f, 15.7f, .61f), new Vector3(.361f, 15.69f, 1.02f),
-            new Vector3(.382f, 15.75f, .86f), new Vector3(.337f, 15.79f, .54f)
-        };
-        Vector3[] upright = {
-            new Vector3(.16f, 15.57f, .56f), new Vector3(.23f, 15.57f, .77f),
-            new Vector3(.654f, 15.824f, 1.02f), new Vector3(.654f, 15.924f, .69f),
-            new Vector3(.16f, 15.75f, .47f)
-        };
-        Vector3[] latch = {
-            new Vector3(.162f, 15.42f, .63f), new Vector3(.226f, 15.52f, .94f),
-            new Vector3(.245f, 15.66f, 1.04f), new Vector3(.212f, 15.83f, .69f),
-            new Vector3(.162f, 15.84f, .51f)
-        };
-        Vector3[] lampHousing = {
-            new Vector3(.093f, 15.30f, .55f), new Vector3(.128f, 15.313f, .76f),
-            new Vector3(.276f, 15.495f, 1.08f), new Vector3(.299f, 15.58f, .93f),
-            new Vector3(.26f, 15.72f, .69f), new Vector3(.155f, 15.75f, .48f)
-        };
-        Vector3[] lampSeat = {
-            new Vector3(.149f, 15.33f, .77f), new Vector3(.228f, 15.426f, 1.03f),
-            new Vector3(.228f, 15.467f, .74f), new Vector3(.148f, 15.366f, .62f)
-        };
-        Vector3[] lampGlass = {
-            new Vector3(.161f, 15.341f, .79f), new Vector3(.217f, 15.409f, 1.13f),
-            new Vector3(.218f, 15.44f, .93f), new Vector3(.16f, 15.366f, .73f)
-        };
-        Vector3[] approachLight = {
-            new Vector3(.027f, 15.273f, .68f), new Vector3(.059f, 15.273f, .87f),
-            new Vector3(.073f, 15.283f, .79f), new Vector3(.024f, 15.287f, .56f)
-        };
+        Vector3[] sill = { new Vector3(0, 15.28f, .49f),     new Vector3(.07f, 15.28f, .68f),
+                           new Vector3(.17f, 15.40f, 1.02f), new Vector3(.17f, 15.92f, .93f),
+                           new Vector3(.10f, 16.02f, .61f),  new Vector3(0, 16.02f, .48f) };
+        Vector3[] lip = { new Vector3(.128f, 15.33f, .73f), new Vector3(.16f, 15.366f, 1.08f),
+                          new Vector3(.174f, 15.405f, .98f), new Vector3(.158f, 15.425f, .64f) };
+        Vector3[] handrail = { new Vector3(.62f, 15.8f, .62f),    new Vector3(.674f, 15.761f, .94f),
+                               new Vector3(.723f, 15.81f, 1.12f), new Vector3(.723f, 15.93f, .9f),
+                               new Vector3(.672f, 15.97f, .62f),  new Vector3(.62f, 15.93f, .47f) };
+        Vector3[] spine = { new Vector3(.323f, 15.7f, .61f), new Vector3(.361f, 15.69f, 1.02f),
+                            new Vector3(.382f, 15.75f, .86f), new Vector3(.337f, 15.79f, .54f) };
+        Vector3[] upright = { new Vector3(.16f, 15.57f, .56f), new Vector3(.23f, 15.57f, .77f),
+                              new Vector3(.654f, 15.824f, 1.02f), new Vector3(.654f, 15.924f, .69f),
+                              new Vector3(.16f, 15.75f, .47f) };
+        Vector3[] latch = { new Vector3(.162f, 15.42f, .63f), new Vector3(.226f, 15.52f, .94f),
+                            new Vector3(.245f, 15.66f, 1.04f), new Vector3(.212f, 15.83f, .69f),
+                            new Vector3(.162f, 15.84f, .51f) };
+        Vector3[] lampHousing = { new Vector3(.093f, 15.30f, .55f),   new Vector3(.128f, 15.313f, .76f),
+                                  new Vector3(.276f, 15.495f, 1.08f), new Vector3(.299f, 15.58f, .93f),
+                                  new Vector3(.26f, 15.72f, .69f),    new Vector3(.155f, 15.75f, .48f) };
+        Vector3[] lampSeat = { new Vector3(.149f, 15.33f, .77f), new Vector3(.228f, 15.426f, 1.03f),
+                               new Vector3(.228f, 15.467f, .74f), new Vector3(.148f, 15.366f, .62f) };
+        Vector3[] lampGlass = { new Vector3(.161f, 15.341f, .79f), new Vector3(.217f, 15.409f, 1.13f),
+                                new Vector3(.218f, 15.44f, .93f), new Vector3(.16f, 15.366f, .73f) };
+        Vector3[] approachLight = { new Vector3(.027f, 15.273f, .68f), new Vector3(.059f, 15.273f, .87f),
+                                    new Vector3(.073f, 15.283f, .79f), new Vector3(.024f, 15.287f, .56f) };
 
         const float corner = 15.6f;
         for (int side = 0; side < 4; side++)
         {
             Quaternion orientation = Quaternion.Euler(0, 90 * side, 0);
-            void Extrude(Vector3[] profile, float left, float right, Color32 paint,
-                         bool continuous = false, float taper = 0)
+            void Extrude(Vector3[] profile, float left, float right, Color32 paint, bool continuous = false,
+                         float taper = 0)
             {
                 Vector3 End(Vector3 section, float x, float sign)
                 {
                     // 端を 45 度で留めると、隣の辺と同じ断面でつながる。
                     float miter = continuous && Mathf.Abs(x) == corner ? section.y - corner : 0;
-                    return orientation * new Vector3(x + sign * (miter - taper * section.x),
-                                                     section.x, section.y);
+                    return orientation *
+                           new Vector3(x + sign * (miter - taper * section.x), section.x, section.y);
                 }
 
                 for (int i = 0; i < profile.Length; i++)

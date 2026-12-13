@@ -142,7 +142,8 @@ public sealed partial class ParamonGame
         }
         if (Button(R(46, 754, 76, 48), "", enabled: historyOffset > 0, symbol: ButtonIcon.PreviousPage))
             historyOffset -= 5;
-        if (Button(R(277, 754, 76, 48), "", enabled: historyOffset + 5 < records.Count, symbol: ButtonIcon.NextPage))
+        if (Button(R(277, 754, 76, 48), "", enabled: historyOffset + 5 < records.Count,
+                   symbol: ButtonIcon.NextPage))
             historyOffset += 5;
         Text(R(132, 754, 135, 48), $"{historyOffset / 5 + 1} / {(records.Count + 4) / 5}", 19, muted, true);
 
@@ -151,11 +152,14 @@ public sealed partial class ParamonGame
         int load = -1;
         if (returnFromHistory != Page.Result || !networkBattle)
         {
-            if (Button(R(878, 30, 293, 68), L.T("notebook.tune_with_a") + "  #" + (records.Count - firstRecord), orange, 22,
+            if (Button(R(878, 30, 293, 68),
+                       L.T("notebook.tune_with_a") + "  #" + (records.Count - firstRecord), orange, 22,
                        first.Version == ProfileVersion))
                 load = firstRecord;
-            if (Button(R(569, 30, 293, 68), L.T("notebook.tune_with_b") + (second == null ? "" : "  #" + (records.Count - secondRecord)), aqua, 22,
-                       second?.Version == ProfileVersion))
+            if (Button(R(569, 30, 293, 68),
+                       L.T("notebook.tune_with_b") +
+                           (second == null ? "" : "  #" + (records.Count - secondRecord)),
+                       aqua, 22, second?.Version == ProfileVersion))
                 load = secondRecord;
         }
         Text(R(409, 140, 239, 39), L.T("match.battle_results"), 25, white, false, true);
@@ -204,7 +208,8 @@ public sealed partial class ParamonGame
             if (second != null)
                 HistoryBar(R(columnB + 10, 298, 213, 29), second.Time, maxTime, aqua, L.T("combat.s"));
 
-            if (Button(R(409, 329, 243, 46), GameCopy.Metrics[historyMetric], null, 18, symbol: ButtonIcon.NextPage))
+            if (Button(R(409, 329, 243, 46), GameCopy.Metrics[historyMetric], null, 18,
+                       symbol: ButtonIcon.NextPage))
                 historyMetric = historyMetric == GameCopy.Metrics.Length - 1 ? 3 : historyMetric + 1;
             Text(R(columnA + 10, 331, 213, 40), HistoryMetric(first, historyMetric), 21, white, false, true);
             if (second != null)
@@ -272,7 +277,8 @@ public sealed partial class ParamonGame
             if (showCards)
             {
                 bool single = changed == 1;
-                bool timeline = single && hasConditions && first.Enemy == second.Enemy && first.Seed == second.Seed;
+                bool timeline =
+                    single && hasConditions && first.Enemy == second.Enemy && first.Seed == second.Seed;
                 int rows = changed <= 2 ? 1 : 2;
                 float height = rows == 1 ? (largeSettings ? 262 : 220) : (largeSettings ? 204 : 151);
                 float top = (heading + 46 + 763 - rows * height - (rows - 1) * 12) / 2;
@@ -291,8 +297,8 @@ public sealed partial class ParamonGame
                     string hpChange = L.T("notebook.your_hp_left") + " " + hp.ToString("+0.#;-0.#;0");
                     string timeChange = L.T("notebook.battle_time") + " " +
                                         duration.ToString("+0.0;-0.0;0.0") + L.T("combat.s");
-                    Text(R(426, card.yMax + 5, 707, 46), "B → A    " + hpChange + "     " + timeChange,
-                         21, white, true, true);
+                    Text(R(426, card.yMax + 5, 707, 46), "B → A    " + hpChange + "     " + timeChange, 21,
+                         white, true, true);
                     if (Button(R(559, card.yMax + 54, 441, 68), L.T("timeline.open"), gold, 25,
                                symbol: ButtonIcon.NextPage))
                         OpenTimeline(index);
@@ -335,9 +341,8 @@ public sealed partial class ParamonGame
 
         Plate(R(401, heading, 756, 45), ink, 8);
         Text(R(414, heading, 163, 45),
-             comparable ? L.F("notebook.changes", changed)
-                        : L.T("notebook.settings"),
-             21, white, false, true);
+             comparable ? L.F("notebook.changes", changed) : L.T("notebook.settings"), 21, white, false,
+             true);
         if (comparable && Button(R(584, heading, 128, 45),
                                  historyChangesOnly ? L.T("notebook.show_all") : L.T("notebook.changes_only"),
                                  historyChangesOnly ? gold : null, 18))
@@ -375,8 +380,8 @@ public sealed partial class ParamonGame
         string note;
         if (mixed)
             note = L.T("notebook.these_logs_use_different_sets");
-        else if (changed > 1 && CurrentEnemy(first) && CurrentEnemy(second) &&
-                 first.Enemy == second.Enemy && first.Seed == second.Seed)
+        else if (changed > 1 && CurrentEnemy(first) && CurrentEnemy(second) && first.Enemy == second.Enemy &&
+                 first.Seed == second.Seed)
             note = L.T("notebook.isolate_change");
         else if (aBatch && bBatch)
             note = first.Batch == second.Batch ? L.T("notebook.a_and_b_are_from")
@@ -472,7 +477,8 @@ public sealed partial class ParamonGame
         Plate(R(xA - 3 * scale, y - 9 * scale, 6 * scale, 18 * scale), orange, 3 * scale);
     }
 
-    private void HistoryFighter(Rect area, Record record, int number, string marker, Color color, bool self = false)
+    private void HistoryFighter(Rect area, Record record, int number, string marker, Color color,
+                                bool self = false)
     {
         Plate(area, ink, 12);
         Rect badge = R(area.x + 8, area.y + 6, 57, 70);
@@ -537,9 +543,7 @@ public sealed partial class ParamonGame
             return GameCopy.MetricValue(metric, record.PlayerHp);
         if (metric == 2)
             return GameCopy.MetricValue(metric, record.Time);
-        return record.HasSample(metric)
-                   ? GameCopy.MetricValue(metric, record.Metrics[metric])
-                   : "―";
+        return record.HasSample(metric) ? GameCopy.MetricValue(metric, record.Metrics[metric]) : "―";
     }
 
     private void HistoryBar(Rect area, float value, float max, Color color, string unit = "")

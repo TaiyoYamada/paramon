@@ -334,8 +334,7 @@ public sealed partial class ParamonGame
         Plate(Inset(readout, 1.5f), ink, 9);
         Plate(Inset(readout, 3), new Color32(52, 40, 33, 255), 7, graphite);
         Plate(R(readout.x + 7, readout.y + 12, 3, 23), orange, 1.5f, enamel);
-        Text(R(1014, 453, 128, 49), current.Values[before], 32,
-             new Color32(255, 231, 174, 255), true, true);
+        Text(R(1014, 453, 128, 49), current.Values[before], 32, new Color32(255, 231, 174, 255), true, true);
         BattleSettings demonstrated = previousPreview ?? shown;
         Rect connection = R(468, 502, 684, 38);
         if (setting == 1)
@@ -406,7 +405,8 @@ public sealed partial class ParamonGame
             float finger = Mathf.Clamp(input.mousePosition.x - track.x, 0, track.width);
             // 指を離すときの小さな揺れで、直前の目盛りに戻って音と実演が繰り返されるのを防ぐ。
             const float margin = 5;
-            if (action == EventType.MouseDown || Mathf.Abs(finger - before * spacing) > spacing * .5f + margin)
+            if (action == EventType.MouseDown ||
+                Mathf.Abs(finger - before * spacing) > spacing * .5f + margin)
                 after = Mathf.RoundToInt(finger / spacing);
             thumbOffset = Mathf.Clamp((finger - after * spacing) * .18f, -margin, margin);
             releasedSlider = action == EventType.MouseUp;
@@ -451,8 +451,8 @@ public sealed partial class ParamonGame
         bool old = showPrevious && Button(R(976, 117, 95, 51), L.T("lab.old_value"),
                                           previousPreview != null ? aqua : slate, 19);
         bool now = showPrevious ? Button(R(1077, 117, 95, 51), L.T("lab.new_value"),
-                                        previousPreview == null ? gold : slate, 19)
-                                 : Button(R(982, 117, 190, 51), L.T("lab.play_again"), null, 20);
+                                         previousPreview == null ? gold : slate, 19)
+                                : Button(R(982, 117, 190, 51), L.T("lab.play_again"), null, 20);
         if (old || now)
         {
             previousPreview = null;
@@ -467,7 +467,8 @@ public sealed partial class ParamonGame
         }
 
         if (Button(R(466, 752, canRepeat ? 141 : 302, 54),
-                   canRepeat ? L.T("lab.undo") : L.T("lab.undo_last_change"), null, 20, beforeAdjustment != null))
+                   canRepeat ? L.T("lab.undo") : L.T("lab.undo_last_change"), null, 20,
+                   beforeAdjustment != null))
         {
             previewShotsPlayed = -1;
             player.Settings = beforeAdjustment;

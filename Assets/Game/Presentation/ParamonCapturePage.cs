@@ -56,7 +56,8 @@ public sealed partial class ParamonGame
                 return;
             }
             // 対戦時間が違っても、結果を読み始めるところまで同じ長さで残す。
-            Capture.FrameLimit = Mathf.CeilToInt((OpeningDuration + result.Duration + FinishDuration + 2f) * 60);
+            Capture.FrameLimit =
+                Mathf.CeilToInt((OpeningDuration + result.Duration + FinishDuration + 2f) * 60);
             return;
         }
         if (requestedPage.StartsWith("Attack") && int.TryParse(requestedPage.Substring(6), out int attack) &&
@@ -332,9 +333,10 @@ public sealed partial class ParamonGame
                                    BattleSimulation.Run(player.Settings, opponent, FixedSeed(opponent)).Won);
             if (requestedPage == "TimelineSame")
             {
-                enemy = Enumerable.Range(0, BattleSimulation.Enemies.Count).First(opponent =>
-                    BattleSimulation.Run(player.Settings, opponent, FixedSeed(opponent)).Frames.All(
-                        frame => frame.PlayerAction != BattleAction.Heal));
+                enemy = Enumerable.Range(0, BattleSimulation.Enemies.Count)
+                            .First(opponent =>
+                                       BattleSimulation.Run(player.Settings, opponent, FixedSeed(opponent))
+                                           .Frames.All(frame => frame.PlayerAction != BattleAction.Heal));
             }
             StartSolo(SoloSeed(enemy));
             SaveResult();
@@ -342,7 +344,8 @@ public sealed partial class ParamonGame
                 enemy = 6;
             randomSeed = requestedPage == "SameValues" || requestedPage == "RepeatRandom";
             int differences = requestedPage switch { "SameValues" or "RepeatRandom" or "RepeatWin" => 0,
-                                                     "OneChange" or "Timeline" or "TimelineAfter" or "TimelineSame" or "TimelineHeal" => 1,
+                                                     "OneChange" or "Timeline" or "TimelineAfter" or
+                                                     "TimelineSame" or "TimelineHeal" => 1,
                                                      "ThreeChanges" => 3,
                                                      "FourChanges" => 4,
                                                      "FiveChanges" => 5,
@@ -541,15 +544,15 @@ public sealed partial class ParamonGame
             {
                 var frame = sample.Frames[i];
                 var previous = sample.Frames[i - 1];
-                bool visible = moment switch {
-                    "ReplayHeal" => frame.PlayerHp > previous.PlayerHp,
-                    "ReplayOther" => frame.EnemyHp > previous.EnemyHp,
-                    "ReplayBoth" => frame.PlayerHit && frame.EnemyHit && frame.PlayerHp < previous.PlayerHp &&
-                                    frame.EnemyHp < previous.EnemyHp,
-                    "ReplayMoving" => frame.PlayerHit && (frame.PlayerX != previous.PlayerX ||
-                                                          frame.PlayerZ != previous.PlayerZ),
-                    _ => false
-                };
+                bool visible =
+                    moment switch { "ReplayHeal" => frame.PlayerHp > previous.PlayerHp,
+                                    "ReplayOther" => frame.EnemyHp > previous.EnemyHp,
+                                    "ReplayBoth" => frame.PlayerHit && frame.EnemyHit &&
+                                                    frame.PlayerHp < previous.PlayerHp &&
+                                                    frame.EnemyHp < previous.EnemyHp,
+                                    "ReplayMoving" => frame.PlayerHit && (frame.PlayerX != previous.PlayerX ||
+                                                                          frame.PlayerZ != previous.PlayerZ),
+                                    _ => false };
                 if (!visible)
                     continue;
                 enemy = opponent;

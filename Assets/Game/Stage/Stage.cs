@@ -456,8 +456,10 @@ public sealed partial class Stage : MonoBehaviour
         instance.started = Time.time;
         instance.winner = winningSide;
         for (int side = 0; side < 2; side++)
-            instance.SetPose(side, winningSide < 0 ? "idle" : side != winningSide ? "lose" :
-                                       side == 0 ? "award" : "win");
+            instance.SetPose(side, winningSide < 0       ? "idle"
+                                   : side != winningSide ? "lose"
+                                   : side == 0           ? "award"
+                                                         : "win");
     }
 
     void SetPose(int side, string action, bool restart = false)
@@ -567,7 +569,8 @@ public sealed partial class Stage : MonoBehaviour
         if (Capture.Still && (home || celebration))
             age = home ? 1.18f : 1.1f;
         Shader.SetGlobalFloat("_ParamonIgnition", home ? Mathf.Clamp01(1 - age / .8f) : 0);
-        atmosphere = Mathf.MoveTowards(atmosphere, home || celebration || meeting ? 1 : 0, Time.deltaTime * 3);
+        atmosphere =
+            Mathf.MoveTowards(atmosphere, home || celebration || meeting ? 1 : 0, Time.deltaTime * 3);
         float sceneTime = selection && Capture.MotionTime >= 0 ? Capture.MotionTime : ActionTime;
         Shader.SetGlobalFloat("_ParamonClothTime", home ? ActorModel.HomeClothTime(age) : sceneTime);
         landscape.Atmosphere(frame == null ? atmosphere : 0, sceneTime);
@@ -580,9 +583,11 @@ public sealed partial class Stage : MonoBehaviour
             Rect safe = Screen.safeArea;
             float scale = Mathf.Min(safe.width / 1200, safe.height / 850);
             float distance = Screen.height / (2 * 153 * scale * Mathf.Tan(16 * Mathf.Deg2Rad));
-            actors[0].transform.SetPositionAndRotation(Vector3.left * (285f / 153), Quaternion.Euler(0, 138, 0));
+            actors[0].transform.SetPositionAndRotation(Vector3.left * (285f / 153),
+                                                       Quaternion.Euler(0, 138, 0));
             if (actors[1])
-                actors[1].transform.SetPositionAndRotation(Vector3.right * (285f / 153), Quaternion.Euler(0, 222, 0));
+                actors[1].transform.SetPositionAndRotation(Vector3.right * (285f / 153),
+                                                           Quaternion.Euler(0, 222, 0));
             Aim(new Vector3(0, 1.18f, -distance), new Vector3(0, .76f, 0), 32);
         }
         else if (preview >= 0)
@@ -594,7 +599,8 @@ public sealed partial class Stage : MonoBehaviour
         }
         else if (actors[1])
         {
-            actors[0].transform.SetPositionAndRotation(Vector3.left * (selection ? 1.32f : 1.29f), Quaternion.Euler(0, 133, 0));
+            actors[0].transform.SetPositionAndRotation(Vector3.left * (selection ? 1.32f : 1.29f),
+                                                       Quaternion.Euler(0, 133, 0));
             float enemyOffset = selection ? actors[1].DisplayOffset : .58f;
             actors[1].transform.SetPositionAndRotation(
                 Vector3.right * enemyOffset, Quaternion.Euler(0, selection ? actors[1].DisplayYaw : 227, 0));
@@ -684,8 +690,9 @@ public sealed partial class Stage : MonoBehaviour
         var right = actors[1].transform;
         var across = Quaternion.Euler(0, orbit, 0) * Vector3.right;
         float projected = Vector3.Dot(right.position - left.position, across);
-        float grounded = frame.EnemyHidden ? 0 :
-            1 - Mathf.InverseLerp(.85f, 1.95f, actors[enemySide].transform.position.y);
+        float grounded = frame.EnemyHidden
+                             ? 0
+                             : 1 - Mathf.InverseLerp(.85f, 1.95f, actors[enemySide].transform.position.y);
         // 判定や床の予告は記録の座標を使う。接触中のモデルだけを対称に押し戻す。
         float gap = actors[enemySide].ContactSpace;
         float push = grounded * Mathf.Clamp((gap - projected) * .5f, 0, .85f);

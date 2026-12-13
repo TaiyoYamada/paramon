@@ -102,8 +102,8 @@ public sealed partial class Stage
                     pose = "attack";
                 if (flight < 1)
                 {
-                    Glow(Vector3.Lerp(origin, pad, flight),
-                         Vector3.one * (.23f + delay * .16f), elements[0], Quaternion.identity);
+                    Glow(Vector3.Lerp(origin, pad, flight), Vector3.one * (.23f + delay * .16f), elements[0],
+                         Quaternion.identity);
                 }
                 else
                 {

@@ -26,8 +26,8 @@ public sealed partial class ParamonGame
                      -(Screen.height - safe.yMax) / scale - (safe.height / scale - Height) * .5f,
                      Screen.width / scale, Screen.height / scale);
         bool garage = page is Page.Options or Page.Terms or Page.Privacy || page == Page.Presets ||
-                      page is Page.History or Page.Timeline || (page == Page.Multiplayer && !inRoom) || page == Page.Batch ||
-                      page == Page.BatchResult || page == Page.Conditions;
+                      page is Page.History or Page.Timeline || (page == Page.Multiplayer && !inRoom) ||
+                      page == Page.Batch || page == Page.BatchResult || page == Page.Conditions;
         if (Event.current.type == EventType.Repaint)
         {
             if (garage)
@@ -46,12 +46,11 @@ public sealed partial class ParamonGame
             slide = (1 - t) * (1 - t) * (1 - t);
             if (slide > 0)
             {
-                Vector3 origin = page switch {
-                    Page.Presets => Vector3.right * 32,
-                    Page.History or Page.Dress or Page.Timeline => Vector3.left * 30,
-                    Page.Battle or Page.Replay or Page.Settings => Vector3.zero,
-                    _ => Vector3.down * 24
-                };
+                Vector3 origin =
+                    page switch { Page.Presets => Vector3.right * 32,
+                                  Page.History or Page.Dress or Page.Timeline => Vector3.left * 30,
+                                  Page.Battle or Page.Replay or Page.Settings => Vector3.zero,
+                                  _ => Vector3.down * 24 };
                 GUI.matrix *= Matrix4x4.Translate(origin * slide);
             }
             if (page != Page.Battle && page != Page.Result && page != Page.Replay)

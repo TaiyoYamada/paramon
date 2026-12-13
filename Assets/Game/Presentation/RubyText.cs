@@ -112,9 +112,14 @@ internal static class RubyText
         int key = size * 3 + (int)face;
         if (Styles.TryGetValue(key, out var style))
             return style;
-        style = new GUIStyle { font = face == Face.Display ? Display : face == Face.Heavy ? Heavy : Font,       fontSize = size,
-                               fontStyle = FontStyle.Normal,     alignment = TextAnchor.MiddleCenter,
-                               clipping = TextClipping.Overflow, richText = false };
+        style = new GUIStyle { font = face == Face.Display ? Display
+                                      : face == Face.Heavy ? Heavy
+                                                           : Font,
+                               fontSize = size,
+                               fontStyle = FontStyle.Normal,
+                               alignment = TextAnchor.MiddleCenter,
+                               clipping = TextClipping.Overflow,
+                               richText = false };
         Styles.Add(key, style);
         return style;
     }
@@ -195,8 +200,8 @@ internal static class RubyText
                         char last = parts[end - 1].Word[0];
                         bool forbidden = "、。！？!?.,:：」』）)]％%ーっゃゅょッャュョ".IndexOf(next) >= 0 ||
                                          "「『（([".IndexOf(last) >= 0;
-                        if (!forbidden && (tail >= size * 3.5f || tail + widths[end - 1] > width ||
-                                           used <= width * .6f))
+                        if (!forbidden &&
+                            (tail >= size * 3.5f || tail + widths[end - 1] > width || used <= width * .6f))
                             break;
                         tail += widths[--end];
                         used -= widths[end];
@@ -276,7 +281,8 @@ internal static class RubyText
                 for (int j = i; j <= last && line.Ruby; j++)
                 {
                     if (parts[j].Reading.Length > 0)
-                        result.Add(new Label(new Rect(rubyX, y, widths[j], readingSize), parts[j].Reading, reading));
+                        result.Add(
+                            new Label(new Rect(rubyX, y, widths[j], readingSize), parts[j].Reading, reading));
                     rubyX += widths[j];
                 }
                 i = last;
@@ -318,8 +324,8 @@ internal static class RubyText
                 var edge = rect;
                 edge.y += Mathf.Max(1, Mathf.Round(label.Style.fontSize * .056f));
                 label.Style.normal.textColor = color.grayscale > .5f
-                    ? new Color(.025f, .047f, .08f, color.a * .76f)
-                    : new Color(1, .94f, .76f, color.a * .50f);
+                                                   ? new Color(.025f, .047f, .08f, color.a * .76f)
+                                                   : new Color(1, .94f, .76f, color.a * .50f);
                 label.Style.Draw(edge, label.Content, false, false, false, false);
             }
             label.Style.normal.textColor = color;

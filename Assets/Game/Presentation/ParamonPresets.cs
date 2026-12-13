@@ -79,9 +79,12 @@ public sealed partial class ParamonGame
         }
         if (pageCount > 1)
         {
-            if (Button(R(46, 214, 84, 51), "", enabled: !confirming && presetOffset > 0, symbol: ButtonIcon.PreviousPage))
+            if (Button(R(46, 214, 84, 51), "", enabled: !confirming && presetOffset > 0,
+                       symbol: ButtonIcon.PreviousPage))
                 presetOffset -= PresetsPerPage;
-            if (Button(R(340, 214, 84, 51), "", enabled: !confirming && presetOffset + PresetsPerPage < sets.Count, symbol: ButtonIcon.NextPage))
+            if (Button(R(340, 214, 84, 51), "",
+                       enabled: !confirming && presetOffset + PresetsPerPage < sets.Count,
+                       symbol: ButtonIcon.NextPage))
                 presetOffset += PresetsPerPage;
             Text(R(138, 211, 194, 50), L.F("presets.page", presetOffset / PresetsPerPage + 1, pageCount), 20,
                  muted, true, true);
@@ -184,14 +187,15 @@ public sealed partial class ParamonGame
                 Text(R(503, 623, 626, 45), L.T("presets.this_preset_will_be_gone"), 22, muted, true);
             else if (Event.current.type == EventType.Repaint)
             {
-                var (count, settingName, before, after) = GameCopy.FirstChange(chosen.Settings, player.Settings);
+                var (count, settingName, before, after) =
+                    GameCopy.FirstChange(chosen.Settings, player.Settings);
                 Plate(R(482, 532, 668, 132), ink, 13);
                 if (count == 0)
                     Text(R(502, 532, 628, 132), L.T("presets.values_stay_the_same"), 23, gold, true, true);
                 else
                 {
-                    Text(R(502, 538, 628, 38), L.T("presets.saved_values_to_current_values"), 21, gold,
-                         true, true);
+                    Text(R(502, 538, 628, 38), L.T("presets.saved_values_to_current_values"), 21, gold, true,
+                         true);
                     Text(R(502, 578, 376, 49), settingName, 22, white, false, true);
                     Text(R(892, 578, 238, 49), $"{before} → {after}", 23, gold, true, true);
                     if (count > 1)

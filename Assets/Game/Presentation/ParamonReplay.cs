@@ -51,16 +51,14 @@ public sealed partial class ParamonGame
             // HPの変化は直前の行動によることがある。現在の行動に関係する設定は自分の顔の下に出す。
             var frame = result.Frames[replayIndex];
             var action = localSecond ? frame.EnemyAction : frame.PlayerAction;
-            int index = action switch {
-                BattleAction.Move => 0,
-                BattleAction.Charge => 1,
-                BattleAction.Attack or BattleAction.Melee => 2,
-                BattleAction.Dodge => 5,
-                BattleAction.Guard => 6,
-                BattleAction.Heal => 8,
-                BattleAction.Refill => 9,
-                _ => -1
-            };
+            int index = action switch { BattleAction.Move => 0,
+                                        BattleAction.Charge => 1,
+                                        BattleAction.Attack or BattleAction.Melee => 2,
+                                        BattleAction.Dodge => 5,
+                                        BattleAction.Guard => 6,
+                                        BattleAction.Heal => 8,
+                                        BattleAction.Refill => 9,
+                                        _ => -1 };
             if (index >= 0)
             {
                 var item = GameCopy.Settings[index];
@@ -118,7 +116,9 @@ public sealed partial class ParamonGame
                    ButtonIcon.PreviousEvent))
             JumpReplay(-1);
         bool ended = replayIndex == last;
-        string label = ended ? L.T("lab.play_again") : replayPlaying ? L.T("replay.pause") : L.T("replay.play_at_x");
+        string label = ended           ? L.T("lab.play_again")
+                       : replayPlaying ? L.T("replay.pause")
+                                       : L.T("replay.play_at_x");
         var symbol = ended ? ButtonIcon.Restart : replayPlaying ? ButtonIcon.Pause : ButtonIcon.Play;
         if (Button(R(428, 744, 344, 65), label, orange, 23, symbol: symbol))
         {
@@ -126,8 +126,7 @@ public sealed partial class ParamonGame
                 SeekReplay(0);
             replayPlaying = !replayPlaying;
         }
-        if (Button(R(804, 744, 344, 65), L.T("replay.next_event"), null, 22, !ended,
-                   ButtonIcon.NextEvent))
+        if (Button(R(804, 744, 344, 65), L.T("replay.next_event"), null, 22, !ended, ButtonIcon.NextEvent))
             JumpReplay(1);
     }
 
@@ -261,10 +260,12 @@ public sealed partial class ParamonGame
         Plate(R(cursor - 6, chart.y - 4, 12, 3), ink, 1.5f);
     }
 
-    private static void HpLine(Rect chart, BattleResult match, bool playerSide, float duration, Color color, float stroke)
+    private static void HpLine(Rect chart, BattleResult match, bool playerSide, float duration, Color color,
+                               float stroke)
     {
         float oldX = chart.x;
-        float oldY = chart.yMax - chart.height * FrameHp(match.Frames[0], playerSide) / BattleSimulation.MaxHp;
+        float oldY =
+            chart.yMax - chart.height * FrameHp(match.Frames[0], playerSide) / BattleSimulation.MaxHp;
         int last = match.Frames.Count - 1;
         for (int index = 1; index <= last; index++)
         {

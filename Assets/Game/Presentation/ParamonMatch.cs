@@ -43,7 +43,8 @@ public sealed partial class ParamonGame
         for (int index = 0; index < GameCopy.Models.Length / EnemiesPerPage; index++)
         {
             int firstOnPage = index * EnemiesPerPage;
-            if (Button(R(44, 487 + index * 77, 132, 72), $"{firstOnPage + 1} – {firstOnPage + EnemiesPerPage}",
+            if (Button(R(44, 487 + index * 77, 132, 72),
+                       $"{firstOnPage + 1} – {firstOnPage + EnemiesPerPage}",
                        enemyRosterPage == index ? gold : slate, 22))
                 enemyRosterPage = index;
         }
@@ -144,12 +145,15 @@ public sealed partial class ParamonGame
 
     private bool EnemyCard(Rect area, int opponent, bool selected)
     {
-        Color backdrop = (opponent + 1) switch
-        {
-            1 or 5 or 8 or 15 or 24 or 29 => new Color32(100, 179, 198, 255),
-            2 or 7 or 12 or 16 or 18 or 20 or 27 => new Color32(246, 149, 86, 255),
-            3 or 10 or 11 or 14 or 21 or 23 or 26 => new Color32(82, 191, 160, 255),
-            4 or 9 or 17 or 25 or 28 => new Color32(177, 135, 206, 255),
+        Color backdrop = (opponent + 1) switch {
+            1 or 5 or 8 or 15 or 24 or
+            29 => new Color32(100, 179, 198, 255),
+            2 or 7 or 12 or 16 or 18 or 20 or
+            27 => new Color32(246, 149, 86, 255),
+            3 or 10 or 11 or 14 or 21 or 23 or
+            26 => new Color32(82, 191, 160, 255),
+            4 or 9 or 17 or 25 or
+            28 => new Color32(177, 135, 206, 255),
             _ => new Color32(126, 140, 205, 255),
         };
         return PictureKey(area, null, opponent + 1, backdrop, GameCopy.EnemyName(opponent), selected,
@@ -175,9 +179,11 @@ public sealed partial class ParamonGame
     private void RosterPages(Rect area, ref int index)
     {
         int pageCount = GameCopy.Models.Length / EnemiesPerPage;
-        if (Button(R(area.x, area.y, 57, area.height), "", enabled: index > 0, symbol: ButtonIcon.PreviousPage))
+        if (Button(R(area.x, area.y, 57, area.height), "", enabled: index > 0,
+                   symbol: ButtonIcon.PreviousPage))
             index--;
-        if (Button(R(area.xMax - 57, area.y, 57, area.height), "", enabled: index + 1 < pageCount, symbol: ButtonIcon.NextPage))
+        if (Button(R(area.xMax - 57, area.y, 57, area.height), "", enabled: index + 1 < pageCount,
+                   symbol: ButtonIcon.NextPage))
             index++;
         Text(R(area.x + 65, area.y, area.width - 130, area.height), $"{index + 1} / {pageCount}", 19, white,
              true, true);
@@ -254,8 +260,8 @@ public sealed partial class ParamonGame
             float scale = Mathf.Lerp(.68f, 1, settle);
             float x = Mathf.Lerp(600, 842, Mathf.Sqrt(settle));
             float y = Mathf.Lerp(928 - 179 * arrive, 127, settle);
-            GUI.matrix *= Matrix4x4.TRS(new Vector3(x - 842 * scale, y - 127 * scale, 0),
-                                        Quaternion.identity, new Vector3(scale, scale, 1));
+            GUI.matrix *= Matrix4x4.TRS(new Vector3(x - 842 * scale, y - 127 * scale, 0), Quaternion.identity,
+                                        new Vector3(scale, scale, 1));
             AwardBoard(age);
             GUI.matrix = resting;
         }
@@ -264,8 +270,7 @@ public sealed partial class ParamonGame
             if (Button(R(28, 752, 237, 70), L.F("match.x_speed", speed), speed == 2 ? gold : slate, 23,
                        symbol: speed == 1 ? ButtonIcon.NormalSpeed : ButtonIcon.DoubleSpeed))
                 speed = speed == 1 ? 2 : 1;
-            if (Button(R(892, 752, 280, 70), L.T("match.skip_to_results"), null, 22,
-                       symbol: ButtonIcon.Skip))
+            if (Button(R(892, 752, 280, 70), L.T("match.skip_to_results"), null, 22, symbol: ButtonIcon.Skip))
                 FinishBattle();
         }
     }
@@ -559,7 +564,7 @@ public sealed partial class ParamonGame
             3 => L.T("match.all_shots_and_melee_attacks"),
             4 => L.F("match.hits_attacks_blocks_count_as", stats.Hits, stats.Attacks),
             5 => stats.IncomingAttacks > 0 ? L.F("match.dodges", stats.IncomingAttacks, stats.Dodges)
-                                          : L.T("match.no_attacks"),
+                                           : L.T("match.no_attacks"),
             6 => L.T("match.hp_you_got_back_by"),
             7 => L.T("match.times_you_ran_out_of"),
             _ when!latest.Multiplayer &&latest.Outcome <
@@ -638,7 +643,8 @@ public sealed partial class ParamonGame
         Text(currentTag, L.T("match.a_now"), 18, ink, true, true);
         ResultComparisonArrow(556);
 
-        var (changed, changedName, previousValue, currentValue) = GameCopy.FirstChange(previous.Settings, latest.Settings);
+        var (changed, changedName, previousValue, currentValue) =
+            GameCopy.FirstChange(previous.Settings, latest.Settings);
 
         Plate(R(42, 583, 432, 46), ink, 8);
         if (changed == 0)

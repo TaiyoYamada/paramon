@@ -56,7 +56,8 @@ public sealed class Capture : MonoBehaviour
         Application.logMessageReceived -= StopOnException;
         Active = false;
         if (Environment.GetEnvironmentVariable("PARAMON_CAPTURE_READY") == "1")
-            File.WriteAllText(Path.Combine(Application.persistentDataPath, "ParamonCapture.ready"), "!" + message);
+            File.WriteAllText(Path.Combine(Application.persistentDataPath, "ParamonCapture.ready"),
+                              "!" + message);
         else
             Application.Quit(1);
     }

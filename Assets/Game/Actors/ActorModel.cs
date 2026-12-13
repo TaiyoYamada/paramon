@@ -70,9 +70,12 @@ public sealed class ActorModel : MonoBehaviour
     internal float DisplayYaw => species == 8 ? 235 : 227;
     internal float ContactSpace => species switch {
         20 => 2.04f,
-        2 or 17 => 1.87f,
-        3 or 7 or 9 or 26 => 1.65f,
-        0 or 4 or 5 or 15 or 27 or 28 => 1.14f,
+        2 or
+        17 => 1.87f,
+        3 or 7 or 9 or
+        26 => 1.65f,
+        0 or 4 or 5 or 15 or 27 or
+        28 => 1.14f,
         _ => 1.41f
     };
     internal bool Airborne => species == 7 || species == 8 || species == 10 || (species >= 11 && !FourLegged);
@@ -365,13 +368,13 @@ public sealed class ActorModel : MonoBehaviour
     }
 
     // 原型の関節から、口の先・レンズ・ツノまでの距離。上下のあごが開くと起点も下がる。
-    internal Vector3 AbilityOrigin => species switch
-    {
-        3 => (joints["Head"].TransformPoint(0, .012f, .432f) +
-              joints["Jaw"].TransformPoint(0, .051f, .331f)) * .5f,
+    internal Vector3 AbilityOrigin => species switch {
+        3 =>
+            (joints["Head"].TransformPoint(0, .012f, .432f) + joints["Jaw"].TransformPoint(0, .051f, .331f)) *
+            .5f,
         5 => joints["ScreenLenses"].TransformPoint(0, 0, .061f),
-        18 => (joints["Head"].TransformPoint(0, -.09f, .31f) +
-               joints["Jaw"].TransformPoint(0, .028f, .21f)) * .5f,
+        18 => (joints["Head"].TransformPoint(0, -.09f, .31f) + joints["Jaw"].TransformPoint(0, .028f, .21f)) *
+              .5f,
         26 => joints["Head"].TransformPoint(0, .64f, .42f),
         30 => joints["Body"].TransformPoint(0, .98f, .52f),
         _ => throw new System.InvalidOperationException()
@@ -509,16 +512,16 @@ public sealed class ActorModel : MonoBehaviour
             joint.localRotation = Quaternion.Euler(pitch, yaw, roll);
     }
 
-    static float HomeGesture(float time, float start, float rise, float hold, float release) =>
-        Mathf.SmoothStep(0, 1, (time - start) / rise) *
-        Mathf.SmoothStep(1, 0, (time - start - rise - hold) / release);
+    static float HomeGesture(float time, float start, float rise, float hold,
+                             float release) => Mathf.SmoothStep(0, 1, (time - start) / rise) *
+                                               Mathf.SmoothStep(1, 0, (time - start - rise - hold) / release);
 
-    internal static float HomeClothTime(float phase) =>
-        phase * .79f + .15f * Mathf.Sin(phase * 1.17f) + .18f * Mathf.Sin(phase * .49f);
+    internal static float HomeClothTime(float phase) => phase * .79f + .15f * Mathf.Sin(phase * 1.17f) +
+                                                        .18f * Mathf.Sin(phase * .49f);
 
     public void Pose(string action, float phase, float jolt = 0, float sideSign = 1,
-                     float reactionAge = float.PositiveInfinity, float promptFocus = 0, bool encourage = false,
-                     int outfitSlot = -1)
+                     float reactionAge = float.PositiveInfinity, float promptFocus = 0,
+                     bool encourage = false, int outfitSlot = -1)
     {
         if (species == TrainingTarget)
         {
@@ -587,8 +590,8 @@ public sealed class ActorModel : MonoBehaviour
                    9.5f * encouragement - 4 * anticipation;
             lean = 3.8f + (3 * adjust + 2 * listen) * idle - 4 * wave + 2.8f * encouragement;
             twist = -5 + (13 * followScan - 4 * adjust) * idle - 2 * wave + encouragement - promptFocus;
-            look = Mathf.Lerp(12, 1, wake) + (-4 * scan + 8 * checkDeck - 3 * straighten) * idle +
-                   11 * nod - 4 * notice;
+            look = Mathf.Lerp(12, 1, wake) + (-4 * scan + 8 * checkDeck - 3 * straighten) * idle + 11 * nod -
+                   4 * notice;
             headYaw = Mathf.Lerp(8, 24, wake) +
                       (28 * scan - 4 * followScan - 25 * listen - 13 * checkDeck) * idle + 5 * notice +
                       8 * wave;
@@ -597,15 +600,12 @@ public sealed class ActorModel : MonoBehaviour
             look = Mathf.Lerp(look, -4.5f, promptFocus);
             headRoll = Mathf.Lerp(headRoll, .5f, promptFocus);
 
-            earTwitch = (HomeGesture(beat, 6.97f, .079f, .02f, .18f) + .43f * scan) * idle +
-                        .38f * attention;
-            homeBlink = HomeGesture(beat, 1.42f, .069f, .016f, .116f) +
-                        HomeGesture(beat, 4.09f, .068f, .016f, .11f) +
-                        HomeGesture(beat, 9.11f, .058f, .031f, .115f) +
-                        HomeGesture(beat, 9.41f, .059f, .01f, .086f) +
-                        HomeGesture(beat, 14.8f, .09f, .03f, .136f) +
-                        HomeGesture(beat, 19.75f, .077f, .013f, .12f) +
-                        HomeGesture(beat, 22.17f, .074f, .02f, .12f);
+            earTwitch = (HomeGesture(beat, 6.97f, .079f, .02f, .18f) + .43f * scan) * idle + .38f * attention;
+            homeBlink =
+                HomeGesture(beat, 1.42f, .069f, .016f, .116f) + HomeGesture(beat, 4.09f, .068f, .016f, .11f) +
+                HomeGesture(beat, 9.11f, .058f, .031f, .115f) + HomeGesture(beat, 9.41f, .059f, .01f, .086f) +
+                HomeGesture(beat, 14.8f, .09f, .03f, .136f) + HomeGesture(beat, 19.75f, .077f, .013f, .12f) +
+                HomeGesture(beat, 22.17f, .074f, .02f, .12f);
             homeBlink *= 1 - attention;
             arms = 1 + 2.5f * breath;
             guard = -13 - 3 * breath;
@@ -614,8 +614,8 @@ public sealed class ActorModel : MonoBehaviour
             hip = wake * (1 - wave) * (1 - encouragement) * (1 - .72f * listen * idle);
             break;
         case "ready":
-            float glance = HomeGesture(Mathf.Repeat(phase, 6.3f), sideSign > 0 ? 3.2f : 2.5f,
-                                       .52f, .89f, .44f);
+            float glance =
+                HomeGesture(Mathf.Repeat(phase, 6.3f), sideSign > 0 ? 3.2f : 2.5f, .52f, .89f, .44f);
             float greet = HomeGesture(phase, sideSign > 0 ? .57f : .15f, .2f, .065f, .34f);
             headYaw = sideSign * Mathf.Lerp(-19, 29, glance);
             look = 1 + 12 * greet;
@@ -898,8 +898,11 @@ public sealed class ActorModel : MonoBehaviour
         else
         {
             body.localPosition = weight + pelvis - body.localRotation * pelvis;
-            float stagger = FourLegged ? .015f : home ? -.182f : action == "dress" ? 0 :
-                            action == "award" ? -.128f : .10f;
+            float stagger = FourLegged          ? .015f
+                            : home              ? -.182f
+                            : action == "dress" ? 0
+                            : action == "award" ? -.128f
+                                                : .10f;
             GroundLegs(body, phase * speed / (2 * Mathf.PI), pace * launch, stagger, sidestep);
         }
         Turn("Head", look - tilt * .54f, headYaw - twist * .55f, headRoll - stride * 5 - lean * .45f);
@@ -967,8 +970,8 @@ public sealed class ActorModel : MonoBehaviour
                 }
             }
         }
-        float wag = home ? -37 + 7 * Mathf.Sin(phase * 1.73f - .57f) +
-                               4 * Mathf.Sin(phase * 2.37f) - 11 * wave + 12 * encouragement
+        float wag = home ? -37 + 7 * Mathf.Sin(phase * 1.73f - .57f) + 4 * Mathf.Sin(phase * 2.37f) -
+                               11 * wave + 12 * encouragement
                          : stride * 28 + breath * 8 - followThrough * .6f;
         // ドラゴンの尾が、のけぞった反動で床を突き抜けないようにする。
         float tailPitch = species == 3 && tilt < 0 ? -tilt * 1.22f : tilt / 3;
@@ -1005,11 +1008,10 @@ public sealed class ActorModel : MonoBehaviour
             float armPitch = mass * (-step * 32 + arms - strike) - 82 * salute - fist * 111 -
                              28 * encouragementFist + shoulderShift;
             float armRoll = mirror * (spread + 23 * salute + fist * 9 + shoulderShift * .4f) + sway * .35f;
-            Turn(side + "Arm", Mathf.Lerp(armPitch, 14, handOnHip),
-                 i == 1 ? handYaw : 27 * encouragementFist,
+            Turn(side + "Arm", Mathf.Lerp(armPitch, 14, handOnHip), i == 1 ? handYaw : 27 * encouragementFist,
                  Mathf.Lerp(armRoll, 12, handOnHip));
-            float elbow = mass * (-Mathf.Abs(step) * 28 + guard - (i == 1 ? handCurl : 0)) -
-                          58 * salute - fist * 36 - 75 * encouragementFist;
+            float elbow = mass * (-Mathf.Abs(step) * 28 + guard - (i == 1 ? handCurl : 0)) - 58 * salute -
+                          fist * 36 - 75 * encouragementFist;
             Turn(side + "Forearm", Mathf.Lerp(elbow, -42, handOnHip),
                  Mathf.Lerp(mirror * guard * .34f + 10 * encouragementFist, -4, handOnHip),
                  -handOnHip * 59 + sway);

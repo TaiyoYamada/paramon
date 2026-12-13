@@ -29,8 +29,8 @@ public sealed partial class ParamonGame
         Restart
     }
     private readonly Texture2D[,] heads = new Texture2D[3, 3];
-    private Texture2D navigation, companions, wordmark, hangar, shade, enamel, graphite, keys, cup, finishBoard,
-        switches, panel, header, versus, lineup;
+    private Texture2D navigation, companions, wordmark, hangar, shade, enamel, graphite, keys, cup,
+        finishBoard, switches, panel, header, versus, lineup;
     private readonly Texture2D[] faces = new Texture2D[Paramon.Battle.BattleSimulation.Enemies.Count + 1];
     private Texture2D workshop;
     private Texture2D reflection;
@@ -258,8 +258,8 @@ public sealed partial class ParamonGame
         float source = uv.width - left - right;
         // 小さなキーでは中央だけ粗いミップが選ばれる。平らな部分を両端と同じ密度で切り出す。
         float span = texture == keys ? Mathf.Min(source, middle / unit) : source;
-        GUI.DrawTextureWithTexCoords(R(screen.x + start, screen.y, middle, screen.height),
-                                     texture, R(uv.x + left + (source - span) / 2, uv.y, span, uv.height));
+        GUI.DrawTextureWithTexCoords(R(screen.x + start, screen.y, middle, screen.height), texture,
+                                     R(uv.x + left + (source - span) / 2, uv.y, span, uv.height));
         GUI.DrawTextureWithTexCoords(R(screen.xMax - end, screen.y, end, screen.height), texture,
                                      R(uv.xMax - right, uv.y, right, uv.height));
         GUI.matrix = matrix;
@@ -313,7 +313,8 @@ public sealed partial class ParamonGame
             if (symbol == ButtonIcon.PreviousPage || symbol == ButtonIcon.NextPage)
                 side *= .79f;
             var tint = GUI.color;
-            if (symbol == ButtonIcon.Back || symbol == ButtonIcon.PreviousPage || symbol == ButtonIcon.NextPage)
+            if (symbol == ButtonIcon.Back || symbol == ButtonIcon.PreviousPage ||
+                symbol == ButtonIcon.NextPage)
                 GUI.color *= foreground;
             if (label.Length == 0)
             {
@@ -327,7 +328,8 @@ public sealed partial class ParamonGame
             bool trailing = symbol == ButtonIcon.NextPage;
             if (symbol == ButtonIcon.Play && foreground == ink)
                 GUI.color *= new Color32(28, 64, 78, 255);
-            Badge(R(trailing ? content.xMax - side - 6 : content.x + 6, content.center.y - side / 2, side, side),
+            Badge(R(trailing ? content.xMax - side - 6 : content.x + 6, content.center.y - side / 2, side,
+                    side),
                   symbol.Value);
             GUI.color = tint;
             if (trailing)
@@ -411,8 +413,8 @@ public sealed partial class ParamonGame
         }
     }
 
-    private bool PictureKey(Rect area, Texture2D landscape, int model, Color tint, string name,
-                            bool selected, int size)
+    private bool PictureKey(Rect area, Texture2D landscape, int model, Color tint, string name, bool selected,
+                            int size)
     {
         bool pressed = Press(area);
         if (Event.current.type != EventType.Repaint)
@@ -439,8 +441,8 @@ public sealed partial class ParamonGame
             Portrait(window, model, crop: true);
         }
         GUI.DrawTextureWithTexCoords(area, cartridges, R(0, selected ? 2f / 3 : 1f / 3, 1, 1f / 3));
-        Text(R(window.x, area.y + area.height * .572f, window.width, area.height * .338f),
-             name, size, selected ? ink : white, true, true);
+        Text(R(window.x, area.y + area.height * .572f, window.width, area.height * .338f), name, size,
+             selected ? ink : white, true, true);
         if (selected)
             SelectionTick(new Vector2(window.xMax - 10, window.y + 10));
         return pressed;

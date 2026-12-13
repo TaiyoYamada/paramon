@@ -72,9 +72,11 @@ public sealed class InterfaceTextures : AssetPostprocessor
         texture.wrapMode = TextureWrapMode.Clamp;
         texture.alphaIsTransparency = !assetPath.EndsWith("/Hangar.png");
         texture.filterMode = FilterMode.Trilinear;
-        texture.maxTextureSize = assetPath.Contains("/Portraits/") ? (char.IsDigit(System.IO.Path.GetFileName(assetPath)[0]) ? 512 : 256)
-                                 : assetPath.EndsWith("/ReplayDesk.png") || assetPath.EndsWith("/Igniter.png") ? 4096
-                                                                         : 2048;
+        texture.maxTextureSize = assetPath.Contains("/Portraits/")
+                                     ? (char.IsDigit(System.IO.Path.GetFileName(assetPath)[0]) ? 512 : 256)
+                                 : assetPath.EndsWith("/ReplayDesk.png") || assetPath.EndsWith("/Igniter.png")
+                                     ? 4096
+                                     : 2048;
         texture.textureCompression = assetPath.EndsWith("/Keys.png") || assetPath.EndsWith("/Navigation.png")
                                          ? TextureImporterCompression.Uncompressed
                                          : TextureImporterCompression.CompressedHQ;

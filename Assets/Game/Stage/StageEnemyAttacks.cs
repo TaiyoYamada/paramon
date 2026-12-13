@@ -315,8 +315,8 @@ public sealed partial class Stage
                 float spread = Mathf.Sin(i * 7.14f);
                 Vector3 path = end + side * (radius * spread) + up * (.52f + .12f * (i % 5));
                 Vector3 ember = Vector3.Lerp(source, path, flight) + up * (.48f * flight * flight);
-                Streak(ember, ember - forward * (.05f + .09f * flight) - up * (.07f * flight), .024f,
-                       .006f, Opacity(Amber, .92f), Opacity(tint, .16f), true);
+                Streak(ember, ember - forward * (.05f + .09f * flight) - up * (.07f * flight), .024f, .006f,
+                       Opacity(Amber, .92f), Opacity(tint, .16f), true);
             }
             break;
         case 4:
@@ -324,7 +324,8 @@ public sealed partial class Stage
             break;
         case 5:
             source = actors[enemySide].AbilityOrigin;
-            Vector3 beamEnd = frame.PlayerHit ? ImpactSurface(1 - enemySide, out _) : end + up * ProjectileHeight;
+            Vector3 beamEnd =
+                frame.PlayerHit ? ImpactSurface(1 - enemySide, out _) : end + up * ProjectileHeight;
             Lance(source, beamEnd, .24f + .053f * Mathf.Sin(clock * 38), tint);
             DrawOrb(source, forward, .27f, tint, null);
             break;
@@ -502,8 +503,8 @@ public sealed partial class Stage
                 Color belt = Opacity(Color.Lerp(inlay ? tint : gold, Ivory, light * .34f), .94f);
                 Color underbody = Opacity(Color.Lerp(steel, enamel, .36f + light * .45f), .91f);
                 if (face > 0)
-                    EffectQuad(rim + from * .43f, rim + to * .43f, baseRim + to * .42f,
-                               baseRim + from * .42f, belt, underbody);
+                    EffectQuad(rim + from * .43f, rim + to * .43f, baseRim + to * .42f, baseRim + from * .42f,
+                               belt, underbody);
                 if (face * .16f + viewAlongAxis * .29f > 0)
                     EffectQuad(neck + from * .14f, neck + to * .14f, rim + to * .43f, rim + from * .43f,
                                shoulder, inlay ? Opacity(Color.Lerp(tint, enamel, .30f), .93f) : shoulder);
@@ -525,7 +526,8 @@ public sealed partial class Stage
             break;
         case 26:
             source = actors[enemySide].AbilityOrigin;
-            var tipPoint = frame.PlayerHit ? ImpactSurface(1 - enemySide, out _) : end + up * ProjectileHeight;
+            var tipPoint =
+                frame.PlayerHit ? ImpactSurface(1 - enemySide, out _) : end + up * ProjectileHeight;
             Lance(source, tipPoint, .17f, tint);
             Petal(source, tipPoint, up, .22f * (1 - tick), tint);
             Vector3 ray = (tipPoint - source).normalized;

@@ -68,9 +68,9 @@ public sealed partial class ParamonGame : MonoBehaviour
         public LegacySettings Legacy;
 
         // 旧記録には回避の母数がないので、保存されていた率をそのまま残す。
-        public bool HasSample(int metric) =>
-            Metrics?.Length == GameCopy.Metrics.Length && (metric != 4 || Metrics[3] > 0)
-            && (metric != 5 || !NoIncomingAttacks);
+        public bool HasSample(int metric) => Metrics?.Length == GameCopy.Metrics.Length &&
+                                             (metric != 4 || Metrics[3] > 0) &&
+                                             (metric != 5 || !NoIncomingAttacks);
         public string Batch;
     }
 
@@ -300,7 +300,14 @@ public sealed partial class ParamonGame : MonoBehaviour
             referenceNumber = notebook.Entries.Count;
             undoReference = null;
             // 選んだ成績に関係する項目を開く。値は参加者が決める。
-            setting = resultMetric switch { 3 => 2, 4 => 0, 5 => 5, 6 => 7, 7 => 9, _ => setting };
+            setting = resultMetric switch {
+                3 => 2,
+                4 => 0,
+                5 => 5,
+                6 => 7,
+                7 => 9,
+                _ => setting
+            };
         }
         if (destination == Page.Home || destination == Page.Battle)
         {

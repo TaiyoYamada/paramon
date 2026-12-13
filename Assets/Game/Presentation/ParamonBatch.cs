@@ -131,7 +131,8 @@ public sealed partial class ParamonGame
         if (comparableBatch)
         {
             // 一度のまとめて対戦では、全員と同じ設定で戦う。
-            var (countChanged, name, from, to) = GameCopy.FirstChange(previousBatch[0].Settings, batchRecords[0].Settings);
+            var (countChanged, name, from, to) =
+                GameCopy.FirstChange(previousBatch[0].Settings, batchRecords[0].Settings);
             Plate(R(518, 19, 319, 87), ink, 14);
             Text(R(529, 23, 297, 33), L.T("batch.same_seeds"), 17, aqua, true, true);
             string label = countChanged switch {
@@ -182,7 +183,8 @@ public sealed partial class ParamonGame
             float? previous = BatchAverage(previousBatch);
             BatchSummary(190, L.T("batch.last_run"), previousBatch, previous, maximum, aqua);
             BatchSummary(230, L.T("batch.this_run"), batchRecords, current, maximum, orange);
-            string change = current.HasValue && previous.HasValue ? BatchChange(current.Value, previous.Value) : "―";
+            string change =
+                current.HasValue && previous.HasValue ? BatchChange(current.Value, previous.Value) : "―";
             Text(R(851, batchMetric == 0 ? 274 : 262, 281, 34), L.T("batch.change") + change, 19, gold, true,
                  true);
         }
@@ -242,11 +244,12 @@ public sealed partial class ParamonGame
         }
         if (Button(R(375, 751, 111, 50), "", enabled: batchOffset > 0, symbol: ButtonIcon.PreviousPage))
             batchOffset -= rows;
-        if (Button(R(1036, 751, 111, 50), "", enabled: batchOffset + rows < count, symbol: ButtonIcon.NextPage))
+        if (Button(R(1036, 751, 111, 50), "", enabled: batchOffset + rows < count,
+                   symbol: ButtonIcon.NextPage))
             batchOffset += rows;
         Text(R(492, 751, 539, 50),
-             L.F("batch.battle_range", batchOffset + 1, Mathf.Min(batchOffset + rows, count), count),
-             20, muted, true);
+             L.F("batch.battle_range", batchOffset + 1, Mathf.Min(batchOffset + rows, count), count), 20,
+             muted, true);
     }
 
     private void OpenBatchHistory(int index = -1)

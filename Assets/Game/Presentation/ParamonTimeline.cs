@@ -21,7 +21,9 @@ public sealed partial class ParamonGame
         {
             var match = BattleSimulation.Run(record.Settings, record.Enemy, record.Seed);
             return BattleComparison.Matches(match, record.Outcome, record.Time, record.PlayerHp,
-                                            record.OpponentHp) ? match : null;
+                                            record.OpponentHp)
+                       ? match
+                       : null;
         }
     }
 
@@ -67,10 +69,11 @@ public sealed partial class ParamonGame
 
         bool first = timelineTick == timeline.FirstDifference;
         string title = timeline.FirstDifference < 0 ? L.T("timeline.same")
-                        : first ? L.T("timeline.first") : L.T("timeline.now");
+                       : first                      ? L.T("timeline.first")
+                                                    : L.T("timeline.now");
         Text(R(346, 143, 508, 55), title, 27, first ? gold : white, true, true);
-        Text(R(465, 195, 270, 77), (timelineTick * .1f).ToString("0.0") + L.T("combat.s"),
-             44, white, true, true);
+        Text(R(465, 195, 270, 77), (timelineTick * .1f).ToString("0.0") + L.T("combat.s"), 44, white, true,
+             true);
         if (Button(R(363, 204, 96, 68), "", enabled: timelineTick > 0, symbol: ButtonIcon.PreviousPage))
             timelineTick--;
         if (Button(R(741, 204, 96, 68), "", enabled: timelineTick < timeline.LastIndex,
@@ -134,7 +137,8 @@ public sealed partial class ParamonGame
                 Text(R(256, y - 15, 60, 30), (100 - i * 50).ToString(), 17, muted, true);
             }
             for (int i = 0; i <= divisions; i++)
-                Fill(R(area.x + area.width * i * interval / timeline.Duration, area.y, 1, area.height), slate);
+                Fill(R(area.x + area.width * i * interval / timeline.Duration, area.y, 1, area.height),
+                     slate);
             HpLine(area, timeline.B, self, timeline.Duration, aqua, 8);
             HpLine(area, timeline.A, self, timeline.Duration, orange, 4);
             Value(top + 35, "B", timeline.B, aqua, 10);

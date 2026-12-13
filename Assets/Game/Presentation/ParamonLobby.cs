@@ -216,8 +216,8 @@ public sealed partial class ParamonGame
             Text(R(content.x + 83, content.y, content.width - 222, content.height),
                  RubyText.ExternalName(room.Name), 28, white, false, true);
             NavigationIcon(R(content.xMax - 46, content.center.y - 14, 28, 28), 4);
-            Text(R(content.xMax - 133, content.y, 84, content.height), L.T("lobby.join_room"), 23, aqua,
-                 true, true);
+            Text(R(content.xMax - 133, content.y, 84, content.height), L.T("lobby.join_room"), 23, aqua, true,
+                 true);
         }
         if (released)
             pressedLobbyRoomId = null;
@@ -225,10 +225,12 @@ public sealed partial class ParamonGame
             Text(R(444, 642, 688, 58), L.T("lobby.the_room_list_changed_pick"), 23, coral, true, true);
         if (rooms.Count > 5)
         {
-            if (Button(R(434, 713, 202, 59), L.T("lobby.back"), null, 22, roomOffset > 0, ButtonIcon.PreviousPage))
+            if (Button(R(434, 713, 202, 59), L.T("lobby.back"), null, 22, roomOffset > 0,
+                       ButtonIcon.PreviousPage))
                 roomOffset -= 5;
             Text(R(643, 713, 290, 59), $"{roomOffset / 5 + 1} / {(rooms.Count + 4) / 5}", 22, muted, true);
-            if (Button(R(940, 713, 202, 59), L.T("lobby.next"), null, 22, roomOffset + 5 < rooms.Count, ButtonIcon.NextPage))
+            if (Button(R(940, 713, 202, 59), L.T("lobby.next"), null, 22, roomOffset + 5 < rooms.Count,
+                       ButtonIcon.NextPage))
                 roomOffset += 5;
         }
     }
@@ -252,8 +254,8 @@ public sealed partial class ParamonGame
             if (Event.current.type == EventType.Repaint)
             {
                 float arrival = Mathf.Clamp01((Time.unscaledTime - partnerArrived) / .34f);
-                float width = 224 * Mathf.SmoothStep(.15f, 1, arrival * 1.7f) +
-                              19 * Mathf.Sin(arrival * Mathf.PI);
+                float width =
+                    224 * Mathf.SmoothStep(.15f, 1, arrival * 1.7f) + 19 * Mathf.Sin(arrival * Mathf.PI);
                 GUI.DrawTexture(R(600 - width * .5f, 376 - width / 3, width, width * 2 / 3), versus);
             }
         }
@@ -299,8 +301,8 @@ public sealed partial class ParamonGame
             Text(R(822, 651, 164, 43), L.T("lobby.last_result"), 20, muted);
             Text(R(979, 651, 150, 43), Outcome(latest.Outcome), 23, OutcomeColor(latest.Outcome), true, true);
         }
-        if (host && Button(R(809, rematch ? 705 : 678, 333, 83), rematch ? L.T("lobby.rematch") : L.T("lobby.start_battle"),
-                           orange, 27, canStart))
+        if (host && Button(R(809, rematch ? 705 : 678, 333, 83),
+                           rematch ? L.T("lobby.rematch") : L.T("lobby.start_battle"), orange, 27, canStart))
             multiplayer.StartMatch(Random.Range(1, 999999999), MatchProfileJson());
     }
 
@@ -309,8 +311,8 @@ public sealed partial class ParamonGame
         float left = center < 600 ? 52 : 852;
         Panel(R(left, 133, 296, 75));
         WorkshopIcon(R(left + 9, 137, 64, 64), host ? 0 : 1);
-        Text(R(left + 78, 139, 202, 59), host ? L.T("lobby.role_host") : L.T("lobby.role_guest"), 22,
-             white, true, true);
+        Text(R(left + 78, 139, 202, 59), host ? L.T("lobby.role_host") : L.T("lobby.role_guest"), 22, white,
+             true, true);
         Panel(R(center - 256, 550, 512, 71));
         Plate(R(center - 241, 559, 134, 52), color, 9, enamel);
         Text(R(center - 235, 558, 122, 52), label, 20, ink, true, true);

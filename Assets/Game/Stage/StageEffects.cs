@@ -273,8 +273,8 @@ public sealed partial class Stage
         {
             float sign = branch == 0 ? 1 : -1;
             var branchRoot = branch == 0 ? split : knee;
-            var elbow = point - across * (radius * (.70f - sign * .10f)) +
-                        up * (radius * (.58f * sign - bend));
+            var elbow =
+                point - across * (radius * (.70f - sign * .10f)) + up * (radius * (.58f * sign - bend));
             var tip = elbow - across * (radius * 1.04f) + up * (radius * .42f * sign);
             float width = radius * (branch == 0 ? .073f : .046f);
             Streak(branchRoot, elbow, width, width * .73f, branch == 0 ? hot : cold, cold);
@@ -341,7 +341,8 @@ public sealed partial class Stage
             GlowDisc(point + across * (radius * .14f), across * (radius * 1.10f),
                      perpendicular * (radius * .80f), Opacity(Amber, opacity * .86f));
             GlowDisc(point + across * (radius * .38f) + perpendicular * (radius * .10f),
-                     across * (radius * .65f), perpendicular * (radius * .53f), Opacity(Ivory, opacity * .84f));
+                     across * (radius * .65f), perpendicular * (radius * .53f),
+                     Opacity(Ivory, opacity * .84f));
             break;
         case BattleElement.Ice:
             DrawCrystal(point, forward.sqrMagnitude > .001f ? forward : across, radius, opacity);
@@ -423,8 +424,8 @@ public sealed partial class Stage
             if (element == BattleElement.Ice)
             {
                 float size = (.022f + (i % 3) * .009f) * fade;
-                EffectTip(head + radial * size, head - forward * (size * 1.9f), head + view.up * size,
-                          hot, Opacity(Ice, fade * .27f));
+                EffectTip(head + radial * size, head - forward * (size * 1.9f), head + view.up * size, hot,
+                          Opacity(Ice, fade * .27f));
             }
             else
             {
@@ -554,8 +555,8 @@ public sealed partial class Stage
                       Opacity(Ivory, .9f * intensity));
         }
         if (!guarded)
-            FieldRing(point + direction * .025f, right, Vector3.up, .07f + distance * .44f, .056f * fade, .42f,
-                      2, Opacity(Color.Lerp(tint, Ivory, .40f), fade * .69f));
+            FieldRing(point + direction * .025f, right, Vector3.up, .07f + distance * .44f, .056f * fade,
+                      .42f, 2, Opacity(Color.Lerp(tint, Ivory, .40f), fade * .69f));
         int sparks = guarded ? 7 : 13;
         for (int i = 0; i < sparks; i++)
         {
@@ -625,7 +626,8 @@ public sealed partial class Stage
                 Color tint = Color.Lerp(new Color(.15f, .58f, .80f), GuardLight, .32f + .52f * grazing);
                 tint = Color.Lerp(tint, Ivory, .23f * highlight + .46f * reflection);
                 float coating = grazing * grazing * grazing * (.13f + highlight * .14f);
-                EffectVertex(surface, Opacity(tint, Mathf.Min(.87f, rim + coating + reflection * .59f) * arrive));
+                EffectVertex(surface,
+                             Opacity(tint, Mathf.Min(.87f, rim + coating + reflection * .59f) * arrive));
                 if (row == bands)
                     continue;
                 int a = start + row * ShellSides + i;
