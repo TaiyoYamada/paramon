@@ -18,7 +18,6 @@ from atmosphere import (
 from land import box, link, mesh, point
 from mathutils import Vector
 
-
 PLANET_TILT = (0.53, -0.31, -0.17)
 RING_RADII = (545, 864)
 RING_OPACITY = 0.91
