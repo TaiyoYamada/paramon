@@ -2,6 +2,7 @@
 
 import argparse
 import importlib
+import math
 import sys
 from pathlib import Path
 
@@ -30,9 +31,9 @@ def lineup(palette):
     scene.world.color = (0.13, 0.15, 0.18)
     keys.studio(scene, False)
     camera = scene.camera
-    camera.location = (0, -0.58, 10)
+    camera.location = (0, -1.38, 10)
     camera.rotation_euler = (-camera.location).to_track_quat("-Z", "Y").to_euler()
-    camera.data.ortho_scale = 9
+    camera.data.ortho_scale = 9.27
 
     rubber = keys.finish("Seal", "090B10", 0.16, 0.53, "222934")
     steel = keys.finish("Machined edge", "313B46", 0.72, 0.28, "A0AAA8")
@@ -41,44 +42,61 @@ def lineup(palette):
     graphite = keys.finish("Graphite", "10151B", 0.10, 0.54, "272E36")
     accent = keys.finish("Signal", signal, 0.22, 0.27, "FFF2CE", 0.27)
 
-    # 照明を固定したまま、先端の傾きだけを左右で反転する。
+    # 外周の折り返しとネームプレートの間に、顔写真をはめるスペースを残す。
     outline = [
-        (-4.38, -0.60),
-        (-4.01, -0.92),
-        (3.64, -0.92),
-        (4.44, -0.07),
-        (4.44, 0.45),
-        (4.04, 0.93),
-        (-4.17, 0.93),
-        (-4.44, 0.65),
-        (-4.44, -0.47),
+        (-4.41, -0.59), (-4.15, -0.90), (-2.63, -0.90),
+        (-2.47, -0.82), (3.58, -0.82), (4.37, -0.12), (4.42, 0.04),
+        (4.42, 0.47), (4.08, 0.81), (1.98, 0.81), (1.86, 0.89),
+        (-4.10, 0.89), (-4.41, 0.59),
     ]
     inset = [
-        (-3.44, -0.57),
-        (-3.31, -0.748),
-        (3.37, -0.748),
-        (3.57, -0.48),
-        (3.57, 0.53),
-        (3.38, 0.744),
-        (-3.31, 0.744),
-        (-3.44, 0.59),
+        (-2.53, -0.57), (-2.37, -0.70), (3.12, -0.70),
+        (3.57, -0.29), (3.57, 0.39), (3.35, 0.62),
+        (-2.37, 0.62), (-2.53, 0.46),
     ]
     for label, mat, shape, scale_x, scale_y, z, depth, bevel in (
-        ("Seal", rubber, outline, 0.994, 1, -0.005, 0.064, 0.034),
-        ("Cut edge", steel, outline, 0.990, 0.974, 0.066, 0.041, 0.030),
-        ("Painted shell", shell, outline, 0.982, 0.935, 0.138, 0.047, 0.029),
-        ("Gasket", gasket, inset, 1.012, 1.025, 0.201, 0.020, 0.028),
-        ("Name face", graphite, inset, 1, 1, 0.228, 0.018, 0.015),
+        ("Seal", rubber, outline, 0.998, 1.005, -0.044, 0.061, 0.046),
+        ("Polished lip", steel, outline, 0.992, 0.991, 0.050, 0.048, 0.040),
+        ("Painted shell", shell, outline, 0.980, 0.929, 0.140, 0.044, 0.047),
+        ("Screen seal", rubber, inset, 1.010, 1.028, 0.222, 0.013, 0.021),
+        ("Inner edge", steel, inset, 1.004, 1.013, 0.248, 0.012, 0.018),
+        ("Name face", graphite, inset, 0.991, 0.967, 0.275, 0.014, 0.022),
     ):
         points = [(x * scale_x * direction, y * scale_y) for x, y in shape]
         plaque(label, mat, [points], z, depth, bevel)
 
-    # 文字の外側に、先端と同じ角度を向く2本の短いスリットを並べる。
+    # 顔の窓に二重の縁。穴を左右で反転しても照明の方向はそろえる。
+    for title, mat, radius, z, depth, bevel in (
+        ("Recess", rubber, .824, .205, .026, .044),
+        ("Brushed seat", steel, .778, .250, .028, .048),
+        ("Inner trim", shell, .738, .300, .025, .036),
+        ("Lens gasket", gasket, .694, .333, .021, .028),
+    ):
+        ring = []
+        for i in range(64):
+            angle = math.tau * i / 64
+            c, s = math.cos(angle), math.sin(angle)
+            u = math.copysign(abs(c) ** .52, c)
+            v = math.copysign(abs(s) ** .52, s)
+            ring.append((direction * (-3.49 + radius * u), radius * v - .038))
+        plaque(title, mat, [ring], z, depth, bevel)
+
+    for x, y in [(-2.36, .71), (3.55, .55), (3.47, -.53)]:
+        for mat, radius, z, sides in [(rubber, .071, .249, 28), (steel, .054, .267, 28),
+                                       (gasket, .028, .281, 6)]:
+            bpy.ops.mesh.primitive_cylinder_add(vertices=sides, radius=radius, depth=.023,
+                                                location=(direction * x, y, z))
+            pin = bpy.context.object
+            pin.data.materials.append(mat)
+            edge = pin.modifiers.new("Recessed socket", "BEVEL")
+            edge.width, edge.segments = .006, 3
+
     for offset in (0, 0.19):
-        slit = [(-4.19, -0.23), (-4.04, -0.23), (-3.72, 0.36), (-3.87, 0.36)]
+        slit = [(3.64, -.27), (3.74, -.27), (4.03, .34), (3.93, .34)]
         points = [((x + offset) * direction, y) for x, y in slit]
-        plaque("Signal seat", rubber, [points], 0.216, 0.012, 0.020)
-        plaque("Signal inlay", accent, [points], 0.236, 0.008, 0.008)
+        plaque("Signal seat", rubber, [points], 0.235, 0.011, 0.020)
+        plaque("Signal inlay", accent, [points], 0.258, 0.009, 0.010)
+
     return scene
 
 

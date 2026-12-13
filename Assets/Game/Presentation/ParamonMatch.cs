@@ -312,9 +312,18 @@ public sealed partial class ParamonGame
 
         Color previous = GUI.color;
         GUI.color = new Color(1, 1, 1, opacity);
-        GUI.DrawTextureWithTexCoords(R(x, y, 450, 100), lineup, R(0, direction > 0 ? .5f : 0, 1, .5f));
+        bool left = direction > 0;
+        GUI.DrawTextureWithTexCoords(R(x, y, 450, 100), lineup, R(0, left ? .5f : 0, 1, .5f));
+        float size = 66 + 6 * Mathf.Sin(Mathf.PI * Mathf.Clamp01((age - .17f) / .18f));
+        float center = x + (left ? 56 : 394);
+        var face = R(center - size / 2, y + 49 - size / 2, size, size);
+        if (left || networkBattle)
+            Head(face, left ? player.Outfit : recordedPeerOutfit);
+        else
+            Portrait(face, latest.Enemy + 1);
         GUI.color = previous;
-        Text(R(x + 60, y + 12, 330, 70), name, 32, new Color(white.r, white.g, white.b, opacity), true, true);
+        Text(R(x + (left ? 111 : 65), y + 11, 274, 69), name, 31,
+             new Color(white.r, white.g, white.b, opacity), true, true);
 
         float spark =
             Mathf.SmoothStep(0, 1, (age - .14f) / .06f) * (1 - Mathf.SmoothStep(0, 1, (age - .20f) / .15f));
