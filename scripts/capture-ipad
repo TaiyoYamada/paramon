@@ -21,25 +21,48 @@ else
     fi
 fi
 mkdir -p "$folder"
+folder=$(cd "$folder" && pwd)
+profile=${PARAMON_CAPTURE_PROFILE:-0}
+timeout=90
+if [[ "$profile" == 1 ]]; then
+    mkdir -p "$folder/logs"
+    timeout=180
+fi
 container=$(xcrun simctl get_app_container "$device" jp.csed.paramon data)
 ready="$container/Documents/ParamonCapture.ready"
 trap 'rm -f "$ready"' EXIT
 for i in "${indices[@]}"; do
     printf -v image '%s/%02d-%s.png' "$folder" "$((i+1))" "${labels[$i]}"
     rm -f "$ready"
-    SIMCTL_CHILD_PARAMON_CAPTURE_LANGUAGE="${PARAMON_CAPTURE_LANGUAGE:-ja}" SIMCTL_CHILD_PARAMON_CAPTURE_READY=1 SIMCTL_CHILD_PARAMON_CAPTURE_PAGE="${pages[$i]}" xcrun simctl launch --terminate-running-process "$device" jp.csed.paramon
-    deadline=$((SECONDS+90))
+    launch=(--terminate-running-process)
+    if [[ "$profile" == 1 ]]; then
+        log="$folder/logs/${pages[$i]}"
+        launch+=(--stdout="$log.log" --stderr="$log.err")
+        : > "$log.log"
+        : > "$log.err"
+    fi
+    SIMCTL_CHILD_PARAMON_CAPTURE_LANGUAGE="${PARAMON_CAPTURE_LANGUAGE:-ja}" \
+    SIMCTL_CHILD_PARAMON_CAPTURE_PROFILE="$profile" \
+    SIMCTL_CHILD_PARAMON_CAPTURE_READY=1 SIMCTL_CHILD_PARAMON_CAPTURE_PAGE="${pages[$i]}" \
+        xcrun simctl launch "${launch[@]}" "$device" jp.csed.paramon
+    deadline=$((SECONDS+timeout))
     until [[ -s "$ready" && $(cat "$ready") == "${pages[$i]}" ]]; do
         if [[ -s "$ready" ]] && grep -q '^!' "$ready"; then
             printf '%s の準備に失敗しました。%s\n' "${pages[$i]}" "$(cat "$ready")" >&2
             exit 1
         fi
         if ((SECONDS >= deadline)); then
-            echo "${pages[$i]} の描画を90秒待ちました。撮影対応版を再ビルドし、起動ログを確認してください。" >&2
+            echo "${pages[$i]} の描画を${timeout}秒待ちました。撮影対応版を再ビルドし、起動ログを確認してください。" >&2
             exit 1
         fi
         sleep .25
     done
+    if [[ "$profile" == 1 ]]; then
+        grep -h 'Rendering 1200 frames' "$log.log" "$log.err" || {
+            echo "${pages[$i]} の計測結果がありません。$folder/logs を確認してください。" >&2
+            exit 1
+        }
+    fi
     xcrun simctl io "$device" screenshot "$image"
     width=$(sips -g pixelWidth "$image" | awk '/pixelWidth:/ {print $2}')
     height=$(sips -g pixelHeight "$image" | awk '/pixelHeight:/ {print $2}')

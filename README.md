@@ -70,4 +70,6 @@ Mac版の動画撮影では [UnityのAudioRenderer](https://docs.unity3d.com/600
 
 iPadシミュレーターにインストールした版から撮影する場合は `scripts/capture-ipad <起動中のiPadのUDID> <保存先>` を使う。各画面を撮影用の設定で起動して、ゲームから描画完了を受け取ったらPNGに保存する。90秒経っても通知が来ない場合は撮影を中止する。
 
+`PARAMON_CAPTURE_PROFILE=1 scripts/capture-ipad booted Logs/iPad Home` で起動から2秒待ち、1,200フレームの描画間隔を測ってから撮影する。計測時だけ待ち時間の上限を180秒に延ばす。平均fpsとフレーム間隔の中央値、95・99パーセンタイルはMacのターミナルに表示し、起動ログは保存先の `logs/` に残す。カウンターを取得できない項目は -1 と記録する。シミュレーターの値はMacの負荷にも左右されるため、実機の性能評価には使わない。
+
 第3引数を省略すると既定の15枚を撮影する。`Home` や `Settings` を指定すると、既定の番号でその画面を1枚撮影する。`settings`、`effects`、`clothes`、`details`、`rooms`、`options` を指定すると、Mac版と同じページ順、番号、ファイル名で各セットを撮影する。引数は大文字と小文字を区別する。英語で撮影する場合は `PARAMON_CAPTURE_LANGUAGE=en scripts/capture-ipad booted /保存先 options` を使う。どちらの版もページ名、順序、ファイル名の一覧は [scripts/capture-pages](scripts/capture-pages) にある。

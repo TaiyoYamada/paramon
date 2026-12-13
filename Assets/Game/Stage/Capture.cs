@@ -16,6 +16,7 @@ public sealed class Capture : MonoBehaviour
 
     BinaryWriter audioOutput;
     bool recordingAudio;
+    bool profile;
 
     void CloseAudio()
     {
@@ -42,9 +43,11 @@ public sealed class Capture : MonoBehaviour
             Environment.GetEnvironmentVariable("PARAMON_CAPTURE_READY") == "1")
         {
             Active = true;
-            Still = Array.IndexOf(args, "-paramonProfile") < 0 && Array.IndexOf(args, "-paramonFrames") < 0;
+            bool measure = Array.IndexOf(args, "-paramonProfile") >= 0 ||
+                           Environment.GetEnvironmentVariable("PARAMON_CAPTURE_PROFILE") == "1";
+            Still = !measure && Array.IndexOf(args, "-paramonFrames") < 0;
             Application.logMessageReceived += StopOnException;
-            new GameObject("Capture").AddComponent<Capture>();
+            new GameObject("Capture").AddComponent<Capture>().profile = measure;
         }
     }
 
@@ -67,7 +70,7 @@ public sealed class Capture : MonoBehaviour
         Application.runInBackground = true;
         var args = Environment.GetCommandLineArgs();
         yield return new WaitForSecondsRealtime(2);
-        if (Array.IndexOf(args, "-paramonProfile") >= 0)
+        if (profile)
             yield return MeasureFrames();
         // ビルド先で実際に使われた画像の大きさと圧縮方式を、計測終了後に記録する。
         foreach (var texture in Resources.FindObjectsOfTypeAll<Texture2D>())
