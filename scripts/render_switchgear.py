@@ -262,10 +262,15 @@ def seamless_strip(pixels):
     pixels *= 1 - weight
     pixels += middle * weight
 
-    # 接地影をセル境界で透明に戻し、隣の色に混ざらないようにする。
-    fade = np.minimum(np.minimum(x, 1 - x)[None, :] / 0.015, np.minimum(y, 1 - y)[:, None] / 0.036)
-    fade = np.clip(fade, 0, 1)
-    pixels[:, :, 3] *= fade * fade * (3 - 2 * fade)
+    # 金属枠の輪郭を残し、枠の下を回り込む影だけをセルの手前で消す。
+    side = np.minimum(x, 1 - x)[None, :] * width / height
+    ends = np.minimum(y, 1 - y)[:, None]
+    corner = (side + ends - 0.063) / 0.18
+    fade = np.minimum(np.minimum(side / 0.11, ends / 0.107), corner)
+    opacity = pixels[:, :, 3]
+    solid = (opacity - 0.84) / 0.15
+    fade = np.clip(np.maximum(fade, solid), 0, 1)
+    opacity *= fade * fade * (3 - 2 * fade)
 
 
 def main():
