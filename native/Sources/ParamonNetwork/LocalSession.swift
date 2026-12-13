@@ -11,7 +11,7 @@ import Network
 final class LocalSession: @unchecked Sendable {
     static let serviceType = "_paramon._tcp"
     private static let frameLimit = 65536
-    private static let protocolVersion = 2
+    private static let protocolVersion = 3
 
     private enum Role {
         case idle

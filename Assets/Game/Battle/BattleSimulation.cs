@@ -168,10 +168,11 @@ public sealed class BattleResult
 
 public static class BattleSimulation
 {
-    public const int RulesVersion = 2;
+    public const int RulesVersion = 3;
     public const int MaxHp = 100;
     public const int MaxAmmo = 12;
-    public const int FatigueStart = 160;
+    public const int FatigueStart = 80;
+    private const int ExhaustionStart = 180;
     public const int MaxTicks = 320;
     private const float ArenaLimit = 6;
     private const float MeleeReach = 2.05f;
@@ -329,18 +330,20 @@ public static class BattleSimulation
         {
             Point playerStart = player.Position;
             Point enemyStart = enemy.Position;
-            float playerThreat = player.Threat(enemyStart);
-            float enemyThreat = enemy.Threat(playerStart);
+            // 同時にため終わる2人が、互いの予告だけで攻撃を取り消し続けるのを防ぐ。
+            bool simultaneous = player.ChargingTogether(enemy);
+            float playerThreat = player.Threat(enemyStart, simultaneous);
+            float enemyThreat = enemy.Threat(playerStart, simultaneous);
             float variance = 0.55f + Roll(ref random) * 0.28f;
             float spread = (Roll(ref random) - 0.5f) * 0.18f;
-            float fatigue = 1 + Math.Max(0, tick - FatigueStart) / 85f;
+            float fatigue = 1 + Math.Max(0, tick - FatigueStart) / 32f;
             bool playerMelee = player.Advance(enemyStart, enemyThreat, variance, spread, fatigue, enemy);
             bool enemyMelee = enemy.Advance(playerStart, playerThreat, variance, spread, fatigue);
             float playerDamage = enemy.Resolve(player, enemyMelee);
             float enemyDamage = player.Resolve(enemy, playerMelee);
-            if (tick > 235)
+            if (tick > ExhaustionStart)
             {
-                float exhaustion = 0.45f + (tick - 235) * 0.04f;
+                float exhaustion = 0.45f + (tick - ExhaustionStart) * 0.04f;
                 player.Hp = Math.Max(0, player.Hp - exhaustion);
                 enemy.Hp = Math.Max(0, enemy.Hp - exhaustion);
             }
@@ -585,10 +588,14 @@ public static class BattleSimulation
             Element = enemyMove == null ? settings.PlayerElement() : enemyMove.Element;
         }
 
-        public float Threat(Point target)
+        public bool ChargingTogether(Fighter other) => Action == BattleAction.Charge
+                                                       && other.Action == BattleAction.Charge
+                                                       && remaining == other.remaining;
+
+        public float Threat(Point target, bool simultaneous)
         {
             float threat = 0;
-            if (Action == BattleAction.Charge && remaining <= 2)
+            if (!simultaneous && Action == BattleAction.Charge && remaining <= 2)
                 threat = (target - Position).Length <= Reach ? 14 : BoltDamage;
             foreach (Shot shot in Shots)
             {
