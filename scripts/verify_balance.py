@@ -12,8 +12,8 @@ root = Path(__file__).resolve().parents[1]
 run = root / "experiments/results/latest"
 conditions = json.loads((run / "conditions.json").read_text())
 number_of_enemies = 30
-if conditions["rules_version"] != 2 or conditions["enemy_count"] != number_of_enemies:
-    raise SystemExit("ルール版2の30体の実験が必要です。")
+if conditions["rules_version"] != 3 or conditions["enemy_count"] != number_of_enemies:
+    raise SystemExit("ルール版3の30体の実験が必要です。")
 families = conditions["families"]
 if len(families) != 5 or sorted(
     model for models in families.values() for model in models
@@ -53,8 +53,8 @@ if set(validation) != {"default", "overall", *(f"specialist_{i}" for i in range(
     raise SystemExit("留保評価に初期設定、全体向け、5組の専用設定が必要です。")
 
 duration = [float(row["duration"]) for row in validation["default"]]
-if not 15 <= mean(duration) <= 25:
-    raise SystemExit("初期設定の平均対戦時間が15〜25秒の範囲を外れました。")
+if not 14 <= mean(duration) <= 16:
+    raise SystemExit("初期設定の平均対戦時間が14〜16秒の範囲を外れました。")
 
 for name, seeds in [
     ("balance_comparison.csv.gz", conditions["held_out_seeds"]),
@@ -72,6 +72,8 @@ for name, seeds in [
         for rows in comparison.values()
     ):
         raise SystemExit(f"{name} の前後比較に欠けた試合か重複があります。")
+    if not 14 <= mean(float(row["duration"]) for row in comparison["after"]) <= 16:
+        raise SystemExit(f"{name} の調整後の平均対戦時間が14〜16秒の範囲を外れました。")
 
 sensitivity = defaultdict(set)
 for row in read_rows("sensitivity.csv.gz"):
