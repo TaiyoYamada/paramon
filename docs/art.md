@@ -116,7 +116,7 @@ cp Logs/ArtDirection/Crest/Crest.png "$ui/"
 
 格納庫はホームときせかえで共通。発進路と整備用アームの向こうに雲海と浮かぶ空港が見える。室内をあらかじめ描くため、主人公の足元に落ちる影とキャラクターの動きだけを端末上で計算できる。画角を変えるときは `LaunchBay.cginc` とホームのカメラ、足元の床の境界を同時に確認する。
 
-iPadの起動中はホームと同じ格納庫を表示する。[Appleの起動画面の設計指針](https://developer.apple.com/design/human-interface-guidelines/launching)に合わせ、変わる服装や操作できないボタンは描かない。iPadOS 27.2のシミュレータではUnityの標準Storyboardを使っている間は黒い画面が残り、横長の画像を中央に表示すると縦向きで白い余白が出た。上下を描き足し、縦横どちらも覆う1440×1440のRGB画像を等倍で中央に置く。中央の高さ900ポイントの範囲がホームの縦画角32度に対応する。各端末で見える範囲は少し異なる。
+iPadの起動中はホームと同じ格納庫を表示する。[Appleの起動画面の設計指針](https://developer.apple.com/design/human-interface-guidelines/launching)に合わせ、変わる服装や操作できないボタンは描かない。iPadOS 27.2のシミュレータではUnityの標準Storyboardを使っている間は黒い画面が残り、横長の画像を中央に表示すると縦向きで白い余白が出た。上下を描き足し、縦横どちらも覆う1440×1440のRGB画像を等倍で中央に置く。中央の高さ900ポイントの範囲がホームの縦画角29.6度に対応する。各端末で見える範囲は少し異なる。
 
 `Harness.LaunchImage` は[アプリ本体の画像カタログ](https://developer.apple.com/documentation/technotes/tn3118-debugging-your-apps-launch-screen)に `ParamonBay` を登録し、[`UILaunchScreen`](https://developer.apple.com/documentation/bundleresources/information-property-list/uilaunchscreen) から参照する。Unityが画面を引き取るときに `ParamonLaunch.mm` が同じ画像を重ね、最初のフレームを[描き終える](https://docs.unity3d.com/6000.3/Documentation/ScriptReference/WaitForEndOfFrame.html)と0.12秒で消す。Unityの更新時には[出力先の構成](https://docs.unity3d.com/Manual/StructureOfXcodeProject.html)と `UnityAppController` のフック、起動時の画面収録を確認する。OSが以前の起動画面を保持することがあるため新しいシミュレータでも確認する。
 
