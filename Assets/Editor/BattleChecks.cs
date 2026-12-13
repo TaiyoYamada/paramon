@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Reflection;
 using System.Linq;
 using Paramon.Battle;
+using Paramon.Presentation;
 using UnityEngine;
 
 internal static class BattleChecks
@@ -143,6 +144,7 @@ internal static class BattleChecks
         }
 
         CheckEnemyAttacks();
+        CheckComparison();
 
         var baseline = BattleSettings.Default();
         const int matches = 500;
@@ -154,6 +156,32 @@ internal static class BattleChecks
         UnityEngine.Debug.Log($"戦闘検証 {cases} 組、既定設定 {matches} 戦の平均計算時間 {average:F3} ms");
         if (average > 1000.0 / 60)
             throw new InvalidOperationException("1戦の平均計算時間が60fpsの1フレームを超えました。");
+    }
+
+    private static void CheckComparison()
+    {
+        var settings = BattleSettings.Default();
+        const int opponent = 1;
+        const int seed = 23088;
+        var b = BattleSimulation.Run(settings, opponent, seed);
+        var same = BattleSimulation.Run(settings.Clone(), opponent, seed);
+        if (new BattleComparison(b, same).FirstDifference != -1 ||
+            !BattleComparison.Matches(same, 1, b.Duration, b.PlayerHp, b.EnemyHp) ||
+            BattleComparison.Matches(same, -1, b.Duration, b.PlayerHp, b.EnemyHp) ||
+            BattleComparison.Matches(same, 1, b.Duration + .1f, b.PlayerHp, b.EnemyHp) ||
+            BattleComparison.Matches(same, 1, b.Duration, b.PlayerHp + .1f, b.EnemyHp) ||
+            BattleComparison.Matches(same, 1, b.Duration, b.PlayerHp, b.EnemyHp + .1f))
+            throw new InvalidOperationException("対戦成績の再現判定が不正です。");
+
+        // マシンウルフ戦のチャージを0.6秒から0.4秒に変更。2.1秒で先に弾を撃つ。
+        settings.SetStep(1, 1);
+        var a = BattleSimulation.Run(settings, opponent, seed);
+        var comparison = new BattleComparison(b, a);
+        if (comparison.FirstDifference != 21 || b.Frames[21].PlayerAction != BattleAction.Charge ||
+            a.Frames[21].PlayerAction != BattleAction.Attack || a.Duration >= b.Duration ||
+            comparison.LastIndex != b.Frames.Count - 1 || comparison.Duration != b.Duration ||
+            new BattleComparison(a, b).FirstDifference != comparison.FirstDifference)
+            throw new InvalidOperationException("最初の行動の違い、または比較できる時間が不正です。");
     }
 
     private static void CheckEnemyAttacks()
