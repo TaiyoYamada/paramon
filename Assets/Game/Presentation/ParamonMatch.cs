@@ -461,7 +461,8 @@ public sealed partial class ParamonGame
     private void HealthTrack(Rect track, float hp, float max, float trail, Color team)
     {
         Plate(track, ink, 6);
-        float filled = track.width * Mathf.Clamp01(hp / max);
+        // 小数のHPが残っているときも、0と見分けられる端を残す。
+        float filled = hp > 0 ? Mathf.Max(3, track.width * Mathf.Clamp01(hp / max)) : 0;
         if (trail > hp)
             Plate(R(track.x, track.y, track.width * Mathf.Clamp01(trail / max), track.height), coral, 6);
         Plate(R(track.x, track.y, filled, track.height), team, 6, enamel);
