@@ -12,8 +12,8 @@
 
 ```sh
 scripts/editor Mac
-scripts/capture "$HOME/Desktop/PARAMON 6/設定" options
-PARAMON_CAPTURE_LANGUAGE=en scripts/capture "$HOME/Desktop/PARAMON 6/English/Settings" options
+scripts/capture "$HOME/Desktop/PARAMON 7/設定" options
+PARAMON_CAPTURE_LANGUAGE=en scripts/capture "$HOME/Desktop/PARAMON 7/English/Settings" options
 ```
 
 通信の許可を求めるダイアログの言語は iPadOS が選ぶ。Appleの [InfoPlist.strings](https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/AboutInformationPropertyListFiles.html) に従い、native/Resources の各言語の .lproj を書き出し時にアプリへ組み込む。アプリ内の切り替えは OS の言語設定を変更しない。
