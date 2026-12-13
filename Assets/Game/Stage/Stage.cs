@@ -719,6 +719,9 @@ public sealed partial class Stage : MonoBehaviour
                 Mathf.Lerp(frame.EnemyHeight, nextFrame?.EnemyHeight ?? frame.EnemyHeight, progress);
         float orbit = Mathf.LerpAngle(orbitStart, orbitEnd, progress);
         SeparateSilhouettes(orbit);
+        // 横から見たマグネットの腕で目を隠さない。技の向きは記録のまま。
+        if (actors[enemySide].BattleYaw != 0)
+            actors[enemySide].transform.Rotate(0, actors[enemySide].BattleYaw, 0);
         Vector3 a = actors[0].transform.position, b = actors[1].transform.position;
         a.y = b.y = 0;
         var margins = Vector3.Lerp(marginsStart, marginsEnd, progress);

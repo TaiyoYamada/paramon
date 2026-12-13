@@ -64,7 +64,9 @@ public sealed class ActorModel : MonoBehaviour
         8 => -.14f,
         _ => .58f
     };
-    internal float GroundRadius => geometry[species].GroundRadius;
+    // コオリウオの尾びれは、体を反らせたときに直立姿勢より外に出る。
+    internal float GroundRadius => geometry[species].GroundRadius + (species == 7 ? .35f : 0);
+    internal float BattleYaw => species == 23 ? -36 : 0;
     internal float DisplayYaw => species == 8 ? 235 : 227;
     internal float ContactSpace => species switch {
         20 => 2.04f,
@@ -968,7 +970,9 @@ public sealed class ActorModel : MonoBehaviour
         float wag = home ? -37 + 7 * Mathf.Sin(phase * 1.73f - .57f) +
                                4 * Mathf.Sin(phase * 2.37f) - 11 * wave + 12 * encouragement
                          : stride * 28 + breath * 8 - followThrough * .6f;
-        Turn("Tail", -5 * breath + tilt / 3 + followThrough * .7f, wag);
+        // ドラゴンの尾が、のけぞった反動で床を突き抜けないようにする。
+        float tailPitch = species == 3 && tilt < 0 ? -tilt * 1.22f : tilt / 3;
+        Turn("Tail", -5 * breath + tailPitch + followThrough * .7f, wag);
         float gape = action == "ability"                       ? 36 * push
                      : action == "melee" || action == "attack" ? 22 * push
                                                                : 2;
