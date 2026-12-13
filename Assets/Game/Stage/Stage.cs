@@ -729,8 +729,15 @@ public sealed partial class Stage : MonoBehaviour
         focus.y -= Mathf.Min(.28f, (margins.x + margins.y) * .18f);
         if (!finished)
             focus.y += actors[enemySide].transform.position.y * .32f;
-        float distance = Mathf.Max(7.8f + margins.x + margins.y, Vector3.Distance(a, b) * 1.08f + 3.30f);
-        distance += margins.z;
+        float separation = Vector3.Distance(a, b);
+        float distance = Mathf.Max(7.8f + margins.x + margins.y, separation * 1.08f + 3.30f);
+        const float fieldOfView = 36;
+        // 横幅が狭いiPadでも、遠くから向き合うときに翼や尾とスカーフを画角に入れる。
+        float radius = Mathf.Max(1.04f, Mathf.Max(actors[0].GroundRadius, actors[1].GroundRadius));
+        float slope = lens.aspect * Mathf.Tan(.5f * fieldOfView * Mathf.Deg2Rad);
+        float minimum = (separation * .5f + radius * Mathf.Sqrt(1 + slope * slope) + .14f) / slope;
+        float approach = 1 - Mathf.SmoothStep(0, 1, lineUp);
+        distance = Mathf.Max(minimum, distance * (1 - .064f * approach)) + margins.z;
         float settle = finished && !replay && winner == 0 ? Mathf.SmoothStep(0, 1, (age - .94f) / .82f) : 0;
         if (!replay && finished && winner >= 0)
         {
@@ -754,8 +761,6 @@ public sealed partial class Stage : MonoBehaviour
         if (replay)
             distance = Mathf.Max(distance, 8.6f);
         // 開幕だけ低い視点で向き合う。最初の行動までに通常の視点に戻す。
-        float approach = 1 - Mathf.SmoothStep(0, 1, lineUp);
-        distance *= 1 - .064f * approach;
         Quaternion angle = Quaternion.Euler(9 - 6 * approach, orbit + 8 * approach, 0);
         if (replay)
             focus -= angle * Vector3.up * (distance * .049f);
@@ -770,7 +775,7 @@ public sealed partial class Stage : MonoBehaviour
         if (selection)
             AimMovePreview(a, b, orbit);
         else
-            Aim(eye + offset, focus + offset, 36 - 4 * settle);
+            Aim(eye + offset, focus + offset, fieldOfView - 4 * settle);
     }
 }
 }

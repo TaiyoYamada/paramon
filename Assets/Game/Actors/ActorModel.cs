@@ -13,6 +13,7 @@ public sealed class ActorModel : MonoBehaviour
         public int[] Parents;
         public Vector3[] Pivots;
         public Vector3 RightHandTip;
+        public float GroundRadius;
         public readonly List<Surface> Surfaces = new List<Surface>();
     }
 
@@ -63,6 +64,7 @@ public sealed class ActorModel : MonoBehaviour
         8 => -.14f,
         _ => .58f
     };
+    internal float GroundRadius => geometry[species].GroundRadius;
     internal float DisplayYaw => species == 8 ? 235 : 227;
     internal float ContactSpace => species switch {
         20 => 2.04f,
@@ -221,6 +223,10 @@ public sealed class ActorModel : MonoBehaviour
                     (species == 9 && (material == moss || material == leaf));
                 finish = scales ? (byte)80 : (byte)64;
             }
+            Vector3 center = Vector3.zero;
+            for (int parent = joint; parent >= 0; parent = shape.Parents[parent])
+                center += shape.Pivots[parent];
+            float radiusSquared = 0;
             var vertices = new Vector3[points];
             var normals = new Vector3[points];
             var tangents = new Vector4[points];
@@ -229,6 +235,8 @@ public sealed class ActorModel : MonoBehaviour
             for (int k = 0; k < points; k++)
             {
                 vertices[k] = ReadPoint(reader);
+                Vector3 point = center + vertices[k];
+                radiusSquared = Mathf.Max(radiusSquared, point.x * point.x + point.z * point.z);
                 normals[k] = new Vector3(reader.ReadInt16(), reader.ReadInt16(), reader.ReadInt16()) / 32767;
                 // UVを持たないメッシュでも、凹凸の法線をStandardの接空間に戻せるようにする。
                 var normal = normals[k].normalized;
@@ -267,6 +275,7 @@ public sealed class ActorModel : MonoBehaviour
                 lowest.x /= bottomCount;
                 lowest.z /= bottomCount;
             }
+            shape.GroundRadius = Mathf.Max(shape.GroundRadius, Mathf.Sqrt(radiusSquared));
             var mesh = new Mesh { name = shape.Names[joint], vertices = vertices, normals = normals,
                                   tangents = tangents,       colors32 = colors32, triangles = triangles };
             int[] bones = null;
