@@ -36,7 +36,9 @@ public sealed partial class ParamonGame
         }
         var resting = GUI.matrix;
         float slide = 0;
-        if (page == Page.Home)
+        if (captureKeys)
+            Keycaps();
+        else if (page == Page.Home)
             Home();
         else
         {

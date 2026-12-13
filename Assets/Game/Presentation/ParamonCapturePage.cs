@@ -10,6 +10,7 @@ public sealed partial class ParamonGame
 {
     private float motionStart;
     private Action roomPicture;
+    private bool captureKeys;
 
     private void PrepareCapture()
     {
@@ -99,6 +100,10 @@ public sealed partial class ParamonGame
             break;
         case "Terms":
             Go(Page.Terms);
+            break;
+        case "Keycaps":
+            captureKeys = true;
+            Go(Page.Options);
             break;
         case "Home":
             Go(Page.Home);
@@ -475,6 +480,26 @@ public sealed partial class ParamonGame
         case "Multiplayer":
             OpenMultiplayer();
             break;
+        }
+    }
+
+    private void Keycaps()
+    {
+        if (Event.current.type != EventType.Repaint)
+            return;
+        Panel(R(27, 35, 1146, 776));
+        Color[] colors = { slate, orange, white, aqua, gold, coral, slate };
+        for (int row = 0; row < colors.Length; row++)
+        {
+            float y = 56 + row * 104;
+            for (int press = 0; press <= 1; press++)
+            {
+                float x = 56 + press * 550;
+                bool down = press == 1;
+                Key(R(x, y, 86, 86), colors[row], down, row < 6);
+                Key(R(x + 107, y, 124, 86), colors[row], down, row < 6);
+                Key(R(x + 250, y, 277, 86), colors[row], down, row < 6);
+            }
         }
     }
 
