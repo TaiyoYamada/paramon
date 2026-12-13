@@ -49,6 +49,12 @@ public sealed partial class ParamonGame
             arena = enemy % GameCopy.Arenas.Length;
             StartSolo(FixedSeed(enemy));
             motionStart = -OpeningDuration;
+            if (Array.IndexOf(args, "-paramonFrames") < 0)
+            {
+                OpeningAge = .45f;
+                Stage.LineUp(OpeningAge / OpeningDuration);
+                return;
+            }
             // 対戦時間が違っても、結果を読み始めるところまで同じ長さで残す。
             Capture.FrameLimit = Mathf.CeilToInt((OpeningDuration + result.Duration + FinishDuration + 2f) * 60);
             return;

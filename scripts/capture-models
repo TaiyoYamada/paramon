@@ -9,6 +9,7 @@ page=Model
 case ${2:-} in
     attacks) page=Attack ;;
     moves) page=Move ;;
+    opening) page=Duel ;;
 esac
 for i in "${!models[@]}"; do
     printf -v image '%s/%02d-%s.png' "$folder" "$((i+1))" "${models[$i]}"
