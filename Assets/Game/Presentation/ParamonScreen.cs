@@ -26,7 +26,7 @@ public sealed partial class ParamonGame
                      -(Screen.height - safe.yMax) / scale - (safe.height / scale - Height) * .5f,
                      Screen.width / scale, Screen.height / scale);
         bool garage = page is Page.Options or Page.Terms or Page.Privacy || page == Page.Presets ||
-                      page == Page.History || (page == Page.Multiplayer && !inRoom) || page == Page.Batch ||
+                      page is Page.History or Page.Timeline || (page == Page.Multiplayer && !inRoom) || page == Page.Batch ||
                       page == Page.BatchResult || page == Page.Conditions;
         if (Event.current.type == EventType.Repaint)
         {
@@ -48,7 +48,7 @@ public sealed partial class ParamonGame
             {
                 Vector3 origin = page switch {
                     Page.Presets => Vector3.right * 32,
-                    Page.History or Page.Dress => Vector3.left * 30,
+                    Page.History or Page.Dress or Page.Timeline => Vector3.left * 30,
                     Page.Battle or Page.Replay or Page.Settings => Vector3.zero,
                     _ => Vector3.down * 24
                 };
@@ -82,6 +82,9 @@ public sealed partial class ParamonGame
                 break;
             case Page.Result:
                 Result();
+                break;
+            case Page.Timeline:
+                Timeline();
                 break;
             case Page.History:
                 History();
@@ -161,6 +164,9 @@ public sealed partial class ParamonGame
             title = L.T("screen.pick_a_rival");
             break;
 
+        case Page.Timeline:
+            title = L.T("timeline.title");
+            break;
         case Page.History:
             title = L.T("batch.battle_log");
             break;
@@ -192,6 +198,8 @@ public sealed partial class ParamonGame
                 LeaveMultiplayer();
             else if (page is Page.Terms or Page.Privacy)
                 Go(Page.Options);
+            else if (page == Page.Timeline)
+                Go(Page.History);
             else if (page == Page.History)
                 Go(returnFromHistory);
             else if (page == Page.Conditions)

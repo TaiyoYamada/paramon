@@ -21,6 +21,7 @@ public sealed partial class ParamonGame : MonoBehaviour
         Replay,
         Result,
         History,
+        Timeline,
         Multiplayer,
         Presets,
         Batch,
@@ -283,7 +284,7 @@ public sealed partial class ParamonGame : MonoBehaviour
             returnFromConditions = page;
         if (destination == Page.Batch && page != Page.BatchResult && page != Page.Conditions)
             returnFromBatch = page;
-        if (destination == Page.History && page != Page.Conditions)
+        if (destination == Page.History && page != Page.Conditions && page != Page.Timeline)
             returnFromHistory = page;
         if (destination == Page.Result)
             SaveResult();

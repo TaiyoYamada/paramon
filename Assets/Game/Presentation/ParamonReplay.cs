@@ -233,8 +233,8 @@ public sealed partial class ParamonGame
                  (result.Duration * tick / 4).ToString("0.0"), 17, muted, true);
         }
 
-        ReplayHpLine(chart, true, orange, 5);
-        ReplayHpLine(chart, false, aqua, 3);
+        HpLine(chart, result, !localSecond, result.Duration, orange, 5);
+        HpLine(chart, result, localSecond, result.Duration, aqua, 3);
         for (int index = 1; index < result.Frames.Count; index++)
         {
             var change = HpChange(index);
@@ -261,18 +261,18 @@ public sealed partial class ParamonGame
         Plate(R(cursor - 6, chart.y - 4, 12, 3), ink, 1.5f);
     }
 
-    private void ReplayHpLine(Rect chart, bool left, Color color, float stroke)
+    private static void HpLine(Rect chart, BattleResult match, bool playerSide, float duration, Color color, float stroke)
     {
         float oldX = chart.x;
-        float oldY = chart.yMax - chart.height * ReplayHp(result.Frames[0], left) / BattleSimulation.MaxHp;
-        int last = result.Frames.Count - 1;
+        float oldY = chart.yMax - chart.height * FrameHp(match.Frames[0], playerSide) / BattleSimulation.MaxHp;
+        int last = match.Frames.Count - 1;
         for (int index = 1; index <= last; index++)
         {
-            var frame = result.Frames[index];
-            float y = chart.yMax - chart.height * ReplayHp(frame, left) / BattleSimulation.MaxHp;
+            var frame = match.Frames[index];
+            float y = chart.yMax - chart.height * FrameHp(frame, playerSide) / BattleSimulation.MaxHp;
             if (y == oldY && index != last)
                 continue;
-            float x = chart.x + chart.width * frame.Time / result.Duration;
+            float x = chart.x + chart.width * frame.Time / duration;
             Fill(R(oldX, oldY - stroke / 2, x - oldX + stroke / 2, stroke), color);
             Fill(R(x - stroke / 2, Mathf.Min(oldY, y), stroke, Mathf.Abs(oldY - y)), color);
             oldX = x;

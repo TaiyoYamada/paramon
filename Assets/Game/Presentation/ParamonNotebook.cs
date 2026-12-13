@@ -179,9 +179,9 @@ public sealed partial class ParamonGame
         // 変更の前後を見失わないように、結果の列も下のカードと同じ B → A に並べる。
         float columnA = second == null ? 660 : 909;
         const float columnB = 660;
-        HistoryOpponent(R(columnA, 140, 236, 83), first, records.Count - firstRecord, "A", orange);
+        HistoryFighter(R(columnA, 140, 236, 83), first, records.Count - firstRecord, "A", orange);
         if (second != null)
-            HistoryOpponent(R(columnB, 140, 236, 83), second, records.Count - secondRecord, "B", aqua);
+            HistoryFighter(R(columnB, 140, 236, 83), second, records.Count - secondRecord, "B", aqua);
 
         if (Button(R(386, 30, 169, 68),
                    largeSettings ? L.T("notebook.back_to_chart") : L.T("notebook.expand_settings"),
@@ -272,16 +272,19 @@ public sealed partial class ParamonGame
             if (showCards)
             {
                 bool single = changed == 1;
+                bool timeline = single && hasConditions && first.Enemy == second.Enemy && first.Seed == second.Seed;
                 int rows = changed <= 2 ? 1 : 2;
                 float height = rows == 1 ? (largeSettings ? 262 : 220) : (largeSettings ? 204 : 151);
                 float top = (heading + 46 + 763 - rows * height - (rows - 1) * 12) / 2;
+                if (timeline)
+                    top = largeSettings ? 309 : 429;
                 float x = single ? 522 : changed == 3 && shown == 2 ? 596 : 402 + shown % 2 * 383;
                 Rect card = R(x, top + shown / 2 * (height + 12), single ? 515 : 372, height);
                 HistoryChangeCard(card, index, displayB.ToString(format) + unit,
                                   displayA.ToString(format) + unit,
                                   (delta > 0 ? "+" : "-") + Math.Abs(delta).ToString(format) + unit,
                                   second.Settings.GetStep(index), first.Settings.GetStep(index));
-                if (single && hasConditions && first.Enemy == second.Enemy && first.Seed == second.Seed)
+                if (timeline)
                 {
                     float hp = first.PlayerHp - second.PlayerHp;
                     float duration = first.Time - second.Time;
@@ -290,6 +293,9 @@ public sealed partial class ParamonGame
                                         duration.ToString("+0.0;-0.0;0.0") + L.T("combat.s");
                     Text(R(426, card.yMax + 5, 707, 46), "B → A    " + hpChange + "     " + timeChange,
                          21, white, true, true);
+                    if (Button(R(559, card.yMax + 54, 441, 68), L.T("timeline.open"), gold, 25,
+                               symbol: ButtonIcon.NextPage))
+                        OpenTimeline(index);
                 }
                 shown++;
                 continue;
@@ -466,21 +472,28 @@ public sealed partial class ParamonGame
         Plate(R(xA - 3 * scale, y - 9 * scale, 6 * scale, 18 * scale), orange, 3 * scale);
     }
 
-    private void HistoryOpponent(Rect area, Record record, int number, string marker, Color color)
+    private void HistoryFighter(Rect area, Record record, int number, string marker, Color color, bool self = false)
     {
         Plate(area, ink, 12);
         Rect badge = R(area.x + 8, area.y + 6, 57, 70);
         Plate(badge, new Color(color.r, color.g, color.b, .14f), 8);
-        bool hasPortrait = CurrentEnemy(record);
-        if (hasPortrait)
-            Portrait(R(badge.x - 1, badge.y - 2, 59, 55), record.Enemy + 1);
+        bool hasPortrait = self || CurrentEnemy(record);
+        var face = R(badge.x - 1, badge.y - 2, 59, 55);
+        if (self)
+            Head(face, null);
+        else if (hasPortrait)
+            Portrait(face, record.Enemy + 1);
         Rect tab = hasPortrait ? R(badge.x, badge.y + 50, badge.width, 20) : badge;
         Plate(tab, color, 7);
         Text(tab, marker, hasPortrait ? 16 : 30, ink, true, true);
         Text(R(area.x + 76, area.y + 4, 55, 26), "#" + number, 18, color, false, true);
         Text(R(area.x + 139, area.y + 4, 87, 26), Outcome(record.Outcome), 17, OutcomeColor(record.Outcome),
              true, true);
-        HistoryOpponentName(R(area.x + 76, area.y + 30, area.width - 86, 51), record);
+        var name = R(area.x + 76, area.y + 30, area.width - 86, 51);
+        if (self)
+            Text(name, L.T("lobby.you"), 23, white, false, true);
+        else
+            HistoryOpponentName(name, record);
     }
 
     private void HistoryOpponentName(Rect area, Record record)

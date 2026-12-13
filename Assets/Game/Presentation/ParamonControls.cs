@@ -386,7 +386,7 @@ public sealed partial class ParamonGame
     {
         if (Event.current.type != EventType.Repaint)
             return;
-        int hat = outfit[0], face = outfit[1];
+        int hat = outfit?[0] ?? 0, face = outfit?[1] ?? 0;
         var image = heads[hat, face] ??= Resources.Load<Texture2D>($"Portraits/Head{hat}{face}");
         GUI.DrawTexture(rect, image, ScaleMode.ScaleToFit);
     }

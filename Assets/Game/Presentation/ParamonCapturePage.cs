@@ -303,6 +303,10 @@ public sealed partial class ParamonGame
         case "RepeatRandom":
         case "RepeatOther":
         case "SameValues":
+        case "Timeline":
+        case "TimelineAfter":
+        case "TimelineSame":
+        case "TimelineHeal":
         case "OneChange":
         case "FourChanges":
         case "FiveChanges":
@@ -320,19 +324,27 @@ public sealed partial class ParamonGame
                     Enumerable.Range(0, BattleSimulation.Enemies.Count)
                         .First(opponent =>
                                    BattleSimulation.Run(player.Settings, opponent, FixedSeed(opponent)).Won);
+            if (requestedPage == "TimelineSame")
+            {
+                enemy = Enumerable.Range(0, BattleSimulation.Enemies.Count).First(opponent =>
+                    BattleSimulation.Run(player.Settings, opponent, FixedSeed(opponent)).Frames.All(
+                        frame => frame.PlayerAction != BattleAction.Heal));
+            }
             StartSolo(SoloSeed(enemy));
             SaveResult();
             if (requestedPage == "RepeatOther")
                 enemy = 6;
             randomSeed = requestedPage == "SameValues" || requestedPage == "RepeatRandom";
             int differences = requestedPage switch { "SameValues" or "RepeatRandom" or "RepeatWin" => 0,
-                                                     "OneChange" => 1,
+                                                     "OneChange" or "Timeline" or "TimelineAfter" or "TimelineSame" or "TimelineHeal" => 1,
                                                      "ThreeChanges" => 3,
                                                      "FourChanges" => 4,
                                                      "FiveChanges" => 5,
                                                      "TenChanges" => 10,
                                                      _ => 2 };
-            if (differences >= 3)
+            if (requestedPage == "TimelineHeal" || requestedPage == "TimelineSame")
+                player.Settings.SetStep(7, 0);
+            else if (differences >= 3)
             {
                 for (int i = 0; i < differences; i++)
                     player.Settings.SetStep(i, (player.Settings.GetStep(i) + 3) % BattleSettings.StepCount);
@@ -350,6 +362,13 @@ public sealed partial class ParamonGame
                 if (requestedPage == "Repeat")
                     resultMetric = 4;
                 Go(Page.Result);
+                break;
+            }
+            if (requestedPage.StartsWith("Timeline"))
+            {
+                OpenTimeline(requestedPage is "TimelineSame" or "TimelineHeal" ? 7 : 1);
+                if (requestedPage == "TimelineAfter")
+                    timelineTick = timeline.LastIndex;
                 break;
             }
             if (requestedPage == "Reversed")
