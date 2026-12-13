@@ -9,18 +9,22 @@ public sealed partial class ParamonGame
     private const float Width = 1200;
     private const float Height = 850;
 
+    private static Matrix4x4 CanvasMatrix(Rect safe, out float scale)
+    {
+        scale = Mathf.Min(safe.width / Width, safe.height / Height);
+        return Matrix4x4.TRS(new Vector3(safe.x + (safe.width - Width * scale) / 2,
+                                         Screen.height - safe.yMax + (safe.height - Height * scale) / 2, 0),
+                             Quaternion.identity, new Vector3(scale, scale, 1));
+    }
+
     private void OnGUI()
     {
         // 開発用の撮影で見本のルームを押しても実際の接続を始めない。
         if (capture && Event.current.type != EventType.Repaint)
             return;
         Rect safe = Screen.safeArea;
-        float scale = Mathf.Min(safe.width / Width, safe.height / Height);
         Matrix4x4 previous = GUI.matrix;
-        GUI.matrix =
-            Matrix4x4.TRS(new Vector3(safe.x + (safe.width - Width * scale) / 2,
-                                      Screen.height - safe.yMax + (safe.height - Height * scale) / 2, 0),
-                          Quaternion.identity, new Vector3(scale, scale, 1));
+        GUI.matrix = CanvasMatrix(safe, out float scale);
 
         var full = R(-safe.x / scale - (safe.width / scale - Width) * .5f,
                      -(Screen.height - safe.yMax) / scale - (safe.height / scale - Height) * .5f,

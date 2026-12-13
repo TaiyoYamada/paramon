@@ -252,10 +252,32 @@ public sealed partial class ParamonGame
         Text(R(875, 397, 88, 36), amount, 18, color, true, true);
     }
 
+    private static readonly Rect SettingList = R(28, 124, 400, 698);
+    private static readonly Rect SettingEditor = R(448, 441, 724, 381);
+
+    private void LateUpdate()
+    {
+        // 床の反射を省く範囲は、半透明の縁や角を避けたパネルの内側だけにする。
+        Vector4 list = default, editor = default;
+        if (page == Page.Settings && !captureKeys)
+        {
+            var matrix = CanvasMatrix(Screen.safeArea, out _);
+            Vector4 Interior(Rect panel)
+            {
+                Rect bounds = PixelBounds(Inset(panel, 40), matrix);
+                return new Vector4(bounds.xMin, bounds.yMin, bounds.xMax, bounds.yMax);
+            }
+            list = Interior(SettingList);
+            editor = Interior(SettingEditor);
+        }
+        Shader.SetGlobalVector("_ParamonListBounds", list);
+        Shader.SetGlobalVector("_ParamonEditorBounds", editor);
+    }
+
     private void Settings()
     {
         BattleSettings shown = dragSettings ?? player.Settings;
-        Panel(R(28, 124, 400, 698));
+        Panel(SettingList);
         Record source = ReferenceRecord;
         bool canRepeat = CurrentEnemy(source);
         var referenceSettings = source?.Settings;
@@ -311,7 +333,7 @@ public sealed partial class ParamonGame
         Text(R(456, 118, 103, 48), example, 17, gold, true, true);
         Text(R(569, 118, 385, 48), Stage.PreviewReadout, 20, white);
         DemonstrationScale();
-        Panel(R(448, 441, 724, 381));
+        Panel(SettingEditor);
         var current = GameCopy.Settings[setting];
         const int lastStep = BattleSettings.StepCount - 1;
         int before = shown.GetStep(setting);
