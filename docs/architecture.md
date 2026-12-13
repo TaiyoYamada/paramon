@@ -20,6 +20,10 @@
 
 調整中の実演は `StagePreview` が短い動作例を繰り返す。勝敗や記録の計算には使わない。対戦後の振り返りは、本戦で既に生成したフレーム列と両者の装備を使う。スロー再生と時刻移動は表示にだけ反映する。再計算や履歴の追加は行わない。履歴に全フレーム列を複製しないため、再生できるのは直前の結果画面からだけ。
 
+## 記録から2戦を再現する
+
+`ParamonNotebook.cs` で現行ルールのひとり対戦と一括対戦のうち、同じ相手、同じシードで変更した設定が1個の2戦を選ぶ。`ParamonTimeline.cs` は画面を開くときにだけ `BattleSimulation.Run` を各1回呼ぶ。`BattleComparison.cs` で勝敗、終了時刻、両者の残りHPを保存値と照合する。1つでも合わなければグラフを出さず、記録に戻れるようにする。どちらも終わっていない時刻の範囲で自分の行動を比較する。再計算では直前の結果、設定、対戦記録を更新しない。画面を戻ると2戦の選択と一覧の位置が残る。
+
 ## 選定の理由
 
 イベント開催まで同じ環境を使えるように、インストール済みのUnity 6.3 LTSのうちiOSモジュールがある6000.3.29f1に固定した。追加のアセット配布や認証を必要としない構成とした。[Unityのサポート方針](https://unity.com/releases/unity-6/support)
@@ -30,14 +34,14 @@
 
 ## 3D素材
 
-主人公と敵30体は Blender 5.2.3 で生成した。生成元は [generate_actors.py](../scripts/generate_actors.py)、敵11〜20は [actors_ocean.py](../scripts/actors_ocean.py)、敵21〜30は [actors_orbit.py](../scripts/actors_orbit.py)。リポジトリ直下で `/Applications/Blender.app/Contents/MacOS/Blender -b --python-exit-code 1 --python scripts/generate_actors.py` を実行し、Unityで再インポートする。生成先は `Assets/Game/Actors/Resources/ParamonActors`。主人公だけなら `-- hero`、敵30番だけなら `-- --species 30` を付ける。モデルIDは主人公が0、敵が1〜30。戦闘データの敵インデックスは0〜29。
+主人公、敵30体、練習用の的は Blender 5.2.3 で生成した。生成元は [generate_actors.py](../scripts/generate_actors.py)、敵11〜20は [actors_ocean.py](../scripts/actors_ocean.py)、敵21〜30は [actors_orbit.py](../scripts/actors_orbit.py)、練習用の的は [actor_target.py](../scripts/actor_target.py)。リポジトリ直下で `/Applications/Blender.app/Contents/MacOS/Blender -b --python-exit-code 1 --python scripts/generate_actors.py` を実行し、Unityで再インポートする。生成先は `Assets/Game/Actors/Resources/ParamonActors`。主人公だけなら `-- hero`、敵30番だけなら `-- --species 30`、的だけなら `-- --target` を付ける。モデルIDは主人公が0、敵が1〜30、的が31。戦闘データの敵インデックスは0〜29。
 
-バイナリは先頭4バイトが `PM03`。関節名、親の番号、親からの相対位置に続けて、材質、部品ごとの頂点と三角形を格納する。各材質は金属度・滑らかさ・発光の単精度値3つとRGB各1バイトを持つ。各頂点は位置12バイト、法線6バイト、[濃淡と光沢](art.md#相手の表面と表情)各1バイト、[開放度](art.md#服と関節の陰影)1バイトで合計21バイト。読み込み形式や共有パレットの順序を変えるときは31体を一緒に書き出す。
+バイナリは先頭4バイトが `PM03`。関節名、親の番号、親からの相対位置に続けて、材質、部品ごとの頂点と三角形を格納する。各材質は金属度・滑らかさ・発光の単精度値3つとRGB各1バイトを持つ。各頂点は位置12バイト、法線6バイト、[濃淡と光沢](art.md#相手の表面と表情)各1バイト、[開放度](art.md#服と関節の陰影)1バイトで合計21バイト。読み込み形式や共有パレットの順序を変えるときは32モデルを一緒に書き出す。
 
 `ActorModel` は形状と材質を共有し、姿勢と着せ替えは個体別に管理する。基本の姿勢は行動とその経過時間から計算し、歩く機体では脚の関節を接地位置に合わせる。主人公の袖とパンツは関節ごとの重みを読み込み時に計算し、腕や脚を曲げても布がつながるようにする。新しい服の追加時は表示名、関節名、選択肢の数と通信形式を合わせる。
 
 3舞台の遠景は [Blender の全周撮影](art.md) で制作した。視線の方向から画像の表示位置を決め、床、手すり、誘導灯、キャラクターと弾はUnityの空間で描画する。障害物による当たり判定はなく、場所を変えても戦闘条件は変わらない。戦闘中は両者を結ぶ線からカメラの角度を決め、ローカルの参加者が左に見えるようにする。
 
-3Dモデルを変更したら `scripts/editor Portraits` で、敵30体の顔、帽子と顔の組み合わせ9通り、身につける服とアクセサリー12点を撮り直す。Unityのプレビューシーンで各モデルを正射影で撮影し、透明部分を考慮して1024角から512角に縮小する。生成先は `Assets/Game/Presentation/Resources/Portraits`。画像を個別に手直しせず `Assets/Editor/PortraitStudio.cs` で画角や光を調整する。ロゴ、ホームの4アイコン、ボタンと外枠、ホームときせかえの格納庫は Blender でモデルを制作し、あらかじめ撮影した。行動の9アイコン、カップ、記録画面の背景はPARAMON用に画像生成で制作した。
+顔と装備の画像は [美術素材の再制作手順](art.md) に従って原型から撮り直す。敵30体は Blender の `render_portraits.py` で目を基準に位置を決める。主人公の帽子と顔の組み合わせ9通り、身につける服とアクセサリー12点は Unity の `Assets/Editor/PortraitStudio.cs` を使う。両方とも出力先は `Assets/Game/Presentation/Resources/Portraits`。ロゴ、ホームの4アイコン、ボタンと外枠、ホームときせかえの格納庫は Blender でモデルを制作し、あらかじめ撮影した。行動のアイコン、優勝カップ、記録画面の背景もBlenderで造形し、同じ格納庫の雰囲気に合わせて撮影した。
 
 UIの参考はブロスタ公式のキャラクターの見せ方とモードの分け方に絞った。[ブロスタ公式サイト](https://supercell.com/brawlstars/ja/)

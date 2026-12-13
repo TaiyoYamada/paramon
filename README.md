@@ -14,7 +14,7 @@ CSEd’27 AIコースで使用する、iPad横画面の3Dオートバトル。�
 ## ワークショップでの進め方
 
 - 最初の5分で、同じ相手に「同じはじまり」で2回挑み、結果がそろうことを確かめる。
-- 次の10分で、今の設定に名前をつけて保存する。1項目だけ変えて対戦する。「バトルをふりかえる」でHPの変化とそのときの行動を見て、「対戦成績」で前後の残りHPと時間を見比べる。
+- 次の10分で、今の設定に名前をつけて保存する。1項目だけ変えて対戦する。「バトルをふりかえる」でHPの変化とそのときの行動を見て、「対戦成績」で前後の残りHPと時間を見比べる。「動きをくらべる」を開き、同じ時刻に自分が何をしたか説明する。
 - 次の10分では、相手を複数選んで「まとめて対戦」を使う。相手と開始条件をそろえたまま設定を変え、勝率を上げたいときと、残りHPを多くしたいときに選ぶ設定を比べる。練習に使わなかった相手でも試す。
 - 最後の5〜15分は2人ずつ5組で対戦する。どの相手に何を試し、何がよくなって何が悪くなったかを話す。
 
@@ -28,26 +28,30 @@ CSEd’27 AIコースで使用する、iPad横画面の3Dオートバトル。�
 | `scripts/editor Mac` | `Builds/Paramon.app` を生成 |
 | `experiments/.venv/bin/python scripts/texture_report.py Logs/Mac.log` | Unityの出力に含まれる画面・背景画像を容量順に表示 |
 | `scripts/editor IOS` | iPad・ARM64向けXcodeプロジェクトを生成 |
-| `scripts/capture` | Mac版から3舞台、勝利と敗北、振り返りを含む15枚を撮影し、Desktopの「PARAMON 4」に保存 |
+| `scripts/capture` | Mac版から3舞台、勝利と敗北、振り返りを含む15枚を撮影し、Desktopの「PARAMON 7」に保存 |
 | `scripts/capture /保存先 settings` | 10項目の実演画面を1枚ずつ撮影 |
 | `scripts/capture /保存先 effects` | 開幕と、弾、ガード、命中、回復、補充、炎、氷、雷、直接攻撃、回避、ためる動きを撮影 |
 | `scripts/capture /保存先 clothes` | 着替える6か所、装備なし、左右の向きを含む9枚を撮影 |
-| `scripts/capture /保存先 details` | 保存数やシードの選択、以前の値との比較、HPが変化した場面を含む42枚を撮影 |
+| `scripts/capture /保存先 details` | 保存数やシードの選択、以前の値との比較、HPが変化した場面と2戦の行動比較を含む46枚を撮影 |
+| `scripts/capture /保存先 components` | 通常時と押したときのボタンを7色、3通りの幅で撮影 |
 | `scripts/capture /保存先 rooms` | 通信せずにルームの検索から入室・切断までの見本6枚を撮影 |
 | `scripts/capture /保存先 options` | 設定、利用規約案、プライバシーポリシー案を各1枚撮影 |
 | `PARAMON_CAPTURE_LANGUAGE=en scripts/capture /保存先 options` | 同じ3画面を英語で撮影 |
+| `scripts/capture-models /保存先 opening` | 3舞台を順に使い、対戦開始から0.45秒の姿を30体分撮影 |
 | `scripts/capture-models /保存先 attacks` | 敵30体の固有技を1体につき1枚撮影 |
+| `scripts/capture-models /保存先 moves` | 相手選択の「わざを見る」を30体分撮影 |
 | `scripts/capture-motion Melee 132` | 直接攻撃の前後を毎秒60コマ、132枚（2.2秒）で撮影し、Blenderで効果音付きのMP4に変換 |
+| `scripts/capture-motion Duel4 3000` | `Duel1`〜`Duel30` で相手を選び、初期設定・固定シードで入場から結果表示の2秒後まで撮影。ステージは番号順に交代し、指定したコマ数を上限にする |
 | `scripts/capture-models /保存先` | 敵30体の選択画面を1体につき1枚撮影 |
 | `scripts/editor Portraits` | 主人公の顔と衣装の見本を再生成。敵の顔は[Blenderの撮影手順](docs/art.md)を参照 |
-| `scripts/font` | 画面に使う文字を集め、日本語フォント2種を再生成 |
+| `scripts/font` | 表示に使う文字を集め、本文・太字・見出し用の3ファイルを再生成 |
 | `scripts/editor Simulator` | Apple SiliconのiPadシミュレーター用Xcodeプロジェクトを生成 |
 | `make format` | C#・Objective-C++・Swift・Pythonを整形 |
 | `make lint` | 形式と静的検査 |
 | `make test` | アセット、ルビ、戦闘、通信を検証 |
 | `make verify` | Lint・形式・テストをまとめて実行 |
 
-動きの確認には `scripts/capture-motion ページ名 コマ数 保存先` を使う。Mac版を事前にビルドする。`Replay` でHPが動いた時点から0.5倍再生、`ReplayBoth` で同時に両者が被弾した時点から、`ReplayMoving` で移動中に弾が当たる0.5秒前から、`Full` と `FullWin` で対峙から決着まで、`Opening` で対峙から、`FinishWin` と `FinishLoss` で決着の0.6秒前から、`Melee`、`Evading`、`Guard`、`Salvo`、`Fire`、`Ice`、`Lightning`、`Heal`、`Refill`、`Impact` で対象の動きの0.65秒前から記録を描画する。保存先の既定値はDesktopの「PARAMON 4/動き」。`Logs/Motion` に確認用の連番を残すので、長い録画では空き容量に注意する。書き出し時は[コマごとに時間を進める](https://docs.unity3d.com/6000.3/Documentation/ScriptReference/Time-captureFramerate.html)ため、表示性能の計測には使わない。
+動きの確認には `scripts/capture-motion ページ名 コマ数 保存先` を使う。Mac版を事前にビルドする。`Replay` でHPが動いた時点から0.5倍再生、`ReplayBoth` で同時に両者が被弾した時点から、`ReplayMoving` で移動中に弾が当たる0.5秒前から、`Full` と `FullWin` で対峙から決着まで、`Opening` で対峙から、`FinishWin` と `FinishLoss` で決着の0.6秒前から、`Melee`、`Evading`、`Guard`、`Salvo`、`Fire`、`Ice`、`Lightning`、`Heal`、`Refill`、`Impact` で対象の動きの0.65秒前から記録を描画する。保存先の既定値はDesktopの「PARAMON 7/動き」。`Logs/Motion` に確認用の連番を残すので、長い録画では空き容量に注意する。書き出し時は[コマごとに時間を進める](https://docs.unity3d.com/6000.3/Documentation/ScriptReference/Time-captureFramerate.html)ため、表示性能の計測には使わない。
 
 Mac版の動画撮影では [UnityのAudioRenderer](https://docs.unity3d.com/6000.3/Documentation/ScriptReference/AudioRenderer.html) でゲームの出力を映像と同時に記録する。マイクやMacのほかのアプリの音は録音しない。収録中はスピーカーからゲームの音は出ない。音を切った状態で保存してあれば、撮影した動画でも音は鳴らない。通常の対戦で決着直前に入るスロー演出は、時間の比較用に動画撮影では省く。
 
