@@ -750,14 +750,34 @@ public sealed partial class Stage
         Vector3 root = actor.transform.position;
         float age = Mathf.Clamp01(phase / .30f);
         float fade = (1 - age * age) * Mathf.Clamp01(phase / .045f + .38f);
-        Color streak = Opacity(new Color(.88f, .93f, .98f), fade * .88f);
+        // 正面からは肩を巻く弧、横からは後ろへ抜ける風に見えるようにする。
+        float bodyWidth = Mathf.Clamp(actor.GroundRadius * .55f, .53f, .86f);
         for (int i = 0; i < 4; i++)
         {
-            float flank = i % 2 == 0 ? -.49f : .49f;
-            var head =
-                root + along * flank + Vector3.up * (.43f + i * .21f) - direction * (.42f + (i % 3) * .12f);
-            var tail = head - direction * (.30f + (i % 3) * .14f);
-            Streak(tail, head, .015f, .042f, Opacity(streak, 0), streak, soft: true);
+            float flank = i % 2 == 0 ? -1 : 1;
+            bool low = i >= 2;
+            float sweep = low ? .76f : 1.08f;
+            float length = low ? .99f : 1.42f;
+            Color previousColor = Color.clear;
+            Vector3 previous = root;
+            float width = 0;
+            for (int segment = 0; segment <= 10; segment++)
+            {
+                float t = segment * .1f;
+                float angle = (low ? -.35f : .09f) + (low ? -1 : 1) * (age * .27f + t * sweep);
+                float radius = bodyWidth + .15f * Mathf.Sin(t * Mathf.PI) + .18f * age;
+                Vector3 point = root + along * (flank * radius * Mathf.Cos(angle)) +
+                                Vector3.up * (.97f + radius * Mathf.Sin(angle) + (low ? -.08f : .16f)) +
+                                direction * (.19f - length * t * (.62f + age));
+                float taper = Mathf.Sin(Mathf.PI * t);
+                float nextWidth = (low ? .047f : .071f) * taper * (1.35f - t);
+                Color tint = Opacity(new Color(.64f, .92f, 1), fade * (1 - t * t));
+                if (segment > 0)
+                    Streak(previous, point, width, nextWidth, previousColor, tint, soft: true);
+                previous = point;
+                previousColor = tint;
+                width = nextWidth;
+            }
         }
 
         if (actor.Airborne)
