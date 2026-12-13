@@ -72,8 +72,12 @@ final class LocalSessionTests: XCTestCase {
         _ = try await findRoom(roomName, on: guest)
     }
 
-    func testIncompatibleHelloClosesConnection() async throws {
+    func testVersion1HelloClosesConnection() async throws {
         try await expectRejection(of: #"{"kind":"hello","version":1,"name":"ゲスト"}"#)
+    }
+
+    func testVersion2HelloClosesConnection() async throws {
+        try await expectRejection(of: #"{"kind":"hello","version":2,"name":"ゲスト"}"#)
     }
 
     func testMatchBeforeHelloClosesConnection() async throws {
@@ -94,7 +98,7 @@ final class LocalSessionTests: XCTestCase {
         }
 
         connection.start(queue: .global())
-        send(#"{"kind":"hello","version":2,"name":"ゲスト"}"#, to: connection)
+        send(#"{"kind":"hello","version":3,"name":"ゲスト"}"#, to: connection)
         _ = try await wait(on: host) { $0.state == "Connected" }
 
         host.startMatch(seed: 42, settings: "{}")

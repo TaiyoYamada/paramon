@@ -146,7 +146,23 @@ internal static class BattleChecks
         CheckEnemyAttacks();
         CheckComparison();
 
+        int speed = 1;
+        foreach (int expected in new[] { 2, 3, 1, 2 })
+        {
+            speed = ParamonGame.NextBattleSpeed(speed);
+            if (speed != expected)
+                throw new InvalidOperationException("対戦の再生速度が1倍、2倍、3倍の順に切り替わりません。");
+        }
+
         var baseline = BattleSettings.Default();
+        // 同じ作戦の2人が同時にため始めても、互いの予告だけで中断を繰り返さない。
+        for (int seed = 1; seed <= 32; seed++)
+        {
+            var duel = BattleSimulation.Run(baseline, baseline.Clone(), seed);
+            if (!duel.Draw || duel.PlayerStats.Attacks == 0 || duel.EnemyStats.Attacks == 0 ||
+                duel.PlayerStats.Attacks != duel.EnemyStats.Attacks)
+                throw new InvalidOperationException($"seed={seed} 同じ作戦の対戦で攻撃が成立しません。");
+        }
         const int matches = 500;
         var timer = Stopwatch.StartNew();
         for (int i = 0; i < matches; i++)
@@ -166,18 +182,19 @@ internal static class BattleChecks
         var b = BattleSimulation.Run(settings, opponent, seed);
         var same = BattleSimulation.Run(settings.Clone(), opponent, seed);
         if (new BattleComparison(b, same).FirstDifference != -1 ||
-            !BattleComparison.Matches(same, 1, b.Duration, b.PlayerHp, b.EnemyHp) ||
-            BattleComparison.Matches(same, -1, b.Duration, b.PlayerHp, b.EnemyHp) ||
-            BattleComparison.Matches(same, 1, b.Duration + .1f, b.PlayerHp, b.EnemyHp) ||
-            BattleComparison.Matches(same, 1, b.Duration, b.PlayerHp + .1f, b.EnemyHp) ||
-            BattleComparison.Matches(same, 1, b.Duration, b.PlayerHp, b.EnemyHp + .1f))
+            !BattleComparison.Matches(same, -1, b.Duration, b.PlayerHp, b.EnemyHp) ||
+            BattleComparison.Matches(same, 1, b.Duration, b.PlayerHp, b.EnemyHp) ||
+            BattleComparison.Matches(same, -1, b.Duration + .1f, b.PlayerHp, b.EnemyHp) ||
+            BattleComparison.Matches(same, -1, b.Duration, b.PlayerHp + .1f, b.EnemyHp) ||
+            BattleComparison.Matches(same, -1, b.Duration, b.PlayerHp, b.EnemyHp + .1f))
             throw new InvalidOperationException("対戦成績の再現判定が不正です。");
 
         // マシンウルフ戦のチャージを0.6秒から0.4秒に変更。2.1秒で先に弾を撃つ。
         settings.SetStep(1, 1);
         var a = BattleSimulation.Run(settings, opponent, seed);
         var comparison = new BattleComparison(b, a);
-        if (comparison.FirstDifference != 21 || b.Frames[21].PlayerAction != BattleAction.Charge ||
+        if (!a.Won || !BattleComparison.Matches(a, 1, a.Duration, a.PlayerHp, a.EnemyHp) ||
+            comparison.FirstDifference != 21 || b.Frames[21].PlayerAction != BattleAction.Charge ||
             a.Frames[21].PlayerAction != BattleAction.Attack || a.Duration >= b.Duration ||
             comparison.LastIndex != b.Frames.Count - 1 || comparison.Duration != b.Duration ||
             new BattleComparison(a, b).FirstDifference != comparison.FirstDifference)
