@@ -241,7 +241,7 @@ public sealed partial class ParamonGame
     private bool Down(Rect rect) => GUIUtility.hotControl != 0 && held == rect
                                     && rect.Contains(Event.current.mousePosition);
 
-    private static void Strip(Rect rect, Texture2D texture, Rect uv, float left, float right)
+    private void Strip(Rect rect, Texture2D texture, Rect uv, float left, float right)
     {
         if (Event.current.type != EventType.Repaint)
             return;
@@ -254,8 +254,12 @@ public sealed partial class ParamonGame
         GUI.matrix = Matrix4x4.identity;
         GUI.DrawTextureWithTexCoords(R(screen.x, screen.y, start, screen.height), texture,
                                      R(uv.x, uv.y, left, uv.height));
-        GUI.DrawTextureWithTexCoords(R(screen.x + start, screen.y, screen.width - start - end, screen.height),
-                                     texture, R(uv.x + left, uv.y, uv.width - left - right, uv.height));
+        float middle = screen.width - start - end;
+        float source = uv.width - left - right;
+        // 小さなキーでは中央だけ粗いミップが選ばれる。平らな部分を両端と同じ密度で切り出す。
+        float span = texture == keys ? Mathf.Min(source, middle / unit) : source;
+        GUI.DrawTextureWithTexCoords(R(screen.x + start, screen.y, middle, screen.height),
+                                     texture, R(uv.x + left + (source - span) / 2, uv.y, span, uv.height));
         GUI.DrawTextureWithTexCoords(R(screen.xMax - end, screen.y, end, screen.height), texture,
                                      R(uv.xMax - right, uv.y, right, uv.height));
         GUI.matrix = matrix;
