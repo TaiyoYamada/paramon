@@ -27,7 +27,6 @@ Shader "PARAMON/Ground"
             #include "Vista.cginc"
             float4 _Color, _Marker;
             float4 _Left, _Right;
-            float4 _ParamonListBounds, _ParamonEditorBounds;
             float4 _FootA, _FootB, _FootC, _FootD, _RearLeft, _RearRight;
             float _WindTime;
             float _Portrait;
@@ -69,18 +68,8 @@ Shader "PARAMON/Ground"
                 half4 actor = tex2Dlod(_Actors,float4(uv + spread,0,1.9 + roughness.y * 1.3));
                 return deck + (actor.rgb - actor.a * deck) * strength;
             }
-            bool covered(float2 pixel, float4 bounds)
-            {
-                return all(pixel >= bounds.xy) && all(pixel < bounds.zw);
-            }
             fixed4 frag(Output i):SV_Target
             {
-                float2 pixel = i.pos.xy;
-                #if !UNITY_UV_STARTS_AT_TOP
-                    pixel.y = _ScreenParams.y - pixel.y;
-                #endif
-                UNITY_BRANCH if (covered(pixel, _ParamonListBounds) || covered(pixel, _ParamonEditorBounds))
-                    return fixed4(_Color.rgb, 1);
                 float2 p = i.world.xz;
                 float2 left = p - _Left.xy;
                 float2 right = p - _Right.xy;
