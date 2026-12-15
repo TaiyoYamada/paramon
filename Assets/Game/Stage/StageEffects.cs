@@ -502,7 +502,9 @@ public sealed partial class Stage
         Vector3 forward = directions[side] * Vector3.forward;
         // 正面の弾はガードの湾曲した面に合わせ、範囲外なら本来の着弾方向を使う。
         float facing = Vector3.Dot(forward, direction);
-        float contact = guarded && facing > .55f ? Mathf.Lerp(.53f, .89f, facing * facing) : .37f;
+        // 胴の長い相手に正面から当たると、中心から一定距離では火花が胸の中に隠れる。
+        float contact = guarded && facing > .55f ? Mathf.Lerp(.53f, .89f, facing * facing)
+                                                 : Mathf.Lerp(.37f, actors[side].ChestDepth, facing);
         impactPoints[side] = center + direction * contact;
     }
 
@@ -516,7 +518,8 @@ public sealed partial class Stage
             Transform body = actors[side].transform;
             direction = Vector3.Slerp(direction, body.forward, close);
             Vector3 center = body.position + Vector3.up * ProjectileHeight;
-            point = Vector3.Lerp(point, center + body.forward * (guardedImpacts[side] ? .89f : .37f), close);
+            float reach = guardedImpacts[side] ? .89f : actors[side].ChestDepth;
+            point = Vector3.Lerp(point, center + body.forward * reach, close);
         }
         return point;
     }
