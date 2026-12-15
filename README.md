@@ -27,6 +27,8 @@ iPad横画面の3Dオートバトル。行動を決める10個のパラメータ
 | `scripts/capture /保存先 settings` | 10項目の実演画面を1枚ずつ撮影 |
 | `scripts/capture /保存先 speeds` | 同じ対戦場面の1倍・2倍・3倍の表示を撮影 |
 | `scripts/capture /保存先 effects` | 開幕と、弾、ガード、命中、回復、補充、炎、氷、雷、直接攻撃、回避、ためる動きを撮影 |
+| `scripts/capture /保存先 inspect` | きせかえで選んだ6か所を拡大して撮影 |
+| `scripts/capture-models /保存先 showcase` | 3会場を順に使い、相手30体を1体ずつ大きく撮影 |
 | `scripts/capture /保存先 clothes` | 着替える6か所、装備なし、左右の向きを含む9枚を撮影 |
 | `scripts/capture /保存先 details` | 保存数やシードの選択、以前の値との比較、HPが変化した場面と2戦の行動比較を含む46枚を撮影 |
 | `scripts/capture /保存先 components` | 通常時と押したときのボタンを7色、3通りの幅で撮影 |
@@ -68,4 +70,4 @@ iPadシミュレーターにインストールした版から撮影する場合�
 
 `PARAMON_CAPTURE_PROFILE=1 scripts/capture-ipad booted Logs/iPad Home` で起動から2秒待ち、1,200フレームの描画間隔を測ってから撮影する。計測時だけ待ち時間の上限を180秒に延ばす。平均fpsとフレーム間隔の中央値、95・99パーセンタイルはMacのターミナルに表示し、起動ログは保存先の `logs/` に残す。カウンターを取得できない項目は -1 と記録する。シミュレーターの値はMacの負荷にも左右されるため、実機の性能評価には使わない。
 
-第3引数を省略すると既定の15枚を撮影する。`Home` や `Settings` を指定すると、既定の番号でその画面を1枚撮影する。`settings`、`speeds`、`effects`、`clothes`、`details`、`rooms`、`options` を指定すると、Mac版と同じページ順、番号、ファイル名で各セットを撮影する。引数は大文字と小文字を区別する。英語で撮影する場合は `PARAMON_CAPTURE_LANGUAGE=en scripts/capture-ipad booted /保存先 options` を使う。どちらの版もページ名、順序、ファイル名の一覧は [scripts/capture-pages](scripts/capture-pages) にある。
+第3引数を省略すると既定の15枚を撮影する。`Home` や `Settings` を指定すると、既定の番号でその画面を1枚撮影する。`settings`、`speeds`、`effects`、`clothes`、`inspect`、`showcase`、`details`、`rooms`、`options` を指定すると、Mac版と同じページ順、番号、ファイル名で各セットを撮影する。引数は大文字と小文字を区別する。英語で撮影する場合は `PARAMON_CAPTURE_LANGUAGE=en scripts/capture-ipad booted /保存先 options` を使う。どちらの版もページ名、順序、ファイル名の一覧は [scripts/capture-pages](scripts/capture-pages) にある。
