@@ -15,7 +15,7 @@ Shader "Paramon/ActorSurface"
         // ワールド座標にまとめるバッチで、衣装を回したときに織り目がずれるのを防ぐ。
         Tags { "RenderType"="Opaque" "DisableBatching"="True" "ParamonMirror"="Actor" }
         CGPROGRAM
-        #pragma surface surf Standard fullforwardshadows addshadow vertex:actorVertex
+        #pragma surface surf Standard noforwardadd addshadow vertex:actorVertex finalcolor:develop
         #pragma target 3.0
         #include "../../Stage/Resources/PulseLight.cginc"
         #include "../../Stage/Resources/Vista.cginc"
@@ -27,6 +27,7 @@ Shader "Paramon/ActorSurface"
         sampler2D _Strata;
         sampler2D _ParamonActorNoise;
         half _Visor;
+        half3 _ParamonRim;
         float _ParamonIgnition;
         float _ParamonClothTime;
 
@@ -101,6 +102,14 @@ Shader "Paramon/ActorSurface"
             return cos(6.2831853 * phase) * visible;
         }
 
+        void develop(Input input, SurfaceOutputStandard surface, inout fixed4 color)
+        {
+            // 白い外装の照り返しをなだらかに圧縮し、暗い面には空の青を残す。
+            half3 value = max(0, color.rgb * 1.16 - half3(.035, .030, .018));
+            half3 hot = max(0, value - .68);
+            color.rgb = value - hot + hot / (1 + 3.0 * hot);
+        }
+
         void surf(Input input, inout SurfaceOutputStandard output)
         {
             float3 geometryNormal = normalize(WorldNormalVector(input, float3(0, 0, 1)));
@@ -108,7 +117,7 @@ Shader "Paramon/ActorSurface"
             float3 position = input.localPosition;
             half finish = input.tint.r;
             half emissionPeak = max(_EmissionColor.r, max(_EmissionColor.g, _EmissionColor.b));
-            half openness = input.tint.a;
+            half openness = input.tint.a * input.tint.a;
 
             half paint = 1;
             half metallic = _Metallic;
@@ -138,7 +147,7 @@ Shader "Paramon/ActorSurface"
                     paint *= 1 + .05 * weave;
                     smoothness = lerp(.36, .29, rib) + .05 * weave;
                     metallic = .02;
-                    height = .00022 * weave;
+                    height = .00032 * weave;
                 }
                 else if (finish > .05 && finish < .18)
                 {
@@ -170,16 +179,16 @@ Shader "Paramon/ActorSurface"
                     half mottling = noise.r - .5;
                     half grain = noise.b - .5;
                     half abrasion = smoothstep(.47, .71, noise.g) * smoothstep(.43, .62, noise.r);
-                    half surface = lerp(.20 * mottling + .52 * grain, .45 * mottling + .55 * grain,
+                    half surface = lerp(.20 * mottling + .52 * grain, .35 * mottling + .32 * grain,
                                         organic);
                     paint *= 1 + .095 * surface + .055 * abrasion;
                     smoothness += .10 * grain - lerp(.15, .24, metal) * abrasion;
                     half cell = noise.a - .53;
-                    paint *= 1 + organic * (.29 * mottling + .13 * grain + (.09 + .24 * scales) * cell);
+                    paint *= 1 + organic * (.29 * mottling + .13 * grain + (.08 + .18 * scales) * cell);
                     metallic *= 1 - .67 * organic;
                     smoothness += organic * (.12 * cell - .088 - .048 * scales);
-                    height = lerp(.00045, .00145, organic) * surface;
-                    height += organic * (.0007 + .00135 * scales) * cell;
+                    height = lerp(.00038, .00095, organic) * surface;
+                    height += organic * (.00045 + .00105 * scales) * cell;
                 }
             }
 
@@ -205,58 +214,95 @@ Shader "Paramon/ActorSurface"
             fresnel *= fresnel * grazing;
 
             half skyFacing = saturate(normal.y * .5 + .5);
-            half3 bounce = _Color.rgb * paint * lerp(half3(.027, .018, .012),
-                                                    half3(.070, .075, .088), skyFacing);
-            half sky = smoothstep(-.06, .79, reflected.y);
-            half warm = smoothstep(.48, .99, dot(reflected, half3(-.35, .84, .42)));
-            half3 reflection = (.009 + .040 * metal + .019 * smoothness)
-                             * (sky * half3(.58, .72, 1) + warm * half3(1, .74, .46));
-            reflection += fresnel * (.010 + .025 * smoothness) * half3(.63, .76, 1);
+            half3 bounce = _Color.rgb * paint * lerp(half3(.075, .045, .030),
+                                                    half3(.060, .077, .096), skyFacing);
+            half3 fill = _ParamonRim;
+            half3 light = normalize(half3(.67, .49, .56));
+            half edge = saturate(dot(normal, light));
+            half rim = edge * edge * (.22 + .9 * grazing);
+            half3 reflection = fill * (rim * (.35 + .65 * _Color.rgb)
+                                     + (.035 + .24 * smoothness) * fresnel);
+            // 格納庫の天窓と側面灯。粗い塗装では映り込みの幅を広げる。
+            half rough = 1 - smoothness;
+            half sheen = smoothstep(.28, .84, smoothness);
+            half strip = abs(reflected.y + .22 * reflected.x - .45);
+            half window = (1 - smoothstep(.05, .106 + .61 * rough, strip))
+                        * smoothstep(-.12, .60, -reflected.x) * saturate(-1.8 * reflected.z);
+            half softbox = smoothstep(.86 - .43 * rough, .97, dot(reflected, light));
+            reflection += sheen * (window * half3(.35, .33, .30)
+                        + softbox * fill * (.47 + .42 * metal));
             UNITY_BRANCH
             if (fabric > 0)
             {
                 half yarn = dot(reflected, UnityObjectToWorldDir(float3(0, 1, 0)));
-                reflection = (.012 + .062 * yarn * yarn) * grazing * grazing * sqrt(_Color.rgb);
+                reflection = fill * (.34 * rim + (.035 + .16 * yarn * yarn) * grazing * grazing)
+                           * sqrt(_Color.rgb);
             }
-            half panel = smoothstep(.48, .94, dot(reflected, half3(-.41, .48, -.77)));
-            panel *= 1 - smoothstep(.15, .59, abs(reflected.y - .22 * reflected.x - .28));
-            half coatingShine = smoothstep(.42, .79, smoothness) * (1 - fabric);
-            // 格納庫では実際の天窓を反射するので補助光の帯を弱くする。
-            half studio = lerp(.25, 1, _ParamonOutdoor);
-            reflection += panel * studio * coatingShine * (.11 + .12 * metal) * half3(1, .92, .81);
-
             UNITY_BRANCH
             if (_Visor > .5)
             {
-                // 透明層の反射を暗い下地に重ね、正面と斜めからで異なる映り込みを出す。
-                half strip = smoothstep(.54, .88, dot(reflected, half3(-.44, .49, -.75)));
-                strip *= 1 - smoothstep(.036, .19, abs(reflected.y + .19 * reflected.x - .28));
-                half glass = .09 + .63 * fresnel;
-                reflection = glass * (half3(.026, .038, .064) + sky * half3(.11, .16, .27));
-                reflection += strip * studio * (.14 + .18 * fresnel) * half3(.83, .92, 1);
-                metallic = .18 * _ParamonOutdoor;
-                smoothness = lerp(.91, .94, _ParamonOutdoor);
+                half sky = smoothstep(-.12, .87, reflected.y);
+                reflection = half3(.009, .023, .055) + sky * half3(.035, .082, .14)
+                           + fill * (.24 * fresnel + .42 * softbox)
+                           + window * half3(.29, .34, .41);
+                // レンズの内側で琥珀色の光がごく薄く散る。
+                float x = abs(position.x) - .134;
+                float2 sensor = float2(x * 8.6, (position.y - .19 - .28 * x) * 16);
+                reflection += half3(.24, .083, .018) * exp2(-2.1 * dot(sensor, sensor))
+                            * (1 - _ParamonIgnition);
+                metallic = .12;
+                smoothness = .89;
+            }
+            // 右奥の発着口からの逆光は、縁と金属の磨いた面にだけ強く残す。
+            if (_ParamonOutdoor < .5)
+            {
+                half3 dawn = normalize(half3(.38, .18, .92));
+                half sun = saturate(dot(reflected, dawn));
+                half edgeLight = smoothstep(.05, .7, dot(normal, dawn)) * grazing;
+                reflection += half3(1, .55, .24) * (.39 * edgeLight
+                            + .61 * sheen * smoothstep(.79, .995, sun));
             }
             // 戦闘中は床と同じ会場の映り込みに替える。滑らかな面ほど細部を残す。
             UNITY_BRANCH
             if (_ParamonOutdoor > .5 && emissionPeak <= 0 && fabric < .5)
             {
                 half3 scene = VistaReflection(reflected, 1.4 + 6.0 * (1.0 - smoothness));
-                half amount = (.061 + metal * .21 + _Visor * .12) * smoothness + .26 * fresnel;
+                half amount = (.095 + metal * .25 + _Visor * .12) * smoothness + .26 * fresnel;
                 reflection += scene * amount * smoothstep(-.55, .18, reflected.y);
+                // 逆側の照明で暗い関節と外装の重なりを分ける。
+                half3 rail = normalize(half3(-.81, .18, .56));
+                half glint = smoothstep(.72, .995, dot(reflected, rail));
+                half litEdge = saturate(dot(normal, rail)) * grazing;
+                reflection += half3(1, .65, .39) * (.31 * glint * sheen + .24 * litEdge);
+                reflection += half3(.047, .074, .101) * skyFacing * (.36 + metal);
             }
             output.Occlusion = openness;
-            output.Albedo = _Color.rgb * paint * lerp(.81, 1, skyFacing) * lerp(lerp(.72, .40, _ParamonOutdoor), 1, openness);
+            output.Albedo = _Color.rgb * paint * lerp(.81, 1, skyFacing) * lerp(.37, 1, openness);
             if (finish > .78 && finish < .86)
             {
-                output.Albedo *= half3(.93, .47, .51);
+                output.Albedo *= half3(1, .60, .55);
                 half band = abs(-position.z + position.y * .19 - .837);
                 half trim = 1 - smoothstep(.003, .008, abs(band - .014));
                 output.Albedo = lerp(output.Albedo, half3(.96,.76,.54), trim);
             }
             output.Metallic = metallic;
             output.Smoothness = saturate(smoothness);
-            half3 glow = _EmissionColor.rgb / (1 + .7 * emissionPeak);
+            half3 glow = _EmissionColor.rgb * 1.46 / (1 + .5 * emissionPeak);
+            if (emissionPeak > 0)
+            {
+                output.Albedo *= .41;
+                glow += _EmissionColor.rgb * .45 * saturate(dot(view, normal));
+                if (finish > .02 && finish < .04)
+                {
+                    // センサーの発光面。遠くでは格子がちらつく前に平均色に戻す。
+                    half2 grid = SurfaceGrain(position.xy * 136);
+                    half core = saturate(1. - length(position.xy * float2(9, 19)));
+                    half power = .88 + .34 * core + .11 * (grid.x + grid.y);
+                    glow = lerp(half3(1.0, .40, .015), half3(1.3, .89, .34), core) * power;
+                    output.Albedo *= .12;
+                    output.Smoothness = .53;
+                }
+            }
             UNITY_BRANCH
             if (_ParamonIgnition > 0)
             {

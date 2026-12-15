@@ -17,7 +17,7 @@ public sealed partial class ParamonGame
     private BattleSettings previousPreview;
     private Texture2D throttle;
     private Texture2D wardrobeKeys, fittings, turnArrows;
-    private float dressDragX;
+    private float rotationDragX;
     private int dressChangedSlot = -1;
     private float dressChangedAt;
     private static string[,] DressDetails { get; set; }
@@ -26,7 +26,11 @@ public sealed partial class ParamonGame
     {
         wardrobeKeys ??= Resources.Load<Texture2D>("Wardrobe");
         fittings ??= Resources.Load<Texture2D>("Fittings");
-        turnArrows ??= Resources.Load<Texture2D>("Turn");
+        if (Button(R(877, 24, 145, 76), L.T("lab.full_view"), Stage.Inspecting ? slate : gold, 23))
+            Stage.InspectOutfit(-1);
+        if (Button(R(1026, 24, 146, 76), L.T("lab.zoom"), Stage.Inspecting ? gold : slate, 23))
+            Stage.InspectOutfit(dressSlot);
+
         Panel(R(28, 132, 296, 648));
         Text(R(46, 151, 260, 50), L.T("lab.outfit_preview"), 25, white, false, true);
         for (int slot = 0; slot < GameCopy.Slots.Length; slot++)
@@ -50,7 +54,7 @@ public sealed partial class ParamonGame
             if (Press(card))
             {
                 dressSlot = slot;
-                Stage.FaceOutfit(dressSlot == 5);
+                Stage.FaceOutfit(dressSlot);
             }
         }
 
@@ -92,22 +96,46 @@ public sealed partial class ParamonGame
             }
         }
 
-        Rect rotationArea = R(377, 151, 446, 558);
+        RotateModel(R(327, 110, 546, 594));
+        Plate(R(465, 704, 270, 36), ink, 12);
+        Text(R(469, 704, 262, 35), L.T("lab.swipe_to_turn"), 18, white, true);
+        TurnKey(R(376, 748, 218, 68), true, true);
+        TurnKey(R(606, 748, 218, 68), false, true);
+    }
+
+    private void TurnKey(Rect area, bool left, bool labeled)
+    {
+        if (Press(area))
+            Stage.Turn(left ? 90 : -90);
+        Rect key = Key(area, slate, Down(area));
+        if (Event.current.type != EventType.Repaint)
+            return;
+        turnArrows ??= Resources.Load<Texture2D>("Turn");
+        float x = labeled ? (left ? key.x + 6 : key.xMax - 64) : key.center.x - 29;
+        GUI.DrawTextureWithTexCoords(R(x, key.center.y - 23, 58, 46), turnArrows,
+                                     R(left ? 0 : .5f, 0, .5f, 1));
+        if (labeled)
+            Text(R(key.x + (left ? 61 : 3), key.y, key.width - 64, key.height),
+                 left ? L.T("lab.turn_left") : L.T("lab.turn_right"), 22, white, true, true);
+    }
+
+    private void RotateModel(Rect rotationArea)
+    {
         var input = Event.current;
         int control = GUIUtility.GetControlID(FocusType.Passive, rotationArea);
         EventType action = input.GetTypeForControl(control);
         if (action == EventType.MouseDown && input.button == 0 && rotationArea.Contains(input.mousePosition))
         {
             GUIUtility.hotControl = control;
-            dressDragX = input.mousePosition.x;
+            rotationDragX = input.mousePosition.x;
             input.Use();
         }
         if (GUIUtility.hotControl == control)
         {
             if (action == EventType.MouseDrag)
             {
-                Stage.Turn((dressDragX - input.mousePosition.x) * .75f);
-                dressDragX = input.mousePosition.x;
+                Stage.Turn((rotationDragX - input.mousePosition.x) * (Stage.Inspecting ? .42f : .75f));
+                rotationDragX = input.mousePosition.x;
                 input.Use();
             }
             else if (action == EventType.MouseUp)
@@ -115,25 +143,6 @@ public sealed partial class ParamonGame
                 GUIUtility.hotControl = 0;
                 input.Use();
             }
-        }
-
-        Plate(R(473, 705, 254, 35), ink, 12);
-        Text(R(477, 704, 246, 35), L.T("lab.swipe_to_turn"), 18, white, true);
-        for (int side = 0; side < 2; side++)
-        {
-            bool left = side == 0;
-            Rect controlArea = R(376 + side * 230, 748, 218, 68);
-            if (Press(controlArea))
-                Stage.Turn(left ? 90 : -90);
-            Rect key = Key(controlArea, slate, Down(controlArea));
-            if (Event.current.type == EventType.Repaint)
-            {
-                float x = left ? key.x + 6 : key.xMax - 64;
-                GUI.DrawTextureWithTexCoords(R(x, key.center.y - 23, 58, 46), turnArrows,
-                                             R(side * .5f, 0, .5f, 1));
-            }
-            Text(R(key.x + (left ? 61 : 3), key.y, key.width - 64, key.height),
-                 left ? L.T("lab.turn_left") : L.T("lab.turn_right"), 22, white, true, true);
         }
     }
 
@@ -330,11 +339,11 @@ public sealed partial class ParamonGame
             Text(R(974, 456, 26, 45), "→", 21, muted, true, true);
         }
         Rect readout = R(1004, 454, 148, 47);
-        Plate(readout, new Color32(132, 103, 77, 255), 10, graphite);
+        Plate(readout, new Color32(210, 146, 69, 255), 10, graphite);
         Plate(Inset(readout, 1.5f), ink, 9);
-        Plate(Inset(readout, 3), new Color32(52, 40, 33, 255), 7, graphite);
+        Plate(Inset(readout, 3), new Color32(35, 46, 64, 255), 7, graphite);
         Plate(R(readout.x + 7, readout.y + 12, 3, 23), orange, 1.5f, enamel);
-        Text(R(1014, 453, 128, 49), current.Values[before], 32, new Color32(255, 231, 174, 255), true, true);
+        Text(R(1014, 453, 128, 49), current.Values[before], 32, gold, true, true);
         BattleSettings demonstrated = previousPreview ?? shown;
         Rect connection = R(468, 502, 684, 38);
         if (setting == 1)
@@ -359,8 +368,17 @@ public sealed partial class ParamonGame
             float lit = position - rail.x;
             GUI.DrawTextureWithTexCoords(R(rail.x, rail.y, lit, rail.height), throttle,
                                          R(0, 0, lit / 612, .5f));
-            GUI.DrawTextureWithTexCoords(R(position - 26, track.center.y - 27, 52, 54), throttle,
-                                         R(fraction, dragSettings != null ? 0 : .5f, 52f / 612, .5f));
+            // 指でつまみを覆っても、光っている区間と値の位置が読める。
+            if (before > 0)
+            {
+                Plate(R(track.x, track.center.y - 2, position - track.x, 4), orange, 2, enamel);
+                for (int tick = 0; tick < before; tick++)
+                    Plate(R(track.x + tick * spacing - 2, track.center.y - 5, 4, 10), gold, 2, enamel);
+            }
+            float size = dragSettings != null ? 64 : 56;
+            GUI.DrawTextureWithTexCoords(
+                R(position - size / 2, track.center.y - size / 2 - 1, size, size + 2), throttle,
+                R(fraction, dragSettings != null ? 0 : .5f, 52f / 612, .5f));
             float age = (Time.unscaledTime - stepChangedAt) / .14f;
             if (setting == litSetting && age < 1)
             {
@@ -375,8 +393,9 @@ public sealed partial class ParamonGame
         if (showPrevious)
         {
             float mark = track.x + previous * track.width / lastStep;
-            Plate(R(mark - 1, track.center.y + 16, 2, 8), comparing ? aqua : muted, 1);
-            Plate(R(mark - 7, track.center.y + 21, 14, 5), comparing ? aqua : muted, 2.5f);
+            Color reference = comparing ? aqua : muted;
+            Plate(R(mark - 2, track.center.y + 11, 4, 12), reference, 2);
+            Plate(R(mark - 9, track.center.y + 20, 18, 7), reference, 3.5f);
             Plate(R(mark - 5, track.center.y + 23, 10, 1), ink, .5f);
         }
 

@@ -3,7 +3,7 @@ using UnityEngine;
 
 public sealed class InterfaceTextures : AssetPostprocessor
 {
-    public override uint GetVersion() => 10;
+    public override uint GetVersion() => 11;
 
     static void CompressTexture(TextureImporter texture)
     {
@@ -21,6 +21,14 @@ public sealed class InterfaceTextures : AssetPostprocessor
 
     void OnPreprocessTexture()
     {
+        if (assetPath == "Assets/Artwork/AppIcon.png")
+        {
+            // iPad用に縮小する前に圧縮すると、目の光と耳の細い縁に色がにじむ。
+            var icon = (TextureImporter)assetImporter;
+            icon.textureCompression = TextureImporterCompression.Uncompressed;
+            icon.mipmapEnabled = false;
+            return;
+        }
         if (assetPath == "Assets/Game/Stage/Resources/HangarLight.exr")
         {
             var probe = (TextureImporter)assetImporter;

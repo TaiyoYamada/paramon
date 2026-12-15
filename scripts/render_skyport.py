@@ -16,50 +16,58 @@ def sky():
     gradient.inputs["From Max"].default_value = 0.43
     links.new(direction.outputs["Z"], gradient.inputs[0])
     palette = nodes.new("ShaderNodeValToRGB")
-    palette.color_ramp.elements[0].color = (0.018, 0.251, 0.348, 1)
+    palette.color_ramp.elements[0].color = (0.004, 0.042, 0.166, 1)
     palette.color_ramp.elements[1].color = (1.07, 0.72, 0.40, 1)
-    palette.color_ramp.elements.new(0.22).color = (0.077, 0.452, 0.554, 1)
-    palette.color_ramp.elements.new(0.32).color = (0.27, 0.58, 0.61, 1)
-    palette.color_ramp.elements.new(0.47).color = (1.15, 0.82, 0.55, 1)
+    palette.color_ramp.elements.new(0.22).color = (0.041, 0.246, 0.592, 1)
+    palette.color_ramp.elements.new(0.32).color = (0.39, 0.58, 0.78, 1)
+    palette.color_ramp.elements.new(0.47).color = (1.88, 0.68, 0.26, 1)
     links.new(gradient.outputs[0], palette.inputs[0])
     background = nodes["Background"]
     background.inputs["Strength"].default_value = 0.77
     # 雲海の縁は空の遠くまで回り込み、水平の切れ目をなくす。
     stretch = nodes.new("ShaderNodeVectorMath")
     stretch.operation = "MULTIPLY"
-    stretch.inputs[1].default_value = (1.88, 1.88, 14.2)
+    stretch.inputs[1].default_value = (4.6, 4.6, 22.6)
     links.new(coords.outputs["Normal"], stretch.inputs[0])
     weather = nodes.new("ShaderNodeTexNoise")
-    weather.inputs["Scale"].default_value = 1.4
+    weather.inputs["Scale"].default_value = 1.8
     weather.inputs["Detail"].default_value = 3.2
-    weather.inputs["Roughness"].default_value = 0.49
+    weather.inputs["Roughness"].default_value = 0.59
     links.new(stretch.outputs[0], weather.inputs["Vector"])
     haze = nodes.new("ShaderNodeValToRGB")
-    haze.color_ramp.elements[0].position = 0.48
-    haze.color_ramp.elements[1].position = 0.73
+    haze.color_ramp.elements[0].position = 0.50
+    haze.color_ramp.elements[1].position = 0.71
     haze.color_ramp.elements[1].color = (0.44, 0.44, 0.44, 1)
     haze.color_ramp.interpolation = "EASE"
     links.new(weather.outputs["Fac"], haze.inputs[0])
     air = nodes.new("ShaderNodeMixRGB")
-    air.inputs[2].default_value = (1.34, 1.14, 0.91, 1)
+    air.inputs[2].default_value = (1.34, 0.80, 0.52, 1)
     links.new(haze.outputs["Color"], air.inputs[0])
     links.new(palette.outputs["Color"], air.inputs[1])
-    # 太陽は画角の外だが、右の雲には白く縁取られた散乱光が回る。
+    # 朝日の方向へ向いた雲の縁を暖色で照らす。
     sun_direction = nodes.new("ShaderNodeVectorMath")
     sun_direction.operation = "DOT_PRODUCT"
-    sun_direction.inputs[1].default_value = (-0.53, -0.79, -0.30)
+    sun_direction.inputs[1].default_value = (-0.114, -0.992592, -0.042)
     links.new(coords.outputs["Normal"], sun_direction.inputs[0])
     aureole = nodes.new("ShaderNodeMapRange")
     aureole.interpolation_type = "SMOOTHERSTEP"
-    aureole.inputs["From Min"].default_value = 0.89
+    aureole.inputs["From Min"].default_value = 0.983
     aureole.inputs["From Max"].default_value = 1
-    aureole.inputs["To Max"].default_value = 0.29
+    aureole.inputs["To Max"].default_value = 0.65
     links.new(sun_direction.outputs["Value"], aureole.inputs[0])
     glare = nodes.new("ShaderNodeMixRGB")
-    glare.inputs[2].default_value = (2.5, 1.62, 0.86, 1)
+    glare.inputs[2].default_value = (3.4, 1.06, 0.30, 1)
     links.new(aureole.outputs["Result"], glare.inputs[0])
     links.new(air.outputs[0], glare.inputs[1])
-    links.new(glare.outputs[0], background.inputs["Color"])
+    disk = nodes.new("ShaderNodeMapRange")
+    disk.inputs["From Min"].default_value = 0.99968
+    disk.inputs["From Max"].default_value = 0.99989
+    links.new(sun_direction.outputs["Value"], disk.inputs[0])
+    sunrise = nodes.new("ShaderNodeMixRGB")
+    sunrise.inputs[2].default_value = (28, 15, 5.6, 1)
+    links.new(disk.outputs[0], sunrise.inputs[0])
+    links.new(glare.outputs[0], sunrise.inputs[1])
+    links.new(sunrise.outputs[0], background.inputs["Color"])
 
 
 def cloud_deck(name, z, scale, offset, density):
@@ -88,10 +96,10 @@ def cloud_deck(name, z, scale, offset, density):
     links.new(noise.outputs["Fac"], mist.inputs[0])
     palette = nodes.new("ShaderNodeValToRGB")
     palette.color_ramp.elements[0].position = 0.33
-    palette.color_ramp.elements[0].color = (0.37, 0.53, 0.58, 1)
-    palette.color_ramp.elements.new(0.61).color = (0.88, 0.79, 0.65, 1)
+    palette.color_ramp.elements[0].color = (0.048, 0.094, 0.201, 1)
+    palette.color_ramp.elements.new(0.61).color = (0.42, 0.36, 0.46, 1)
     palette.color_ramp.elements[1].position = 0.77
-    palette.color_ramp.elements[1].color = (1.55, 1.32, 1.03, 1)
+    palette.color_ramp.elements[1].color = (1.62, 0.65, 0.29, 1)
     links.new(noise.outputs["Fac"], palette.inputs[0])
     light = nodes.new("ShaderNodeEmission")
     links.new(palette.outputs["Color"], light.inputs["Color"])
@@ -312,7 +320,7 @@ def apron_haze():
     nodes, links = material.node_tree.nodes, material.node_tree.links
     volume = nodes.new("ShaderNodeVolumeScatter")
     volume.inputs["Color"].default_value = (0.79, 0.85, 0.88, 1)
-    volume.inputs["Density"].default_value = 0.004
+    volume.inputs["Density"].default_value = 0.0028
     volume.inputs["Anisotropy"].default_value = 0.42
     links.remove(nodes["Material Output"].inputs["Surface"].links[0])
     links.new(volume.outputs[0], nodes["Material Output"].inputs["Volume"])

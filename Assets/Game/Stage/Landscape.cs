@@ -253,7 +253,7 @@ internal sealed class Landscape
             return;
 
         // 奥から手前へゆるく旋回する。両端は窓の外なので、次の便との切り替えは見えない。
-        float flight = Capture.MotionTime >= 0 ? Capture.MotionTime : Capture.Still ? 1.85f : time;
+        float flight = Capture.MotionTime >= 0 ? Capture.MotionTime : Capture.Still ? 2.98f : time;
         float t = Mathf.Repeat(flight + 3.9f, 16) - 8;
         float bank = t * .51f;
         float climb = Mathf.Sin(bank);
@@ -261,7 +261,7 @@ internal sealed class Landscape
         const float speed = 4.1f;
         // スカーフの上を越え、右側の吹き出しに届く前に降りる。
         float crest = t + 1.03f;
-        float rise = .86f * Mathf.Exp(-.5f * crest * crest);
+        float rise = .48f * Mathf.Exp(-.5f * crest * crest);
         var position = new Vector3(t * speed, 3.35f - .86f * climb + rise, 35 - 4.15f * turn);
         var velocity = new Vector3(speed, -.86f * .51f * turn - crest * rise, 4.15f * .51f * climb);
         float yaw = -Mathf.Atan2(velocity.z, velocity.x) * Mathf.Rad2Deg;
@@ -291,8 +291,9 @@ internal sealed class Landscape
         ground.SetVector("_FootB", a.FootContact(1));
         ground.SetVector("_FootC", b ? b.FootContact(0) : Vector4.zero);
         ground.SetVector("_FootD", b ? b.FootContact(1) : Vector4.zero);
-        ground.SetVector("_RearLeft", b ? b.FootContact(2) : Vector4.zero);
-        ground.SetVector("_RearRight", b ? b.FootContact(3) : Vector4.zero);
+        var rival = b ? b : a;
+        ground.SetVector("_RearLeft", rival.FootContact(2));
+        ground.SetVector("_RearRight", rival.FootContact(3));
     }
 }
 }

@@ -34,10 +34,10 @@ public sealed partial class ParamonGame
             float x = 28 - 14 * motionScale * HomeSettle(intro, 0, .20f);
             GUI.DrawTexture(R(x, 1, 423, 141), wordmark, ScaleMode.ScaleToFit);
         }
-        if (Press(R(372, 108, 334, 587), playSound: false) && Stage.React())
+        if (Press(R(346, 85, 395, 602), playSound: false) && Stage.React())
             PlayGear(visorReply);
 
-        Rect prompt = R(739, 138, 343, 111);
+        Rect prompt = R(827, 121, 343, 111);
         bool openSettings = Press(prompt);
         if (Event.current.type == EventType.Repaint)
         {
@@ -58,23 +58,24 @@ public sealed partial class ParamonGame
             // 影の余白だけを広げて、本体と文字の位置をそろえる。
             GUI.DrawTexture(R(prompt.x - 33, prompt.y + press - 33, prompt.width + 66, prompt.height + 66),
                             balloon);
-            Text(R(781, 144 + press, 286, 41), GameCopy.Questions[setting], 22, ink, true, true);
-            MoveIcon(R(796, 188 + press, 42, 42), SettingIcons[setting]);
+            Text(R(prompt.x + 42, prompt.y + 6 + press, 286, 41), GameCopy.Questions[setting], 22, ink, true,
+                 true);
+            MoveIcon(R(prompt.x + 57, prompt.y + 50 + press, 42, 42), SettingIcons[setting]);
             string value = GameCopy.Settings[setting].Format(player.Settings.GetValue(setting));
             if (setting == 3 || setting == 4)
                 value += L.T("homeart.or_more");
-            Text(R(839, 183 + press, 99, 53), value, 27, ink, true, true);
-            Rect edit = Key(R(946, 187 + press, 104, 48), gold, editing);
+            Text(R(prompt.x + 100, prompt.y + 45 + press, 99, 53), value, 27, ink, true, true);
+            Rect edit = Key(R(prompt.x + 207, prompt.y + 49 + press, 104, 48), gold, editing);
             Text(edit, L.T("homeart.edit"), 20, ink, true, true);
             GUI.matrix = resting;
         }
         if (openSettings)
             Go(Page.Settings);
 
-        if (HomeTool(R(38, 184, 186, 190), ButtonIcon.Style, L.T("homeart.outfit"),
+        if (HomeTool(R(38, 195, 186, 190), ButtonIcon.Style, L.T("homeart.outfit"),
                      -12 * motionScale * HomeSettle(intro, .055f, .20f)))
             Go(Page.Dress);
-        if (HomeTool(R(38, 394, 186, 190), ButtonIcon.Notebook, L.T("batch.battle_log"),
+        if (HomeTool(R(38, 420, 186, 190), ButtonIcon.Notebook, L.T("batch.battle_log"),
                      -12 * motionScale * HomeSettle(intro, .10f, .20f)))
             Go(Page.History);
 
@@ -99,7 +100,7 @@ public sealed partial class ParamonGame
         if (HomeAction(R(372, 714, 338, 102), L.T("batch.tune"), white, 29, ButtonIcon.Settings,
                        rise * HomeSettle(intro, .145f, .18f, spring: true), age))
             Go(Page.Settings);
-        if (HomeAction(R(724, 684, 448, 132), L.T("homeart.practice"), orange, 41, null,
+        if (HomeAction(R(724, 697, 448, 119), L.T("homeart.practice"), orange, 36, null,
                        rise * HomeSettle(intro, .17f, .18f, spring: true), age))
             Go(Page.Enemies);
     }
@@ -139,14 +140,14 @@ public sealed partial class ParamonGame
             {
                 var tint = GUI.color;
                 GUI.color = new Color(1, 1, 1, Mathf.Sin(Mathf.PI * shine));
-                GUI.DrawTextureWithTexCoords(R(rect.x + 53, rect.y + 12, 342, 77), reflection,
+                GUI.DrawTextureWithTexCoords(R(rect.x + 53, rect.y + 12, 342, 68), reflection,
                                              R(.75f - 2.5f * shine, 0, 2, 1));
                 GUI.color = tint;
             }
-            float y = rect.y + 55 + (pushed ? 8 : 0);
+            float y = rect.y + 49 + (pushed ? 8 : 0);
             float pulse = pushed ? 3 : Mathf.Sin(age * 3f) * 3;
             Text(R(rect.x + 40, y - 36, 304, 72), label, size, ink, true, true);
-            NavigationIcon(R(rect.x + 344 + pulse, y - 30, 60, 60), 3);
+            NavigationIcon(R(rect.x + 344 + pulse, y - 26, 52, 52), 3);
         }
         GUI.matrix = resting;
         return clicked;
@@ -161,19 +162,19 @@ public sealed partial class ParamonGame
         dock ??= Resources.Load<Texture2D>("Dock");
         bool down = Down(hit);
         bool style = icon == ButtonIcon.Style;
-        var tile = R(rect.center.x - 108 + offset, rect.y - 11, 216, 216);
+        var tile = R(rect.center.x - 101 + offset, rect.y - 6, 202, 202);
         GUI.DrawTextureWithTexCoords(tile, dock, R(style ? 0 : .5f, down ? 0 : .5f, .5f, .5f));
         float y = tile.y + (down ? 7 : 0);
         instruments ??= Resources.Load<Texture2D>("Instruments");
-        float side = style ? 148 : 137;
-        Rect item = R(tile.center.x - side * .5f, y + 75 - side * .5f, side, side);
+        float side = style ? 138 : 128;
+        Rect item = R(tile.center.x - side * .5f, y + 70 - side * .5f, side, side);
         Rect uv = R(style ? 0 : .5f, 0, .5f, 1);
         var tint = GUI.color;
         GUI.color = new Color(.02f, .04f, .075f, .48f);
         GUI.DrawTextureWithTexCoords(R(item.x, item.y + (down ? 2 : 6), side, side), instruments, uv);
         GUI.color = tint;
         GUI.DrawTextureWithTexCoords(item, instruments, uv);
-        Text(R(tile.x + 36, y + 139, 144, 47), label, L.English ? 23 : 26, white, true, true);
+        Text(R(tile.x + 31, y + 129, 140, 45), label, L.English ? 22 : 24, white, true, true);
         return click;
     }
 

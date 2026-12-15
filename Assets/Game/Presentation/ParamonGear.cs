@@ -92,7 +92,7 @@ public sealed partial class ParamonGame
 
         // 数値を比べるときは静かにし、実演の弾と目盛りの音を残す。
         bool lobby = page is Page.Options or Page.Terms or Page.Privacy || page == Page.Home ||
-                     page == Page.Dress || page == Page.Enemies;
+                     page == Page.Dress || page == Page.Enemies || page == Page.Showcase;
         bool fighting = page == Page.Battle && !finishing;
         float bayTarget = PlayingMovePreview && effectLevel > 0 ? .21f * MusicDuckGain : .21f;
         float duckAge = now - lastPrioritySoundAt;

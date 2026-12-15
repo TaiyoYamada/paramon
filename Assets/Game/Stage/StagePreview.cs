@@ -246,8 +246,10 @@ public sealed partial class Stage
         float bearing = Mathf.Atan2(enemy.x - player.x, enemy.z - player.z) * Mathf.Rad2Deg;
         actors[0].transform.SetPositionAndRotation(player, Quaternion.Euler(0, bearing + 17, 0));
         actors[1].transform.SetPositionAndRotation(enemy, Quaternion.Euler(0, bearing + padAngle, 0));
-        float center = viewMidpoint - .158f * distance * lens.aspect / 1.42f;
-        Aim(new Vector3(center, 1.65f, -distance), new Vector3(center, .74f - distance * .084f, 0), 37);
+        // 4:3でも実演の上下が説明と定規に重ならないよう、表示枠に合わせて引く。
+        float center = viewMidpoint - .158f * distance;
+        float depth = distance * ViewHeight / 850;
+        Aim(new Vector3(center, 1.65f, -depth), new Vector3(center, .74f - distance * .084f, 0), 37);
 
         previewValue = value;
         previewLimit = limit;

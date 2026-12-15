@@ -532,7 +532,9 @@ def flight_bay(opening=False):
         skyport.cloud_deck("Cloud banks", -5.8, 0.08, (-14, 8, 0), 0.45)
         for location, size in (
             ((-26, 72, 1.1), (43, 32, 17)),
-            ((27, 81, 2.5), (41, 47, 16)),
+            ((24, 81, -0.5), (27, 37, 12)),
+            ((14, 92, -1.2), (23, 29, 9)),
+            ((1, 134, -3.2), (32, 36, 12)),
             ((-8.8, 108, -5), (42, 33, 19)),
             ((31, 137, 6.6), (51, 35, 16)),
         ):
@@ -595,8 +597,8 @@ def flight_bay(opening=False):
         bridge_material,
     )
     skyport.freighter(
-        (13.8, 69, 15.8),
-        13.8,
+        (27.4, 88, 6.6),
+        7.4,
         (
             finish("Cargo hull", "40555F", 0.23),
             finish("Cargo paint", "D0D5BA", 0.15),
@@ -621,6 +623,21 @@ def flight_bay(opening=False):
         part(
             "Apron marking", yellow, (side * 1.97, 13.25, 0.003), (0.052, 14.02, 0.008)
         )
+
+    for i in range(11):
+        y = 6.72 + i * 1.28
+        part("Deck joint", metal, (0, y, 0.001), (4.85, 0.027, 0.006), 0.002)
+        for side in (-1, 1):
+            part("Edge drain", charcoal, (side * 2.23, y, 0.004), (0.26, 0.98, 0.012))
+            part("Approach light", white, (side * 2.23, y, 0.012), (0.085, 0.43, 0.008))
+            part(
+                "Turnout",
+                cream,
+                (side * 1.02, y, 0.006),
+                (0.68, 0.097, 0.005),
+                0,
+                (0, 0, -26 * side),
+            )
 
     # 桟橋を支柱の手前で広げ、荷重を床下の張り出しに落とす。
     for side, y in ((1, 15.1), (-1, 16.6)):
@@ -671,41 +688,47 @@ def flight_bay(opening=False):
             (0, 29 * side, 0),
         )
 
-    # 発進路の上を開いて、大型機が支柱の間を抜けられるようにする。
-    for start, end, y in ((0, 46, 15.1), (136, 180, 16.6)):
+    # 桁の内側だけを発光させ、進行方向に向かって3つのゲートを並べる。
+    for gate, y in enumerate((8.6, 14.9, 20.1)):
+        width = 3.75 + gate * 0.18
+        height = 5.40 + gate * 0.69
         skyport.arch(
-            "Launch guide frame",
+            "Launch frame",
             charcoal,
             y,
-            4.31,
-            6.15,
-            ((0, -0.32), (0.24, -0.27), (0.64, 0.025), (0.59, 0.42), (0.13, 0.48)),
-            start,
-            end,
-            sweep=1.22,
+            width,
+            height,
+            ((0, -0.31), (0.23, -0.39), (0.61, -0.27), (0.68, 0.33), (0.03, 0.39)),
+            sweep=1.02,
         )
-        skyport.arch(
-            "Launch guide ceramic",
-            pale,
-            y,
-            4.32,
-            6.16,
-            ((0.29, -0.31), (0.70, -0.17), (0.75, 0.31), (0.44, 0.39)),
-            start + 4,
-            end - 4,
-            sweep=1.22,
-        )
-        skyport.arch(
-            "Recessed gate indicator",
-            cool,
-            y,
-            4.32,
-            6.16,
-            ((0.01, -0.35), (0.069, -0.34), (0.069, -0.30), (0.01, -0.30)),
-            start + 9,
-            end - 4,
-            sweep=1.22,
-        )
+        for base in range(0, 180, 15):
+            skyport.arch(
+                "Flight ring shroud",
+                orange if base in (15, 150) else metal,
+                y,
+                width,
+                height,
+                ((0.19, -0.47), (0.53, -0.45), (0.64, -0.27), (0.21, -0.18)),
+                base + 0.6,
+                base + 14.4,
+                sweep=1.02,
+            )
+            skyport.arch(
+                "Gate light",
+                cool if gate != 1 else warm,
+                y,
+                width,
+                height,
+                ((0.042, -0.38), (0.102, -0.39), (0.103, -0.29), (0.042, -0.28)),
+                base + 0.6,
+                base + 14.4,
+                sweep=1.02,
+            )
+        for side in (-1, 1):
+            x = side * (width + 0.35)
+            part("Ring stabilizer", charcoal, (x, y, 0.16), (1.09, 1.62, 0.64), 0.08)
+            part("Ring flange", metal, (x, y, 0.53), (0.93, 1.42, 0.15), 0.04)
+            part("Position light", warm, (x, y - 0.82, 0.22), (0.52, 0.05, 0.08))
 
 
 def flight_architecture():
@@ -810,6 +833,29 @@ def flight_architecture():
         )
         part("Raceway guard", orange, (side * 4.93, -0.71, 0.41), (0.11, 12.3, 0.12))
     part("Ceiling", charcoal, (0, -1.31, 5.92), (12.5, 12.5, 0.25))
+    for side in (-1, 1):
+        for i in range(4):
+            x = side * (2.06 + i * 0.09)
+            part("Floor channel", black, (x, 3.1, 0.006), (0.084, 5.3, 0.022))
+            for j in range(6):
+                part(
+                    "Lane beacon",
+                    cool if i == 0 else metal,
+                    (x, 1.0 + j * 0.81, 0.019),
+                    (0.039, 0.63, 0.009),
+                )
+        part("Dock barrier", charcoal, (side * 3.86, 6.04, 0.38), (2.12, 0.18, 0.12))
+        part("Dock strip", warm, (side * 3.86, 5.93, 0.38), (1.76, 0.05, 0.031))
+        for x in (2.92, 4.81):
+            part("Safety post", metal, (side * x, 6.04, 0.19), (0.13, 0.18, 0.38))
+        lit(
+            "Side wash",
+            (side * 2.8, 3, 1.2),
+            (side * 1.8, 0, 0),
+            62,
+            (0.24, 2.4),
+            (0.23, 0.71, 1.0),
+        )
     docking_arm(1, 0.82, (1.05, 0.90, 0))
     cabinet(-3.63, 3.87, 0)
     case(-4.03, 2.4, 0, orange)
@@ -861,7 +907,7 @@ def light_stage(bench, reflection=False):
         "Skylight",
         (0, 1, 4.6),
         (0, 0.6, 0),
-        74 if bench else 110,
+        74 if bench else 58,
         (4, 3),
         (0.82, 0.88, 1),
     )
@@ -869,7 +915,7 @@ def light_stage(bench, reflection=False):
         "Door",
         (1, 6.4, 2.99),
         (0, -2, 0.1),
-        250 if bench else 245,
+        250 if bench else 110,
         (4.1, 3.5),
         (1, 0.74, 0.52),
     )
@@ -877,23 +923,21 @@ def light_stage(bench, reflection=False):
         "Windows",
         (-4, 0, 3),
         (0, 2, 1),
-        270 if bench else 125,
+        270 if bench else 89,
         (2, 3),
         (1, 0.59, 0.28),
     )
-    lit(
-        "Rim", (4.8, 1.4, 3), (0, 0.8, 0), 80 if bench else 110, (2, 3), (0.58, 0.79, 1)
-    )
+    lit("Rim", (4.8, 1.4, 3), (0, 0.8, 0), 80 if bench else 86, (2, 3), (0.58, 0.79, 1))
     bpy.ops.object.light_add(type="SUN", location=(5, 8, 5))
     sun = bpy.context.object
     sun.rotation_euler = (
-        Vector((-0.064, -1, -0.189) if bench else (-0.68, -1, -0.435))
+        Vector((-0.064, -1, -0.189) if bench else (-0.14, -1, -0.09))
         .to_track_quat("-Z", "Y")
         .to_euler()
     )
     sun.data.angle = 0.084 if bench else 0.026
-    sun.data.color = (1, 0.374, 0.098) if bench else (1, 0.64, 0.35)
-    sun.data.energy = 10.8 if bench else 8.6
+    sun.data.color = (1, 0.374, 0.098) if bench else (1, 0.44, 0.20)
+    sun.data.energy = 10.8 if bench else 6.2
     if reflection:
         sun.data.angle = 0.15
         sun.data.energy = 4.8
@@ -1022,13 +1066,13 @@ def render(width, samples, output, bench, reflection, preview, launch, opening=F
         camera.data.angle_y = (43 if bench else 38) * DEGREES
         camera.data.dof.use_dof = True
         camera.data.dof.focus_distance = 3.383 if bench else 5.83
-        camera.data.dof.aperture_fstop = 0.71 if bench else 1.94
+        camera.data.dof.aperture_fstop = 0.71 if bench else 1.22
         if launch:
             # 起動画面は中央に等倍表示される。縦向きからの起動にも備えて上下を描き足す。
-            # 高さ900ポイントの範囲でゲームと同じ縦画角29.6度になるよう絞り径を保つ。
-            half_field = math.tan(14.8 * DEGREES) * 1440 / 900
+            # 高さ900ポイントの範囲でゲームと同じ縦画角29.4度になるよう絞り径を保つ。
+            half_field = math.tan(14.7 * DEGREES) * 1440 / 900
             camera.data.angle_y = 2 * math.atan(half_field)
-            camera.data.dof.aperture_fstop = 1.94 * math.tan(19 * DEGREES) / half_field
+            camera.data.dof.aperture_fstop = 1.22 * math.tan(19 * DEGREES) / half_field
     scene = bpy.context.scene
     scene.camera = camera
     scene.render.engine = "CYCLES"
@@ -1047,7 +1091,7 @@ def render(width, samples, output, bench, reflection, preview, launch, opening=F
     scene.render.resolution_percentage = 100
     scene.render.image_settings.file_format = "PNG"
     scene.render.image_settings.color_mode = "RGB"
-    scene.view_settings.exposure = -0.96 if bench else -0.31
+    scene.view_settings.exposure = -0.96 if bench else -0.56
     scene.view_settings.view_transform = "AgX"
     scene.view_settings.look = "AgX - Medium High Contrast"
     if launch:
@@ -1142,7 +1186,7 @@ if __name__ == "__main__":
     )
     cool = finish("Ion strip", "66F4FF" if args.workshop else "79F5DA", glow=5.2)
     warm = finish("Lamp", "FFAE4A", glow=4)
-    deck = finish("Deck", "545360", 0.47)
+    deck = finish("Deck", "545360" if args.workshop else "2C4057", 0.56)
     runway = finish("Runway", "848385")
     scuff(deck, 4, 0.01, 0.36)
     scuff(runway, 11, 0.02, 0.41)

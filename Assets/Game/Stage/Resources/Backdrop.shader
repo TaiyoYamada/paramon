@@ -48,7 +48,7 @@ Shader "PARAMON/Horizon"
                 float2 dx = ddx(uv), dy = ddy(uv);
                 dx.x -= round(dx.x);
                 dy.x -= round(dy.x);
-                float footprint = exp2(1.55 * _Portrait);
+                float footprint = exp2(.28 + 1.62 * _Portrait);
                 float3 panorama = tex2Dgrad(_MainTex,uv,dx * footprint,dy * footprint).rgb;
                 UNITY_BRANCH if (_Habitat > 1.5)
                 {
@@ -62,6 +62,14 @@ Shader "PARAMON/Horizon"
                     float strength = smoothstep(.28,.96,water.r) * (1. - .75 * _Portrait);
                     float ripple = (smoothstep(.28,.72,bands.r) - .5) * .28 + (bands.g - .5) * .11;
                     panorama *= 1. + float3(.6,.9,1.) * ripple * strength;
+                }
+                if (_Habitat < .5)
+                {
+                    // 逆光の雲の色を残しつつ、空と建物の影は青く分ける。
+                    float luma = dot(panorama, float3(.2126, .7152, .0722));
+                    panorama = lerp(luma.xxx, panorama, 1.23);
+                    panorama = (panorama - .36) * 1.13 + float3(.34,.385,.42);
+                    panorama += float3(.21,.10,.02) * smoothstep(.52,.85,luma);
                 }
                 float light = pow(saturate(dot(ray,normalize(float3(.36,.20,.91)))),8);
                 float3 portraitAir = _Habitat < .5 ? float3(.83,.78,.61) :

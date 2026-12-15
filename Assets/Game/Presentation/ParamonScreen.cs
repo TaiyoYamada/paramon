@@ -70,6 +70,9 @@ public sealed partial class ParamonGame
             case Page.Settings:
                 Settings();
                 break;
+            case Page.Showcase:
+                Showcase();
+                break;
             case Page.Enemies:
                 Enemies();
                 break;
@@ -159,6 +162,9 @@ public sealed partial class ParamonGame
         case Page.Settings:
             title = L.T("batch.tune");
             break;
+        case Page.Showcase:
+            title = GameCopy.EnemyName(enemy);
+            break;
         case Page.Enemies:
             title = L.T("screen.pick_a_rival");
             break;
@@ -189,7 +195,7 @@ public sealed partial class ParamonGame
         float available = page == Page.History ? 353 : page == Page.Enemies ? 382 : 486;
         float width = Mathf.Min(available, 212 + RubyText.TitleWidth(title, 35));
         Strip(R(23, 18, width, 88), header, R(0, 0, 1, 1), .30f, .10f);
-        Text(R(175, 26, width - 177, 61), title, 35, white, false, true);
+        Text(R(175, 26, width - 202, 61), title, 35, white, false, true);
         var back = R(25, 26, 102, 81);
         if (Button(back, "", null, 24))
         {
@@ -203,6 +209,8 @@ public sealed partial class ParamonGame
                 Go(returnFromHistory);
             else if (page == Page.Conditions)
                 Go(returnFromConditions);
+            else if (page == Page.Showcase)
+                Go(Page.Enemies);
             else if (page == Page.Enemies)
                 Go(returnFromEnemies);
             else if (page == Page.Presets)

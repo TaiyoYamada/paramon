@@ -18,6 +18,7 @@ public static class PortraitStudio
         Directory.CreateDirectory(Output);
         var scene = EditorSceneManager.NewPreviewScene();
         var previousTarget = RenderTexture.active;
+        var previousRim = Shader.GetGlobalColor("_ParamonRim");
         var target = RenderTexture.GetTemporary(Samples, Samples, 24, RenderTextureFormat.ARGB32);
         var readback = new Texture2D(Samples, Samples, TextureFormat.RGBA32, false);
         var image = new Texture2D(Size, Size, TextureFormat.RGBA32, false);
@@ -38,9 +39,8 @@ public static class PortraitStudio
             camera.renderingPath = RenderingPath.Forward;
             camera.targetTexture = target;
 
-            AddLight(studio.transform, "Key", new Vector3(-.5f, .7f, 1), new Color(1, .91f, .81f), 1.35f);
-            AddLight(studio.transform, "Fill", new Vector3(1, .25f, .45f), new Color(.76f, .85f, 1), .74f);
-            AddLight(studio.transform, "Rim", new Vector3(.35f, .8f, -1), new Color(.81f, .91f, 1), .97f);
+            Shader.SetGlobalColor("_ParamonRim", new Color(.59f, .84f, 1));
+            AddLight(studio.transform, "Key", new Vector3(-.5f, .7f, 1), new Color(1, .91f, .81f), 1.2f);
 
             for (int hat = 0; hat <= 2; hat++)
                 for (int face = 0; face <= 2; face++)
@@ -119,6 +119,7 @@ public static class PortraitStudio
         }
         finally
         {
+            Shader.SetGlobalColor("_ParamonRim", previousRim);
             RenderTexture.active = previousTarget;
             EditorSceneManager.ClosePreviewScene(scene);
             RenderTexture.ReleaseTemporary(target);

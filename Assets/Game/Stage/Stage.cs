@@ -8,7 +8,7 @@ public sealed partial class Stage : MonoBehaviour
 {
     static Stage instance;
     Camera lens;
-    Light sun, rim;
+    Light sun;
     Landscape landscape;
     readonly ActorModel[] actors = new ActorModel[2];
     readonly string[] poses = { "idle", "idle" };
@@ -19,8 +19,10 @@ public sealed partial class Stage : MonoBehaviour
     readonly int[] elements = { 0, 1 };
     readonly HashSet<int> matchedProjectiles = new HashSet<int>();
     bool selection;
+    bool showcase;
     bool meeting;
     bool dress;
+    int inspectedSlot = -1;
     bool replay;
     float? battleClock;
     float ActionTime =>
@@ -41,7 +43,7 @@ public sealed partial class Stage : MonoBehaviour
     float frameDuration;
     int preview = -1;
     float setting;
-    const float ShowcaseFacing = 151;
+    const float HeroFacing = 151;
     float turn;
     BattleSettings demonstration;
     float started;
@@ -65,16 +67,19 @@ public sealed partial class Stage : MonoBehaviour
 
     public static void Show(int leftModel, int rightModel, int[] outfit, int[] otherOutfit = null,
                             int arena = 0, bool selection = false, bool dress = false, bool replay = false,
-                            bool home = false)
+                            bool home = false, bool showcase = false)
     {
         if (!instance)
             instance = new GameObject("Field").AddComponent<Stage>();
         instance.gameObject.SetActive(true);
         instance.landscape.Select(arena, home || dress);
         instance.LightStage(home || dress, arena);
-        if (home || dress)
+        if (home || (dress && !instance.dress) || showcase != instance.showcase)
             instance.cameraReady = false;
+        if (!dress)
+            instance.inspectedSlot = -1;
         instance.selection = selection;
+        instance.showcase = showcase;
         instance.meeting = false;
         instance.dress = dress;
         instance.replay = replay;
@@ -152,37 +157,28 @@ public sealed partial class Stage : MonoBehaviour
         sun.shadowBias = .04f;
         sun.shadowNormalBias = .2f;
         QualitySettings.shadowDistance = 21;
-        rim = new GameObject("Deck bounce").AddComponent<Light>();
-        rim.transform.SetParent(transform, false);
-        rim.type = LightType.Directional;
     }
 
     void LightStage(bool indoor, int arena)
     {
-        RenderSettings.ambientSkyColor = indoor ? new Color(.69f, .77f, .85f) : new Color(.86f, .87f, .91f);
-        RenderSettings.ambientEquatorColor =
-            indoor ? new Color(.59f, .59f, .61f) : new Color(.68f, .63f, .57f);
-        RenderSettings.ambientGroundColor =
-            indoor ? new Color(.42f, .36f, .32f) : new Color(.39f, .35f, .30f);
-        sun.color = indoor ? new Color(1, .89f, .75f) : new Color(1, .91f, .79f);
-        sun.intensity = indoor ? .78f : 1.10f;
-        sun.transform.rotation = indoor ? Quaternion.Euler(35, -133, 0) : Quaternion.Euler(43, 26, 0);
-        rim.color = indoor ? new Color(.71f, .88f, 1) : new Color(.73f, .85f, 1);
-        rim.intensity = indoor ? .48f : .77f;
-        if (!indoor && arena != 0)
-        {
-            bool orbit = arena == 1;
-            RenderSettings.ambientSkyColor =
-                orbit ? new Color(.63f, .62f, .87f) : new Color(.73f, .90f, .95f);
-            RenderSettings.ambientEquatorColor =
-                orbit ? new Color(.47f, .40f, .53f) : new Color(.44f, .64f, .66f);
-            RenderSettings.ambientGroundColor =
-                orbit ? new Color(.28f, .21f, .34f) : new Color(.23f, .35f, .39f);
-            rim.color = orbit ? new Color(.74f, .53f, 1) : new Color(.40f, 1, .95f);
-            rim.intensity = 1.05f;
-            sun.color = orbit ? new Color(1, .87f, .82f) : new Color(1, .98f, .95f);
-        }
-        rim.transform.rotation = indoor ? Quaternion.Euler(27, 29, 0) : Quaternion.Euler(25, 213, 0);
+        bool orbit = !indoor && arena == 1;
+        bool falls = !indoor && arena == 2;
+        RenderSettings.ambientSkyColor = orbit ? new Color(.54f, .51f, .86f) : new Color(.56f, .68f, .86f);
+        RenderSettings.ambientEquatorColor = orbit   ? new Color(.44f, .44f, .66f)
+                                             : falls ? new Color(.28f, .45f, .48f)
+                                                     : new Color(.38f, .42f, .51f);
+        RenderSettings.ambientGroundColor = orbit   ? new Color(.31f, .25f, .42f)
+                                            : falls ? new Color(.19f, .29f, .32f)
+                                                    : new Color(.31f, .24f, .21f);
+        sun.color = falls ? new Color(1, .98f, .94f) : new Color(1, .86f, .71f);
+        sun.intensity = indoor ? 1.06f : 1.15f;
+        sun.transform.rotation = indoor ? Quaternion.Euler(38, 37, 0) : Quaternion.Euler(43, 26, 0);
+        // 外周の光は機体の材質で合成し、端末の追加ライト数に左右されないようにする。
+        Color rim = indoor  ? new Color(.59f, .84f, 1)
+                    : orbit ? new Color(.69f, .49f, 1)
+                    : falls ? new Color(.37f, 1, .89f)
+                            : new Color(.66f, .83f, 1);
+        Shader.SetGlobalColor("_ParamonRim", rim);
     }
 
     void Spawn(int side, int model, int[] outfit)
@@ -194,7 +190,8 @@ public sealed partial class Stage : MonoBehaviour
             Destroy(actors[side].gameObject);
         actors[side] = model < 0 ? null : ActorModel.Create(transform, model, outfit);
         if (actors[side])
-            actors[side].transform.rotation = rotation;
+            actors[side].transform.rotation =
+                showcase ? Quaternion.Euler(0, actors[side].InspectionYaw, 0) : rotation;
         poses[side] = "idle";
         posesSince[side] = ActionTime;
         lastImpact[side] = -10;
@@ -213,7 +210,16 @@ public sealed partial class Stage : MonoBehaviour
         instance.gameObject.SetActive(false);
     }
 
-    public static void FaceOutfit(bool back) => instance.turn = (back ? 0 : 180) - ShowcaseFacing;
+    public static bool Inspecting => instance.inspectedSlot >= 0;
+
+    public static void InspectOutfit(int slot) => instance.inspectedSlot = slot;
+
+    public static void FaceOutfit(int slot)
+    {
+        instance.turn = (slot == 5 ? 0 : 180) - HeroFacing;
+        if (Inspecting)
+            InspectOutfit(slot);
+    }
 
     public static void Turn(float degrees) => instance.turn += degrees;
 
@@ -470,6 +476,15 @@ public sealed partial class Stage : MonoBehaviour
         posesSince[side] = ActionTime;
     }
 
+    // 1200×850の操作領域と同じ単位で、上下の余白を含む画面の高さを求める。
+    static float ViewHeight
+    {
+        get {
+            Rect safe = Screen.safeArea;
+            return Screen.height / Mathf.Min(safe.width / 1200, safe.height / 850);
+        }
+    }
+
     void Aim(Vector3 position, Vector3 focus, float fieldOfView, float speed = 8)
     {
         float blend = cameraReady && frame == null ? 1 - Mathf.Exp(-Time.deltaTime * speed) : 1;
@@ -563,14 +578,14 @@ public sealed partial class Stage : MonoBehaviour
         effectProfiles.Clear();
         effectTriangles.Clear();
         float age = Time.time - started;
-        bool home = !actors[1] && !dress && !celebration && !meeting;
+        bool home = !actors[1] && !dress && !celebration && !meeting && !showcase;
         if ((home || preview >= 0) && Capture.MotionTime >= 0)
             age = Capture.MotionTime;
         if (Capture.Still && (home || celebration))
             age = home ? 1.18f : 1.1f;
         Shader.SetGlobalFloat("_ParamonIgnition", home ? Mathf.Clamp01(1 - age / .8f) : 0);
-        atmosphere =
-            Mathf.MoveTowards(atmosphere, home || celebration || meeting ? 1 : 0, Time.deltaTime * 3);
+        atmosphere = Mathf.MoveTowards(atmosphere, home || celebration || meeting || showcase ? 1 : 0,
+                                       Time.deltaTime * 3);
         float sceneTime = selection && Capture.MotionTime >= 0 ? Capture.MotionTime : ActionTime;
         Shader.SetGlobalFloat("_ParamonClothTime", home ? ActorModel.HomeClothTime(age) : sceneTime);
         landscape.Atmosphere(frame == null ? atmosphere : 0, sceneTime);
@@ -580,9 +595,7 @@ public sealed partial class Stage : MonoBehaviour
         else if (meeting)
         {
             // 足元の名札と機体が同じ中心になるように、端末の縦横比を吸収する。
-            Rect safe = Screen.safeArea;
-            float scale = Mathf.Min(safe.width / 1200, safe.height / 850);
-            float distance = Screen.height / (2 * 153 * scale * Mathf.Tan(16 * Mathf.Deg2Rad));
+            float distance = ViewHeight / (2 * 153 * Mathf.Tan(16 * Mathf.Deg2Rad));
             actors[0].transform.SetPositionAndRotation(Vector3.left * (285f / 153),
                                                        Quaternion.Euler(0, 138, 0));
             if (actors[1])
@@ -605,20 +618,43 @@ public sealed partial class Stage : MonoBehaviour
             actors[1].transform.SetPositionAndRotation(
                 Vector3.right * enemyOffset, Quaternion.Euler(0, selection ? actors[1].DisplayYaw : 227, 0));
             if (selection)
-                Aim(new Vector3(1.82f, 1.75f, -7.2f), new Vector3(1.82f, .17f, 0), 48);
+            {
+                float distance = ViewHeight / (2 * 134 * Mathf.Tan(24 * Mathf.Deg2Rad));
+                Aim(new Vector3(1.81f, 1.75f, -distance), new Vector3(1.81f, .19f, 0), 48);
+            }
             else
                 Aim(new Vector3(0, 1.70f, -7.0f), new Vector3(0, 1.02f, 0), 34);
         }
         else
         {
-            var facing = Quaternion.Euler(0, ShowcaseFacing + turn, 0);
+            var facing = Quaternion.Euler(0, (showcase ? actors[0].InspectionYaw : HeroFacing) + turn, 0);
             var actor = actors[0].transform;
             actor.position = Vector3.zero;
             actor.rotation = Quaternion.Slerp(actor.rotation, facing, 1 - Mathf.Exp(-Time.deltaTime * 11));
-            if (dress)
-                Aim(new Vector3(0, 1.37f, -5.82f), new Vector3(0, 1.02f, 0), 35);
+            if (showcase)
+            {
+                // 翼や尾が正面に回った時にも収まるように、身長と回転半径の両方で画角を決める。
+                float height = actors[0].Height;
+                float clearance = actors[0].Clearance;
+                float span = Mathf.Max(height * 1.68f - clearance * .56f, actors[0].GroundRadius * 1.65f);
+                float angle = 2 * Mathf.Atan(span / 13.2f) * Mathf.Rad2Deg;
+                Aim(new Vector3(0, 1.48f + clearance * .76f, -6.6f),
+                    new Vector3(0, height * .411f + clearance * .60f, 0), angle, 14);
+            }
+            else if (dress)
+            {
+                // 画角だけで寄ると靴や帽子が端に寄るため、注視点も選んだ部位に移す。
+                var (height, angle) = inspectedSlot switch { 0 or
+                                                             1 => (1.79f, 13.8f),
+                                                             2 => (1.25f, 18.8f),
+                                                             3 => (.74f, 15.2f),
+                                                             4 => (.29f, 13.2f),
+                                                             5 => (1.24f, 16.5f),
+                                                             _ => (1.035f, 33.6f) };
+                Aim(new Vector3(0, 1.37f, -5.82f), new Vector3(0, height, 0), angle, 12);
+            }
             else
-                Aim(new Vector3(.05f, 1.31f, -5.82f), new Vector3(.05f, .976f, 0), 29.6f);
+                Aim(new Vector3(.024f, 1.31f, -5.82f), new Vector3(.024f, .88f, 0), 29.4f);
         }
         int hidden = frame != null && !finished && frame.EnemyHidden ? enemySide : -1;
         if (finished && winner >= 0 && Recall(actors[1 - winner].transform, age))
@@ -635,10 +671,12 @@ public sealed partial class Stage : MonoBehaviour
                 var pose = poses[side];
                 float phase = ActionTime - posesSince[side];
                 // 立ち姿を比べるとき、読み込み時間によって一体だけ目を閉じないようにする。
-                if (selection && frame == null && Capture.Active)
+                if ((selection || showcase) && frame == null && Capture.Active)
                     phase = Capture.MotionTime < 0 ? 1.25f : Capture.MotionTime;
                 if (celebration)
                     actor.Pose(outcome > 0 ? "award" : outcome < 0 ? "tryAgain" : "draw", age + awardLead);
+                else if (showcase)
+                    actor.Pose("inspect", phase);
                 else if (meeting)
                     actor.Pose("ready", age, sideSign: side == 0 ? 1 : -1);
                 else if (home)
@@ -735,12 +773,13 @@ public sealed partial class Stage : MonoBehaviour
         var across = Quaternion.Euler(0, orbit, 0) * Vector3.right;
         a -= across * margins.x;
         b += across * margins.y;
-        var focus = (a + b) * .5f + Vector3.up;
+        // 上のHP欄と下の再生操作の間に、両者の足元まで収める。
+        var focus = (a + b) * .5f + Vector3.up * (replay ? 1 : 1.14f);
         focus.y -= Mathf.Min(.28f, (margins.x + margins.y) * .18f);
         if (!finished)
             focus.y += actors[enemySide].transform.position.y * .32f;
         float separation = Vector3.Distance(a, b);
-        float distance = Mathf.Max(7.8f + margins.x + margins.y, separation * 1.08f + 3.30f);
+        float distance = Mathf.Max(7.08f + margins.x + margins.y, separation * 1.05f + 3.04f);
         const float fieldOfView = 36;
         // 横幅が狭いiPadでも、遠くから向き合うときに翼や尾とスカーフを画角に入れる。
         float radius = Mathf.Max(1.04f, Mathf.Max(actors[0].GroundRadius, actors[1].GroundRadius));
@@ -768,12 +807,14 @@ public sealed partial class Stage : MonoBehaviour
         float hitTime = ActionTime - Mathf.Max(lastImpact[0], lastImpact[1]);
         float shake = Mathf.Clamp01(1 - hitTime / .22f) * .12f;
         var offset = Vector3.up * (shake * Mathf.Sin(hitTime * 63));
+        // 開幕は低い視点から始め、ふりかえりではグラフの上に二人を収める。
+        Quaternion angle = Quaternion.Euler(replay ? 5 : 9 - 6 * approach, orbit + 8 * approach, 0);
         if (replay)
-            distance = Mathf.Max(distance, 8.6f);
-        // 開幕だけ低い視点で向き合う。最初の行動までに通常の視点に戻す。
-        Quaternion angle = Quaternion.Euler(9 - 6 * approach, orbit + 8 * approach, 0);
-        if (replay)
-            focus -= angle * Vector3.up * (distance * .049f);
+        {
+            float framing = ViewHeight / 850;
+            distance = Mathf.Max(distance, 10.95f * framing);
+            focus -= angle * Vector3.up * (distance * .059f / framing);
+        }
         var eye = focus + angle * Vector3.back * distance;
         if (settle > 0)
         {

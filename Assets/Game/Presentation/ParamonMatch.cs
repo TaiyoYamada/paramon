@@ -68,23 +68,27 @@ public sealed partial class ParamonGame
         Text(R(828, 178, 321, 51), move.Name, 26, gold, false, true);
         Text(R(828, 225, 321, 62), move.Attack, 21);
         MoveHint(R(740, 291, 414, 74), move.Hint);
-        if (Button(R(741, 375, 412, 70),
-                   PlayingMovePreview ? L.T("match.stop_move") : L.T("match.watch_move"),
-                   PlayingMovePreview ? gold : aqua, 25))
+        if (PlayingMovePreview)
         {
-            if (PlayingMovePreview)
+            if (Button(R(741, 375, 412, 70), L.T("match.stop_move"), gold, 25))
                 StopMovePreview();
-            else
+        }
+        else
+        {
+            if (Button(R(741, 375, 201, 70), L.T("match.view_model"), white, 21) ||
+                Press(R(292, 180, 420, 285)))
+                Go(Page.Showcase);
+            if (Button(R(948, 375, 205, 70), L.T("match.watch_move"), aqua, 23))
                 PlayMovePreview();
         }
 
         if (!PlayingMovePreview && Event.current.type == EventType.Repaint)
         {
             tags ??= Resources.Load<Texture2D>("Tags");
-            GUI.DrawTextureWithTexCoords(R(119, 113, 108, 70), tags, R(0, 0, .375f, 1));
-            GUI.DrawTextureWithTexCoords(R(376, 113, 170, 68), tags, R(.375f, 0, .625f, 1));
-            Text(R(121, 117, 104, 38), L.T("lobby.you"), 19, ink, true, true);
-            Text(R(377, 117, 168, 38), L.T("batch.opponent"), 19, ink, true, true);
+            GUI.DrawTextureWithTexCoords(R(137, 107, 108, 70), tags, R(0, 0, .375f, 1));
+            GUI.DrawTextureWithTexCoords(R(487, 107, 170, 68), tags, R(.375f, 0, .625f, 1));
+            Text(R(139, 111, 104, 38), L.T("lobby.you"), 19, ink, true, true);
+            Text(R(488, 111, 168, 38), L.T("batch.opponent"), 19, ink, true, true);
         }
         Record source = ReferenceRecord;
         if (source?.Multiplayer == true)
@@ -141,6 +145,34 @@ public sealed partial class ParamonGame
         if (Button(start, L.T("match.battle"), orange, 33))
             StartSolo(SoloSeed(enemy));
         NavigationIcon(R(start.xMax - 62, start.y + 13 + (Down(start) ? 5 : 0), 39, 39), 3);
+    }
+
+    private void Showcase()
+    {
+        RotateModel(R(0, 110, 1200, 581));
+        Plate(R(790, 33, 307, 54), ink, 14);
+        Text(R(801, 35, 285, 48), L.T("lab.swipe_to_turn"), 20, white, true);
+        TurnKey(R(722, 27, 76, 76), true, false);
+        TurnKey(R(1090, 27, 76, 76), false, false);
+
+        // 端まで送っても、今見ている相手は中央に残す。
+        int count = GameCopy.Models.Length;
+        int next = enemy;
+        if (Button(R(30, 705, 93, 110), "", symbol: ButtonIcon.PreviousPage))
+            next = (enemy + count - 1) % count;
+        if (Button(R(1077, 705, 93, 110), "", symbol: ButtonIcon.NextPage))
+            next = (enemy + 1) % count;
+        for (int i = -2; i <= 2; i++)
+        {
+            int model = (enemy + i + count) % count;
+            if (EnemyCard(R(508 + i * 189, i == 0 ? 683 : 702, 184, 119), model, i == 0))
+                next = model;
+        }
+        if (next != enemy)
+        {
+            enemy = next;
+            Stage.Show(enemy + 1, -1, null, arena: arena, showcase: true);
+        }
     }
 
     private bool EnemyCard(Rect area, int opponent, bool selected)
@@ -344,8 +376,8 @@ public sealed partial class ParamonGame
     private void CombatHud(int index, float clock)
     {
         float y = page == Page.Replay ? 8 : 28;
-        CombatSide(R(28, y, 450, 144), index, clock, true);
-        CombatSide(R(722, y, 450, 144), index, clock, false);
+        CombatSide(R(28, y, 450, 155), index, clock, true);
+        CombatSide(R(722, y, 450, 155), index, clock, false);
     }
 
     private void CombatSide(Rect area, int index, float clock, bool left)
@@ -391,39 +423,42 @@ public sealed partial class ParamonGame
         Color team = left ? orange : aqua;
         float portraitX = left ? area.x + 13 : area.xMax - 101;
         float textX = left ? area.x + 112 : area.x + 17;
-        Rect portrait = R(portraitX, area.y + 13, 88, 118);
+        Rect portrait = R(portraitX, area.y + 16, 88, 123);
         gauges ??= Resources.Load<Texture2D>("Gauges");
+        var tint = GUI.color;
+        GUI.color *= steelTint;
         GUI.DrawTextureWithTexCoords(area, gauges, R(0, left ? .5f : 0, 1, .5f));
+        GUI.color = tint;
         MatchPortrait(portrait, left, team, framed: false);
-        Text(R(textX, area.y + 6, 197, 42), left ? L.T("lobby.you") : latest.DisplayName, 24, white, false,
+        Text(R(textX, area.y + 6, 176, 42), left ? L.T("lobby.you") : latest.DisplayName, 24, white, false,
              true);
-        Text(R(textX + 198, area.y + 10, 125, 32), $"HP {hp:0.#}/{max:0.#}", 19, team, true, true);
-        HealthTrack(R(textX, area.y + 49, 321, 14), hp, max, trail,
+        Text(R(textX + 177, area.y + 9, 144, 34), $"HP {hp:0.#}/{max:0.#}", 21, team, true, true);
+        HealthTrack(R(textX, area.y + 49, 321, 18), hp, max, trail,
                     Color.Lerp(team, white, change > 0 ? reaction * .55f : 0));
 
         Color actionFace = Color.Lerp(slate, team, .28f + actionLight * .58f);
-        Plate(R(textX, area.y + 71, 40, 40), actionFace, 9, graphite);
+        Plate(R(textX, area.y + 75, 40, 40), actionFace, 9, graphite);
         string actionName;
         bool enemyMove =
             !latest.Multiplayer && !left &&
             (action == BattleAction.Ability || action == BattleAction.Wait && frame.EnemyAttacks.Count > 0);
         if (enemyMove)
         {
-            EnemyMoveIcon(R(textX - 5, area.y + 66, 50, 50), latest.Enemy);
+            EnemyMoveIcon(R(textX - 5, area.y + 70, 50, 50), latest.Enemy);
             actionName = GameCopy.EnemyMoves[latest.Enemy].Name;
         }
         else if (action == BattleAction.Attack)
         {
             var element = playerFrame ? frame.PlayerElement : frame.EnemyElement;
-            ElementMark(R(textX - 5, area.y + 66, 50, 50), element);
+            ElementMark(R(textX - 5, area.y + 70, 50, 50), element);
             actionName = GameCopy.Element(element) + L.T("match.shot");
         }
         else
         {
-            ActionMark(textX + 20, area.y + 91, action);
+            ActionMark(textX + 20, area.y + 95, action);
             actionName = GameCopy.Action(action);
         }
-        Text(R(textX + 48, area.y + 67, 272, 46), actionName, 22, white, false, true);
+        Text(R(textX + 48, area.y + 71, 272, 46), actionName, 22, white, false, true);
         if (change != 0 && reaction > 0)
         {
             float bounce = Mathf.Sin(Mathf.Clamp01((1 - reaction) * 3.5f) * Mathf.PI);
@@ -435,11 +470,12 @@ public sealed partial class ParamonGame
         else
             Plate(R(portrait.x + 13, portrait.yMax - 10, portrait.width - 26, 3), team, 1.5f);
 
-        Text(R(textX, area.y + 112, 105, 26), L.T("match.energy"), 19, white);
+        Text(R(textX, area.y + 116, 100, 26), L.T("match.energy"), 19, white);
         Color battery = energy <= 2 ? gold : team;
         for (int pip = 0; pip < BattleSimulation.MaxAmmo; pip++)
-            Plate(R(textX + 106 + pip * 12, area.y + 117, 9, 15), pip < energy ? battery : ink, 3, graphite);
-        Text(R(textX + 254, area.y + 110, 67, 30), $"{energy}/{BattleSimulation.MaxAmmo}", 21, battery, true,
+            Plate(R(textX + 102 + pip * 11 + (pip / 3) * 4, area.y + 121, 9, 16),
+                  pip < energy ? battery : ink, 3, graphite);
+        Text(R(textX + 247, area.y + 114, 70, 30), $"{energy}/{BattleSimulation.MaxAmmo}", 21, battery, true,
              true);
     }
 
@@ -473,6 +509,9 @@ public sealed partial class ParamonGame
         if (trail > hp)
             Plate(R(track.x, track.y, track.width * Mathf.Clamp01(trail / max), track.height), coral, 6);
         Plate(R(track.x, track.y, filled, track.height), team, 6, enamel);
+        for (int quarter = 1; quarter <= 3; quarter++)
+            Plate(R(track.x + track.width * quarter / 4 - 1, track.y, 2, track.height),
+                  new Color(.01f, .04f, .12f, .46f), 1);
         if (filled > 11)
         {
             Plate(R(track.x + 5, track.y + 1, filled - 10, 2), new Color(1, 1, 1, .34f), 1);

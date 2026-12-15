@@ -17,6 +17,7 @@ public sealed partial class ParamonGame : MonoBehaviour
         Dress,
         Settings,
         Enemies,
+        Showcase,
         Battle,
         Replay,
         Result,
@@ -82,15 +83,15 @@ public sealed partial class ParamonGame : MonoBehaviour
 
     private const string PlayerKey = "Paramon.Player.v1";
     private const string HistoryKey = "Paramon.Notebook.v1";
-    private readonly Color ink = new Color32(16, 21, 31, 255);
-    private readonly Color white = new Color32(251, 248, 242, 255);
-    private readonly Color muted = new Color32(195, 207, 217, 255);
-    private readonly Color slate = new Color32(62, 75, 92, 255);
-    private readonly Color orange = new Color32(255, 147, 48, 255);
+    private readonly Color ink = new Color32(10, 21, 38, 255);
+    private readonly Color white = new Color32(248, 251, 255, 255);
+    private readonly Color muted = new Color32(191, 214, 235, 255);
+    private readonly Color slate = new Color32(44, 71, 105, 255);
+    private readonly Color orange = new Color32(255, 153, 65, 255);
     private readonly Color gold = new Color32(255, 211, 68, 255);
     private readonly Color coral = new Color32(255, 137, 124, 255);
 
-    private readonly Color aqua = new Color32(94, 234, 210, 255);
+    private readonly Color aqua = new Color32(89, 244, 223, 255);
     private Page page;
     private Page returnFromHistory;
     private Page returnFromEnemies;
@@ -284,6 +285,8 @@ public sealed partial class ParamonGame : MonoBehaviour
         previewShotsPlayed = -1;
         if (destination == Page.Enemies && (page == Page.Settings || page == Page.Home))
             returnFromEnemies = page;
+        if (destination == Page.Enemies && page == Page.Showcase)
+            enemyRosterPage = enemy / EnemiesPerPage;
         if (destination == Page.Conditions)
             returnFromConditions = page;
         if (destination == Page.Batch && page != Page.BatchResult && page != Page.Conditions)
@@ -331,7 +334,7 @@ public sealed partial class ParamonGame : MonoBehaviour
         case Page.Dress:
             Stage.Show(0, -1, player.Outfit, dress: page == Page.Dress, home: page == Page.Home);
             if (page == Page.Dress)
-                Stage.FaceOutfit(dressSlot == 5);
+                Stage.FaceOutfit(dressSlot);
             break;
         case Page.Settings:
             Stage.Show(0, ActorModel.TrainingTarget, player.Outfit, arena: arena);
@@ -339,6 +342,9 @@ public sealed partial class ParamonGame : MonoBehaviour
             break;
         case Page.Multiplayer when multiplayer?.State == SessionState.Connected:
             UpdateRoomModels(multiplayer.State);
+            break;
+        case Page.Showcase:
+            Stage.Show(enemy + 1, -1, null, arena: arena, showcase: true);
             break;
         case Page.Enemies:
             ShowEnemy();
@@ -682,6 +688,7 @@ public sealed partial class ParamonGame : MonoBehaviour
                                                   : outcome == 0 ? L.T("game.draw")
                                                                  : L.T("game.defeat");
 
+    private readonly Color steelTint = new Color32(151, 191, 238, 255);
     private Color OutcomeColor(int outcome) => outcome == 1 ? orange : outcome == 0 ? gold : coral;
 }
 }

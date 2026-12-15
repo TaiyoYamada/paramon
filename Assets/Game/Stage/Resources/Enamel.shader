@@ -68,6 +68,32 @@ Shader "PARAMON/Ground"
                 half4 actor = tex2Dlod(_Actors,float4(uv + spread,0,1.9 + roughness.y * 1.3));
                 return deck + (actor.rgb - actor.a * deck) * strength;
             }
+            half3 turntable(float2 p, half3 deck, half grain)
+            {
+                float radius = length(p);
+                float width = max(.001, .53 * fwidth(radius));
+                float angle = atan2(p.y, p.x) / (2 * UNITY_PI);
+                float inner = 1 - smoothstep(.785 - width, .785 + width, radius);
+                float outer = 1 - smoothstep(.93 - width, .93 + width, radius);
+                half3 base = deck * half3(.42, .54, .70) + half3(.035, .065, .092) + grain * .048;
+                half3 surface = lerp(base * .54, base, inner);
+                float seam = min(abs(radius - .74), abs(radius - .892));
+                surface *= 1 - .78 * (1 - smoothstep(.004 - width, .004 + width, seam));
+                float bevel = abs(radius - .919);
+                surface += (1 - smoothstep(.009 - width, .009 + width, bevel))
+                         * (.13 + .26 * saturate(.5 + p.x - p.y)) * half3(.71, .87, 1);
+                float ring = abs(radius - .84);
+                float section = abs(frac(8 * angle + .5) - .5);
+                float lit = smoothstep(.04, .072, section);
+                float lamp = 1 - smoothstep(.017 - width, .017 + width, ring);
+                float ticks = 1 - smoothstep(.07, .21, abs(frac(64 * angle + .5) - .5));
+                float scale = 1 - smoothstep(.015 - width, .015 + width, abs(radius - .772));
+                surface += ticks * scale * .38;
+                half3 amber = half3(1, .43, .095);
+                half3 color = lerp(deck, surface, outer);
+                color += lit * (lamp * half3(.92, .52, .19) + amber * .28 * exp2(-21 * ring));
+                return color;
+            }
             fixed4 frag(Output i):SV_Target
             {
                 float2 p = i.world.xz;
@@ -80,12 +106,15 @@ Shader "PARAMON/Ground"
                 {
                     float2 uv = LaunchBayUV(i.world - _WorldSpaceCameraPos);
                     float3 floorColor = tex2D(_LaunchBay,uv).rgb;
-                    // 格納庫背景を焼いた Blender の日差しを床の XZ 平面に合わせる。
-                    float2 direction = float2(-.562,-.827);
+                    half2 grain = tex2D(_Noise,p*.48).gb - .5;
+                    float2 pedestal = dot(left,left) < dot(right,right) ? left : right;
+                    floorColor = turntable(pedestal, floorColor, grain.x);
+                    // 発着口から差し込む朝日と同じ方向に影を伸ばす。
+                    float2 direction = float2(-.139,-.990);
                     float cast = max(castShadow(left,direction,1.46,.50),castShadow(right,direction,1.46,.50));
-                    float contactShade = max(.24 * center, .31 * feet.y);
-                    floorColor *= 1 - float3(.27,.29,.32) * cast;
-                    floorColor = glint(floorColor,i.world,tex2D(_Noise,p*.48).gb - .5,.16);
+                    float contactShade = max(.31 * center, .42 * feet.y);
+                    floorColor *= 1 - float3(.37,.35,.28) * cast;
+                    floorColor = glint(floorColor,i.world,grain,.34);
                     floorColor *= 1 - contactShade;
                     floorColor *= 1 - feet.x * .63;
                     floorColor += float3(.09,.038,.015) * floorColor * feet.x * (1 - feet.x);
@@ -147,13 +176,14 @@ Shader "PARAMON/Ground"
                 ground += _Marker.rgb * ((.17 + .07*sin(_WindTime*1.6+along))*glow + .91*stripeLight) * gaps;
                 float contactShade = max(.39*center,.44*feet.y);
                 ground *= 1.-float3(1.,.97,.90)*max(cast*.24,directShadow*.38);
-                ground = glint(ground,i.world,marks.gb + .6 * scratches,.37 - .52 * polish);
+                ground = glint(ground,i.world,marks.gb + .6 * scratches,.47 - .52 * polish);
                 ground *= (1.-contactShade)*(1.-feet.x*.69);
                 half3 pulse = GroundPulse(i.world, normal, _ParamonPulseA, _ParamonLightA.rgb)
                             + GroundPulse(i.world, normal, _ParamonPulseB, _ParamonLightB.rgb);
                 ground += pulse * (1.77 + polish) * (1. - .34*feet.x);
                 float haze = smoothstep(7 - 1.5 * _Portrait,25,distance(_WorldSpaceCameraPos,i.world));
-                ground = lerp(ground,sky,haze*.28);
+                ground = lerp(ground,sky,haze*.35);
+                ground *= lerp(half3(.89, .94, 1), 1, haze);
                 return fixed4(ground,1);
             }
             ENDCG

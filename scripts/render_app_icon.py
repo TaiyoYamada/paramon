@@ -19,8 +19,8 @@ OUTPUT = Path(__file__).resolve().parents[1] / "Logs/ArtDirection/AppIcon"
 DESIGNS = {
     "portrait": {
         "camera": (0.74, 1.94, 2.03),
-        "target": (0.023, 1.721, 0.040),
-        "lens": 121,
+        "target": (0.035, 1.803, 0.040),
+        "lens": 94,
         "body": (0, -4, 5),
         "head": (-4, 2, -9),
         "arms": {},
@@ -138,8 +138,22 @@ def finish_helmet():
 
     amber = actor.material("amber")
     surface = amber.node_tree.nodes["Principled BSDF"]
-    surface.inputs["Emission Color"].default_value = (1.0, 0.19, 0.015, 1)
-    surface.inputs["Emission Strength"].default_value = 2.2
+    # 左右のセンサーごとに、中心から外周へ光量を落とす。
+    nodes = amber.node_tree.nodes
+    links = amber.node_tree.links
+    coordinates = nodes.new("ShaderNodeTexCoord")
+    distance = nodes.new("ShaderNodeVectorMath")
+    distance.operation = "DISTANCE"
+    distance.inputs[1].default_value = (0.5, 0.36, 0.55)
+    links.new(coordinates.outputs["Generated"], distance.inputs[0])
+    light = nodes.new("ShaderNodeValToRGB")
+    light.color_ramp.interpolation = "EASE"
+    light.color_ramp.elements[0].color = (1.0, 0.79, 0.30, 1)
+    light.color_ramp.elements[1].position = 0.69
+    light.color_ramp.elements[1].color = (0.39, 0.095, 0.007, 1)
+    links.new(distance.outputs["Value"], light.inputs["Fac"])
+    links.new(light.outputs["Color"], surface.inputs["Emission Color"])
+    surface.inputs["Emission Strength"].default_value = 2.65
 
 
 def greeting_hand(obj, rest):

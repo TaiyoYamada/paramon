@@ -61,8 +61,8 @@ public sealed partial class ParamonGame
             {
                 float v = y / 127f, u = x / 127f;
                 float edge = Mathf.Pow(Mathf.Abs(2 * u - 1), 3);
-                float opacity = edge * .16f + Mathf.Pow(1 - v, 5) * .59f + Mathf.Pow(v, 8) * .39f;
-                vignette[y * 128 + x] = new Color(.045f, .047f, .083f, opacity);
+                float opacity = edge * .25f + Mathf.Pow(1 - v, 5) * .62f + Mathf.Pow(v, 8) * .37f;
+                vignette[y * 128 + x] = new Color(.012f, .047f, .105f, opacity);
             }
         shade.SetPixels32(vignette);
         shade.Apply(false, true);
@@ -181,6 +181,8 @@ public sealed partial class ParamonGame
         float cap = Mathf.Round(Mathf.Min(39, rect.height * .235f) * saved.m00);
         const float edge = 39f / 256;
         GUI.matrix = Matrix4x4.identity;
+        var tint = GUI.color;
+        GUI.color *= steelTint;
         for (int row = 0; row < 3; row++)
         {
             float y = row == 0 ? screen.y : row == 1 ? screen.y + cap : screen.yMax - cap;
@@ -193,6 +195,7 @@ public sealed partial class ParamonGame
             GUI.DrawTextureWithTexCoords(R(screen.xMax - cap, y, cap, height), panel,
                                          R(1 - edge, v, edge, vHeight));
         }
+        GUI.color = tint;
         GUI.matrix = saved;
     }
 
@@ -209,10 +212,14 @@ public sealed partial class ParamonGame
         {
             int frame = (selected ? 1 : 0) + (pressed ? 2 : 0);
             Rect uv = R(0, .75f - .25f * frame, 1, .25f);
+            var tint = GUI.color;
+            if (!selected)
+                GUI.color *= steelTint;
             if (stretch)
                 Strip(area, sheet, uv, .05f, .05f);
             else
                 GUI.DrawTextureWithTexCoords(area, sheet, uv);
+            GUI.color = tint;
         }
         return pressed ? 3 : 0;
     }
@@ -288,7 +295,11 @@ public sealed partial class ParamonGame
                                   : 1;
         if (enabled && !down)
             rect = Rebound(rect);
+        var tint = GUI.color;
+        if (row == 0)
+            GUI.color *= steelTint;
         Strip(rect, keys, R(down ? .5f : 0, (6 - row) / 7f, .5f, 1f / 7), .15f, .15f);
+        GUI.color = tint;
         float margin = Mathf.Min(10, rect.height * .085f);
         return R(rect.x + margin, rect.y + rect.height * (down ? .08f : .01f), rect.width - margin * 2,
                  rect.height * .79f);
@@ -300,7 +311,7 @@ public sealed partial class ParamonGame
         bool clicked = enabled && Press(rect, color.HasValue, playSound);
         Color face = enabled ? color ?? slate : new Color32(46, 54, 68, 255);
         Rect content = Key(rect, face, enabled && Down(rect), enabled);
-        Color foreground = !enabled ? new Color32(145, 154, 165, 255) : face == slate ? white : ink;
+        Color foreground = !enabled ? new Color32(171, 181, 195, 255) : face == slate ? white : ink;
         ButtonTitle(content, label, size, foreground, symbol);
         return clicked;
     }
@@ -440,7 +451,11 @@ public sealed partial class ParamonGame
             GUI.color = previous;
             Portrait(window, model, crop: true);
         }
+        var frameTint = GUI.color;
+        if (!selected)
+            GUI.color *= steelTint;
         GUI.DrawTextureWithTexCoords(area, cartridges, R(0, selected ? 2f / 3 : 1f / 3, 1, 1f / 3));
+        GUI.color = frameTint;
         Text(R(window.x, area.y + area.height * .572f, window.width, area.height * .338f), name, size,
              selected ? ink : white, true, true);
         if (selected)

@@ -62,11 +62,11 @@ public sealed partial class ParamonGame
             if (index >= 0)
             {
                 var item = GameCopy.Settings[index];
-                Plate(R(33, 153, 440, 43), ink, 11);
-                Text(R(43, 153, 75, 42), L.T("notebook.settings"), 16, muted, true, true);
-                MoveIcon(R(122, 154, 40, 40), SettingIcons[index]);
-                Text(R(170, 153, 205, 42), item.Name, 19, white, false, true);
-                Text(R(377, 153, 86, 42), item.Format(latest.Settings.GetValue(index)), 21, gold, true, true);
+                Plate(R(33, 166, 440, 43), ink, 11);
+                Text(R(43, 166, 75, 42), L.T("notebook.settings"), 16, muted, true, true);
+                MoveIcon(R(122, 167, 40, 40), SettingIcons[index]);
+                Text(R(170, 166, 205, 42), item.Name, 19, white, false, true);
+                Text(R(377, 166, 86, 42), item.Format(latest.Settings.GetValue(index)), 21, gold, true, true);
             }
         }
         Panel(R(491, 10, 218, 72));
@@ -84,7 +84,10 @@ public sealed partial class ParamonGame
         if (Event.current.type == EventType.Repaint)
         {
             replayDesk ??= Resources.Load<Texture2D>("ReplayDesk");
+            var tint = GUI.color;
+            GUI.color *= steelTint;
             GUI.DrawTexture(replayPanel, replayDesk);
+            GUI.color = tint;
         }
         Text(R(52, 571, 173, 43), L.T("replay.hp_changes"), 23, white, false, true);
         Plate(R(238, 590, 24, 7), orange, 3);
@@ -161,7 +164,10 @@ public sealed partial class ParamonGame
         float seconds = result.Frames[index].Time;
         Rect caption = R(panelArea.center.x - 225, panelArea.y - 53, 450, 52);
         timecode ??= Resources.Load<Texture2D>("Timecode");
+        var tint = GUI.color;
+        GUI.color *= steelTint;
         GUI.DrawTexture(caption, timecode);
+        GUI.color = tint;
         Plate(R(caption.x + 23, caption.y + 22, 9, 9), gold, 4.5f);
         Text(R(caption.x + 34, caption.y + 5, 99, 41), L.F("replay.at_s", seconds), 20, gold, true, true);
 

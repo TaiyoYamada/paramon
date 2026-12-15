@@ -14,6 +14,8 @@ public sealed class ActorModel : MonoBehaviour
         public Vector3[] Pivots;
         public Vector3 RightHandTip;
         public float GroundRadius;
+        public float Height;
+        public float Clearance = float.MaxValue;
         public readonly List<Surface> Surfaces = new List<Surface>();
     }
 
@@ -66,6 +68,13 @@ public sealed class ActorModel : MonoBehaviour
     };
     // コオリウオの尾びれは、体を反らせたときに直立姿勢より外に出る。
     internal float GroundRadius => geometry[species].GroundRadius + (species == 7 ? .35f : 0);
+    internal float Height => geometry[species].Height;
+    internal float Clearance => geometry[species].Clearance;
+    internal float InspectionYaw => species switch { 2 or 7 or 9 or
+                                                     20 => 234,
+                                                     3 or 8 or 13 or
+                                                     18 => 201,
+                                                     _ => 211 };
     internal float BattleYaw => species == 23 ? -36 : 0;
     internal float DisplayYaw => species == 8 ? 235 : 227;
     internal float ContactSpace => species switch {
@@ -78,6 +87,7 @@ public sealed class ActorModel : MonoBehaviour
         28 => 1.14f,
         _ => 1.41f
     };
+    internal float ChestDepth => .37f + (ContactSpace - 1.14f) * .68f;
     internal bool Airborne => species == 7 || species == 8 || species == 10 || (species >= 11 && !FourLegged);
     bool FourLegged => species is 2 or 6 or 7 or 11 or 14 or 17 or 26;
 
@@ -111,6 +121,15 @@ public sealed class ActorModel : MonoBehaviour
 
         foreach (var surface in shape.Surfaces)
         {
+            // 素体の布は残し、衣装の表に飛び出す肩と太ももの装甲を外す。
+            if (model == 0 && outfit != null)
+            {
+                string joint = shape.Names[surface.Joint];
+                if (outfit.Length > 2 && outfit[2] == 1 && joint.EndsWith("Arm"))
+                    continue;
+                if (outfit.Length > 3 && outfit[3] == 2 && joint.EndsWith("Leg"))
+                    continue;
+            }
             var material = palette[surface.MaterialIndex];
             var part = new GameObject(material.name);
             part.transform.SetParent(nodes[surface.Joint], false);
@@ -198,10 +217,13 @@ public sealed class ActorModel : MonoBehaviour
             bool trouser = name.EndsWith("Trouser");
             byte finish = 0;
             // 同じ色でも衣装の布、岩、皮膚では表面の凹凸が異なる。
-            const int porcelain = 0, carbon = 1, black = 2, aluminum = 3, orange = 4, firstIris = 21;
+            const int porcelain = 0, carbon = 1, black = 2, aluminum = 3, orange = 4, amber = 5,
+                      firstIris = 21;
             if (species == 0)
             {
-                if (name == "Base2Scarf")
+                if (name.EndsWith("Eye") && material == amber)
+                    finish = 8;
+                else if (name == "Base2Scarf")
                     finish = 207;
                 else if (material == carbon && (sleeve || trouser || name == "Body" || name.EndsWith("Arm") ||
                                                 name.EndsWith("Leg")))
@@ -241,6 +263,8 @@ public sealed class ActorModel : MonoBehaviour
             {
                 vertices[k] = ReadPoint(reader);
                 Vector3 point = center + vertices[k];
+                shape.Height = Mathf.Max(shape.Height, point.y);
+                shape.Clearance = Mathf.Min(shape.Clearance, point.y);
                 radiusSquared = Mathf.Max(radiusSquared, point.x * point.x + point.z * point.z);
                 normals[k] = new Vector3(reader.ReadInt16(), reader.ReadInt16(), reader.ReadInt16()) / 32767;
                 // UVを持たないメッシュでも、凹凸の法線をStandardの接空間に戻せるようにする。
@@ -553,6 +577,11 @@ public sealed class ActorModel : MonoBehaviour
         bool home = action == "home";
         switch (action)
         {
+        case "inspect":
+            headYaw = 6 * Mathf.Sin(phase * 1.36f);
+            look = -2 + 2 * Mathf.Sin(phase * 1.7f);
+            twist = headYaw / 3;
+            break;
         case "home":
             float beat = Mathf.Repeat(phase, 23.8f);
             float wake = Mathf.SmoothStep(0, 1, (phase - .08f) / .69f);
@@ -592,7 +621,7 @@ public sealed class ActorModel : MonoBehaviour
             twist = -5 + (13 * followScan - 4 * adjust) * idle - 2 * wave + encouragement - promptFocus;
             look = Mathf.Lerp(12, 1, wake) + (-4 * scan + 8 * checkDeck - 3 * straighten) * idle + 11 * nod -
                    4 * notice;
-            headYaw = Mathf.Lerp(8, 24, wake) +
+            headYaw = Mathf.Lerp(8, 19, wake) +
                       (28 * scan - 4 * followScan - 25 * listen - 13 * checkDeck) * idle + 5 * notice +
                       8 * wave;
             headRoll = (5 * scan - 8 * listen + 3 * checkDeck) * idle - 3.5f * wave + 2 * encouragement;
@@ -607,8 +636,8 @@ public sealed class ActorModel : MonoBehaviour
                 HomeGesture(beat, 14.8f, .09f, .03f, .136f) + HomeGesture(beat, 19.75f, .077f, .013f, .12f) +
                 HomeGesture(beat, 22.17f, .074f, .02f, .12f);
             homeBlink *= 1 - attention;
-            arms = 1 + 2.5f * breath;
-            guard = -13 - 3 * breath;
+            arms = 5 + 2.5f * breath;
+            guard = -23 - 3 * breath;
             spread = 7 + 3 * wave;
             shoulder = 8 * adjust * idle;
             hip = wake * (1 - wave) * (1 - encouragement) * (1 - .72f * listen * idle);
@@ -629,10 +658,11 @@ public sealed class ActorModel : MonoBehaviour
             break;
         case "dress":
             float inspect = HomeGesture(reactionAge, 0, .14f, .10f, .31f);
-            look = -2;
-            arms = 2;
-            guard = -6;
-            spread = 18;
+            look = 1;
+            arms = 4 + 1.4f * breath;
+            guard = -13 - 1.4f * breath;
+            spread = 11;
+            weightX = .014f * breath;
             switch (outfitSlot)
             {
             case 0:
@@ -768,6 +798,17 @@ public sealed class ActorModel : MonoBehaviour
             followThrough =
                 17 * Mathf.Sin(reboundTime * 26) * (1 - Mathf.SmoothStep(0, 1, reboundTime / .36f));
             look = -4 * recoil + .22f * followThrough;
+            if (species == 0)
+            {
+                // 反動は肩で受け、視線を相手に残す。
+                tilt = 5 - 8 * recoil;
+                twist = -23 * release;
+                handLead = 20 + 18 * release;
+                handCurl = 6 * recoil;
+                handYaw = -11 * release;
+                look = 1 + 2 * recoil;
+                sink = .045f + .024f * recoil;
+            }
             break;
         case "ability":
             float burst =
@@ -885,7 +926,7 @@ public sealed class ActorModel : MonoBehaviour
             lean *= .6f;
             sink *= .66f;
         }
-        if (species == 29)
+        if (species == 29 && action != "inspect")
             twist -= phase * 145;
         Turn("Body", tilt, twist, lean + stride * 4);
         var weight = new Vector3(weightX, -.033f - sink + .008f * breath, weightZ);
@@ -923,7 +964,7 @@ public sealed class ActorModel : MonoBehaviour
                                               : action == "dodge";
             float center = species == 4 ? .16f : species == 5 ? .19f : .10f;
             float blink = blinkAction ? Mathf.SmoothStep(1, 0, Mathf.Abs(phase - center) / .095f) : 0;
-            if (action == "idle")
+            if (action == "idle" || action == "inspect")
             {
                 float period = species == 4 ? 4.12f : species == 5 ? 4.35f : 4.58f;
                 float idleCenter = species == 4 ? 1.70f : species == 5 ? 1.80f : 1.90f;
