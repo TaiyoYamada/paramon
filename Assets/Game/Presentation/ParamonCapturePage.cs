@@ -34,12 +34,17 @@ public sealed partial class ParamonGame
             Go(Page.Home);
             return;
         }
-        if (requestedPage.StartsWith("Clothes") && int.TryParse(requestedPage.Substring(7), out int slot) &&
-            slot >= 1 && slot <= GameCopy.Slots.Length)
+        bool inspect = requestedPage.StartsWith("Inspect");
+        if ((inspect || requestedPage.StartsWith("Clothes")) &&
+            int.TryParse(requestedPage.Substring(7), out int slot) && slot >= 1 &&
+            slot <= GameCopy.Slots.Length)
         {
             dressSlot = slot - 1;
-            player.Outfit = new[] { 2, 2, 2, 2, 2, 2 };
+            if (!inspect || slot != 2)
+                player.Outfit = new[] { 2, 2, 2, 2, 2, 2 };
             Go(Page.Dress);
+            if (inspect)
+                Stage.InspectOutfit(dressSlot);
             return;
         }
         if (requestedPage.StartsWith("Duel") && int.TryParse(requestedPage.Substring(4), out int duel) &&
@@ -73,6 +78,14 @@ public sealed partial class ParamonGame
             enemy = move - 1;
             Go(Page.Enemies);
             PlayMovePreview();
+            return;
+        }
+        if (requestedPage.StartsWith("Showcase") && int.TryParse(requestedPage.Substring(8), out int view) &&
+            view >= 1 && view <= GameCopy.Models.Length)
+        {
+            enemy = view - 1;
+            arena = enemy % GameCopy.Arenas.Length;
+            Go(Page.Showcase);
             return;
         }
         if (requestedPage.StartsWith("Model") && int.TryParse(requestedPage.Substring(5), out int model) &&
@@ -601,7 +614,9 @@ public sealed partial class ParamonGame
                     "Melee" => frame.PlayerAction == BattleAction.Melee &&
                                battle.Frames[i - 1].PlayerAction != BattleAction.Melee,
                     "Evading" => frame.PlayerAction == BattleAction.Dodge,
-                    "Impact" => frame.PlayerHit || frame.EnemyHit,
+                    // ガードでダメージが減った瞬間は「ガード」の見本と重なる。
+                    "Impact" => frame.PlayerHit && frame.PlayerAction != BattleAction.Guard ||
+                                frame.EnemyHit && frame.EnemyAction != BattleAction.Guard,
                     "Guard" =>
                         frame.PlayerAction == BattleAction.Guard && before.PlayerAction == BattleAction.Guard,
                     "Heal" =>

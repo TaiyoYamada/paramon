@@ -4,15 +4,16 @@ cd "$(dirname "$0")/.."
 folder=${1:-"$HOME/Desktop/PARAMON 7/キャラクター"}
 mkdir -p "$folder" Logs
 folder=$(cd "$folder" && pwd)
-models=(岩の巨人 マシンウルフ ドラゴン マメバナ アンドロイド トゲバチ コオリウオ ハヤブサ レックス エイリアン カニ クラゲ マンタ サソリ キノコ コブラ カメ コウモリ イカ サメ ランタン ドリル マグネット コマ サボテン ユニコーン オバケ スライム トルネード 時計フクロウ)
+source scripts/capture-pages
 page=Model
 case ${2:-} in
     attacks) page=Attack ;;
     moves) page=Move ;;
+    showcase) page=Showcase ;;
     opening) page=Duel ;;
 esac
-for i in "${!models[@]}"; do
-    printf -v image '%s/%02d-%s.png' "$folder" "$((i+1))" "${models[$i]}"
+for i in "${!rival_labels[@]}"; do
+    printf -v image '%s/%02d-%s.png' "$folder" "$((i+1))" "${rival_labels[$i]}"
     Builds/Paramon.app/Contents/MacOS/PARAMON -screen-fullscreen 0 -screen-width 1180 -screen-height 820 -paramonPage "${page}$((i+1))" -paramonCapture "$image" -logFile "$PWD/Logs/${page}-$i.log"
     test -s "$image"
 done

@@ -1,3 +1,5 @@
+rival_labels=(岩の巨人 マシンウルフ ドラゴン マメバナ アンドロイド トゲバチ コオリウオ ハヤブサ レックス エイリアン カニ クラゲ マンタ サソリ キノコ コブラ カメ コウモリ イカ サメ ランタン ドリル マグネット コマ サボテン ユニコーン オバケ スライム トルネード 時計フクロウ)
+
 # Mac版とiPad版で同じ順番に並べる。
 select_capture_pages() {
     case "$1" in
@@ -24,6 +26,14 @@ select_capture_pages() {
         effects)
             pages=(Salvo Guard Impact Heal Refill Fire Ice Lightning Melee Evading Charge Opening)
             labels=(弾の軌跡 ガード 命中 回復 エネルギー補充 炎 氷 雷 直接攻撃 回避 ためる 開幕)
+            ;;
+        showcase)
+            pages=(Showcase{1..30})
+            labels=("${rival_labels[@]}")
+            ;;
+        inspect)
+            pages=(Inspect{1..6})
+            labels=(帽子 顔 上着 ズボン 靴 背中)
             ;;
         clothes)
             pages=(Clothes{1..6} Plain DressLeft DressRight)
