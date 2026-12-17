@@ -10,6 +10,7 @@ internal static class BattleChecks
 {
     internal static void Run()
     {
+        PlaybackChecks.Run();
         var fields = typeof(BattleSettings)
                          .GetFields(BindingFlags.Public | BindingFlags.Instance)
                          .Where(f => f.FieldType == typeof(float))
