@@ -480,6 +480,8 @@
     {"key": "match.arena_choice_won_t_affect", "text": "［強{つよ}］さはどこでも［同{おな}］じ"},
     {"key": "match.x_speed", "text": "{0}［倍{{ばい}}］"},
     {"key": "match.skip_to_results", "text": "［結果{けっか}］へスキップ"},
+    {"key": "match.confirm_skip", "text": "［途中{とちゅう}］をとばして［結果{けっか}］を［見{み}］る？"},
+    {"key": "match.go_to_results", "text": "［結果{けっか}］を［見{み}］る"},
     {"key": "match.shot", "text": "の［弾{たま}］"},
     {"key": "match.energy", "text": "エネルギー"},
     {"key": "match.battle_results", "text": "バトルの［結果{けっか}］"},

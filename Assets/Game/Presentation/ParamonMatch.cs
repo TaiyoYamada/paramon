@@ -301,11 +301,28 @@ public sealed partial class ParamonGame
         }
         else if (!finishing)
         {
-            if (Button(R(28, 752, 237, 70), L.F("match.x_speed", speed), speed > 1 ? gold : slate, 23,
-                       symbol: speed == 1 ? ButtonIcon.NormalSpeed : ButtonIcon.FastSpeed))
-                speed = NextBattleSpeed(speed);
-            if (Button(R(892, 752, 280, 70), L.T("match.skip_to_results"), null, 22, symbol: ButtonIcon.Skip))
-                FinishBattle();
+            bool openingComplete = openingAge >= OpeningDuration;
+            if (battlePlayback.SkipPending)
+            {
+                Plate(R(345, 312, 510, 221), new Color32(19, 27, 40, 247), 16, enamel);
+                Text(R(375, 330, 450, 70), L.T("match.confirm_skip"), 27, white, true, true);
+                if (Button(R(381, 443, 199, 61), L.T("presets.cancel"), null, 23))
+                    battlePlayback.CancelSkip();
+                if (Button(R(604, 443, 215, 61), L.T("match.go_to_results"), gold, 23) &&
+                    battlePlayback.ConfirmSkip(openingComplete, elapsed, finishing))
+                    FinishBattle();
+            }
+            else
+            {
+                if (Button(R(28, 752, 237, 70), L.F("match.x_speed", speed), speed > 1 ? gold : slate, 23,
+                           symbol: speed == 1 ? ButtonIcon.NormalSpeed : ButtonIcon.FastSpeed))
+                    speed = NextBattleSpeed(speed);
+                // ひとり・再戦・ローカルで使う右下の開始位置と、結果への操作を分離する。
+                if (BattlePlayback.CanSkip(openingComplete, elapsed, finishing) &&
+                    Button(R(286, 752, 280, 70), L.T("match.skip_to_results"), null, 22,
+                           symbol: ButtonIcon.Skip))
+                    battlePlayback.RequestSkip(openingComplete, elapsed, finishing);
+            }
         }
     }
 

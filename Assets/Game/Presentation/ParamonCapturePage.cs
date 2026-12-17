@@ -223,6 +223,10 @@ public sealed partial class ParamonGame
             player.Settings.SetStep(5, 8);
             CaptureBattle(requestedPage);
             break;
+        case "SkipConfirm":
+            CaptureBattle("Battle");
+            battlePlayback.RequestSkip(true, elapsed, finishing);
+            break;
         case "Battle2x":
         case "Battle3x":
             CaptureBattle("Battle");

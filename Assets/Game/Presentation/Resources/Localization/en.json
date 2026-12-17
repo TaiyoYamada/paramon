@@ -480,6 +480,8 @@
     {"key": "match.arena_choice_won_t_affect", "text": "Arena choice won't affect stats"},
     {"key": "match.x_speed", "text": "{0}× Speed"},
     {"key": "match.skip_to_results", "text": "Skip to Results"},
+    {"key": "match.confirm_skip", "text": "Skip the rest of the battle?"},
+    {"key": "match.go_to_results", "text": "See Results"},
     {"key": "match.shot", "text": " Shot"},
     {"key": "match.energy", "text": "Energy"},
     {"key": "match.battle_results", "text": "Battle Results"},

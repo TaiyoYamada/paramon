@@ -152,7 +152,9 @@ public sealed partial class ParamonGame : MonoBehaviour
     private int speed = 1;
     private const float OpeningDuration = .90f;
     private float OpeningAge { get; set; } = OpeningDuration;
-    private float battleStart;
+    private readonly BattlePlayback battlePlayback = new BattlePlayback();
+    private bool openingPresented;
+    private bool applicationPaused;
     private float entered;
     private float elapsed;
     private bool capture;
@@ -259,8 +261,17 @@ public sealed partial class ParamonGame : MonoBehaviour
         PlayerPrefs.Save();
     }
 
+    private void OnApplicationFocus(bool focused)
+    {
+        if (!capture)
+            battlePlayback.Suspend();
+    }
+
     private void OnApplicationPause(bool paused)
     {
+        applicationPaused = paused;
+        if (!capture)
+            battlePlayback.Suspend();
         if (!paused)
             return;
         StopEnemyMoveSound();
@@ -479,25 +490,26 @@ public sealed partial class ParamonGame : MonoBehaviour
             return;
         }
 
+        if (applicationPaused || !Application.isFocused)
+        {
+            battlePlayback.Suspend();
+            return;
+        }
+        // Unityの描画に対応したゲーム時間で再生する。復帰時の壁時計の飛びは加えない。
+        float displayDelta = battlePlayback.FrameDelta(Time.deltaTime);
         if (OpeningAge < OpeningDuration)
         {
-            // 会場の初回読み込みで対峙の時間を使い切らないよう、最初の更新で時計を合わせる。
-            if (battleStart < 0)
+            if (!openingPresented)
             {
-                battleStart = now;
+                openingPresented = true;
                 PlayOpening();
             }
-            OpeningAge = Mathf.Min(now - battleStart, OpeningDuration);
+            OpeningAge = Mathf.Min(OpeningAge + displayDelta, OpeningDuration);
             Stage.LineUp(OpeningAge / OpeningDuration);
-            if (OpeningAge >= OpeningDuration)
-                battleStart = now;
             return;
         }
 
-        elapsed =
-            Mathf.Min(elapsed + (now - battleStart) * speed * (result.Duration - elapsed <= .55f ? .45f : 1f),
-                      result.Duration);
-        battleStart = now;
+        elapsed = BattlePlayback.Advance(elapsed, result.Duration, displayDelta, speed);
         int previousFrameIndex = frameIndex;
         while (frameIndex + 1 < result.Frames.Count && result.Frames[frameIndex + 1].Time <= elapsed)
             frameIndex++;
@@ -511,8 +523,7 @@ public sealed partial class ParamonGame : MonoBehaviour
     {
         if (finishing)
             return;
-        if (OpeningAge < OpeningDuration)
-            meter.Stop();
+        battlePlayback.CancelSkip();
         OpeningAge = OpeningDuration;
         elapsed = result.Duration;
         frameIndex = result.Frames.Count - 1;
@@ -551,7 +562,8 @@ public sealed partial class ParamonGame : MonoBehaviour
         elapsed = 0;
         speed = 1;
         OpeningAge = capture ? OpeningDuration : 0;
-        battleStart = -1;
+        openingPresented = false;
+        battlePlayback.Reset();
         raisedFeet = 0;
         lastLanding = float.NegativeInfinity;
         Go(Page.Battle);
