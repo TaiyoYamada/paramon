@@ -17,6 +17,12 @@ internal sealed class Landscape
     readonly Mesh ferryMesh;
     readonly Material hull;
     readonly Texture2D launchBay;
+    readonly Material trafficPaint;
+    readonly MeshFilter traffic;
+    readonly Mesh[] fleets = new Mesh[3];
+    static readonly Color[] Mist = { new Color32(180, 214, 231, 76), new Color32(46, 36, 85, 81),
+                                     new Color32(31, 140, 166, 63) };
+    static readonly float[] Drift = { 1.24f, -.81f, .32f };
     bool indoor;
     int location = -1;
     static readonly string[] Views = { "GrasslandSky", "RuinsSky", "FallsSky" };
@@ -67,6 +73,14 @@ internal sealed class Landscape
         renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         renderer.receiveShadows = false;
 
+        traffic = new GameObject("Sky traffic").AddComponent<MeshFilter>();
+        traffic.transform.SetParent(root, false);
+        trafficPaint = new Material(Resources.Load<Shader>("SkyTrafficSurface"));
+        var fleet = traffic.gameObject.AddComponent<MeshRenderer>();
+        fleet.sharedMaterial = trafficPaint;
+        fleet.shadowCastingMode = ShadowCastingMode.Off;
+        fleet.receiveShadows = false;
+
         ferry = new GameObject("Skyport shuttle");
         ferry.transform.SetParent(root, false);
         ferryMesh = SkyFerry.Build();
@@ -87,6 +101,7 @@ internal sealed class Landscape
         {
             indoor = inBay;
             edge.SetActive(!indoor);
+            traffic.gameObject.SetActive(!indoor);
             ferry.SetActive(indoor);
             RenderSettings.reflectionIntensity = indoor ? .98f : 0;
             sky.SetFloat("_Indoor", indoor ? 1 : 0);
@@ -102,6 +117,11 @@ internal sealed class Landscape
         if (indoor || location == index)
             return;
         location = index;
+        if (!fleets[index])
+            fleets[index] = SkyTraffic.Build(index);
+        traffic.sharedMesh = fleets[index];
+        trafficPaint.SetColor("_Mist", Mist[index]);
+        ground.SetFloat("_Habitat", index);
         sky.mainTexture = Resources.Load<Texture2D>(Views[index]);
         sky.SetFloat("_Habitat", index);
         if (index == 2)
@@ -151,6 +171,19 @@ internal sealed class Landscape
         Vector3[] approachLight = { new Vector3(.027f, 15.273f, .68f), new Vector3(.059f, 15.273f, .87f),
                                     new Vector3(.073f, 15.283f, .79f), new Vector3(.024f, 15.287f, .56f) };
 
+        Vector3[] tower = { new Vector3(.03f, 15.95f, .61f),   new Vector3(.79f, 15.68f, .91f),
+                            new Vector3(1.23f, 15.78f, 1.12f), new Vector3(1.28f, 16.03f, 1.28f),
+                            new Vector3(1.06f, 16.35f, .87f),  new Vector3(.04f, 16.58f, .65f) };
+        Vector3[] band = { new Vector3(.82f, 15.65f, .66f), new Vector3(.94f, 15.67f, 1.14f),
+                           new Vector3(1.01f, 15.69f, .92f), new Vector3(1.02f, 15.86f, .6f),
+                           new Vector3(.82f, 15.82f, .48f) };
+        Vector3[] strip = { new Vector3(.592f, 15.74f, .70f), new Vector3(.634f, 15.73f, 1.07f),
+                            new Vector3(.645f, 15.80f, .9f), new Vector3(.586f, 15.8f, .58f) };
+        Vector3[] cap = { new Vector3(1.07f, 15.677f, .85f),   new Vector3(1.224f, 15.71f, .95f),
+                          new Vector3(1.303f, 15.795f, 1.24f), new Vector3(1.303f, 16.03f, 1.10f),
+                          new Vector3(1.22f, 16.13f, .71f),    new Vector3(1.15f, 16.06f, .52f) };
+        Vector3[] collar = { new Vector3(.746f, 15.62f, .67f), new Vector3(.775f, 15.592f, 1.17f),
+                             new Vector3(.797f, 15.59f, .95f), new Vector3(.809f, 15.78f, .80f) };
         const float corner = 15.6f;
         for (int side = 0; side < 4; side++)
         {
@@ -217,6 +250,15 @@ internal sealed class Landscape
                 Extrude(upright, x - .094f, x + .094f, shell, taper: .065f);
                 Extrude(latch, x - .192f, x + .192f, titanium, taper: .20f);
                 Extrude(approachLight, x - .82f, x + .82f, lens);
+                if (i % 3 == 2)
+                {
+                    Extrude(tower, x - .58f, x + .58f, shell, taper: .19f);
+                    Extrude(cap, x - .32f, x + .32f, titanium);
+                    Extrude(collar, x - .43f, x + .43f, titanium);
+                    Extrude(band, x - .368f, x + .368f, lens, taper: .09f);
+                }
+                else
+                    Extrude(strip, x - 1.03f, x + 1.03f, lens);
                 if (i % 3 == 1)
                 {
                     float beacon = x + .88f;
@@ -250,7 +292,11 @@ internal sealed class Landscape
         sky.SetFloat("_Portrait", strength);
         ground.SetFloat("_Portrait", strength);
         if (!indoor)
+        {
+            traffic.transform.localRotation = Quaternion.Euler(0, time * Drift[location], 0);
+            trafficPaint.SetFloat("_WindTime", time);
             return;
+        }
 
         // 奥から手前へゆるく旋回する。両端は窓の外なので、次の便との切り替えは見えない。
         float flight = Capture.MotionTime >= 0 ? Capture.MotionTime : Capture.Still ? 2.98f : time;
@@ -274,6 +320,10 @@ internal sealed class Landscape
     {
         mirror.targetTexture = null;
         Object.Destroy(actors);
+        foreach (Mesh fleet in fleets)
+            if (fleet)
+                Object.Destroy(fleet);
+        Object.Destroy(trafficPaint);
         Object.Destroy(ferryMesh);
         Object.Destroy(hull);
     }

@@ -129,6 +129,8 @@ for relative in (
     "Game/Stage/Resources/Ruins.png",
     "Game/Stage/Resources/Falls.png",
     "Game/Actors/Resources/ActorSurface.shader",
+    "Game/Actors/Resources/RivalRelief.cginc",
+    "Game/Actors/Resources/RivalRelief.png",
     "Game/Actors/Resources/rock_face_diff_1k.jpg",
     "Artwork/AppIcon.png",
     "Artwork/FirstFrame.png",
@@ -151,6 +153,28 @@ for relative in (
             errors.append(
                 f"{relative} は{size[0]}×{size[1]}の8bit RGB画像ではありません"
             )
+    elif resource.name == "RivalRelief.png":
+        with resource.open("rb") as stream:
+            header = stream.read(26)
+        if header[:8] != b"\x89PNG\r\n\x1a\n" or struct.unpack(
+            ">IIBB", header[16:26]
+        ) != (1024, 1024, 8, 6):
+            errors.append(
+                f"{relative} は4種の高さを記録した1024×1024のRGBA画像ではありません"
+            )
+        importer = Path(f"{resource}.meta").read_text()
+        for setting in (
+            "sRGBTexture: 0",
+            "enableMipMap: 1",
+            "wrapU: 0",
+            "wrapV: 0",
+            "alphaIsTransparency: 0",
+            "alphaUsage: 1",
+        ):
+            if setting not in importer:
+                errors.append(
+                    f"{relative} の高さマップの取込設定が非対応です: {setting}"
+                )
     elif resource.name == "Opening.png":
         with resource.open("rb") as stream:
             header = stream.read(26)
@@ -258,9 +282,16 @@ for number in range(32):
         materials = int.from_bytes(stream.read(2), "little")
         palette = stream.read(15 * materials)
         if number == 0:
-            shared_palette = palette
-        elif palette != shared_palette:
-            errors.append(f"{path} の色と材質が共通パレットと異なります")
+            hero_palette = palette
+        elif number == 31:
+            if palette != hero_palette:
+                errors.append(
+                    f"{path} の色と材質が主人公と同じ基本パレットではありません"
+                )
+        elif number == 1:
+            rival_palette = palette
+        elif palette != rival_palette:
+            errors.append(f"{path} の色と材質が相手用の共通パレットと異なります")
         parts = int.from_bytes(stream.read(2), "little")
         openness = set()
         pigments = set()

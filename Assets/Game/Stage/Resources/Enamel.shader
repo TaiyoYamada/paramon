@@ -28,7 +28,7 @@ Shader "PARAMON/Ground"
             float4 _Color, _Marker;
             float4 _Left, _Right;
             float4 _FootA, _FootB, _FootC, _FootD, _RearLeft, _RearRight;
-            float _WindTime;
+            float _WindTime, _Habitat;
             float _Portrait;
             struct Output { float4 pos:SV_POSITION; float3 world:TEXCOORD0; SHADOW_COORDS(1) };
             Output vert(appdata_base v)
@@ -92,6 +92,12 @@ Shader "PARAMON/Ground"
                 half3 amber = half3(1, .43, .095);
                 half3 color = lerp(deck, surface, outer);
                 color += lit * (lamp * half3(.92, .52, .19) + amber * .28 * exp2(-21 * ring));
+                // 細い走行灯が外周の琥珀色の区画をなぞる。
+                float path = abs(frac(angle - _WindTime * .087 + .5) - .5);
+                float signal = 1 - smoothstep(.009, .105, path);
+                float pilot = 1 - smoothstep(.009 - width, .009 + width, abs(radius - .882));
+                color += half3(.32,.93,1.) * pilot * lit * (.22 + .72 * signal);
+                color += half3(.29,.43,.35) * lamp * signal;
                 return color;
             }
             fixed4 frag(Output i):SV_Target
@@ -174,6 +180,34 @@ Shader "PARAMON/Ground"
                 float gaps = smoothstep(.12,.16,abs(frac(along*.31)-.5));
                 ground *= 1.-slot*.69;
                 ground += _Marker.rgb * ((.17 + .07*sin(_WindTime*1.6+along))*glow + .91*stripeLight) * gaps;
+                // 競技場の測距環。距離や勝敗には関係のない塗装なので技の予告より低い輝度にする。
+                float r = length(p);
+                float ring = abs(r - 3.42);
+                float rim = 1 - smoothstep(.145 - wide,.145 + wide,ring);
+                float border = 1 - smoothstep(.014 - wide,.021 + wide,abs(ring-.137));
+                float2 radial = abs(p) / max(r,.001);
+                float flank = max(radial.x,radial.y);
+                float sector = min(radial.x,radial.y);
+                float accent = smoothstep(.963,.968,flank);
+                float notch = abs(frac(sector * 19 + .5) - .5);
+                float tick = 1 - smoothstep(.08,.19,notch);
+                float scales = tick * rim * visible;
+                float enamel = (1 - smoothstep(.073 - wide,.073 + wide,ring)) * accent;
+                float lanes = abs(r - 3.04);
+                float inset = (1-smoothstep(.013-wide,.019+wide,lanes)) * smoothstep(.03,.05,sector);
+                ground *= 1 - .30 * rim;
+                ground = lerp(ground,_Marker.rgb, (.38 * border + .21 * scales + .55 * enamel + .23 * inset) * visible);
+                UNITY_BRANCH if (r < 1.14)
+                {
+                    float2 panel = abs(p);
+                    float wings = abs(panel.x + panel.y * .75 - .64);
+                    float logo = (1 - smoothstep(.067-wide,.078+wide,wings)) * (1-smoothstep(.58,.61,panel.y));
+                    float medallion = 1 - smoothstep(.035-wide,.04+wide,abs(r - .94));
+                    float engraving = _Habitat < .5 ? logo : (_Habitat < 1.5 ?
+                        1 - smoothstep(.027-wide,.038+wide,abs(length(float2(p.x + p.y * .6,p.y * 2)) - .72)) :
+                        1 - smoothstep(.036-wide,.045+wide,abs(abs(p.y + .12 * sin(p.x * 7)) - .16)));
+                    ground = lerp(ground, _Marker.rgb, (.25 * medallion + .29 * engraving * (1-smoothstep(.7,.86,r))) * visible);
+                }
                 float contactShade = max(.39*center,.44*feet.y);
                 ground *= 1.-float3(1.,.97,.90)*max(cast*.24,directShadow*.38);
                 ground = glint(ground,i.world,marks.gb + .6 * scratches,.47 - .52 * polish);

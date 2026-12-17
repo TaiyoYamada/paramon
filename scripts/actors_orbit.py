@@ -87,80 +87,40 @@ def eye(
     yaw=0,
     pinch=0.38,
     pupil=(0.59, 0.75),
-    glint=None,
+    glint="porcelain",
 ):
     x, y, z = center
     width, lower, upper = size
     surround, recess, iris = tones
     yaw = math.radians(yaw)
+    from rival_eyes import lens
 
-    def surface(
-        name,
-        pigment,
-        rings,
-        aperture=(1.0, 1.0),
-        gaze=0.0,
-        lift=0.0,
-        shape=pinch,
-        segments=40,
-    ):
-        vertices = []
-        for radius, depth in rings:
-            for step in range(segments):
-                theta = step * math.tau / segments
-                c, s = math.cos(theta), math.sin(theta)
-                u = width * (gaze + radius * aperture[0] * c)
-                v = (upper if s > 0 else lower) * s
-                v *= aperture[1] * radius * (1 - shape * c * c)
-                vertices.append(
-                    (
-                        x + side * u * math.cos(yaw),
-                        y + v + pitch * u + lift * upper,
-                        z + depth * width - u * math.sin(yaw),
-                    )
-                )
-        faces = [tuple(reversed(range(segments)))]
-        for row in range(len(rings) - 1):
-            for step in range(segments):
-                a = row * segments + step
-                b = row * segments + (step + 1) % segments
-                faces.append((a, b, b + segments, a + segments))
-        faces.append(tuple(range(len(vertices) - segments, len(vertices))))
-        if side < 0:
-            faces = [tuple(reversed(face)) for face in faces]
-        mesh(name, "Head", pigment, vertices, faces, True)
-
-    # 骨格側は眼の縁から離れるほど埋め、眼全体が球として浮き出るのを防ぐ。
-    surface(
-        "Orbital ridge",
+    iris = iris.removeprefix("iris_")
+    mechanical = surround in ("amber", "carbon")
+    style = (
+        "signal"
+        if mechanical
+        else "natural"
+        if surround in ("sand", "porcelain")
+        else "stamp"
+    )
+    height = max((lower + upper) * 0.50, width * (0.62 if mechanical else 0.66))
+    ellipse(
+        "Soft orbital rim",
+        "Head",
         surround,
-        [(1.38, -0.74), (1.33, -0.32), (1.13, 0.10), (1.0, 0.16), (0.95, -0.16)],
+        (x, y - 0.012, z - width * 0.10),
+        (width * 2.27, height * 2.23, width * 0.50),
+        side * pitch * 10,
     )
-    surface("Eye aperture", recess, [(1.02, -0.24), (1.00, 0.105), (0.025, 0.10)])
-    surface(
-        "Curved iris",
+    lens(
+        (x, y, z + width * 0.14),
+        (width * 0.91, height),
         iris,
-        [(0.92, 0.056), (0.91, 0.15), (0.72, 0.241), (0.38, 0.30), (0.02, 0.32)],
+        yaw=side * math.degrees(yaw) * 0.73,
+        tilt=side * pitch * 0.23,
+        style=style,
     )
-    surface(
-        "Pupil",
-        "black",
-        [(1.0, 0.17), (1.0, 0.292), (0.67, 0.335), (0.02, 0.345)],
-        pupil,
-        -0.065,
-        shape=pinch * 0.26,
-    )
-    if glint:
-        surface(
-            "Optical reflection",
-            glint,
-            [(1.0, 0.321), (0.93, 0.348), (0.03, 0.356)],
-            (0.13, 0.145),
-            -0.075 - side * 0.18,
-            lift=0.24,
-            shape=0.14,
-            segments=16,
-        )
 
 
 def lantern():
@@ -252,7 +212,7 @@ def lantern():
             pitch=0.12,
             yaw=15,
             pupil=(0.51, 0.65),
-            glint="iris_gold",
+            glint="porcelain",
         )
     for side, name in [(-1, "LeftArm"), (1, "RightArm")]:
         joint(name, "Body", (side * 0.58, 1.02, 0.08))

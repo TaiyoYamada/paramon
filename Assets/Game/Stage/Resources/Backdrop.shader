@@ -37,7 +37,18 @@ Shader "PARAMON/Horizon"
             {
                 float3 ray = normalize(i.direction);
                 if (_Indoor > .5)
-                    return tex2D(_MainTex,LaunchBayUV(ray));
+                {
+                    float2 bayUV = LaunchBayUV(ray);
+                    half3 bay = tex2D(_MainTex,bayUV).rgb;
+                    float2 source = bayUV - float2(.612,.638);
+                    source.x *= 1.78;
+                    half halo = saturate(1. - dot(source,source) * 8.5);
+                    float column = source.x - .46 * source.y;
+                    half shaft = tex2D(_Noise,float2(column * .36 + _WindTime * .004, .25)).r;
+                    half sunlight = halo * halo * (.35 + .65 * smoothstep(.25,.66,shaft));
+                    bay += half3(.135,.069,.029) * sunlight;
+                    return half4(bay,1);
+                }
                 // 焼き込みの基準は地上2.1 m。遠景の手前を半径140 mに置き、カメラの移動に合わせる。
                 float3 eye = _WorldSpaceCameraPos - float3(0,2.1,0);
                 float along = dot(eye,ray);
@@ -71,6 +82,14 @@ Shader "PARAMON/Horizon"
                     panorama = (panorama - .36) * 1.13 + float3(.34,.385,.42);
                     panorama += float3(.21,.10,.02) * smoothstep(.52,.85,luma);
                 }
+                // 薄い大気を地平線の近くに集める。軌道上では星雲を紫、滝の水煙は青緑に寄せる。
+                half horizon = saturate(1 - abs(view.y + .035) * 5.);
+                half3 haze = _Habitat < .5 ? half3(.99,.82,.52) :
+                    (_Habitat < 1.5 ? half3(.40,.22,.73) : half3(.13,.68,.67));
+                half clouds = tex2Dgrad(_Noise, float2(uv.x * 12. - _WindTime*.006,uv.y * .95),
+                                        dx * float2(12,.95),dy * float2(12,.95)).r;
+                half density = (.045 + .19 * smoothstep(.26,.68,clouds)) * horizon * horizon;
+                panorama = lerp(panorama,haze,density);
                 float light = pow(saturate(dot(ray,normalize(float3(.36,.20,.91)))),8);
                 float3 portraitAir = _Habitat < .5 ? float3(.83,.78,.61) :
                     (_Habitat < 1.5 ? float3(.26,.22,.43) : float3(.24,.50,.55));

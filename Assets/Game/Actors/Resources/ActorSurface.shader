@@ -8,6 +8,8 @@ Shader "Paramon/ActorSurface"
         _EmissionColor ("Emission", Color) = (0,0,0,0)
         [HideInInspector] _ParamonActorNoise ("Grain", 2D) = "gray" {}
         _Strata ("Basalt", 2D) = "gray" {}
+        [HideInInspector] _RivalRelief ("Rival engraving", 2D) = "gray" {}
+        [HideInInspector] _CourierFill ("Courier fill", Float) = 0
         [HideInInspector] _Visor ("Visor", Float) = 0
     }
     SubShader
@@ -19,6 +21,7 @@ Shader "Paramon/ActorSurface"
         #pragma target 3.0
         #include "../../Stage/Resources/PulseLight.cginc"
         #include "../../Stage/Resources/Vista.cginc"
+        #include "RivalRelief.cginc"
 
         half4 _Color;
         half _Metallic;
@@ -27,6 +30,7 @@ Shader "Paramon/ActorSurface"
         sampler2D _Strata;
         sampler2D _ParamonActorNoise;
         half _Visor;
+        half _CourierFill;
         half3 _ParamonRim;
         float _ParamonIgnition;
         float _ParamonClothTime;
@@ -184,12 +188,26 @@ Shader "Paramon/ActorSurface"
                     paint *= 1 + .095 * surface + .055 * abrasion;
                     smoothness += .10 * grain - lerp(.15, .24, metal) * abrasion;
                     half cell = noise.a - .53;
-                    paint *= 1 + organic * (.29 * mottling + .13 * grain + (.08 + .18 * scales) * cell);
+                    paint *= 1 + organic * (.07 * mottling + .03 * grain + .025 * cell);
                     metallic *= 1 - .67 * organic;
                     smoothness += organic * (.12 * cell - .088 - .048 * scales);
-                    height = lerp(.00038, .00095, organic) * surface;
-                    height += organic * (.00045 + .00105 * scales) * cell;
+                    height = lerp(.00022, .00013, organic) * surface;
+                    height += organic * .00009 * cell;
+                    // ロボットの焼付け塗装に微細な粒と擦り傷を重ねる。
+                    UNITY_BRANCH
+                    if (_CourierFill > .01)
+                    {
+                        half wear = smoothstep(.54, .76, noise.g + .23 * noise.r);
+                        half ceramic = .45 * grain + .4 * mottling + .15 * cell;
+                        half brushed = SurfaceGrain(float2(8 * position.x + 5 * position.z,
+                                                          108 * position.y)).x;
+                        paint *= 1 + .17 * ceramic + .065 * brushed + .11 * wear;
+                        smoothness += .08 * ceramic + .07 * brushed - .21 * wear;
+                        height += .00072 * ceramic + .00018 * brushed;
+                    }
+
                 }
+                RivalRelief(position, localNormal, finish, paint, smoothness, height);
             }
 
             // 位置と高さの画素差分から面に沿った勾配を出す。UVの継ぎ目に依存しない。
@@ -276,6 +294,16 @@ Shader "Paramon/ActorSurface"
                 reflection += half3(1, .65, .39) * (.31 * glint * sheen + .24 * litEdge);
                 reflection += half3(.047, .074, .101) * skyFacing * (.36 + metal);
             }
+            // 肌の細かな凹凸ではなく、元の輪郭に沿って左上から空の光を回す。
+            // 布は広く、磨いた金属は細く。奥まった継ぎ目は開放度で暗いまま残す。
+            half profile = 1 - saturate(dot(geometryNormal, view));
+            half shoulder = saturate(dot(geometryNormal, half3(-.79, .56, -.25)));
+            half halo = profile * profile;
+            half softEdge = lerp(halo, profile, .42 * fabric);
+            half narrowEdge = halo * halo;
+            half wrap = lerp(softEdge, narrowEdge, metal);
+            half coolFill = wrap * (.18 + .82 * shoulder) * (.13 + .12 * metal);
+            reflection += half3(.50, .78, 1) * coolFill * openness;
             output.Occlusion = openness;
             output.Albedo = _Color.rgb * paint * lerp(.81, 1, skyFacing) * lerp(.37, 1, openness);
             if (finish > .78 && finish < .86)
@@ -315,7 +343,7 @@ Shader "Paramon/ActorSurface"
                 half scan = 1. - smoothstep(.008, .062, abs(abs(position.x) - .74 * (age - .32)));
                 reflection += _Visor * scan * ignite * half3(.51, .25, .047);
             }
-            output.Emission = glow + (bounce + reflection) * openness;
+            output.Emission = glow + (bounce + reflection) * openness + _Color.rgb * _CourierFill;
             UNITY_BRANCH
             if (_ParamonPulseA.w + _ParamonPulseB.w > 0)
             {

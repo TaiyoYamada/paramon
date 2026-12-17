@@ -18,13 +18,13 @@ import generate_actors as actor
 OUTPUT = Path(__file__).resolve().parents[1] / "Logs/ArtDirection/AppIcon"
 DESIGNS = {
     "portrait": {
-        "camera": (0.74, 1.94, 2.03),
-        "target": (0.035, 1.803, 0.040),
-        "lens": 94,
+        "camera": (0.57, 1.76, 2.72),
+        "target": (0.007, 1.577, 0.059),
+        "lens": 73,
         "body": (0, -4, 5),
         "head": (-4, 2, -9),
         "arms": {},
-        "background": ((0.038, 0.018, 0.035), (0.63, 0.139, 0.038)),
+        "background": ((0.026, 0.068, 0.24), (0.064, 0.645, 0.97)),
     },
     "hello": {
         "camera": (-0.64, 1.95, 2.21),
@@ -88,7 +88,7 @@ def build_hero(name):
             (upper_rotation.inverted() @ lower_rotation).to_matrix().to_4x4()
         )
 
-    # 光学センサーも頭部と一緒に動かす。
+    # 帽子と両目も頭部と一緒に動かす。
     poses = {}
     for group, (parent, _) in actor.pivots.items():
         parent_pose = poses[parent] if parent else Matrix.Identity(4)
@@ -105,55 +105,12 @@ def build_hero(name):
 
     bpy.context.view_layer.update()
     for group, _, obj in actor.parts:
-        if group.startswith("Wear"):
+        if group.startswith("Wear") and group not in {"Wear01", "Wear52"}:
             obj.hide_render = True
         rest = obj.matrix_world
         if name == "hello" and group == "LeftForearm":
             rest = greeting_hand(obj, rest)
         obj.matrix_world = poses[group] @ rest
-
-
-def finish_helmet():
-    visor = actor.material("visor")
-    surface = visor.node_tree.nodes["Principled BSDF"]
-    surface.inputs["Roughness"].default_value = 0.14
-    surface.inputs["Coat Weight"].default_value = 0.40
-    surface.inputs["Coat Roughness"].default_value = 0.12
-
-    ceramic = actor.material("porcelain")
-    surface = ceramic.node_tree.nodes["Principled BSDF"]
-    surface.inputs["Coat Weight"].default_value = 0.24
-    surface.inputs["Coat Roughness"].default_value = 0.26
-    nodes = ceramic.node_tree.nodes
-    links = ceramic.node_tree.links
-    coordinates = nodes.new("ShaderNodeTexCoord")
-    grain = nodes.new("ShaderNodeTexNoise")
-    grain.inputs["Scale"].default_value = 220
-    bump = nodes.new("ShaderNodeBump")
-    bump.inputs["Strength"].default_value = 0.24
-    bump.inputs["Distance"].default_value = 0.00075
-    links.new(coordinates.outputs["Object"], grain.inputs["Vector"])
-    links.new(grain.outputs["Fac"], bump.inputs["Height"])
-    links.new(bump.outputs["Normal"], surface.inputs["Normal"])
-
-    amber = actor.material("amber")
-    surface = amber.node_tree.nodes["Principled BSDF"]
-    # 左右のセンサーごとに、中心から外周へ光量を落とす。
-    nodes = amber.node_tree.nodes
-    links = amber.node_tree.links
-    coordinates = nodes.new("ShaderNodeTexCoord")
-    distance = nodes.new("ShaderNodeVectorMath")
-    distance.operation = "DISTANCE"
-    distance.inputs[1].default_value = (0.5, 0.36, 0.55)
-    links.new(coordinates.outputs["Generated"], distance.inputs[0])
-    light = nodes.new("ShaderNodeValToRGB")
-    light.color_ramp.interpolation = "EASE"
-    light.color_ramp.elements[0].color = (1.0, 0.79, 0.30, 1)
-    light.color_ramp.elements[1].position = 0.69
-    light.color_ramp.elements[1].color = (0.39, 0.095, 0.007, 1)
-    links.new(distance.outputs["Value"], light.inputs["Fac"])
-    links.new(light.outputs["Color"], surface.inputs["Emission Color"])
-    surface.inputs["Emission Strength"].default_value = 2.65
 
 
 def greeting_hand(obj, rest):
@@ -225,6 +182,7 @@ def render(name, size, samples):
     backdrop(camera, design["background"])
 
     for at, power, width, height, color in (
+        ((0.02, -0.055, 1.5), 52, 1.62, 1.56, (1.0, 0.91, 0.84)),
         ((-1.46, 1.85, 1.21), 152, 1.65, 0.42, (1.0, 0.91, 0.83)),
         ((1.50, 0.32, 0.22), 36, 0.21, 1.54, (0.58, 0.73, 1.0)),
         ((0.82, 0.81, -1.32), 156, 0.75, 0.92, (1.0, 0.53, 0.23)),
@@ -270,7 +228,7 @@ def main():
         sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
     )
     OUTPUT.mkdir(parents=True, exist_ok=True)
-    finish_helmet()
+    actor.courier_colors()
     for name in (args.design,) if args.design else DESIGNS:
         render(name, args.size, args.samples)
 

@@ -72,40 +72,6 @@ def radial_point(ring, lobes, ripple, drape, angle):
     )
 
 
-def eye_surface(name, material, center, shape, yaw, slope, pinch):
-    x, y, z = center
-    width, height, depth = shape
-    outward_x, outward_z = cos(yaw), -sin(yaw)
-    forward_x, forward_z = sin(yaw), cos(yaw)
-    vertices = []
-    segments = 24
-    for radius, rise in ((1, 0), (0.92, 0.45), (0.70, 0.77), (0.38, 0.94)):
-        for index in range(segments):
-            angle = index * tau / segments
-            across = width * radius * cos(angle)
-            vertical = height * radius * sin(angle)
-            vertical *= 1 - pinch + pinch * abs(sin(angle))
-            vertices.append(
-                (
-                    x + outward_x * across + forward_x * depth * rise,
-                    y + vertical + slope * across,
-                    z + outward_z * across + forward_z * depth * rise,
-                )
-            )
-    vertices.append((x + forward_x * depth, y, z + forward_z * depth))
-    faces = [tuple(reversed(range(segments)))]
-    for row in range(3):
-        for index in range(segments):
-            a = row * segments + index
-            b = row * segments + (index + 1) % segments
-            faces.append((a, b, b + segments, a + segments))
-    for index in range(segments):
-        faces.append(
-            (3 * segments + index, 3 * segments + (index + 1) % segments, 4 * segments)
-        )
-    mesh(name, "Head", material, vertices, faces, True)
-
-
 def eye(
     side,
     center,
@@ -120,59 +86,40 @@ def eye(
     white="porcelain",
     lower=0,
 ):
+    from rival_eyes import lens
+
     x, y, z = center
     width, height, depth = size
-    yaw = side * radians(yaw)
-    slope *= side
-    eye_surface(
-        "Orbital fold",
+    if white == "teal":
+        # サメは鼻先が前に出るため、側面の眼を頬から消えない位置へ置く。
+        x += 0.046
+        z += 0.023
+    facing = side * radians(yaw)
+    if white == "leaf":
+        depth *= 0.83
+        width *= 0.93
+    # Small inset ring continues the color of the shell or face.
+    ellipse(
+        "Soft orbital ring",
+        "Head",
         rim,
         (side * x, y - height * lower, z),
-        (width * 1.20, height * 1.22, depth * 0.67),
-        yaw,
-        slope,
-        pinch,
+        (width * 2.18, height * 2.12, depth * 1.24),
+        side * yaw,
     )
-    eye_surface(
-        "Eye surface",
-        white,
-        (side * x, y, z),
-        size,
-        yaw,
-        slope,
-        pinch,
+    style = (
+        "stamp"
+        if iris in ("leaf", "violet") or white in ("teal", "leaf")
+        else "natural"
     )
-    iris_x = side * (x - width * 0.10) + sin(yaw) * depth * 0.81
-    iris_y = y - height * 0.043
-    iris_z = z + cos(yaw) * depth * 0.81
-    eye_surface(
-        "Iris",
-        "iris_" + iris,
-        (iris_x, iris_y, iris_z),
-        (width * 0.74, height * 0.90, depth * 0.32),
-        yaw,
-        slope * 0.30,
-        0.09,
-    )
-    eye_surface(
-        "Pupil",
-        "visor",
-        (iris_x + sin(yaw) * depth * 0.28, iris_y, iris_z + cos(yaw) * depth * 0.28),
-        (width * pupil[0], height * pupil[1], depth * 0.16),
-        yaw,
-        slope * 0.24,
-        0.05,
-    )
-    ellipse(
-        "Corneal highlight",
-        "Head",
-        "porcelain",
-        (
-            iris_x + sin(yaw) * depth * 1.1 - width * 0.18,
-            iris_y + height * 0.38,
-            iris_z + cos(yaw) * depth * 0.48,
-        ),
-        (width * 0.30, height * 0.32, depth * 0.24),
+    lens(
+        (side * x + sin(facing) * depth * 0.52, y, z + cos(facing) * depth * 0.67),
+        (width * (1 - pinch * 0.06), height * (0.96 + pupil[1] * 0.07)),
+        iris,
+        yaw=side * yaw * 0.72,
+        tilt=side * slope * 0.25,
+        style=style,
+        spread=side * -0.09,
     )
 
 
@@ -1581,7 +1528,7 @@ def bat():
             [
                 (0.096, 1.419, 0.459, 0.027, 0.030),
                 (0.102, 1.37, 0.46, 0.019, 0.020),
-                (0.095, 1.334, 0.443, 0.007, 0.007),
+                (0.095, 1.364, 0.443, 0.009, 0.009),
             ],
             side,
             sides=20,
@@ -1870,7 +1817,7 @@ def shark():
             [
                 (x, y, z, 0.028, 0.016),
                 (x, y - 0.018, z - 0.008, 0.025, 0.015),
-                (x + 0.002, y - 0.048, z - 0.018, 0.006, 0.006),
+                (x + 0.001, y - 0.030, z - 0.017, 0.012, 0.008),
             ],
             sides=18,
         )

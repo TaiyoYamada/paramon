@@ -1,4 +1,4 @@
-"""対戦用のヘルメットと作戦用の操作盤を、横並びの透過画像にする。"""
+"""対戦用のロボットと作戦用の操作盤を、横並びの透過画像にする。"""
 
 import argparse
 import importlib
@@ -75,7 +75,7 @@ def glare(scene):
     tree.links.new(bloom.outputs["Image"], output.inputs["Image"])
 
 
-def helmets():
+def couriers():
     scene = studio(
         (-0.062, -3.5, 0.42),
         (-0.062, 0, 0),
@@ -129,53 +129,28 @@ def helmets():
         ),
     )
     glare(scene)
-    ceramic = throttle.finish("白磁の装甲", "DEDCD0", 0.23, 0.14, 0.34)
-    enamel = throttle.finish("朱色のエナメル", "F56627", 0.25, 0.30, 0.42)
-    titanium = throttle.finish("切削チタン", "959DA3", 0.28, 0.77, brushed=True)
-    smoked = throttle.finish("積層スモークレンズ", "091017", 0.19, 0.20, 0.43)
-    amber = throttle.finish("琥珀色の光学部品", "F9A12C", 0.24, 0.10, 0.22)
-    throttle.glow(amber, "FF9A28", 1.78)
-    dark = throttle.finish("青墨の装甲", "293F48", 0.28, 0.37, 0.40)
-    cool_white = throttle.finish("冷白色の装甲縁", "C7D9D5", 0.25, 0.21, 0.35)
-    jade = throttle.finish("翡翠色のエナメル", "38C9A2", 0.26, 0.31, 0.42)
-    mint = throttle.finish("薄荷色の光学部品", "66F5BD", 0.22, 0.08, 0.22)
-    throttle.glow(mint, "6DFDC2", 1.32)
-
-    pivot = Vector((0, 0, 1.80))
+    actor.materials.clear()
+    actor.courier_colors()
+    jade = throttle.finish("翡翠色の日よけ", "38C9A2", 0.27, 0.31, 0.42)
+    pivot = Vector((0, 0, 1.63))
     for rear, position, scale, roll in (
-        (True, (0.164, 0.160, 0.081), 0.99, -6),
-        (False, (-0.174, -0.132, -0.106), 1.09, 4),
+        (True, (0.158, 0.195, 0.104), 0.49, -6),
+        (False, (-0.179, -0.209, -0.113), 0.524, 4),
     ):
         actor.parts.clear()
-        actor.helmet()
+        actor.courier_head()
+        actor.courier_cap()
         bpy.context.view_layer.update()
         transform = (
             Matrix.Translation(position)
-            @ Matrix.Rotation(math.radians(15), 4, "Z")
+            @ Matrix.Rotation(math.radians(12), 4, "Z")
             @ Matrix.Rotation(math.radians(roll), 4, "Y")
             @ Matrix.Scale(scale, 4)
             @ Matrix.Translation(-pivot)
         )
-        paints = {
-            "porcelain": cool_white if rear else ceramic,
-            "orange": jade if rear else enamel,
-            "aluminum": titanium,
-            "visor": smoked,
-            "amber": mint if rear else amber,
-        }
-        for group, mat, obj in actor.parts:
-            if rear and obj.name == "Molded ceramic helmet":
-                obj.data.materials[0] = dark
-            elif mat in paints:
-                obj.data.materials[0] = paints[mat]
-            if group.endswith("Eye"):
-                # 縮小しても瞳が消えないよう、元の曲面の上で縦幅を補う。
-                points = obj.data.vertices
-                for index in range(0, len(points), 3):
-                    center = points[index + 1].co.z
-                    for vertex in (points[index], points[index + 2]):
-                        vertex.co.z = center + (vertex.co.z - center) * 1.27
-                obj.data.update()
+        for _, mat, obj in actor.parts:
+            if rear and mat == "orange":
+                obj.data.materials[0] = jade
             obj.matrix_world = transform @ obj.matrix_world
     return scene
 
@@ -400,7 +375,7 @@ def main():
 
     atlas = np.empty((args.size, args.size * 2, 4), np.float32)
     with TemporaryDirectory(dir=output.parent) as directory:
-        for index, build in enumerate((helmets, controls)):
+        for index, build in enumerate((couriers, controls)):
             path = Path(directory) / f"{index}.png"
             render(build(), args.size, args.samples, path)
             layer = bpy.data.images.load(str(path))

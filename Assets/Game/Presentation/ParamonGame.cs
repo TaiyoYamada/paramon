@@ -36,7 +36,7 @@ public sealed partial class ParamonGame : MonoBehaviour
         public string Name = L.T("game.player");
         public BattleSettings Settings = BattleSettings.Default();
         public int Version;
-        public int[] Outfit = { 0, 0, 0, 0, 0, 2 };
+        public int[] Outfit = { 1, 0, 0, 0, 0, 2 };
         public List<Preset> Presets = new List<Preset>();
     }
 

@@ -645,11 +645,11 @@ public sealed partial class Stage : MonoBehaviour
             {
                 // 画角だけで寄ると靴や帽子が端に寄るため、注視点も選んだ部位に移す。
                 var (height, angle) = inspectedSlot switch { 0 or
-                                                             1 => (1.79f, 13.8f),
-                                                             2 => (1.25f, 18.8f),
-                                                             3 => (.74f, 15.2f),
-                                                             4 => (.29f, 13.2f),
-                                                             5 => (1.24f, 16.5f),
+                                                             1 => (1.58f, 17.6f),
+                                                             2 => (1.01f, 18.8f),
+                                                             3 => (.6f, 16.8f),
+                                                             4 => (.29f, 16.5f),
+                                                             5 => (1.00f, 16.5f),
                                                              _ => (1.035f, 33.6f) };
                 Aim(new Vector3(0, 1.37f, -5.82f), new Vector3(0, height, 0), angle, 12);
             }
@@ -708,7 +708,21 @@ public sealed partial class Stage : MonoBehaviour
                         (pose == "ability" || (pose == "wait" && ActionTime - enemyRelease < .24f)))
                         PoseEnemy(actor, phase, jolt, dodgeSide);
                     else
-                        actor.Pose(pose, phase, jolt, dodgeSide);
+                    {
+                        bool playerOwned = side != enemySide;
+                        bool strike = false;
+                        float windup = 0;
+                        if (!finished && frame != null && nextFrame != null && nextFrame != frame)
+                        {
+                            var upcoming = playerOwned ? nextFrame.PlayerAction : nextFrame.EnemyAction;
+                            strike = upcoming == BattleAction.Melee;
+                            if ((strike || upcoming == BattleAction.Attack) &&
+                                ActionBegan(frame, nextFrame, playerOwned))
+                                windup = motion;
+                        }
+                        actor.Pose(pose, phase, jolt, dodgeSide, windup: windup, closeStrike: strike,
+                                   impactAge: impact);
+                    }
                 }
                 DrawActionEffect(side, actor.transform, pose, phase, impact);
             }

@@ -50,6 +50,12 @@ public sealed class ActorModel : MonoBehaviour
     internal const int TrainingTarget = 31;
     static readonly Geometry[] geometry = new Geometry[TrainingTarget + 1];
     static Material[] palette;
+    static Material[] courierPalette;
+    static Material[] targetPalette;
+
+    static Material[] PaletteFor(int species) => species == 0                ? courierPalette
+                                                 : species == TrainingTarget ? targetPalette
+                                                                             : palette;
     readonly Dictionary<string, Transform> joints = new Dictionary<string, Transform>();
     Leg[] legs;
     Vector3 pelvis;
@@ -130,7 +136,7 @@ public sealed class ActorModel : MonoBehaviour
                 if (outfit.Length > 3 && outfit[3] == 2 && joint.EndsWith("Leg"))
                     continue;
             }
-            var material = palette[surface.MaterialIndex];
+            var material = PaletteFor(model)[surface.MaterialIndex];
             var part = new GameObject(material.name);
             part.transform.SetParent(nodes[surface.Joint], false);
             if (surface.Bones != null)
@@ -174,11 +180,23 @@ public sealed class ActorModel : MonoBehaviour
         }
         int colors = reader.ReadUInt16();
         var shader = Resources.Load<Shader>("ActorSurface");
-        bool first = palette == null;
-        const int stone = 7, slate = 8, visor = 29;
+        // PM03の共有パレットは変えず、配達屋の肌・髪・上着だけに別の塗色を使う。
+        // 相手を先に表示した場合も、同じ色番号の相手の材質は変更しない。
+        var colorsForModel = PaletteFor(species);
+        bool first = colorsForModel == null;
+        const int aluminumIndex = 3, stone = 7, slate = 8, visor = 29;
         var strata = first ? Resources.Load<Texture2D>("rock_face_diff_1k") : null;
+        var relief = first && species != 0 ? Resources.Load<Texture2D>("RivalRelief") : null;
         if (first)
-            palette = new Material[colors];
+        {
+            colorsForModel = new Material[colors];
+            if (species == 0)
+                courierPalette = colorsForModel;
+            else if (species == TrainingTarget)
+                targetPalette = colorsForModel;
+            else
+                palette = colorsForModel;
+        }
         for (int i = 0; i < colors; i++)
         {
             float metallic = reader.ReadSingle();
@@ -189,11 +207,20 @@ public sealed class ActorModel : MonoBehaviour
                 continue;
             var material = new Material(shader) { name = "Surface " + i, color = color };
             material.SetTexture("_ParamonActorNoise", SurfaceNoise.Texture);
+            if (relief != null)
+                material.SetTexture("_RivalRelief", relief);
             if (i == 0)
             {
                 // 白い外装は鏡面の金属と光沢の幅が異なる。
                 metallic = .065f;
                 gloss = .61f;
+            }
+            if (species == 0 && emission == 0 && i != aluminumIndex)
+            {
+                const int blueCoating = 18;
+                if (i == blueCoating)
+                    material.color = new Color32(47, 82, 112, 255);
+                material.SetFloat("_CourierFill", .14f);
             }
             material.SetFloat("_Metallic", metallic);
             material.SetFloat("_Glossiness", gloss);
@@ -202,7 +229,7 @@ public sealed class ActorModel : MonoBehaviour
                 material.SetFloat("_Visor", 1);
             if (i == stone || i == slate)
                 material.SetTexture("_Strata", strata);
-            palette[i] = material;
+            colorsForModel[i] = material;
         }
 
         int surfaces = reader.ReadUInt16();
@@ -250,6 +277,23 @@ public sealed class ActorModel : MonoBehaviour
                     (species == 9 && (material == moss || material == leaf));
                 finish = scales ? (byte)80 : (byte)64;
             }
+            // 下位3ビットに彫り模様を格納。素材パレットを共有したまま描画数を増やさない。
+            if (species > 0 && species < TrainingTarget && material < firstIris && material != black &&
+                !name.Contains("Lid") && !name.StartsWith("Screen") &&
+                (material != porcelain || name != "Head" || species is 5 or 8 or 26))
+            {
+                int engraving = species switch { 1 or 2 or 5 or 6 or 11 or 14 or 21 or 22 or 23 or
+                                                 24 => 1,
+                                                 3 or 9 or 16 or 17 or
+                                                 20 => 2,
+                                                 4 or 8 or 15 or 18 or 25 or 26 or 27 or
+                                                 30 => 3,
+                                                 _ => 4 };
+                finish |= (byte)engraving;
+            }
+            // 目の周囲は広い色面で表情を読みやすくし、彫りは胴・翼・装甲に残す。
+            if ((species is 2 or 3 or 16) && (name is "Head" or "Jaw"))
+                finish = 0;
             Vector3 center = Vector3.zero;
             for (int parent = joint; parent >= 0; parent = shape.Parents[parent])
                 center += shape.Pivots[parent];
@@ -454,7 +498,9 @@ public sealed class ActorModel : MonoBehaviour
             float swing = Mathf.Clamp01((step - .58f) / .42f);
             float travel = supporting ? 1 - step / .29f : Mathf.SmoothStep(-1, 1, swing);
             float lift = Mathf.Sin(Mathf.PI * swing);
-            leg.FootRotation = Quaternion.Euler(0, mirror * 9, 0);
+            // 遊脚の間だけつま先を送り、接地までに靴底を水平へ戻す。
+            float rollOff = Mathf.Sin(2 * Mathf.PI * swing) * lift * lift;
+            leg.FootRotation = Quaternion.Euler(63 * pace * rollOff, mirror * 9, -44 * sidestep * rollOff);
             var target = leg.Rest;
             target.x += mirror * (FourLegged ? .012f : .028f) + travel * sidestep;
             target.z += travel * pace + mirror * stagger;
@@ -545,7 +591,8 @@ public sealed class ActorModel : MonoBehaviour
 
     public void Pose(string action, float phase, float jolt = 0, float sideSign = 1,
                      float reactionAge = float.PositiveInfinity, float promptFocus = 0,
-                     bool encourage = false, int outfitSlot = -1)
+                     bool encourage = false, int outfitSlot = -1, float windup = 0, bool closeStrike = false,
+                     float impactAge = float.PositiveInfinity)
     {
         if (species == TrainingTarget)
         {
@@ -557,8 +604,11 @@ public sealed class ActorModel : MonoBehaviour
         }
         bool running = action == "run" || action == "approach" || action == "retreat" || action == "dodge";
         phase = Mathf.Max(0, phase);
-        float breath = Mathf.Sin(phase * 4);
-        float speed = species == 1 ? 11 : species == 2 || species == 6 ? 20 : 15;
+        bool heavy = species is 1 or 9 or 17 or 22;
+        bool swimming = species is 7 or 13 or 16 or 20;
+        float tempo = heavy ? 2.45f : FourLegged ? 4.9f : Airborne ? 3.25f : 3.7f;
+        float breath = Mathf.Sin(phase * tempo);
+        float speed = heavy ? 11 : species is 2 or 6 or 26 ? 20 : 15;
         float gait = Mathf.Sin(phase * speed);
         float launch = Mathf.SmoothStep(0, 1, phase / .15f);
         float stride = running ? gait * launch : 0;
@@ -574,13 +624,138 @@ public sealed class ActorModel : MonoBehaviour
         float pace = 0, sidestep = 0;
         float headRoll = 0, earTwitch = 0;
         float homeBlink = 0, wink = 0, shoulder = 0, encouragement = 0;
+        float antenna = 0, floatLift = 0, finSweep = 0;
+        // 同じポーズにシークしても装飾の振れ幅が変わらないよう、補間状態を持たない。
+        float echo = impactAge >= 0 && impactAge < .34f
+                         ? Mathf.Sin(30 * impactAge) * Mathf.SmoothStep(1, 0, impactAge / .34f)
+                         : 0;
         bool home = action == "home";
+        bool idleCharacter = action is "idle" or "wait" or "inspect";
+
+        // 予備動作の終点と攻撃の始点は同じ姿勢。動作を調整しても境目で拳が飛ばない。
+        void ReachContact(bool melee, float amount)
+        {
+            bool robot = species == 0;
+            handLead = Mathf.Lerp(handLead, melee ? 68 : robot ? 38 : 48, amount);
+            handCurl = Mathf.Lerp(handCurl, melee ? -29 : 0, amount);
+            handYaw = Mathf.Lerp(handYaw, melee ? -17 : robot ? -11 : 0, amount);
+            twist = Mathf.Lerp(twist, melee ? -29 : robot ? -23 : -16, amount);
+            tilt = Mathf.Lerp(tilt, melee ? 21 : robot ? 5 : 0, amount);
+            look = Mathf.Lerp(look, melee ? -9 : robot ? 1 : 0, amount);
+            weightX = Mathf.Lerp(weightX, melee ? -.038f : 0, amount);
+            weightZ = Mathf.Lerp(weightZ, melee ? .12f : 0, amount);
+            sink = Mathf.Lerp(sink, melee ? .077f : robot ? .045f : 0, amount);
+            guard = Mathf.Lerp(guard, melee ? -22 : -12, amount);
+            arms = Mathf.Lerp(arms, melee ? -26 : -43, amount);
+            spread = Mathf.Lerp(spread, melee ? 9 : 18, amount);
+        }
+
         switch (action)
         {
+        case "idle":
+        case "wait":
         case "inspect":
-            headYaw = 6 * Mathf.Sin(phase * 1.36f);
-            look = -2 + 2 * Mathf.Sin(phase * 1.7f);
-            twist = headYaw / 3;
+            bool inspecting = action == "inspect";
+            float rest = Mathf.Repeat(phase, 5.7f + .13f * (species % 7));
+            float focus = HomeGesture(rest, .52f, .21f, .42f, .49f);
+            float shift = HomeGesture(rest, 2.31f, .49f, .38f, .74f);
+            float settle = HomeGesture(rest, 3.02f, .21f, .14f, .48f);
+            headYaw = (inspecting ? 14 : 6) * (focus - shift) + 2 * breath;
+            look = -3 + 4 * shift - 5 * focus + 3 * settle;
+            twist = -6 * shift + 2 * settle + 2 * breath;
+            if (species == 0)
+            {
+                // 視線、センサー、肩の順に相手を追い、すぐ動ける構えで待つ。
+                antenna = 15 * HomeGesture(rest, .42f, .085f, .1f, .19f) - 8 * settle;
+                tilt = 5 + 3 * shift;
+                sink = .039f + .016f * shift;
+                weightX = .023f * breath - .041f * shift;
+                guard = -46 - 5 * breath - 11 * focus;
+                arms = -11 - 9 * shift;
+                handLead = 12 + 6 * focus;
+                shoulder = 4 * breath;
+                twist -= 12;
+            }
+            else if (FourLegged && !Airborne)
+            {
+                // 四足は鼻先を下げ、肩に荷重を移してから耳を戻す。
+                weightZ = .041f * shift;
+                sink = .024f * shift;
+                tilt = 7 * shift;
+                look += 10 * shift - 4 * settle;
+                followThrough = 12 * (settle - shift);
+            }
+            else if (heavy)
+            {
+                arms = 5 - 19 * shift;
+                guard = -17 - 25 * shift;
+                shoulder = 6 * focus;
+                weightX = -.051f * shift;
+                sink = .038f * shift;
+                lean = 4 * shift;
+            }
+            else if (Airborne)
+            {
+                float drift = Mathf.Sin(phase * 1.69f);
+                weightX = .054f * drift;
+                lean = -5.5f * drift;
+                headRoll = 7 * focus - 6 * settle;
+                spread += 7 * shift;
+                finSweep = 10 * settle - 7 * shift;
+            }
+            // 立ち姿だけでも次の技が想像できるよう、同じ体型にも固有のくせをつける。
+            switch (species)
+            {
+            case 2: // 耳が先に立ち、首を小さくかしげる。
+                earTwitch = 8 * HomeGesture(rest, .34f, .11f, .16f, .31f);
+                headRoll += 9 * focus - 5 * settle;
+                break;
+            case 3: // 胸を張ってから、翼を軽くゆるめる。
+                tilt -= 5 * focus;
+                look += 5 * focus;
+                finSweep += 8 * (focus - .5f * settle);
+                headRoll += 4 * shift;
+                break;
+            case 5: // アンドロイドは左右を二段階に走査する。
+            case 30:
+                headYaw += 15 * HomeGesture(rest, .85f, .095f, .31f, .14f) -
+                           21 * HomeGesture(rest, 1.37f, .13f, .26f, .18f);
+                headRoll += 8 * shift;
+                break;
+            case 11: // 双ハサミを交互に構える。
+            case 23:
+                shoulder = 23 * (shift - focus);
+                arms -= 12 * (shift + focus);
+                spread += 14 * (focus + settle);
+                break;
+            case 12: // 傘や外套が水をかくタイミングに合わせて浮き上がる。
+            case 19:
+            case 27:
+                float paddle = HomeGesture(Mathf.Repeat(phase, 1.84f), .12f, .24f, .06f, .97f);
+                floatLift += .088f * paddle;
+                spread += 21 * (1 - paddle);
+                arms += 19 * paddle;
+                break;
+            case 16: // 首をかしげ、葉のフードをひと呼吸遅らせる。
+                headRoll += 7 * (shift - focus);
+                headYaw += 6 * focus;
+                finSweep += 8 * (settle - shift);
+                break;
+            case 14:
+            case 20:
+                twist += 13 * Mathf.Sin(phase * 2.6f);
+                headYaw -= 8 * Mathf.Sin(phase * 2.6f - .4f);
+                break;
+            case 24:
+                twist += 24 * Mathf.Sin(phase * 5.3f);
+                lean += 6 * Mathf.Sin(phase * 5.3f - .6f);
+                break;
+            case 28:
+                float bounce = HomeGesture(Mathf.Repeat(phase, 1.9f), .16f, .29f, .015f, .31f);
+                floatLift += .178f * bounce;
+                spread += 18 * bounce;
+                break;
+            }
             break;
         case "home":
             float beat = Mathf.Repeat(phase, 23.8f);
@@ -639,8 +814,20 @@ public sealed class ActorModel : MonoBehaviour
             arms = 5 + 2.5f * breath;
             guard = -23 - 3 * breath;
             spread = 7 + 3 * wave;
+            // 短い起動チェック。受信アンテナの跳ね返りの後、手首を掲げて確認する。
+            float calibrate = HomeGesture(beat, 10.18f, .36f, .64f, .4f) * idle;
+            float checkHand = HomeGesture(beat, 10.28f, .3f, .49f, .35f) * idle;
+            antenna = (19 * HomeGesture(beat, .17f, .14f, .03f, .16f) -
+                       8 * HomeGesture(beat, .36f, .09f, .01f, .13f) + 14 * scan - 12 * listen) *
+                      idle;
+            look += 21 * checkHand;
+            headYaw -= 26 * checkHand;
+            headRoll += 7 * checkHand;
+            handLead += 39 * calibrate;
+            handCurl += 42 * calibrate;
+            handYaw -= 18 * calibrate;
             shoulder = 8 * adjust * idle;
-            hip = wake * (1 - wave) * (1 - encouragement) * (1 - .72f * listen * idle);
+            hip = (1 - calibrate) * wake * (1 - wave) * (1 - encouragement) * (1 - .72f * listen * idle);
             break;
         case "ready":
             float glance =
@@ -714,6 +901,13 @@ public sealed class ActorModel : MonoBehaviour
             wink = HomeGesture(phase, 1.25f, .056f, .079f, .13f);
             hip = .35f + .65f * proud;
             spread = 11 - 7 * proud;
+            float saluteBeat = HomeGesture(phase, 1.55f, .22f, .32f, .31f);
+            float acknowledge = HomeGesture(phase, 1.76f, .13f, .025f, .24f);
+            victory -= .31f * saluteBeat;
+            look += 10 * acknowledge;
+            twist -= 8 * saluteBeat;
+            antenna = 13 * pump - 10 * acknowledge;
+            shoulder -= 9 * saluteBeat;
             break;
         case "tryAgain":
             float disappointment =
@@ -723,6 +917,12 @@ public sealed class ActorModel : MonoBehaviour
             sink = .058f * disappointment;
             tilt = 9 * disappointment;
             hip = .84f * Mathf.SmoothStep(0, 1, (phase - .73f) / .95f);
+            float rally = HomeGesture(phase, 1.02f, .25f, .22f, .55f);
+            encouragement = .56f * rally;
+            headYaw += 11 * rally;
+            look -= 6 * rally;
+            twist += 12 * rally;
+            antenna = -18 * disappointment + 13 * rally;
             spread = 6;
             break;
         case "draw":
@@ -742,6 +942,15 @@ public sealed class ActorModel : MonoBehaviour
             look = 3 * load;
             followThrough = -4 * stride;
             pace = FourLegged ? .16f : .19f;
+            float plant = launch * Mathf.Cos(phase * speed * 2);
+            weightX = (FourLegged ? .012f : .032f) * stride;
+            sink += (heavy ? .040f : .022f) * launch * (.5f + .5f * plant);
+            twist = (FourLegged ? -5 : -12) * stride;
+            tilt += (FourLegged ? 4 : 2) * plant;
+            shoulder = -5 * stride;
+            guard -= 17 * launch;
+            headYaw = 3 * stride;
+            antenna = -14 * launch + 5 * plant;
             break;
         case "retreat":
             tilt = -3 - 8 * launch;
@@ -749,6 +958,11 @@ public sealed class ActorModel : MonoBehaviour
             weightZ = -.045f * launch;
             look = 3 * launch;
             pace = -.13f;
+            twist = 8 * stride;
+            guard -= 24 * launch;
+            arms -= 9 * launch;
+            weightX = -.025f * stride;
+            stride = -stride;
             break;
         case "dodge":
             float coil =
@@ -768,6 +982,11 @@ public sealed class ActorModel : MonoBehaviour
             stride *= lunge;
             sidestep = .042f * lunge * sideSign;
             pace = -.035f * lunge;
+            float catchStep = HomeGesture(phase, .126f, .07f, .015f, .125f);
+            lean += 8 * catchStep * sideSign;
+            headYaw = -8 * lunge * sideSign;
+            antenna = 16 * catchStep * sideSign;
+            sink += .027f * catchStep;
             break;
         case "charge":
             float gather = Mathf.SmoothStep(0, 1, phase / .23f);
@@ -780,35 +999,32 @@ public sealed class ActorModel : MonoBehaviour
             weightZ = -.038f * gather;
             look = 9 * gather - 5 * close;
             wingTuck = 22 * close;
+            twist = (FourLegged ? 4 : 13) * gather;
+            headYaw = -6 * close;
+            handCurl = 11 * close;
+            antenna = 13 * close;
             breathScale = .65f;
             break;
         case "attack":
         case "shoot":
         case "projectile":
             float release = 1 - Mathf.SmoothStep(0, 1, (phase - .035f) / .29f);
-            arms = -26 - 17 * release;
-            twist = -16 * release;
-            spread = 10 + 8 * release;
-            handLead = 20 + 28 * release;
-            handCurl = 26 * recoil;
-            tilt = -13 * recoil + 6 * (1 - release);
-            sink = .026f * recoil;
-            weightZ = -.057f * recoil;
+            arms = -26;
+            spread = 10;
+            handLead = 20;
+            tilt = species == 0 ? 5 : 6;
+            look = species == 0 ? 1 : 0;
+            sink = species == 0 ? .045f : 0;
+            ReachContact(false, release);
             float reboundTime = Mathf.Max(0, phase - .055f);
             followThrough =
                 17 * Mathf.Sin(reboundTime * 26) * (1 - Mathf.SmoothStep(0, 1, reboundTime / .36f));
-            look = -4 * recoil + .22f * followThrough;
-            if (species == 0)
-            {
-                // 反動は肩で受け、視線を相手に残す。
-                tilt = 5 - 8 * recoil;
-                twist = -23 * release;
-                handLead = 20 + 18 * release;
-                handCurl = 6 * recoil;
-                handYaw = -11 * release;
-                look = 1 + 2 * recoil;
-                sink = .045f + .024f * recoil;
-            }
+            // ロボットは反動を肩で受け、視線を相手に残す。
+            tilt -= (species == 0 ? 8 : 13) * recoil;
+            handCurl += (species == 0 ? 6 : 26) * recoil;
+            sink += (species == 0 ? .024f : .026f) * recoil;
+            weightZ -= .057f * recoil;
+            look += species == 0 ? 2 * recoil : -4 * recoil + .22f * followThrough;
             break;
         case "ability":
             float burst =
@@ -819,24 +1035,44 @@ public sealed class ActorModel : MonoBehaviour
             spread = 9 + 35 * burst;
             arms = -7 - 63 * burst;
             weightZ = .075f * burst;
+            if (FourLegged)
+            {
+                weightZ += .047f * burst;
+                tilt = -14 * burst;
+                headRoll = 5 * burst;
+                followThrough = 12 * burst;
+            }
+            if (species == 1)
+            {
+                float slam = HomeGesture(phase, .013f, .09f, .05f, .29f);
+                tilt += 12 * slam;
+                sink += .073f * slam;
+                handLead = -47 * slam;
+                shoulder = -14 * slam;
+            }
+            if (Airborne)
+            {
+                floatLift = .057f * burst;
+                finSweep = -12 * HomeGesture(phase, .14f, .16f, .02f, .21f);
+                lean = (swimming ? 11 : 6) * burst;
+            }
             break;
         case "melee":
             // 命中と同じフレームで拳を伸ばし、そこから構えに戻す。
             float punch = 1 - Mathf.SmoothStep(0, 1, (phase - .045f) / .30f);
-            arms = -9 - 17 * punch;
-            handLead = 68 * punch;
-            handYaw = -17 * punch;
+            arms = -9;
             guard = -22;
-            handCurl = -29 * punch;
-            twist = -29 * punch;
-            tilt = 21 * punch;
-            weightX = -.038f * punch;
-            weightZ = .12f * punch;
-            sink = .077f * punch;
-            look = -5 - 4 * punch;
+            look = -5;
+            ReachContact(true, punch);
             float carry =
                 Mathf.SmoothStep(0, 1, phase / .10f) * (1 - Mathf.SmoothStep(0, 1, (phase - .10f) / .24f));
             followThrough = 10 * carry;
+            float retract = HomeGesture(phase, .09f, .15f, .02f, .18f);
+            twist += 9 * retract;
+            handCurl += 26 * retract;
+            guard -= 13 * retract;
+            shoulder -= 9 * carry;
+            weightX += .041f * retract;
             break;
         case "guard":
             float brace = .65f + .35f * Mathf.SmoothStep(0, 1, phase / .09f);
@@ -849,6 +1085,9 @@ public sealed class ActorModel : MonoBehaviour
             spread = 3 * brace + 4 * (1 - lockIn);
             weightZ = -.04f * brace;
             breathScale = .42f;
+            twist = -11 * lockIn;
+            handLead = 9 * lockIn;
+            shoulder = 7 * lockIn;
             break;
         case "heal":
         case "recover":
@@ -865,6 +1104,12 @@ public sealed class ActorModel : MonoBehaviour
             spread = 8 + 5 * fold + 3 * inhale;
             weightX = .059f * fold;
             weightZ = -.039f * fold;
+            float reset = HomeGesture(phase, .32f, .21f, .07f, .42f);
+            spread += 19 * reset;
+            handCurl += 19 * (fold - open);
+            look -= 13 * reset;
+            headRoll = -7 * reset;
+            antenna = 15 * reset;
             break;
         case "refill":
         case "recharge":
@@ -889,6 +1134,20 @@ public sealed class ActorModel : MonoBehaviour
             spread = 11 + 8 * victory;
             look = -3 + 5 * dip - 7 * victory;
             sink = .057f * dip;
+            float triumph = HomeGesture(phase, .44f, .16f, .15f, .38f);
+            if (FourLegged || Airborne)
+            {
+                tilt -= 10 * triumph;
+                look -= 13 * triumph;
+                finSweep = 18 * triumph;
+                floatLift = .07f * triumph;
+            }
+            else
+            {
+                weightX = -.063f * victory;
+                twist += 11 * triumph;
+                lean = -6 * victory;
+            }
             break;
         case "lose":
             float slump = Mathf.SmoothStep(0, 1, phase / .32f);
@@ -899,7 +1158,39 @@ public sealed class ActorModel : MonoBehaviour
             headYaw = -7 * steady;
             weightZ = -.038f * slump;
             spread = 8;
+            shoulder = -8 * slump;
+            lean = -6 * slump + 4 * steady;
+            wingTuck = 17 * slump;
             break;
+        }
+
+        // 行動記録が切り替わる直前の1刻みで構え、命中フレームまでに腕を伸ばす。
+        // ゲーム内の技の判定、飛び道具の発生時刻、再生速度は変えない。
+        if (windup > 0)
+        {
+            float coil = Mathf.Sin(Mathf.PI * windup);
+            float extend = Mathf.SmoothStep(0, 1, (windup - .23f) / .77f);
+            ReachContact(closeStrike, extend);
+            handLead -= 17 * coil;
+            handCurl += 19 * coil;
+            twist += 13 * coil;
+            tilt -= 5 * coil;
+            weightX += .028f * coil;
+            weightZ -= .041f * coil;
+            sink += .027f * coil;
+            antenna *= 1 - extend;
+            floatLift *= 1 - extend;
+            finSweep *= 1 - extend;
+            breath *= 1 - extend;
+            stride *= 1 - extend;
+            pace *= 1 - extend;
+            sidestep *= 1 - extend;
+            shoulder *= 1 - extend;
+            lean *= 1 - extend;
+            headYaw *= 1 - extend;
+            headRoll *= 1 - extend;
+            followThrough *= 1 - extend;
+            wingTuck *= 1 - extend;
         }
 
         // 同時に当たった場合も、振り出した腕やガードの構えを残して反動を重ねる。
@@ -915,6 +1206,12 @@ public sealed class ActorModel : MonoBehaviour
             weightZ -= .076f * kick;
             lean += 9 * kick;
             look -= 16 * kick;
+            // 手で衝撃を受けたあとに頭部とアンテナが追いつく。
+            shoulder -= 9 * kick;
+            guard -= 8 * kick;
+            headRoll -= 6 * echo;
+            antenna += 23 * echo;
+            followThrough -= 10 * echo;
         }
 
         breath *= breathScale;
@@ -931,11 +1228,11 @@ public sealed class ActorModel : MonoBehaviour
         Turn("Body", tilt, twist, lean + stride * 4);
         var weight = new Vector3(weightX, -.033f - sink + .008f * breath, weightZ);
         if (Airborne)
-            body.localPosition =
-                new Vector3(weightX,
-                            species is 16 or 24 or 25 or 28 ? .022f + .014f * breath
-                                                            : .085f + .043f * breath - sink * .18f,
-                            weightZ);
+        {
+            float lift = species is 16 or 24 or 25 or 28 ? .022f + .014f * breath
+                                                         : .085f + .043f * breath - sink * .18f;
+            body.localPosition = new Vector3(weightX, lift + floatLift, weightZ);
+        }
         else
         {
             body.localPosition = weight + pelvis - body.localRotation * pelvis;
@@ -1016,10 +1313,18 @@ public sealed class ActorModel : MonoBehaviour
                          : stride * 28 + breath * 8 - followThrough * .6f;
         // ドラゴンの尾が、のけぞった反動で床を突き抜けないようにする。
         float tailPitch = species == 3 && tilt < 0 ? -tilt * 1.22f : tilt / 3;
+        if (swimming)
+            wag += (running ? 21 : 11) * Mathf.Sin(phase * (running ? 9 : 4.5f) - .68f);
+        else if (FourLegged)
+            wag += 9 * Mathf.Sin(phase * (running ? speed : 3.3f) - .8f);
+        if (species == 2 && idleCharacter)
+            wag += 14 * Mathf.Sin(phase * 7.1f);
         Turn("Tail", -5 * breath + tailPitch + followThrough * .7f, wag);
         float gape = action == "ability"                       ? 36 * push
                      : action == "melee" || action == "attack" ? 22 * push
                                                                : 2;
+        if (action == "win")
+            gape += 27 * HomeGesture(phase, .44f, .14f, .17f, .32f);
         Turn("Jaw", gape + breath * 3);
         float mass = species == 1 || species == 9 ? .81f : species == 6 ? .37f : 1;
         for (int i = 0; i < 2; i++)
@@ -1028,6 +1333,10 @@ public sealed class ActorModel : MonoBehaviour
             float mirror = i == 0 ? -1 : 1;
             float step = stride * mirror;
             float earRoll = home ? (i == 0 ? 12 : 5) * earTwitch : 4 * jolt + followThrough * .35f;
+            if (species == 0)
+                earRoll += antenna * (i == 1 ? 1 : .44f);
+            if (species == 2 && idleCharacter)
+                earRoll += earTwitch * (i == 1 ? 1 : .56f);
             Turn(side + "Ear", -4 * breath - tilt / 5 + followThrough * .5f, 0,
                  mirror * (3 * breath + earRoll));
             if (Airborne)
@@ -1058,7 +1367,7 @@ public sealed class ActorModel : MonoBehaviour
                  -handOnHip * 59 + sway);
             if (species == 0 && i == 1)
             {
-                // 前腕の装甲を保ったまま、手のひらだけをこちらへ向ける。
+                // 前腕は固定して、手のひらだけをこちらへ向ける。
                 joints["RightWrist"].localRotation =
                     Quaternion.AngleAxis(145 * salute, new Vector3(.043f, -.160f, .039f).normalized);
                 Turn("RightFingers", 29 * salute);
@@ -1069,7 +1378,11 @@ public sealed class ActorModel : MonoBehaviour
                                        : breath * (species == 6 ? 19 : 12);
             if (action == "ability")
                 wing += species == 7 ? -35 * push : 48 * push;
-            wing -= wingTuck;
+            wing += finSweep - wingTuck;
+            if (species is 8 or 18 or 30)
+                wing += 7 * Mathf.Sin(phase * (species == 18 ? 26 : 8) - .63f);
+            else if (swimming)
+                wing += 6 * Mathf.Sin(phase * 4.5f - .31f);
             if (action == "attack" || action == "shoot" || action == "projectile")
                 wing += -22 * recoil + .50f * followThrough;
             Turn(side + "Wing", tilt / 2, twist * mirror, mirror * wing);
