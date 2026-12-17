@@ -10,7 +10,10 @@ internal static class BattleChecks
 {
     internal static void Run()
     {
-        var fields = typeof(BattleSettings).GetFields(BindingFlags.Public | BindingFlags.Instance);
+        var fields = typeof(BattleSettings)
+                         .GetFields(BindingFlags.Public | BindingFlags.Instance)
+                         .Where(f => f.FieldType == typeof(float))
+                         .ToArray();
         if (fields.Length != 10 || BattleSimulation.Enemies.Count != 30)
             throw new InvalidOperationException("設定は10項目、練習相手は30体です。");
 
@@ -32,6 +35,27 @@ internal static class BattleChecks
             }
         }
 
+        var attack = CheckTraining(20, 1, 1);
+        var repeat = CheckTraining(20, 1, 1);
+        var evade = CheckTraining(0, 0, 5);
+        if (!attack.SamePolicy(repeat) || attack.SamePolicy(evade))
+            throw new InvalidOperationException("学習の再現性または報酬による行動差がありません。");
+        var winOnly = CheckTraining(30, 0, 0);
+        var noWin = CheckTraining(0, 1, 1);
+        if (winOnly.SamePolicy(noWin))
+            throw new InvalidOperationException("勝ち点の有無で作戦が変わりません。");
+        CheckTraining(0, 0, 0, 5);
+        CheckTraining(0, 0, 0, 0, 5);
+        CheckTraining(0, 0, 0, 0, 0, 5);
+        CheckTraining(10, 3, 2, 5, 4, 5);
+        var badPolicy = attack.Clone();
+        badPolicy.Policy[0] = RewardTraining.ActionCount;
+        if (badPolicy.ValidPolicy() || !attack.Trained)
+            throw new InvalidOperationException("学習した作戦の複製または検証に失敗しました。");
+        badPolicy.Policy = new int[RewardTraining.StateCount - 1];
+        if (badPolicy.ValidPolicy() || !JsonUtility.FromJson<BattleSettings>("{}").ValidPolicy())
+            throw new InvalidOperationException("作戦の長さまたは旧形式の扱いが不正です。");
+        CheckWire(attack, badPolicy);
         const int cases = 512;
         for (int seed = -cases / 2; seed < cases / 2; seed++)
         {
@@ -52,8 +76,14 @@ internal static class BattleChecks
                     field.SetValue(opponent, scale * random.Next(-50, 201) / 100f);
                 }
 
+            if ((seed & 1) != 0)
+                player.Policy = attack.Policy;
+            if ((seed & 2) != 0)
+                opponent.Policy = evade.Policy;
             string json = JsonUtility.ToJson(player);
             var restored = JsonUtility.FromJson<BattleSettings>(json);
+            if (!player.SamePolicy(restored))
+                throw new InvalidOperationException($"seed={seed} 作戦のJSON復元失敗");
             foreach (var field in fields)
                 if (!field.GetValue(player).Equals(field.GetValue(restored)))
                     throw new InvalidOperationException($"seed={seed} JSON復元失敗 {field.Name}");
@@ -172,6 +202,81 @@ internal static class BattleChecks
         UnityEngine.Debug.Log($"戦闘検証 {cases} 組、既定設定 {matches} 戦の平均計算時間 {average:F3} ms");
         if (average > 1000.0 / 60)
             throw new InvalidOperationException("1戦の平均計算時間が60fpsの1フレームを超えました。");
+    }
+
+    // The Unity parser must accept the guest's learned policy unchanged, not silently fall back.
+    private static void CheckWire(BattleSettings learned, BattleSettings malformed)
+    {
+        var parser = typeof(ParamonGame).GetMethod("ReadPeer", BindingFlags.NonPublic | BindingFlags.Static);
+        BattleSettings Parse(BattleSettings settings)
+        {
+            string json = @"{""Version"":2,""Name"":""A"",""Outfit"":[1,0,0,0,0,2],""Settings"":" +
+                          JsonUtility.ToJson(settings) + "}";
+            object profile = parser.Invoke(null, new object[] { json });
+            return profile == null ? null
+                                   : (BattleSettings)profile.GetType().GetField("Settings").GetValue(profile);
+        }
+        if (Parse(learned)?.SamePolicy(learned) != true || Parse(malformed) != null ||
+            Parse(BattleSettings.Default())?.Trained != false)
+            throw new InvalidOperationException("通信プロフィールの作戦を正しく受理・拒否できません。");
+        var invalid = learned.Clone();
+        invalid.Policy[1] = -1;
+        if (Parse(invalid) != null)
+            throw new InvalidOperationException("範囲外の作戦を受信しました。");
+    }
+
+    private static BattleSettings CheckTraining(int win, int hit, int dodge, int block = 0, int healthy = 0,
+                                                int quick = 0)
+    {
+        var run = new RewardTraining(win, hit, dodge, block, healthy, quick);
+        for (int i = 0; i < RewardTraining.Episodes; i++)
+        {
+            if (run.Completed != i || run.Learned != null || run.Evaluated != 0)
+                throw new InvalidOperationException("学習が終わる前に評価を始めています。");
+            run.Step();
+        }
+        if (run.Learned?.Trained != true)
+            throw new InvalidOperationException("作戦が学習されていません。");
+        var frozen = run.Learned.Clone();
+        for (int i = 0; i < RewardTraining.EvaluationCount; i++)
+            run.Step();
+        if (!run.Done || !run.Learned.SamePolicy(frozen))
+            throw new InvalidOperationException("評価の結果が学習に混ざっています。");
+        for (int group = 0; group < RewardTraining.Rivals; group++)
+        {
+            CheckScore(group, BattleSettings.Default(), run.Before[group]);
+            CheckScore(group, frozen, run.After[group]);
+        }
+        return frozen;
+
+        void CheckScore(int group, BattleSettings settings, RewardTraining.Score score)
+        {
+            int wins = 0, hits = 0, dodges = 0, blocks = 0, healthyWins = 0, quickWins = 0, points = 0;
+            for (int round = 0; round < RewardTraining.Rounds; round++)
+            {
+                int seed = 524287 + (group * RewardTraining.Rounds + round) * 104729;
+                var result = BattleSimulation.Run(settings, RewardTraining.Opponent(group), seed);
+                if (result.Won)
+                    wins++;
+                hits += result.PlayerStats.Hits;
+                dodges += result.PlayerStats.Dodges;
+                blocks += result.PlayerStats.Blocks;
+                bool healthyWin = result.Won && result.PlayerHp >= 50;
+                bool quickWin = result.Won && result.Duration <= 12;
+                if (healthyWin)
+                    healthyWins++;
+                if (quickWin)
+                    quickWins++;
+                points += (result.Won ? win : 0) + Math.Min(8, result.PlayerStats.Hits) * hit +
+                          Math.Min(4, result.PlayerStats.Dodges) * dodge +
+                          Math.Min(4, result.PlayerStats.Blocks) * block + (healthyWin ? healthy : 0) +
+                          (quickWin ? quick : 0);
+            }
+            if (score.Wins != wins || score.Hits != hits || score.Dodges != dodges ||
+                score.Blocks != blocks || score.Healthy != healthyWins || score.Quick != quickWins ||
+                score.Points != points)
+                throw new InvalidOperationException("同条件での学習前後比較と再戦の結果が一致しません。");
+        }
     }
 
     private static void CheckComparison()

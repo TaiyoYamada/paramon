@@ -29,11 +29,11 @@ final class LocalSessionTests: XCTestCase {
         XCTAssertEqual(hostConnection.peerName, "ゲスト")
         XCTAssertEqual(guestConnection.peerName, "ホスト")
 
-        guest.sendAction("{\"設定\":\"青\"}")
-        let profile = try await wait(on: host) { $0.kind == "action" }
-        XCTAssertEqual(profile.payload, "{\"設定\":\"青\"}")
+        let guestSettings = matchProfile(name: "ゲスト", policy: [0, 1, 2, 3, 0, 1, 2, 3])
+        guest.sendAction(guestSettings)
+        try await expectAction(guestSettings, on: host)
 
-        let settings = "{\"地形\":\"草原\"}"
+        let settings = matchProfile(name: "ホスト", policy: [3, 2, 1, 0, 3, 2, 1, 0])
         host.startMatch(seed: -2026, settings: settings)
         let hostMatch = try await wait(on: host) { $0.kind == "match" }
         let guestMatch = try await wait(on: guest) { $0.kind == "match" }
@@ -42,9 +42,9 @@ final class LocalSessionTests: XCTestCase {
         XCTAssertEqual(hostMatch.payload, settings)
         XCTAssertEqual(guestMatch.payload, hostMatch.payload)
 
-        host.sendAction("{\"行動\":\"交代\"}")
-        let turn = try await wait(on: guest) { $0.kind == "action" }
-        XCTAssertEqual(turn.payload, "{\"行動\":\"交代\"}")
+        let action = #"{"行動":"交代"}"#
+        host.sendAction(action)
+        try await expectAction(action, on: guest)
 
         host.startMatch(seed: 2026, settings: settings)
         let rematch = try await wait(on: guest) { $0.kind == "match" }
@@ -80,6 +80,10 @@ final class LocalSessionTests: XCTestCase {
         try await expectRejection(of: #"{"kind":"hello","version":2,"name":"ゲスト"}"#)
     }
 
+    func testVersion3HelloClosesConnection() async throws {
+        try await expectRejection(of: #"{"kind":"hello","version":3,"name":"ゲスト"}"#)
+    }
+
     func testMatchBeforeHelloClosesConnection() async throws {
         try await expectRejection(of: #"{"kind":"match","seed":42}"#)
     }
@@ -98,7 +102,7 @@ final class LocalSessionTests: XCTestCase {
         }
 
         connection.start(queue: .global())
-        send(#"{"kind":"hello","version":3,"name":"ゲスト"}"#, to: connection)
+        send(#"{"kind":"hello","version":4,"name":"ゲスト"}"#, to: connection)
         _ = try await wait(on: host) { $0.state == "Connected" }
 
         host.startMatch(seed: 42, settings: "{}")
@@ -113,6 +117,20 @@ final class LocalSessionTests: XCTestCase {
             XCTAssertNotEqual(event.kind, "match")
             return event.state == "Disconnected"
         }
+    }
+
+    private func matchProfile(name: String, policy: [Int]) -> String {
+        let choices = policy.map(String.init).joined(separator: ",")
+        return """
+        {"Version":2,"Name":"\(name)","Settings":{"Policy":[\(choices)],"PreferredDistance":3.4,
+        "ChargeTime":0.6,"BurstShots":3,"InterruptThreshold":12,"GuardThreshold":9,"DodgeDistance":1.4,
+        "GuardDuration":0.5,"HealStart":34,"HealDuration":0.6,"RefillDuration":0.7},"Outfit":[0,0,0,0,0,0]}
+        """
+    }
+
+    private func expectAction(_ payload: String, on session: LocalSession) async throws {
+        let event = try await wait(on: session) { $0.kind == "action" }
+        XCTAssertEqual(event.payload, payload)
     }
 
     private func expectRejection(of message: String) async throws {
