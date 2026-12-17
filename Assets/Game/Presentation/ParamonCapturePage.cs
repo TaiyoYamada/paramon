@@ -147,7 +147,24 @@ public sealed partial class ParamonGame
             Go(Page.Settings);
             break;
         case "Settings":
-            Go(Page.Settings);
+        case "Learning":
+        case "LearningProgress":
+        case "LearningResults":
+        case "LearningPolicy":
+        case "LearningRedesign":
+            ResetDraft();
+            Go(Page.Learning);
+            if (requestedPage != "Learning" && requestedPage != "Settings")
+            {
+                StartLearning();
+                while (training != null && (requestedPage != "LearningProgress" ||
+                                            training.Completed < RewardTraining.Episodes / 2))
+                    AdvanceLearning();
+                if (requestedPage == "LearningPolicy")
+                    showingPolicy = true;
+                if (requestedPage == "LearningRedesign")
+                    Redesign();
+            }
             break;
         case "SeedMode":
         case "RandomMode":

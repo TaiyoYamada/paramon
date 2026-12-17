@@ -25,9 +25,10 @@ public sealed partial class ParamonGame
         var full = R(-safe.x / scale - (safe.width / scale - Width) * .5f,
                      -(Screen.height - safe.yMax) / scale - (safe.height / scale - Height) * .5f,
                      Screen.width / scale, Screen.height / scale);
-        bool garage = page is Page.Options or Page.Terms or Page.Privacy || page == Page.Presets ||
-                      page is Page.History or Page.Timeline || (page == Page.Multiplayer && !inRoom) ||
-                      page == Page.Batch || page == Page.BatchResult || page == Page.Conditions;
+        bool garage = page is Page.Learning or Page.Options or Page.Terms or Page.Privacy ||
+                      page == Page.Presets || page is Page.History or Page.Timeline ||
+                      (page == Page.Multiplayer && !inRoom) || page == Page.Batch ||
+                      page == Page.BatchResult || page == Page.Conditions;
         if (Event.current.type == EventType.Repaint)
         {
             if (garage)
@@ -66,6 +67,9 @@ public sealed partial class ParamonGame
                 break;
             case Page.Dress:
                 Dress();
+                break;
+            case Page.Learning:
+                Learning();
                 break;
             case Page.Settings:
                 Settings();
@@ -159,6 +163,7 @@ public sealed partial class ParamonGame
         case Page.Dress:
             title = L.T("homeart.outfit");
             break;
+        case Page.Learning:
         case Page.Settings:
             title = L.T("batch.tune");
             break;
@@ -214,7 +219,7 @@ public sealed partial class ParamonGame
             else if (page == Page.Enemies)
                 Go(returnFromEnemies);
             else if (page == Page.Presets)
-                Go(Page.Settings);
+                Go(Page.Learning);
             else if (page == Page.BatchResult)
                 Go(Page.Batch);
             else if (page == Page.Batch)

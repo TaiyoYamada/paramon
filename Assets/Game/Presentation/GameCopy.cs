@@ -124,10 +124,32 @@ internal static class GameCopy
                 first = i;
             count++;
         }
+        if (!before.SamePolicy(after))
+        {
+            if (!before.Trained || !after.Trained)
+                return (count + 1, L.T("rl.policy"), before.Trained ? L.T("rl.ready") : L.T("rl.initial"),
+                        after.Trained ? L.T("rl.ready") : L.T("rl.initial"));
+            int state = 0;
+            while (before.Policy[state] == after.Policy[state])
+                state++;
+            return (count + 1, L.T("rl.policy"), Plan(before, state), Plan(after, state));
+        }
         if (count == 0)
             return (0, "", "", "");
         var item = Settings[first];
         return (count, item.Name, item.Format(before.GetValue(first)), item.Format(after.GetValue(first)));
+    }
+
+    internal static string Plan(BattleSettings setup, int state)
+    {
+        if (!setup.Trained)
+            return "-";
+        return setup.Policy[state] switch {
+            1 => L.T("rl.burst"),
+            2 => L.T("rl.evade"),
+            3 => L.T("rl.guard"),
+            _ => L.T("rl.basic")
+        };
     }
 
     internal static string EnemyName(int enemy) => Models[enemy];

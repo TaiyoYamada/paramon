@@ -245,6 +245,15 @@ public sealed partial class ParamonGame
             LoadSettings(records[load].Settings, records.Count - load);
             return;
         }
+        if (!legacy && !mixed && (first.Settings.Trained || second?.Settings?.Trained == true))
+        {
+            var area = R(401, heading, 756, 766 - heading);
+            if (second == null)
+                PolicyTable(area, first.Settings, null, "A", "");
+            else
+                PolicyTable(area, second.Settings, first.Settings, "B", "A", reversed: true);
+            return;
+        }
         if (historyChangesOnly && changed >= 5 && changed <= 9)
         {
             rowHeight = Mathf.Min(76, Mathf.Floor((773 - (heading + 46)) / changed));

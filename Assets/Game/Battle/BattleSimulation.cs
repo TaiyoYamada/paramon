@@ -138,6 +138,7 @@ public sealed class BattleStats
     public int Attacks { get; internal set; }
     public int Hits { get; internal set; }
     public int Dodges { get; internal set; }
+    public int Blocks { get; internal set; }
     public int IncomingAttacks { get; internal set; }
     public float Healing { get; internal set; }
     public int EnergyDepletions { get; internal set; }
@@ -318,14 +319,22 @@ public static class BattleSimulation
         return Simulate(settings, opponent, seed, 0);
     }
 
+    internal static BattleResult Practice(int enemyIndex, int seed, RewardTraining training)
+    {
+        var rival = Enemies[enemyIndex];
+        return Simulate(BattleSettings.Default(), rival.Settings, seed, rival.ModelIndex, training);
+    }
+
     private static BattleResult Simulate(BattleSettings settings, BattleSettings opponent, int seed,
-                                         int model)
+                                         int model, RewardTraining training = null)
     {
         uint random = unchecked((uint)seed) ^ 0x9E3779B9u;
         float spacing = 2.4f + Roll(ref random) * 0.8f;
-        var player = new Fighter(settings.Normalized(), 0, new Point(-spacing, 0), 1);
+        var player = new Fighter(settings.Normalized(), 0, new Point(-spacing, 0), 1, training);
         var enemy = new Fighter(opponent.Normalized(), model, new Point(spacing, 0), -1);
-        var frames = new List<BattleFrame>(MaxTicks + 1) { Snapshot(0, player, enemy, 0, 0) };
+        var frames = new List<BattleFrame>(training == null ? MaxTicks + 1 : 1);
+        if (training == null)
+            frames.Add(Snapshot(0, player, enemy, 0, 0));
         for (int tick = 1; tick <= MaxTicks; tick++)
         {
             Point playerStart = player.Position;
@@ -347,7 +356,9 @@ public static class BattleSimulation
                 player.Hp = Math.Max(0, player.Hp - exhaustion);
                 enemy.Hp = Math.Max(0, enemy.Hp - exhaustion);
             }
-            frames.Add(Snapshot(tick, player, enemy, playerDamage, enemyDamage));
+            // 学習中は描画しないので、勝敗判定用の最終フレームだけを残す。
+            if (training == null || tick == MaxTicks || player.Hp <= 0 || enemy.Hp <= 0)
+                frames.Add(Snapshot(tick, player, enemy, playerDamage, enemyDamage));
             if (player.Hp <= 0 || enemy.Hp <= 0)
                 break;
         }
@@ -536,6 +547,8 @@ public static class BattleSimulation
     private sealed class Fighter
     {
         private readonly BattleSettings settings;
+        private readonly RewardTraining training;
+        private readonly bool trained;
         private readonly int model;
         private readonly int chargeTicks;
         private readonly EnemyMove enemyMove;
@@ -577,9 +590,12 @@ public static class BattleSimulation
         private float ChainPower => 1f / (1 + Math.Max(0, ChainIndex - 2) * 0.18f);
         private float BoltDamage => 6.5f + 11f * settings.ChargeTime;
 
-        public Fighter(BattleSettings settings, int model, Point position, int side)
+        public Fighter(BattleSettings settings, int model, Point position, int side,
+                       RewardTraining training = null)
         {
             this.settings = settings;
+            this.training = training;
+            trained = settings.Trained;
             this.model = model;
             Position = position;
             Facing = new Point(side, 0);
@@ -722,6 +738,14 @@ public static class BattleSimulation
             case BattleAction.Refill:
                 Ammo = Math.Min(MaxAmmo, Ammo + Refill(settings.RefillDuration));
                 break;
+            }
+
+            // 連射・回復などの途中では作戦を切り替えず、次の行動を選ぶ時だけ判断する。
+            if (training != null || trained)
+            {
+                int state = RewardTraining.Observe(Hp, Ammo, distance);
+                int action = training != null ? training.Choose(state, Stats) : settings.Policy[state];
+                RewardTraining.Apply(settings, action);
             }
 
             if (heals > 0 && Hp <= settings.HealStart && Hp <= MaxHp - 7 && Ammo >= 2)
@@ -1394,6 +1418,7 @@ public static class BattleSimulation
                 target.iceTicks = model == 7 ? 14 : 7;
             if (target.Action != BattleAction.Guard)
                 return damage;
+            target.Stats.Blocks++;
             if (element == BattleElement.Lightning)
                 return damage * (model == 22 ? 0.76f : 0.62f);
             return damage * (target.model == 1 ? 0.18f : 0.32f);

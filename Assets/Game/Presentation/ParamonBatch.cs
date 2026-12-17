@@ -143,7 +143,7 @@ public sealed partial class ParamonGame
             Text(R(528, 55, 299, 45), label, 20, white, true, true);
         }
         if (Button(R(849, 30, 323, 68), L.T("batch.tune"), white, 23, symbol: ButtonIcon.Settings))
-            Go(Page.Settings);
+            Go(Page.Learning);
         Panel(R(28, 124, 302, 698));
         Panel(R(350, 124, 822, 698));
         Text(R(48, 139, 262, 46), L.T("batch.pick_a_stat"), 25, white, false, true);

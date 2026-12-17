@@ -16,6 +16,7 @@ public sealed partial class ParamonGame : MonoBehaviour
         Privacy,
         Dress,
         Settings,
+        Learning,
         Enemies,
         Showcase,
         Battle,
@@ -37,12 +38,14 @@ public sealed partial class ParamonGame : MonoBehaviour
         public BattleSettings Settings = BattleSettings.Default();
         public int Version;
         public int[] Outfit = { 1, 0, 0, 0, 0, 2 };
+        public TrainingReport Report;
         public List<Preset> Presets = new List<Preset>();
     }
 
     [Serializable]
     private sealed class Preset
     {
+        public TrainingReport Report;
         public string Name;
         public BattleSettings Settings;
     }
@@ -175,6 +178,7 @@ public sealed partial class ParamonGame : MonoBehaviour
         LoadArt();
         player = LoadPlayer();
         notebook = LoadNotebook();
+        ResetDraft();
         if (player.Outfit == null || player.Outfit.Length != 6)
             player.Outfit = new int[6];
         player.Presets ??= new List<Preset>();
@@ -277,13 +281,16 @@ public sealed partial class ParamonGame : MonoBehaviour
 
     private void Go(Page destination)
     {
+        if (page == Page.Learning && destination != Page.Learning)
+            training = null;
         StopMovePreview();
         inRoom = false;
         visiblePeer = null;
         previousPreview = null;
         dragSettings = null;
         previewShotsPlayed = -1;
-        if (destination == Page.Enemies && (page == Page.Settings || page == Page.Home))
+        if (destination == Page.Enemies &&
+            (page == Page.Settings || page == Page.Learning || page == Page.Home))
             returnFromEnemies = page;
         if (destination == Page.Enemies && page == Page.Showcase)
             enemyRosterPage = enemy / EnemiesPerPage;
@@ -295,26 +302,20 @@ public sealed partial class ParamonGame : MonoBehaviour
             returnFromHistory = page;
         if (destination == Page.Result)
             SaveResult();
-        if (destination == Page.Settings && page == Page.BatchResult)
+        if (destination == Page.Learning && page == Page.BatchResult)
         {
             // 一括対戦の先頭の相手を、参加者が選んだ再戦相手とみなさない。
             referenceNumber = 0;
             resultMetric = -1;
             undoReference = null;
         }
-        if (destination == Page.Settings && page == Page.Result)
+        if (destination == Page.Learning && page == Page.Result)
         {
             referenceNumber = notebook.Entries.Count;
             undoReference = null;
-            // 選んだ成績に関係する項目を開く。値は参加者が決める。
-            setting = resultMetric switch {
-                3 => 2,
-                4 => 0,
-                5 => 5,
-                6 => 7,
-                7 => 9,
-                _ => setting
-            };
+            comparing = false;
+            redesigning = player.Settings.Trained;
+            showingPolicy = false;
         }
         if (destination == Page.Home || destination == Page.Battle)
         {
@@ -375,6 +376,8 @@ public sealed partial class ParamonGame : MonoBehaviour
 
     private void Update()
     {
+        if (page == Page.Learning && !capture && training != null)
+            AdvanceLearning();
         UpdateMovePreview();
         UpdateEnemyMoveSound();
         if (!capture && multiplayer != null)
@@ -654,7 +657,8 @@ public sealed partial class ParamonGame : MonoBehaviour
         {
             return null;
         }
-        if (profile?.Settings == null || profile.Version != ProfileVersion || profile.Outfit?.Length != 6)
+        if (profile?.Settings == null || !profile.Settings.ValidPolicy() ||
+            profile.Version != ProfileVersion || profile.Outfit?.Length != 6)
             return null;
         foreach (int piece in profile.Outfit)
         {

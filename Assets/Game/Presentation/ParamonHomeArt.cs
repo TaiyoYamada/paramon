@@ -58,19 +58,15 @@ public sealed partial class ParamonGame
             // 影の余白だけを広げて、本体と文字の位置をそろえる。
             GUI.DrawTexture(R(prompt.x - 33, prompt.y + press - 33, prompt.width + 66, prompt.height + 66),
                             balloon);
-            Text(R(prompt.x + 42, prompt.y + 6 + press, 286, 41), GameCopy.Questions[setting], 22, ink, true,
-                 true);
-            MoveIcon(R(prompt.x + 57, prompt.y + 50 + press, 42, 42), SettingIcons[setting]);
-            string value = GameCopy.Settings[setting].Format(player.Settings.GetValue(setting));
-            if (setting == 3 || setting == 4)
-                value += L.T("homeart.or_more");
-            Text(R(prompt.x + 100, prompt.y + 45 + press, 99, 53), value, 27, ink, true, true);
+            Text(R(prompt.x + 42, prompt.y + 6 + press, 286, 41), L.T("rl.ask"), 22, ink, true, true);
+            Text(R(prompt.x + 42, prompt.y + 45 + press, 161, 53),
+                 player.Settings.Trained ? L.T("rl.ready") : L.T("rl.initial"), 22, ink, true, true);
             Rect edit = Key(R(prompt.x + 207, prompt.y + 49 + press, 104, 48), gold, editing);
             Text(edit, L.T("homeart.edit"), 20, ink, true, true);
             GUI.matrix = resting;
         }
         if (openSettings)
-            Go(Page.Settings);
+            Go(Page.Learning);
 
         if (HomeTool(R(38, 195, 186, 190), ButtonIcon.Style, L.T("homeart.outfit"),
                      -12 * motionScale * HomeSettle(intro, .055f, .20f)))
@@ -99,7 +95,7 @@ public sealed partial class ParamonGame
             OpenMultiplayer();
         if (HomeAction(R(372, 714, 338, 102), L.T("batch.tune"), white, 29, ButtonIcon.Settings,
                        rise * HomeSettle(intro, .145f, .18f, spring: true), age))
-            Go(Page.Settings);
+            Go(Page.Learning);
         if (HomeAction(R(724, 697, 448, 119), L.T("homeart.practice"), orange, 36, null,
                        rise * HomeSettle(intro, .17f, .18f, spring: true), age))
             Go(Page.Enemies);

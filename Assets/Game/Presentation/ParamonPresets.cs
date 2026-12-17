@@ -25,7 +25,7 @@ public sealed partial class ParamonGame
         int visibleCount = Mathf.Min(sets.Count - presetOffset, PresetsPerPage);
         bool showBarNumbers = visibleCount > 4;
         float firstRow = pageCount > 1 ? 278 : 221;
-        if (showBarNumbers)
+        if (showBarNumbers && !sets.Exists(item => item.Settings.Trained))
             firstRow += 16;
         float listHeight = sets.Count == 0 ? 698 : firstRow - 124 + visibleCount * 63 + 24;
         Panel(R(28, 124, 415, listHeight));
@@ -44,7 +44,7 @@ public sealed partial class ParamonGame
             Text(R(52, 617, 367, 76), L.T("presets.tried_a_setup_you_like"), 21, muted, true);
         }
 
-        if (showBarNumbers)
+        if (showBarNumbers && !sets.Exists(item => item.Settings.Trained))
         {
             for (int i = 0; i < BattleSettings.ParameterCount; i++)
                 Text(R(101 + i * 31, firstRow - 20, 25, 18), $"{i + 1}", 14, muted, true, true);
@@ -62,13 +62,16 @@ public sealed partial class ParamonGame
             Text(R(101, y + 2, 292, 28), sets[index].Name, 20, foreground, false, true);
             if (active)
                 Plate(R(401, y + 12, 9, 9), ink);
-            for (int i = 0; i < BattleSettings.ParameterCount; i++)
-            {
-                float x = 101 + i * 31;
-                float height = 3 + 1.5f * sets[index].Settings.GetStep(i);
-                Plate(R(x, y + 32, 25, 16.5f), active ? gold : ink, 3);
-                Plate(R(x, y + 48.5f - height, 25, height), active ? ink : aqua, 3);
-            }
+            if (sets[index].Settings.Trained)
+                Text(R(101, y + 29, 296, 23), L.T("rl.ready"), 15, active ? ink : aqua, false, true);
+            else
+                for (int i = 0; i < BattleSettings.ParameterCount; i++)
+                {
+                    float x = 101 + i * 31;
+                    float height = 3 + 1.5f * sets[index].Settings.GetStep(i);
+                    Plate(R(x, y + 32, 25, 16.5f), active ? gold : ink, 3);
+                    Plate(R(x, y + 48.5f - height, 25, height), active ? ink : aqua, 3);
+                }
             if (!confirming && Press(card))
             {
                 GUIUtility.keyboardControl = 0;
@@ -102,7 +105,7 @@ public sealed partial class ParamonGame
                    !confirming && name.Length > 0 && sets.Count < PresetLimit))
         {
             GUIUtility.keyboardControl = 0;
-            sets.Add(new Preset { Name = name, Settings = player.Settings.Clone() });
+            sets.Add(new Preset { Name = name, Settings = player.Settings.Clone(), Report = player.Report });
             presetIndex = sets.Count - 1;
             presetOffset = presetIndex / PresetsPerPage * PresetsPerPage;
             presetName = name;
@@ -143,17 +146,30 @@ public sealed partial class ParamonGame
 
             var guideSettings = chosen?.Settings ?? player.Settings;
             Plate(R(48, y + 88, 375, 83), ink, 10);
-            for (int index = 0; index < BattleSettings.ParameterCount; index++)
+            if (guideSettings.Trained || player.Settings.Trained)
             {
-                float x = 72 + index * 33;
-                float height = 4 + 4 * guideSettings.GetStep(index);
-                Plate(R(x, y + 98, 24, 40), slate, 4);
-                Plate(R(x, y + 138 - height, 24, height), gold, 4);
-                Text(R(x, y + 141, 24, 22), $"{index + 1}", 15, white, true, true);
+                Text(R(62, y + 91, 346, 38), L.T("rl.policy"), 22, gold, true, true);
+                Text(R(62, y + 130, 346, 36), guideSettings.Trained ? L.T("rl.ready") : L.T("rl.initial"), 19,
+                     white, true, true);
+                Text(R(62, y + 174, 346, 33), L.T("rl.basic") + " / " + L.T("rl.burst"), 18, aqua, true,
+                     true);
+                Text(R(62, y + 207, 346, 33), L.T("rl.evade") + " / " + L.T("rl.guard"), 18, aqua, true,
+                     true);
             }
-            Text(R(48, y + 175, 375, 29), L.T("presets.taller_bars_mean_higher_values"), 18, white, true);
-            if (!confirming)
-                Text(R(48, y + 204, 375, 29), L.T("presets.numbers_match_the_list_on"), 18, white, true);
+            else
+            {
+                for (int index = 0; index < BattleSettings.ParameterCount; index++)
+                {
+                    float x = 72 + index * 33;
+                    float height = 4 + 4 * guideSettings.GetStep(index);
+                    Plate(R(x, y + 98, 24, 40), slate, 4);
+                    Plate(R(x, y + 138 - height, 24, height), gold, 4);
+                    Text(R(x, y + 141, 24, 22), $"{index + 1}", 15, white, true, true);
+                }
+                Text(R(48, y + 175, 375, 29), L.T("presets.taller_bars_mean_higher_values"), 18, white, true);
+                if (!confirming)
+                    Text(R(48, y + 204, 375, 29), L.T("presets.numbers_match_the_list_on"), 18, white, true);
+            }
         }
 
         if (confirming)
@@ -220,7 +236,8 @@ public sealed partial class ParamonGame
                 }
                 else
                 {
-                    sets[presetIndex] = new Preset { Name = name, Settings = player.Settings.Clone() };
+                    sets[presetIndex] = new Preset { Name = name, Settings = player.Settings.Clone(),
+                                                     Report = player.Report };
                     presetName = name;
                     presetSavedAt = Time.unscaledTime;
                 }
@@ -232,36 +249,39 @@ public sealed partial class ParamonGame
 
         Text(R(483, 338, 446, 43), chosen?.Name ?? L.T("presets.current_setup"), 28, white, false, true);
         var shown = chosen?.Settings ?? player.Settings;
-        int changes = 0;
-        for (int index = 0; index < BattleSettings.ParameterCount; index++)
+        int changes = GameCopy.FirstChange(player.Settings, shown).Count;
+        if (shown.Trained || player.Settings.Trained)
+            PolicyTable(R(482, 409, 668, 313), shown, chosen == null ? null : player.Settings,
+                        L.T("rl.policy"), L.T("presets.current_setup"));
+        else
         {
-            float x = 482 + index % 2 * 338;
-            float y = 409 + index / 2 * 64;
-            var settingCopy = GameCopy.Settings[index];
-            float beforeValue = player.Settings.GetValue(index);
-            float afterValue = shown.GetValue(index);
-            bool changed = !Mathf.Approximately(beforeValue, afterValue);
-            if (changed)
-                changes++;
+            for (int index = 0; index < BattleSettings.ParameterCount; index++)
+            {
+                float x = 482 + index % 2 * 338;
+                float y = 409 + index / 2 * 64;
+                var settingCopy = GameCopy.Settings[index];
+                float beforeValue = player.Settings.GetValue(index);
+                float afterValue = shown.GetValue(index);
+                bool changed = !Mathf.Approximately(beforeValue, afterValue);
 
-            Plate(R(x, y, 330, 58), ink, 11);
-            if (changed)
-                Plate(R(x + 2, y + 11, 4, 36), gold, 2);
-            Color valueColor = changed ? gold : aqua;
-            Plate(R(x + 13, y + 6, 25, 23), changed ? gold : slate, 5);
-            Text(R(x + 13, y + 6, 25, 23), $"{index + 1}", 14, changed ? ink : white, true, true);
-            Text(R(x + 46, y + 1, 271, 29), settingCopy.Name, 18, white, false, true);
-            Plate(R(x + 13, y + 44, 89, 5), slate, 2);
-            int step = shown.GetStep(index);
-            Plate(R(x + 13, y + 44, 8 + step * 9, 5), valueColor, 2);
-            Plate(R(x + 14 + step * 9, y + 41, 5, 11), valueColor, 2);
+                Plate(R(x, y, 330, 58), ink, 11);
+                if (changed)
+                    Plate(R(x + 2, y + 11, 4, 36), gold, 2);
+                Color valueColor = changed ? gold : aqua;
+                Plate(R(x + 13, y + 6, 25, 23), changed ? gold : slate, 5);
+                Text(R(x + 13, y + 6, 25, 23), $"{index + 1}", 14, changed ? ink : white, true, true);
+                Text(R(x + 46, y + 1, 271, 29), settingCopy.Name, 18, white, false, true);
+                Plate(R(x + 13, y + 44, 89, 5), slate, 2);
+                int step = shown.GetStep(index);
+                Plate(R(x + 13, y + 44, 8 + step * 9, 5), valueColor, 2);
+                Plate(R(x + 14 + step * 9, y + 41, 5, 11), valueColor, 2);
 
-            string value = settingCopy.Format(afterValue);
-            if (changed)
-                value = $"{settingCopy.Format(beforeValue)} → {value}";
-            Text(R(x + 114, y + 31, 203, 27), value, 17, valueColor, true, true);
+                string value = settingCopy.Format(afterValue);
+                if (changed)
+                    value = $"{settingCopy.Format(beforeValue)} → {value}";
+                Text(R(x + 114, y + 31, 203, 27), value, 17, valueColor, true, true);
+            }
         }
-
         if (chosen == null)
         {
             Text(R(483, 737, 665, 63),
@@ -281,7 +301,7 @@ public sealed partial class ParamonGame
              muted);
         if (Button(R(482, 743, 252, 61), L.T("presets.load"), aqua, 24))
         {
-            LoadSettings(chosen.Settings);
+            LoadSettings(chosen.Settings, report: chosen.Report);
             return;
         }
         if (Button(R(746, 743, 230, 61), L.T("presets.replace_with_current_setup"), null, 20,

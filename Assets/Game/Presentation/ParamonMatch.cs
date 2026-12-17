@@ -139,7 +139,7 @@ public sealed partial class ParamonGame
             Go(Page.Batch);
         }
         if (Button(R(348, 746, 229, 72), L.T("batch.tune"), white, 19, symbol: ButtonIcon.Settings))
-            Go(Page.Settings);
+            Go(Page.Learning);
         SeedKey(R(589, 746, 238, 72));
         Rect start = R(840, 742, 332, 76);
         if (Button(start, L.T("match.battle"), orange, 33))
@@ -647,7 +647,7 @@ public sealed partial class ParamonGame
             if (networkBattle)
                 LeaveMultiplayer();
             else
-                Go(Page.Settings);
+                Go(Page.Learning);
         }
         string again = randomSeed ? L.T("match.rematch_new_seed") : L.T("match.rematch_same_seed");
         if (Button(R(764, 723, 408, 94), networkBattle ? L.T("match.back_to_room") : again,

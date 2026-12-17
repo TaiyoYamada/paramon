@@ -59,7 +59,14 @@ public sealed partial class ParamonGame
                                         BattleAction.Heal => 8,
                                         BattleAction.Refill => 9,
                                         _ => -1 };
-            if (index >= 0)
+            if (index >= 0 && latest.Settings.Trained)
+            {
+                Plate(R(33, 166, 440, 43), ink, 11);
+                Text(R(43, 166, 123, 42), L.T("rl.policy"), 18, muted, true, true);
+                MoveIcon(R(177, 167, 40, 40), SettingIcons[index]);
+                Text(R(229, 166, 228, 42), GameCopy.Action(action), 21, gold, true, true);
+            }
+            else if (index >= 0)
             {
                 var item = GameCopy.Settings[index];
                 Plate(R(33, 166, 440, 43), ink, 11);

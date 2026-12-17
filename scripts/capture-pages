@@ -5,7 +5,11 @@ select_capture_pages() {
     case "$1" in
         '')
             pages=(Home Dress Settings Presets Enemies Battle Ruins Falls Result Batch BatchResult Analysis Multiplayer Replay Win)
-            labels=(ホーム きせかえ パラメータ調整 設定の保存 あいてをえらぶ 空中都市 軌道ラボ 光の滝 対戦結果 一括対戦 一括対戦の結果 対戦成績 ルーム ふりかえり 勝利)
+            labels=(ホーム きせかえ AIをそだてる 設定の保存 あいてをえらぶ 空中都市 軌道ラボ 光の滝 対戦結果 一括対戦 一括対戦の結果 対戦成績 ルーム ふりかえり 勝利)
+            ;;
+        learning)
+            pages=(Learning LearningProgress LearningResults LearningRedesign LearningPolicy)
+            labels=(Design Train Compare Redesign Policy)
             ;;
         speeds)
             pages=(Battle Battle2x Battle3x)

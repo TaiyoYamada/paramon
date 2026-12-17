@@ -526,14 +526,16 @@ public sealed partial class ParamonGame
         }
     }
 
-    private void LoadSettings(BattleSettings source, int recordNumber = 0)
+    private void LoadSettings(BattleSettings source, int recordNumber = 0, TrainingReport report = null)
     {
         RememberAdjustment();
         undoReference = referenceNumber;
         referenceNumber = recordNumber;
         player.Settings = source.Normalized();
+        player.Report = report;
+        ResetDraft();
         PersistPlayer();
-        Go(Page.Settings);
+        Go(Page.Learning);
     }
 
     private void RememberAdjustment()
