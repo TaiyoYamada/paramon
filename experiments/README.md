@@ -8,7 +8,9 @@ Unity の対戦と同じ [C# の戦闘ルール](../Assets/Game/Battle/BattleSim
 
 ## 再現手順
 
-リポジトリのルートで実行する。Unity の同梱 Mono の場所がインストール環境で異なる場合は、`UNITY_MONO` で `MonoBleedingEdge` の場所を指定する。調整前との比較は Git のコミット `d78e7cf` を参照する。
+リポジトリのルートで実行する。実験は `ProjectSettings/ProjectVersion.txt` が指定する Unity に同梱された Mono を使う。Unity Hub の既定の場所と異なる場合は、`UNITY_MONO` で `MonoBleedingEdge` の場所を指定する。
+
+調整前の戦闘ソースは、ルール版 2 のコミット `8bcf2f3` から取得する。
 
 ```sh
 cd experiments

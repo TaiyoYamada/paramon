@@ -4,7 +4,7 @@ A 3D auto-battler for iPad in which players design rewards and a character learn
 
 ## Requirements
 
-- Unity 6000.3.29f1 with iOS Build Support
+- The Unity version specified in [ProjectVersion.txt](ProjectSettings/ProjectVersion.txt), with iOS Build Support
 - Xcode 27.2
 - uv, Python 3, clang-format 23.1.2, SwiftFormat 0.59.1, SwiftLint 0.65.1, xcb
 
