@@ -6,11 +6,11 @@ Unity が読み込むデータはリポジトリに含める。遊ぶときも�
 
 主人公は人型の飛行ロボット。白いセラミック外装、発光する顔の表示器と回転軸、片側の受信アンテナが目印。目の発光パネルがまばたきやウインクで動く。背中のブースターには左右逆にねじった7枚ずつの羽根と、4段の発光マークを付ける。初めて遊ぶときは日よけとブースターを装備し、保存済みの6か所の着せ替えは引き継ぐ。
 
-PM03のパレットは全員共通。主人公の青い外装色は `ActorModel.Load` で専用の色を当て、`ActorSurface.shader` で暗い部分にも光を回す。色を変える場合は、Blenderのアイコン撮影に使う `courier_colors` も合わせる。
+PM03のパレットは全員共通。主人公の青い外装色は `ActorModel.Load` で専用の色を当て、`ActorSurface.shader` で暗い部分にも光を回す。
 
 ロボットの顔・すねの装甲・日よけは、輪郭と厚さの違うリングをつないで面を張り、稜線に面取りを付ける。吸気口、関節の軸、センサー、背面の排気口は形状として作る。焼付け塗装の粒、方向のある磨き跡、擦れた面のつやはシェーダーで分ける。目とセンサーの発光には傷をかけない。
 
-頭、胴、脚、装備を含む主人公と30体の相手は `scripts/generate_actors.py` で形状を生成する。格納庫では天井と壁の反射を、屋外では視線と法線から決めた方向の全周画像をバイザーや金属に映す。布、皮膚、硬い装甲には別の粗さを使う。`SurfaceNoise.cs` で作る256角のテクスチャは床と機体で共有し、遠くでは縮小した画像を使う。
+格納庫では天井と壁の反射を、屋外では視線と法線から決めた方向の全周画像をバイザーや金属に映す。布、皮膚、硬い装甲には別の粗さを使う。`SurfaceNoise.cs` で作る256角のテクスチャは床と機体で共有し、遠くでは縮小した画像を使う。
 
 発着場では朝日の方角に合わせて装甲の縁を暖色で照らす。足元の円形台は床面の座標から描き、外周の誘導灯と目盛り、足の接地影と映り込みを重ねる。マシンウルフの胸と耳には発光部を設け、ドラゴンの翼には膜と支柱を別々に作った。
 
@@ -47,8 +47,6 @@ cp Logs/ArtDirection/Mark.png "$ui/"
 "$blender" -b --python-exit-code 1 --python scripts/render_instruments.py -- --size 1024 --samples 384 --output "$ui/Instruments.png"
 "$blender" -b --python-exit-code 1 --python scripts/render_igniter.py -- --scale 4 --samples 384 --output "$ui/Igniter.png"
 "$blender" -b --python-exit-code 1 --python scripts/render_balloon.py -- --width 1728 --samples 512 --output "$ui/Balloon.png"
-"$blender" -b --python-exit-code 1 --python scripts/render_app_icon.py -- --design portrait --size 1024 --samples 256
-cp Logs/ArtDirection/AppIcon/portrait-1024.png Assets/Artwork/AppIcon.png
 ```
 
 ### 共通の部品と設定画面
@@ -79,7 +77,6 @@ cp Logs/ArtDirection/Elements/Elements.png "$ui/"
 ### 対戦とリプレイ
 
 ```sh
-"$blender" -b --python-exit-code 1 --python scripts/render_companions.py -- --size 1024 --samples 256 --output "$ui/Companions.png"
 "$blender" -b --python-exit-code 1 --python scripts/render_moves.py -- --size 320 --samples 192 --output "$ui/Abilities.png"
 "$blender" -b --python-exit-code 1 --python scripts/render_playback.py -- --size 384 --samples 192 --output "$ui/Playback.png"
 "$blender" -b --python-exit-code 1 --python scripts/render_trophy.py -- --size 448 --samples 128 --output "$ui/Cup.png"
@@ -191,23 +188,21 @@ experiments/.venv/bin/python scripts/texture_report.py Logs/before.log Logs/Mac.
 
 ## 30体のモデルと撮影
 
-目は `scripts/rival_eyes.py` で薄い1つの曲面にそろえて描き、突出した眼球や球状の反射を重ねない。機械は淡い角丸の表示、生き物は彩色レンズ、精霊は模様として描き分ける。視線の向き・輪郭は各モデルで調整し、試合とカードは同じ目の形状を使う。装甲・ひれ・飾り羽の曲率と付け根は `scripts/actors_regalia.py` で調整する。各断面を進行方向に直交させ、先端に向かって断面をねじり、中央に別の材質の細い稜線を半分ほど埋め込む。関節・頭部以外の形状は維持し、相手用の共通パレットに目専用の色を加えた。主人公と練習用の的のモデルは変えていない。
+目は薄い1つの曲面にそろえて描き、突出した眼球や球状の反射を重ねない。機械は淡い角丸の表示、生き物は彩色レンズ、精霊は模様として描き分ける。視線の向き・輪郭は各モデルで調整し、試合とカードは同じ目の形状を使う。装甲・ひれ・飾り羽は、各断面を進行方向に直交させ、先端に向かって断面をねじり、中央に別の材質の細い稜線を半分ほど埋め込む。関節・頭部以外の形状は維持し、相手用の共通パレットに目専用の色を加えた。主人公と練習用の的のモデルは変えていない。
 
-`RivalRelief.png` は縦横1024画素のデータ画像で、Rはねじと切削溝、Gは重なった鱗、Bは羽弁と葉脈、Aは水紋の高さ。色補正や透過処理をせずに読み込み、折り返しは両方向とも繰り返しにする。Unityでは相手の材質分類の下位3ビットに1〜4を入れ、元の座標の3方向から同じチャンネルを引く。模様は法線の傾き、明るさ、光沢に反映する。図鑑の撮影では `scripts/portrait_relief.py` が同じ画像をBlenderの凹凸に渡す。
+`RivalRelief.png` は縦横1024画素のデータ画像で、Rはねじと切削溝、Gは重なった鱗、Bは羽弁と葉脈、Aは水紋の高さ。色補正や透過処理をせずに読み込み、折り返しは両方向とも繰り返しにする。Unityでは相手の材質分類の下位3ビットに1〜4を入れ、元の座標の3方向から同じチャンネルを引く。模様は法線の傾き、明るさ、光沢に反映する。
 
 ```sh
 experiments/.venv/bin/python scripts/render_rival_relief.py
-"$blender" -b --python-exit-code 1 --python scripts/generate_actors.py -- --ao-samples 256 --species {1..30}
 ```
 
-対戦相手の陰影は256本の光線で計算する。カード画像は24サンプルで撮影する。下の192サンプルは高品質で撮り直す際の例。
+対戦相手の陰影は256本の光線で計算した。カード画像は24サンプルで撮影した。
 
-敵30体はそれぞれ専用の形状と材質の組み合わせを持つ。パレットは `scripts/generate_actors.py` の `PALETTE` で共有する。各モデルの部品は関節と材質を指定し、Unity側は同じ材質を使い回す。バイナリと再生成の手順は [3D素材](architecture.md#3d素材) を参照。
+敵30体はそれぞれ専用の形状と材質の組み合わせを持つ。パレットは全員で共有する。各モデルの部品は関節と材質を指定し、Unity側は同じ材質を使い回す。バイナリの形式は [3D素材](architecture.md#3d素材) を参照。
 
-相手の顔はBlenderで撮り、1024×512の透過PNGを `Portraits/1.png` から `30.png` に保存する。変更した相手だけ撮るときは `--species 5 9` のようにモデルIDを指定する。主人公の頭部9通りと装備12点は `scripts/editor Portraits` で撮る。
+相手の顔は1024×512の透過PNGで、`Portraits/1.png` から `30.png` に置く。主人公の頭部9通りと装備12点は `scripts/editor Portraits` で撮る。
 
 ```sh
-"$blender" -b --python-exit-code 1 --python scripts/generate_actors.py -- --portraits --size 512 --samples 192 --output "$ui/Portraits"
 scripts/editor Portraits
 ```
 
@@ -231,15 +226,15 @@ scripts/capture-motion Move1 180 "$shots/動き"
 
 密着した部分と、体から離れて動く部分を分けるために、Blenderで各頂点の周りの空間を調べる。法線方向ほど密に半球に4,096本の光線を飛ばし、近くで遮られた量から開放度を定める。服や装備が外れたあとも影が残るのを避けるため、素体には取り外せる服の影を焼かない。同じ関節は18 cm、親子の関節は10.5 cm、その他の組み合わせは6.5 cmまでの影を使う。
 
-`scripts/generate_actors.py` の引数 `-- --ao-samples 64 --output Logs/ArtDirection/Contact/64` で低サンプルの試作を別の場所へ書き出せる。本番は標準の4,096本。形状の一部を調整した場合は `-- --species 5 9` のように相手の種類を指定して書き出せる。共通のパレットやバイナリ形式を変更したときは全員を作り直す。Unityでは [Mesh.colors32](https://docs.unity3d.com/6000.3/Documentation/ScriptReference/Mesh-colors32.html) のアルファに入れ、`ActorSurface.shader` で明るさと反射を調整する。目やランプの光には掛けない。
+開放度はUnityでは [Mesh.colors32](https://docs.unity3d.com/6000.3/Documentation/ScriptReference/Mesh-colors32.html) のアルファに入れ、`ActorSurface.shader` で明るさと反射を調整する。目やランプの光には掛けない。
 
-頂点色の赤には表面の種類を渡す。岩は32、生物の表皮は64、ドラゴンと恐竜の鱗は80、綾織りは128、スカーフは207、襟や手首のリブは255、その他は0。モデルの部位ごとの座標を使うため、袖が動いても模様が布と一緒に動く。織り目の幅が画面上の2画素に近づくと模様を消す。鱗の溝は16×16個の点を不規則にずらし、近い2点までの距離の差を使って描く。金具と布が同じ関節にあるときは、同じ材質にまとめない。生成元のパレット順を変更するときは `ActorModel.Load` の布の色番号も確認する。
+頂点色の赤には表面の種類を渡す。岩は32、生物の表皮は64、ドラゴンと恐竜の鱗は80、綾織りは128、スカーフは207、襟や手首のリブは255、その他は0。モデルの部位ごとの座標を使うため、袖が動いても模様が布と一緒に動く。織り目の幅が画面上の2画素に近づくと模様を消す。鱗の溝は16×16個の点を不規則にずらし、近い2点までの距離の差を使って描く。金具と布が同じ関節にあるときは、同じ材質にまとめない。パレット順を変更するときは `ActorModel.Load` の布の色番号も確認する。
 
-服の形や色を変えたときは、`scripts/editor Portraits` で着替えの見本を作り直す。主人公の顔やキャップを変更したときは、対戦アイコンを描く `render_companions.py` とアプリアイコンの `render_app_icon.py` も実行する。ホームのジャケットと対戦記録の手帳は `render_instruments.py` で個別に造形している。
+服の形や色を変えたときは、`scripts/editor Portraits` で着替えの見本を作り直す。ホームのジャケットと対戦記録の手帳は `render_instruments.py` で個別に造形している。
 
 ## 相手の表面と表情
 
-`scripts/actor_paint.py` では直立姿勢で模様をつける。頂点色の緑が色の倍率の変化量、青が光沢の変化量。どちらも128が変化なしで、128を引いて254で割ると変化量になる。頂点に持たせることで、腕や顔を動かすたびに皮膚の模様を計算せずに済む。発光部、瞳、主人公の衣装には模様を加えない。
+模様は直立姿勢で頂点色に焼いてある。頂点色の緑が色の倍率の変化量、青が光沢の変化量。どちらも128が変化なしで、128を引いて254で割ると変化量になる。頂点に持たせることで、腕や顔を動かすたびに皮膚の模様を計算せずに済む。発光部、瞳、主人公の衣装には模様を加えない。
 
 岩の大きな平面は角の頂点だけでは細かい割れ目を表せない。そこで岩の部分には [Rock Face](https://polyhaven.com/a/rock_face) の1K JPGの赤成分を3方向から投影し、法線の向きに合わせて混ぜている。写真はGreg Zaal、処理はDario Barresi、[CC0](https://polyhaven.com/license)。原本は `Assets/Game/Actors/Resources/rock_face_diff_1k.jpg`、MD5は `220c637db6056b45e7c0a17e6ed8514e`。
 
@@ -247,11 +242,6 @@ scripts/capture-motion Move1 180 "$shots/動き"
 
 ### 輪郭で見分ける3体
 
-マシンウルフは大きな耳と短い吻、丸い胸、救助章。ドラゴンは幅のある頭と丸い口元、左右へ広がる翼。コブラは横に開く葉のフードと低い幅広の頭、輪になった尾。形状は `scripts/rival_silhouettes.py` で調整する。元の関節座標を保ったまま頭・胴・装飾の比率を変え、対戦とカード撮影に同じ形状を使う。
+マシンウルフは大きな耳と短い吻、丸い胸、救助章。ドラゴンは幅のある頭と丸い口元、左右へ広がる翼。コブラは横に開く葉のフードと低い幅広の頭、輪になった尾。元の関節座標を保ったまま頭・胴・装飾の比率を変え、対戦とカード撮影に同じ形状を使う。
 
-```sh
-"$blender" -b --python-exit-code 1 --python scripts/generate_actors.py -- --ao-samples 256 --species 2 3 16
-"$blender" -b --python-exit-code 1 --python scripts/generate_actors.py -- --portraits --size 512 --samples 32 --species 2 3 16
-```
-
-`scripts/rival_personality.py` は3体の主な色面を整理する。ウルフは救助パック、ドラゴンは一枚の腹当て、コブラは胴表面に沿う胸色を描く。頭の彫りを弱めて目と顔の輪郭を読みやすくし、鱗や切削模様は胴・翼・装甲に残す。待機と鑑賞では耳と尾、胸と翼、首とフードそれぞれに固有の間を付ける。技の開始条件、効果、対戦の計算は変更しない。
+3体は主な色面を整理し、ウルフは救助パック、ドラゴンは一枚の腹当て、コブラは胴表面に沿う胸色を描く。頭の彫りを弱めて目と顔の輪郭を読みやすくし、鱗や切削模様は胴・翼・装甲に残す。待機と鑑賞では耳と尾、胸と翼、首とフードそれぞれに固有の間を付ける。技の開始条件、効果、対戦の計算は変更しない。

@@ -48,7 +48,7 @@
 
 ## 3D素材
 
-主人公、敵30体、練習用の的は Blender 5.2.3 で生成した。生成元は [generate_actors.py](../scripts/generate_actors.py)、敵11〜20は [actors_ocean.py](../scripts/actors_ocean.py)、敵21〜30は [actors_orbit.py](../scripts/actors_orbit.py)、練習用の的は [actor_target.py](../scripts/actor_target.py)。リポジトリ直下で `/Applications/Blender.app/Contents/MacOS/Blender -b --python-exit-code 1 --python scripts/generate_actors.py` を実行し、Unityで再インポートする。生成先は `Assets/Game/Actors/Resources/ParamonActors`。主人公だけなら `-- hero`、敵30番だけなら `-- --species 30`、的だけなら `-- --target` を付ける。モデルIDは主人公が0、敵が1〜30、的が31。戦闘データの敵インデックスは0〜29。
+主人公、敵30体、練習用の的は Blender 5.2.3 で生成し、`Assets/Game/Actors/Resources/ParamonActors` にバイナリで置く。モデルIDは主人公が0、敵が1〜30、的が31。戦闘データの敵インデックスは0〜29。
 
 バイナリは先頭4バイトが `PM03`。関節名、親の番号、親からの相対位置に続けて、材質、部品ごとの頂点と三角形を格納する。各材質は金属度・滑らかさ・発光の単精度値3つとRGB各1バイトを持つ。各頂点は位置12バイト、法線6バイト、[濃淡と光沢](art.md#相手の表面と表情)各1バイト、[開放度](art.md#服と関節の陰影)1バイトで合計21バイト。読み込み形式や共有パレットの順序を変えるときは32モデルを一緒に書き出す。
 
@@ -56,6 +56,6 @@
 
 3舞台の遠景は [Blender の全周撮影](art.md) で制作した。視線の方向から画像の表示位置を決め、床、手すり、誘導灯、キャラクターと弾はUnityの空間で描画する。障害物による当たり判定はなく、場所を変えても戦闘条件は変わらない。戦闘中は両者を結ぶ線からカメラの角度を決め、ローカルの参加者が左に見えるようにする。
 
-顔と装備の画像は [美術素材の再制作手順](art.md) に従って原型から撮り直す。敵30体は Blender の `render_portraits.py` で目を基準に位置を決める。主人公の帽子と顔の組み合わせ9通り、身につける服とアクセサリー12点は Unity の `Assets/Editor/PortraitStudio.cs` を使う。両方とも出力先は `Assets/Game/Presentation/Resources/Portraits`。ロゴ、ホームの4アイコン、ボタンと外枠、ホームときせかえの格納庫は Blender でモデルを制作し、あらかじめ撮影した。行動のアイコン、優勝カップ、記録画面の背景もBlenderで造形し、同じ格納庫の雰囲気に合わせて撮影した。
+顔と装備の画像は `Assets/Game/Presentation/Resources/Portraits` に置く。主人公の帽子と顔の組み合わせ9通り、身につける服とアクセサリー12点は、[美術素材の再制作手順](art.md) に従って Unity の `Assets/Editor/PortraitStudio.cs` で撮り直す。ロゴ、ホームの4アイコン、ボタンと外枠、ホームときせかえの格納庫は Blender でモデルを制作し、あらかじめ撮影した。行動のアイコン、優勝カップ、記録画面の背景もBlenderで造形し、同じ格納庫の雰囲気に合わせて撮影した。
 
 UIの参考はブロスタ公式のキャラクターの見せ方とモードの分け方に絞った。[ブロスタ公式サイト](https://supercell.com/brawlstars/ja/)
