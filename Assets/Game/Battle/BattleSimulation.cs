@@ -378,8 +378,6 @@ public static class BattleSimulation
             Point enemyDodge = enemyDecision?.Action == AgentAction.Dodge
                                    ? enemy.AgentDodgeDirection(player, playerStart)
                                    : default;
-            if (tick % 10 == 0)
-                trainer?.Earn(tick, 23);
             bool playerMelee = player.Advance(enemyStart, enemyThreat, variance, spread, fatigue, enemy,
                                               playerDecision, playerDodge);
             bool enemyMelee = enemy.Advance(playerStart, playerThreat, variance, spread, fatigue,
@@ -589,11 +587,6 @@ public static class BattleSimulation
         private readonly Dqn trainer;
         private AgentAction previousAction = AgentAction.Side;
         private bool previousDodgeRight;
-        private int hitStreak;
-        private int receivedStreak;
-        private int lastDodgeSuccess = -100;
-        private int lastGuardSuccess = -100;
-        private int lastAttack = -100;
         public int Tick;
         private readonly int model;
         private readonly int chargeTicks;
@@ -830,12 +823,7 @@ public static class BattleSimulation
                     if ((Position + direction * 0.64f).Length > ArenaLimit)
                         direction = direction * -1;
                 }
-                Point start = Position;
                 Move(direction * (iceTicks > 0 ? 0.35f : 0.64f));
-                if ((Position - start).LengthSquared > 0.0025f)
-                    trainer?.Earn(Tick, 10 + (int)decision.Action);
-                if (Math.Abs((target - start).Length - (target - Position).Length) < 0.09f)
-                    trainer?.Earn(Tick, 13);
                 Start(BattleAction.Move, 2);
                 return false;
             case AgentAction.Attack:
@@ -864,7 +852,6 @@ public static class BattleSimulation
         {
             Spend(power ? 2 : 1);
             Stats.Attacks++;
-            lastAttack = Tick;
             float damage = (power ? 22 : 14) * variance;
             int recovery = power ? 7 : 4;
             if ((target - Position).Length <= Reach)
@@ -902,11 +889,7 @@ public static class BattleSimulation
 
         private void RefillAmmo()
         {
-            int prior = Ammo;
             Ammo = Math.Min(MaxAmmo, Ammo + Refill(settings.RefillDuration));
-            trainer?.Earn(Tick, 20, Ammo - prior);
-            if (Ammo == MaxAmmo)
-                trainer?.Earn(Tick, 22);
         }
 
         public bool Advance(Point target, float threat, float variance, float spread, float fatigue,
@@ -1208,7 +1191,6 @@ public static class BattleSimulation
                 attackWarnings = warnings.ToArray();
                 warnings.Clear();
                 Spend(2);
-                lastAttack = Tick;
             }
             int endTick = ExecuteAbility(target, attackTick);
             if (attackTick++ >= endTick)
@@ -1577,11 +1559,10 @@ public static class BattleSimulation
         private void Spend(int cost)
         {
             Ammo -= cost;
-            trainer?.Earn(Tick, 19, cost);
             if (Ammo == 0)
             {
                 Stats.EnergyDepletions++;
-                trainer?.Earn(Tick, 21);
+                trainer?.Earn(Tick, RewardEvent.EnergyDepleted);
             }
         }
 
@@ -1592,7 +1573,6 @@ public static class BattleSimulation
             float power = ChainPower;
             burst--;
             Stats.Attacks++;
-            lastAttack = Tick;
             aim = Facing;
             meleeDamage = (8 + 8 * settings.ChargeTime) * variance * fatigue * power;
             Start(BattleAction.Melee, delay);
@@ -1606,7 +1586,6 @@ public static class BattleSimulation
             float power = ChainPower;
             burst--;
             Stats.Attacks++;
-            lastAttack = Tick;
             Point heading = (aim + aim.Side * spread).Unit(aim);
             Shots.Add(new Shot { Position = Position + heading * 0.48f, Direction = heading,
                                  Element = Element, Speed = BoltStep(settings.ChargeTime),
@@ -1660,45 +1639,16 @@ public static class BattleSimulation
             return nearest.LengthSquared <= radius * radius;
         }
 
-        private void RewardHit(Fighter target, float damage)
-        {
-            if (trainer == null)
-                return;
-            trainer.Earn(Tick, 0);
-            if (damage >= 12)
-                trainer.Earn(Tick, 1);
-            if (++hitStreak >= 2)
-                trainer.Earn(Tick, 2);
-            float distance = (target.Position - Position).Length;
-            if (distance <= Reach)
-                trainer.Earn(Tick, 3);
-            if (distance >= 4)
-                trainer.Earn(Tick, 4);
-            if (Tick - lastDodgeSuccess <= 10)
-                trainer.Earn(Tick, 14);
-            if (Tick - lastGuardSuccess <= 10)
-                trainer.Earn(Tick, 15);
-            if (target.Charging)
-                trainer.Earn(Tick, 16);
-            if (target.Action == BattleAction.Refill)
-                trainer.Earn(Tick, 17);
-            if (Tick > target.lastAttack && Tick - target.lastAttack <= 6)
-                trainer.Earn(Tick, 18);
-        }
-
         private float Contact(Fighter target, bool hit, float damage, BattleElement? element, bool evaded)
         {
             target.Stats.IncomingAttacks++;
             if (!hit)
             {
-                hitStreak = 0;
-                trainer?.Earn(Tick, 5);
+                trainer?.Earn(Tick, RewardEvent.Miss);
                 if (evaded)
                 {
                     target.Stats.Dodges++;
-                    target.lastDodgeSuccess = Tick;
-                    target.receivedStreak = 0;
-                    target.trainer?.Earn(Tick, 6);
+                    target.trainer?.Earn(Tick, RewardEvent.Dodge);
                 }
                 return 0;
             }
@@ -1706,24 +1656,20 @@ public static class BattleSimulation
             if (target.Hidden)
                 return 0;
             Stats.Hits++;
+            trainer?.Earn(Tick, RewardEvent.Hit);
             if (element == BattleElement.Ice)
                 target.iceTicks = model == 7 ? 14 : 7;
             if (target.Action == BattleAction.Guard)
             {
                 target.Stats.Blocks++;
-                target.lastGuardSuccess = Tick;
-                target.receivedStreak = 0;
-                target.trainer?.Earn(Tick, 7);
+                target.trainer?.Earn(Tick, RewardEvent.Block);
                 damage *= element == BattleElement.Lightning ? (model == 22 ? 0.76f : 0.62f)
                                                              : (target.model == 1 ? 0.18f : 0.32f);
             }
             else
             {
-                target.trainer?.Earn(Tick, 8);
-                if (++target.receivedStreak >= 2)
-                    target.trainer?.Earn(Tick, 9);
+                target.trainer?.Earn(Tick, RewardEvent.DamageTaken);
             }
-            RewardHit(target, damage);
             return damage;
         }
     }

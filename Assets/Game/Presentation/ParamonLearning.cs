@@ -40,6 +40,18 @@ public sealed partial class ParamonGame
         return player.Report?.Usable() == true && player.Report.Memory.ByEnemy[opponent] > 0;
     }
 
+    // 旧世代の内訳と翻訳キーは、24項目だったときの番号を使う。
+    private static readonly int[] LegacyRewardIds = { 0, 5, 6, 7, 8, 21 };
+
+    private void LoadRewards(Generation generation)
+    {
+        for (int i = 0; i < rewardCards.Length; i++)
+        {
+            int index = generation.Rewards.Length == Dqn.RewardCount ? i : LegacyRewardIds[i];
+            rewardCards[i] = generation.Rewards[index];
+        }
+    }
+
     private void ResetDraft()
     {
         comparing = false;
@@ -48,11 +60,11 @@ public sealed partial class ParamonGame
             generationIndex = player.Generations.Count - 1;
         Array.Clear(rewardCards, 0, rewardCards.Length);
         if (generationIndex >= 0)
-            Array.Copy(player.Generations[generationIndex].Rewards, rewardCards, rewardCards.Length);
+            LoadRewards(SelectedGeneration);
         else
         {
-            rewardCards[0] = 1;
-            rewardCards[6] = 1;
+            rewardCards[(int)RewardEvent.Hit] = 1;
+            rewardCards[(int)RewardEvent.Dodge] = 1;
         }
     }
 
@@ -78,7 +90,7 @@ public sealed partial class ParamonGame
     private readonly int[] rivalTotals = new int[BattleSimulation.Enemies.Count];
     private readonly List<float> scoreSamples = new List<float>();
     private readonly List<int[]> personalitySamples = new List<int[]>();
-    private int rewardPage, trainingRosterPage, trainingMode, generationIndex;
+    private int trainingRosterPage, trainingMode, generationIndex;
     private int completedTraining, trainingClipFrame;
     private bool editTrainingRoster, resumeTraining, sawBaseline, watchingBaseline;
     private float trainingClipTime;
@@ -255,27 +267,19 @@ public sealed partial class ParamonGame
             WatchBaseline();
 
         Panel(R(28, 126, 682, 565));
-        int active = Array.FindAll(rewardCards, points => points != 0).Length;
-        Text(R(48, 139, 642, 53), $"{L.T("dqn.cards")}  {active}/5", 25, white, false, true);
-        for (int row = 0; row < 6; row++)
+        Text(R(48, 139, 642, 53), L.T("dqn.cards"), 25, white, false, true);
+        for (int i = 0; i < rewardCards.Length; i++)
         {
-            int card = rewardPage * 6 + row;
-            float y = 196 + row * 69;
-            int points = rewardCards[card];
-            Plate(R(48, y, 642, 61), ink, 9);
-            Text(R(61, y, 357, 60), L.T($"dqn.reward{card}"), 22, white);
-            bool canChange = points != 0 || active < 5;
-            if (Button(R(411, y + 3, 60, 54), "−", slate, 25, canChange && points > -5))
-                rewardCards[card]--;
-            Text(R(477, y, 123, 61), points.ToString("+0;-0;0"), 24, points < 0 ? coral : gold, true, true);
-            if (Button(R(615, y + 3, 60, 54), "+", slate, 25, canChange && points < 5))
-                rewardCards[card]++;
+            float y = 196 + i * 80;
+            int points = rewardCards[i];
+            Plate(R(48, y, 642, 73), ink, 9);
+            Text(R(65, y, 327, 73), L.T($"dqn.reward{LegacyRewardIds[i]}"), 25, white);
+            if (Button(R(396, y + 2, 84, 69), "−", slate, 29, points > -5))
+                rewardCards[i]--;
+            Text(R(480, y, 116, 73), points.ToString("+0;-0;0"), 27, points < 0 ? coral : gold, true, true);
+            if (Button(R(596, y + 2, 84, 69), "+", slate, 29, points < 5))
+                rewardCards[i]++;
         }
-        if (Button(R(48, 618, 79, 54), "", enabled: rewardPage > 0, symbol: ButtonIcon.PreviousPage))
-            rewardPage--;
-        Text(R(136, 620, 466, 50), $"{rewardPage + 1}/4", 21, muted, true, true);
-        if (Button(R(609, 618, 79, 54), "", enabled: rewardPage < 3, symbol: ButtonIcon.NextPage))
-            rewardPage++;
 
         Panel(R(732, 126, 440, 565));
         Text(R(752, 139, 400, 53), L.T("dqn.rival"), 25, white, false, true);
@@ -357,7 +361,7 @@ public sealed partial class ParamonGame
                 continue;
             float x = 480 + row % 3 * 226;
             float y = 143 + row / 3 * 70;
-            Text(R(x, y, 218, 39), L.T($"dqn.reward{i}"), 16, white, true, true);
+            Text(R(x, y, 218, 39), L.T($"dqn.reward{LegacyRewardIds[i]}"), 16, white, true, true);
             Text(R(x, y + 38, 218, 27), $"{rewardTotals[i]} × {rewardCards[i]:+0;-0}", 18, gold, true, true);
             row++;
         }
@@ -412,7 +416,8 @@ public sealed partial class ParamonGame
             if (generation.Rewards[i] == 0)
                 continue;
             float y = 368 + row * 49;
-            Text(R(689, y, 300, 44), L.T($"dqn.reward{i}"), 17, white);
+            int id = generation.Rewards.Length == Dqn.RewardCount ? LegacyRewardIds[i] : i;
+            Text(R(689, y, 300, 44), L.T($"dqn.reward{id}"), 17, white);
             if (generation.RewardCounts != null)
                 Text(R(990, y, 159, 44), $"{generation.RewardCounts[i]} × {generation.Rewards[i]:+0;-0}", 18,
                      gold, true);
@@ -423,7 +428,7 @@ public sealed partial class ParamonGame
             Redesign();
         if (Button(R(258, 709, 222, 100), L.T("dqn.resume"), aqua, 18))
         {
-            Array.Copy(generation.Rewards, rewardCards, rewardCards.Length);
+            LoadRewards(generation);
             resumeTraining = true;
             Redesign();
         }
@@ -452,7 +457,7 @@ public sealed partial class ParamonGame
     {
         player.Settings = generation.Settings.Clone();
         player.Report = null;
-        Array.Copy(generation.Rewards, rewardCards, rewardCards.Length);
+        LoadRewards(generation);
         PersistPlayer();
     }
 

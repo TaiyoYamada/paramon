@@ -14,6 +14,16 @@ public enum AgentAction
     Refill
 }
 
+public enum RewardEvent
+{
+    Hit,
+    Miss,
+    Dodge,
+    Block,
+    DamageTaken,
+    EnergyDepleted
+}
+
 [Serializable]
 public sealed class Decision
 {
@@ -24,7 +34,7 @@ public sealed class Decision
 
 public sealed class Dqn
 {
-    public const int InputCount = 20, ActionCount = 8, RewardCount = 24;
+    public const int InputCount = 20, ActionCount = 8, RewardCount = 6;
     private const int HiddenCount = 24, SecondCount = 16;
     private const int SecondStart = HiddenCount * (InputCount + 1);
     private const int OutputStart = SecondStart + SecondCount * (HiddenCount + 1);
@@ -137,8 +147,9 @@ public sealed class Dqn
         return decision;
     }
 
-    public void Earn(int tick, int index, int count = 1)
+    public void Earn(int tick, RewardEvent reward, int count = 1)
     {
+        int index = (int)reward;
         Counts[index] += count;
         float points = (float)rewards[index] * count;
         Score += points;

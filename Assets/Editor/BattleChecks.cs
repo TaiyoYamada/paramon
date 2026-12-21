@@ -213,8 +213,8 @@ internal static class BattleChecks
                 var decision = run.Choose(0, state, mask);
                 if (decision.Action != AgentAction.Attack || decision.Mask != mask || decision.Tick != 0)
                     throw new InvalidOperationException("選べない行動を学習で選びました。");
-                run.Earn(1, 0, 2);
-                run.Earn(2, 5);
+                run.Earn(1, RewardEvent.Hit, 2);
+                run.Earn(2, RewardEvent.EnergyDepleted);
                 run.Finish(3);
                 if (run.Score != 4 || run.Counts[0] != 2 || run.Counts[5] != 1)
                     throw new InvalidOperationException("報酬の内訳と合計が一致しません。");
@@ -262,11 +262,7 @@ internal static class BattleChecks
 
     private static void CheckDqnBattles()
     {
-        var rewards = new int[Dqn.RewardCount];
-        rewards[0] = 3;
-        rewards[7] = 2;
-        rewards[8] = -2;
-        rewards[23] = -1;
+        int[] rewards = { 3, -1, 2, 1, -3, -2 };
         var trainer = new Dqn(79, rewards);
         var player = BattleSettings.Default();
         var opponent = BattleSettings.Default();
@@ -284,9 +280,13 @@ internal static class BattleChecks
                 CheckDecisions(match.EnemyDecisions, match.Frames.Count, true);
             else if (match.EnemyDecisions.Count != 0)
                 throw new InvalidOperationException("従来の練習相手にDQNの判断が入りました。");
+            // 姿を消した相手への近接攻撃は命中にも空振りにもならないため、空振りの差し引きは同型対戦で確かめる。
             if (trainer.Counts[0] != match.PlayerStats.Hits ||
-                trainer.Counts[7] != match.PlayerStats.Blocks ||
-                trainer.Counts[23] != (match.Frames.Count - 1) / 10 ||
+                (mirror && trainer.Counts[1] != match.EnemyStats.IncomingAttacks - match.PlayerStats.Hits) ||
+                trainer.Counts[2] != match.PlayerStats.Dodges ||
+                trainer.Counts[3] != match.PlayerStats.Blocks ||
+                trainer.Counts[4] != match.EnemyStats.Hits - match.PlayerStats.Blocks ||
+                trainer.Counts[5] != match.PlayerStats.EnergyDepletions ||
                 trainer.Score != trainer.Counts.Zip(rewards, (count, reward) => count * reward).Sum())
                 throw new InvalidOperationException("練習試合の実績と学習時の配点が一致しません。");
         }
