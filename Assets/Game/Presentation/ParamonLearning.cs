@@ -93,10 +93,25 @@ public sealed partial class ParamonGame
         generationIndex >= 0 ? player.Generations[generationIndex] : null;
     private static string AgentActionName(int action) => L.T($"dqn.action{action}");
 
+    private Action CaptureLearningView()
+    {
+        var view = (comparing, editTrainingRoster, generationIndex, trainingMode, resumeTraining);
+        var comparison = (referenceNumber, undoReference);
+        return () =>
+        {
+            (comparing, editTrainingRoster, generationIndex, trainingMode, resumeTraining) = view;
+            if (generationIndex < 0)
+                generationIndex = player.Generations.Count - 1;
+            (referenceNumber, undoReference) = comparison;
+        };
+    }
+
     private void StartPractice(int seed)
     {
         if (!DraftValid)
             return;
+        if (page == Page.Learning && !capture)
+            RememberPage();
         trainer = new Dqn(seed, rewardCards, resumeTraining ? SelectedGeneration?.Settings.Weights : null);
         trainingSetup = BattleSettings.Default();
         trainingInitial = trainingSetup.Clone();
@@ -230,7 +245,11 @@ public sealed partial class ParamonGame
         if (Button(R(497, 28, 200, 73), L.T("lab.save_preset"), slate, 17))
             Go(Page.Presets);
         if (Button(R(707, 28, 223, 73), L.T("dqn.generations"), slate, 20, player.Generations.Count > 0))
+        {
+            RememberPage();
             comparing = true;
+            return;
+        }
         if (Button(R(940, 28, 232, 73), L.T("dqn.baseline"), slate, 20))
             WatchBaseline();
 
@@ -264,8 +283,11 @@ public sealed partial class ParamonGame
             if (Button(R(752, 196 + i * 67, 400, 59), L.T($"dqn.rival{i}"), trainingMode == i ? aqua : slate,
                        22, i != 2 || SelectedGeneration != null))
             {
+                if (i == 1)
+                    RememberPage();
                 trainingMode = i;
                 editTrainingRoster = i == 1;
+                return;
             }
         }
         Text(R(752, 480, 400, 50), L.T("dqn.initialization"), 22, white, false, true);
@@ -306,7 +328,10 @@ public sealed partial class ParamonGame
         if (Button(R(169, 723, 102, 73), "", enabled: trainingRosterPage < 2, symbol: ButtonIcon.NextPage))
             trainingRosterPage++;
         if (Button(R(745, 723, 424, 73), L.T("dqn.done"), gold, 23))
+        {
+            navigationHistory.Pop();
             editTrainingRoster = false;
+        }
     }
 
     private void TrainingProgress()
@@ -451,6 +476,8 @@ public sealed partial class ParamonGame
 
     private void Redesign()
     {
+        if (navigationHistory.TryPeek(out var previous) && previous.Page == Page.Learning)
+            navigationHistory.Pop();
         comparing = false;
     }
 

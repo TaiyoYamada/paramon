@@ -329,6 +329,8 @@ public sealed partial class ParamonGame
                 GUI.color *= foreground;
             if (label.Length == 0)
             {
+                if (symbol == ButtonIcon.Back)
+                    side = Mathf.Min(side, content.width * .8f);
                 Badge(R(content.center.x - side / 2, content.center.y - side / 2, side, side), symbol.Value);
                 GUI.color = tint;
                 return;

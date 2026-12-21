@@ -18,6 +18,31 @@ public sealed partial class ParamonGame
     private int batchRosterPage;
     private int batchPreviewEnemy;
 
+    private void BattleMode()
+    {
+        Rect solo = R(65, 167, 516, 581);
+        Rect pair = R(619, 167, 516, 581);
+        Panel(solo);
+        Panel(pair);
+        Head(R(131, 230, 220, 220), player.Outfit);
+        Portrait(R(319, 239, 194, 194), enemy + 1);
+        Badge(R(750, 207, 254, 254), ButtonIcon.Players);
+
+        Text(R(96, 470, 454, 63), L.T("match.solo_hint"), 26, white, true, true);
+        Text(R(650, 470, 454, 63), L.T("match.pair_hint"), 26, white, true, true);
+
+        bool playSolo = Press(solo, true);
+        bool playTogether = Press(pair, true);
+        Rect soloLabel = Key(R(96, 567, 454, 117), orange, Down(solo));
+        Rect pairLabel = Key(R(650, 567, 454, 117), aqua, Down(pair));
+        Text(soloLabel, L.T("match.solo"), 37, ink, true, true);
+        Text(pairLabel, L.T("homeart.local_play"), 37, ink, true, true);
+        if (playSolo)
+            Go(Page.Enemies);
+        else if (playTogether)
+            OpenMultiplayer();
+    }
+
     private void Enemies()
     {
         if (visibleEnemy != enemy)
@@ -104,17 +129,12 @@ public sealed partial class ParamonGame
             if (current)
             {
                 bool sameEnemy = source.Enemy == enemy;
-                bool sameSeed = !randomSeed && FixedSeed(enemy) == source.Seed;
                 Plate(R(778, 27, 66, 66), ink, 9);
                 Portrait(R(779, 28, 64, 64), source.Enemy + 1);
                 Text(R(850, 19, 312, 40), L.F("match.log", referenceNumber, source.DisplayName), 18, white,
                      true, true);
-                Text(R(850, 59, 142, 38), sameEnemy ? L.T("match.same_opponent") : L.T("match.new_opponent"),
+                Text(R(850, 59, 312, 38), sameEnemy ? L.T("match.same_opponent") : L.T("match.new_opponent"),
                      18, sameEnemy ? aqua : gold, true, true);
-                string seed = randomSeed ? L.T("match.new")
-                              : sameSeed ? L.T("match.same")
-                                         : L.T("match.different");
-                Text(R(994, 59, 168, 38), L.T("match.seed") + seed, 18, sameSeed ? aqua : gold, true, true);
             }
             else
             {
@@ -133,20 +153,17 @@ public sealed partial class ParamonGame
                  familiar ? aqua : gold, true, true);
         }
 
-        if (Button(R(28, 746, 194, 72), L.T("match.batch"), null, 17))
+        if (Button(R(28, 746, 350, 72), L.T("match.batch"), null, 17))
         {
             batchPreviewEnemy = enemy;
             batchRosterPage = enemy / EnemiesPerPage;
             batchEnemies[enemy] = true;
             Go(Page.Batch);
         }
-        if (Button(R(229, 746, 167, 72), L.T("rl.rewardsShort"), white, 20, symbol: ButtonIcon.Settings))
+        if (Button(R(390, 746, 350, 72), L.T("rl.rewardsShort"), white, 20, symbol: ButtonIcon.Settings))
             Go(Page.Learning);
-        SeedKey(R(405, 746, 210, 72));
-        if (Button(R(625, 746, 233, 72), L.T("rl.testBattle"), aqua, 22))
+        if (Button(R(752, 746, 420, 72), L.T("rl.testBattle"), aqua, 22))
             StartSolo(SoloSeed(enemy));
-        if (Button(R(870, 742, 302, 76), L.T("homeart.local_play"), slate, 24))
-            OpenMultiplayer();
     }
 
     private void Showcase()
@@ -227,11 +244,11 @@ public sealed partial class ParamonGame
     {
         arenaThumbnails ??= new[] { Resources.Load<Texture2D>("Grassland"),
                                     Resources.Load<Texture2D>("Ruins"), Resources.Load<Texture2D>("Falls") };
-        Panel(R(895, 126, 275, 340));
+        Panel(R(895, 124, 275, 478));
         Text(R(913, 138, 239, 42), L.T("match.pick_an_arena"), 25, white, false, true);
         for (int index = 0; index < GameCopy.Arenas.Length; index++)
         {
-            Rect card = R(911, 181 + index * 80, 243, 73);
+            Rect card = R(911, 192 + index * 116, 243, 105);
             bool pressed = Press(card);
             bool selected = arena == index;
             venues ??= Resources.Load<Texture2D>("Venues");
@@ -241,11 +258,11 @@ public sealed partial class ParamonGame
             {
                 Color previous = GUI.color;
                 GUI.color = selected ? white : Color.Lerp(ink, white, .79f);
-                GUI.DrawTexture(R(face.x + 7, face.y + 9, 138, 55), arenaThumbnails[index],
+                GUI.DrawTexture(R(face.x + 7, face.y + 9, 138, 87), arenaThumbnails[index],
                                 ScaleMode.ScaleToFit);
                 GUI.color = previous;
             }
-            Text(R(face.x + 147, face.y + 3, 91, 67), GameCopy.Arenas[index], 17, white, true, true);
+            Text(R(face.x + 147, face.y + 3, 91, 99), GameCopy.Arenas[index], 17, white, true, true);
             if (selected)
                 SelectionTick(new Vector2(face.x + 17, face.y + 18));
             if (pressed)
@@ -255,7 +272,7 @@ public sealed partial class ParamonGame
                     ShowEnemy();
             }
         }
-        Text(R(910, 418, 245, 37), L.T("match.arena_choice_won_t_affect"), 16, muted, true);
+        Text(R(910, 551, 245, 37), L.T("match.arena_choice_won_t_affect"), 16, muted, true);
     }
 
     private void SelectionTick(Vector2 mark)
@@ -635,47 +652,45 @@ public sealed partial class ParamonGame
         };
         Text(R(539, 550, 606, 49), fact, 20, muted, true);
         if (Button(R(534, 601, 616, 73), L.T("match.replay"), white, 26, symbol: ButtonIcon.Play))
+        {
             Go(Page.Replay);
+            return;
+        }
 
         if (ShowResultComparison)
             ResultComparison(notebook.Entries[ComparisonIndex]);
 
-        if (Button(R(28, 26, 150, 60), L.T("match.back"), null, 22, symbol: ButtonIcon.Back))
-        {
-            Go(networkBattle ? Page.Multiplayer : Page.Enemies);
-            return;
-        }
-        bool compare = notebook.Entries.Count > 1;
+        bool compare = ComparisonIndex < notebook.Entries.Count;
         string compareLabel = resultReferenceNumber > 0 ? L.F("match.compare_with_log", resultReferenceNumber)
                               : compare                 ? L.T("match.compare_with_last_log")
                                                         : L.T("batch.battle_log");
-        if (Button(R(28, 723, 350, 94), compareLabel, null, 25, symbol: ButtonIcon.Notebook))
+        if (Button(R(28, 723, networkBattle ? 566 : 350, 94), compareLabel, null, 25,
+                   symbol: ButtonIcon.Notebook))
         {
-            firstRecord = 0;
-            secondRecord = ComparisonIndex;
-            historyOffset = 0;
+            firstRecord = notebook.Entries.IndexOf(latest);
+            secondRecord = compare ? ComparisonIndex : Mathf.Max(0, firstRecord - 1);
+            historyOffset = firstRecord / 5 * 5;
             historyChangesOnly = compare;
             largeSettings = false;
             if (resultMetric >= 3)
                 historyMetric = resultMetric;
             Go(Page.History);
+            return;
         }
-        if (Button(R(396, 723, 350, 94), networkBattle ? L.T("match.home") : L.T("dqn.design"),
-                   networkBattle ? null : orange, 25, symbol: networkBattle ? null : ButtonIcon.Settings))
-        {
-            if (networkBattle)
-                LeaveMultiplayer();
-            else
-                Go(Page.Learning);
-        }
-        string again = randomSeed ? L.T("match.rematch_new_seed") : L.T("match.rematch_same_seed");
-        if (Button(R(764, 723, 408, 94), networkBattle ? L.T("match.back_to_room") : again,
-                   networkBattle ? orange : null, 28))
+        if (!networkBattle &&
+            Button(R(396, 723, 350, 94), L.T("dqn.design"), orange, 25, symbol: ButtonIcon.Settings))
+            Go(Page.Learning);
+
+        if (Button(networkBattle ? R(606, 723, 566, 94) : R(764, 723, 408, 94),
+                   L.T(networkBattle ? "match.back_to_room" : "match.rematch"), networkBattle ? orange : null,
+                   28))
         {
             if (networkBattle)
                 Go(Page.Multiplayer);
             else
             {
+                enemy = latest.Enemy;
+                arena = latest.Arena;
                 int seed = randomSeed ? SoloSeed(enemy) : latest.Seed;
                 var setup = latest.Settings;
                 var opponent = latest.OpponentSettings;
@@ -699,13 +714,9 @@ public sealed partial class ParamonGame
         Panel(R(28, 519, 460, 178));
         bool current = CurrentEnemy(previous);
         bool sameOpponent = current && previous.Enemy == latest.Enemy;
-        bool sameSeed = current && previous.Seed == latest.Seed;
-        Text(R(46, 531, 101, 47),
+        Text(R(46, 531, 213, 47),
              L.T("match.opp") + (sameOpponent ? L.T("match.same") : L.T("match.different")), 16,
              sameOpponent ? white : gold, true, true);
-        Text(R(149, 531, 112, 47),
-             L.T("match.seed_prefix") + (sameSeed ? L.T("match.same") : L.T("match.different")), 16,
-             sameSeed ? white : gold, true, true);
         Rect previousTag = R(267, 541, 87, 31);
         Rect currentTag = R(384, 541, 87, 31);
         Plate(previousTag, aqua, 7, enamel);

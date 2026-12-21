@@ -1,5 +1,3 @@
-using System;
-using Paramon.Battle;
 using UnityEngine;
 
 namespace Paramon.Presentation
@@ -28,7 +26,7 @@ public sealed partial class ParamonGame
         bool garage = page == Page.Learning && trainer == null ||
                       page is Page.Options or Page.Terms or Page.Privacy || page == Page.Presets ||
                       page is Page.History or Page.Timeline || (page == Page.Multiplayer && !inRoom) ||
-                      page == Page.Batch || page == Page.BatchResult || page == Page.Conditions;
+                      page == Page.Batch || page == Page.BatchResult || page == Page.BattleMode;
         if (Event.current.type == EventType.Repaint)
         {
             if (garage)
@@ -56,6 +54,11 @@ public sealed partial class ParamonGame
             }
             if (page != Page.Battle && page != Page.Result && page != Page.Replay)
                 Header();
+            if (Navigation())
+            {
+                GUI.matrix = previous;
+                return;
+            }
             switch (page)
             {
             case Page.Options:
@@ -76,6 +79,9 @@ public sealed partial class ParamonGame
                 break;
             case Page.Showcase:
                 Showcase();
+                break;
+            case Page.BattleMode:
+                BattleMode();
                 break;
             case Page.Enemies:
                 Enemies();
@@ -103,9 +109,6 @@ public sealed partial class ParamonGame
                 break;
             case Page.Batch:
                 Batch();
-                break;
-            case Page.Conditions:
-                Conditions();
                 break;
             case Page.BatchResult:
                 BatchResult();
@@ -172,6 +175,9 @@ public sealed partial class ParamonGame
         case Page.Showcase:
             title = GameCopy.EnemyName(enemy);
             break;
+        case Page.BattleMode:
+            title = L.T("dqn.fight");
+            break;
         case Page.Enemies:
             title = L.T("screen.pick_a_rival");
             break;
@@ -188,9 +194,6 @@ public sealed partial class ParamonGame
         case Page.Batch:
             title = L.T("match.batch");
             break;
-        case Page.Conditions:
-            title = L.T("batch.battle_setup");
-            break;
         case Page.BatchResult:
             title = L.T("screen.batch_results");
             break;
@@ -203,35 +206,24 @@ public sealed partial class ParamonGame
         float width = Mathf.Min(available, 212 + RubyText.TitleWidth(title, 35));
         Strip(R(23, 18, width, 88), header, R(0, 0, 1, 1), .30f, .10f);
         Text(R(175, 26, width - 202, 61), title, 35, white, false, true);
-        var back = R(25, 26, 102, 81);
-        if (Button(back, "", null, 24))
+    }
+
+    private bool Navigation()
+    {
+        var (x, y, height) = page switch { Page.Battle => (578f, 752f, 70f), Page.Replay => (515f, 90f, 60f),
+                                           Page.Result => (28f, 26f, 60f),
+                                           _ => (25f, 26f, 81f) };
+        if (Button(R(x, y, 58, height), "", symbol: ButtonIcon.Back))
         {
-            if (page == Page.Multiplayer)
-                LeaveMultiplayer();
-            else if (page is Page.Terms or Page.Privacy)
-                Go(Page.Options);
-            else if (page == Page.Timeline)
-                Go(Page.History);
-            else if (page == Page.History)
-                Go(returnFromHistory);
-            else if (page == Page.Learning && ReturnFromHistoryGenerations())
-                return;
-            else if (page == Page.Conditions)
-                Go(returnFromConditions);
-            else if (page == Page.Showcase)
-                Go(Page.Enemies);
-            else if (page == Page.Enemies)
-                Go(returnFromEnemies);
-            else if (page == Page.Presets)
-                Go(Page.Learning);
-            else if (page == Page.BatchResult)
-                Go(Page.Batch);
-            else if (page == Page.Batch)
-                Go(returnFromBatch);
-            else
-                Go(Page.Home);
+            Back();
+            return true;
         }
-        NavigationIcon(R(50, 37 + (Down(back) ? 5 : 0), 51, 51), 2);
+        if (Button(R(x + 61, y, 83, height), L.T("match.home"), size: 16))
+        {
+            Go(Page.Home);
+            return true;
+        }
+        return false;
     }
 }
 }

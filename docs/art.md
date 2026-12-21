@@ -96,7 +96,7 @@ experiments/.venv/bin/python scripts/texture_report.py Logs/before.log Logs/Mac.
 
 左側の「きせかえ」と「対戦成績」は `Dock.png` の台座に `Instruments.png` のジャケットと手帳を重ねる。台座の上段は通常、下段は押下。216角の台座の中央に絵と名前を置き、押したときは両方を7ポイント下げる。主ボタンは `Igniter.png` の左半分が通常、右半分が押下で、文字と矢印をUnityで重ねる。
 
-`Navigation.png` は左から音あり、消音、戻る、明るいボタンの進む矢印、暗いボタンの進む矢印。特に対戦成績で相手とシードを比べるボタンは小さいため、白い矢印を使っている。
+`Navigation.png` は左から音あり、消音、戻る、明るいボタンの進む矢印、暗いボタンの進む矢印。
 
 ## 30体のモデルと撮影
 

@@ -330,10 +330,7 @@ public sealed partial class ParamonGame
     {
         if (Button(R(934, 34, 238, 64), L.T("lobby.leave_room"), null, 22))
         {
-            multiplayer.Stop();
-            peer = null;
-            peerReady = false;
-            previousSessionState = SessionState.Idle;
+            DisconnectMultiplayer();
         }
     }
 }

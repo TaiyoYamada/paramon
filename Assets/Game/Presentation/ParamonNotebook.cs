@@ -68,22 +68,7 @@ public sealed partial class ParamonGame
 
     private Texture2D recordPlates;
     private float pickedA = -1, pickedB = -1;
-    private (BattleResult Result, Record Latest, int[] Outfit, bool Network, bool Second,
-             bool Saved)? historyReplay;
     private Record mismatchedReplay;
-    private bool generationsFromHistory;
-
-    private bool ReturnFromHistoryGenerations()
-    {
-        if (!generationsFromHistory)
-            return false;
-        generationsFromHistory = false;
-        comparing = false;
-        Page origin = returnFromHistory;
-        Go(Page.History);
-        returnFromHistory = origin;
-        return true;
-    }
 
     private void OpenHistoryReplay(Record record)
     {
@@ -93,25 +78,13 @@ public sealed partial class ParamonGame
             mismatchedReplay = record;
             return;
         }
-        historyReplay = (result, latest, recordedPeerOutfit, networkBattle, localSecond, saved);
+        var restore = CaptureBattleState();
         result = match;
         latest = record;
         recordedPeerOutfit = record.HasOpponentSettings ? player.Outfit : null;
         networkBattle = localSecond = false;
         saved = true;
-        Go(Page.Replay);
-    }
-
-    private bool ReturnFromHistoryReplay()
-    {
-        if (historyReplay == null)
-            return false;
-        (result, latest, recordedPeerOutfit, networkBattle, localSecond, saved) = historyReplay.Value;
-        historyReplay = null;
-        Page origin = returnFromHistory;
-        Go(Page.History);
-        returnFromHistory = origin;
-        return true;
+        Go(Page.Replay, restore);
     }
 
     private void History()
@@ -127,7 +100,6 @@ public sealed partial class ParamonGame
         {
             if (SelectedGeneration == null)
                 generationIndex = player.Generations.Count - 1;
-            generationsFromHistory = true;
             comparing = true;
             Go(Page.Learning);
             return;
@@ -139,7 +111,6 @@ public sealed partial class ParamonGame
             Text(R(436, 505, 710, 100), L.T("notebook.play_a_battle_to_compare"), 25, muted, true);
             if (Button(R(555, 641, 474, 90), L.T("homeart.practice"), orange, 31))
             {
-                returnFromEnemies = returnFromHistory;
                 Go(Page.Enemies);
             }
             return;
@@ -222,20 +193,12 @@ public sealed partial class ParamonGame
                 load = secondRecord;
         }
         Text(R(409, 140, 239, 39), L.T("match.battle_results"), 25, white, false, true);
-        bool hasConditions = CurrentEnemy(first) && CurrentEnemy(second);
-        if (hasConditions && !learned)
+        bool haveOpponents = CurrentEnemy(first) && CurrentEnemy(second);
+        if (haveOpponents && !learned)
         {
             bool sameOpponent = first.Enemy == second.Enemy;
-            string opponent = sameOpponent ? L.T("match.same") : L.T("match.different");
-            string seed = first.Seed == second.Seed ? L.T("match.same") : L.T("match.different");
-            var key = R(403, 177, 249, 52);
-            if (Press(key))
-                Go(Page.Conditions);
-            Rect face = Key(key, slate, Down(key));
-            Text(R(face.x, face.y, 108, face.height), L.T("match.opp") + opponent, 17, white, true, true);
-            Text(R(face.x + 108, face.y, 119, face.height), L.T("match.seed_prefix") + seed, 17, white, true,
-                 true);
-            NavigationIcon(R(face.xMax - 19, face.center.y - 10, 20, 20), 4);
+            Text(R(409, 177, 244, 51),
+                 L.T(sameOpponent ? "match.same_opponent" : "notebook.different_opponents"), 17, muted);
         }
         else if ((generationFight || learned) && CanRecreate(first) && CanRecreate(second))
         {
@@ -381,7 +344,7 @@ public sealed partial class ParamonGame
             {
                 bool single = changed == 1;
                 bool timeline =
-                    single && hasConditions && first.Enemy == second.Enemy && first.Seed == second.Seed;
+                    single && haveOpponents && first.Enemy == second.Enemy && first.Seed == second.Seed;
                 int rows = changed <= 2 ? 1 : 2;
                 float height = rows == 1 ? (largeSettings ? 262 : 220) : (largeSettings ? 204 : 151);
                 float top = (heading + 46 + 763 - rows * height - (rows - 1) * 12) / 2;
@@ -473,11 +436,7 @@ public sealed partial class ParamonGame
             Plate(R(491, top, 575, 156), slate, 16, graphite);
             Text(R(509, top + 21, 539, 56), L.T("notebook.same_settings_in_both_logs"), 28, white, true,
                  true);
-            string conditions = hasConditions ? L.T("notebook.opponent_seed") : L.T("batch.opponent");
-            string prompt = largeSettings
-                                ? conditions + L.T("notebook.see_the_chart_to_compare")
-                                : L.T("notebook.check") + conditions + L.T("notebook.and_compare_results");
-            Text(R(509, top + 85, 539, 45), prompt, 20, muted, true);
+            Text(R(509, top + 85, 539, 45), L.T("notebook.compare_results"), 20, muted, true);
         }
 
         string note;
@@ -634,8 +593,7 @@ public sealed partial class ParamonGame
             return L.T("notebook.both_are_local_play_your");
         if (first.Version != second.Version || first.Rules != second.Rules)
             return L.T("notebook.these_logs_use_different_game");
-        return first.Version == ProfileVersion ? L.T("notebook.previous_rules")
-                                               : L.T("notebook.older_log_seed_unknown");
+        return first.Version == ProfileVersion ? L.T("notebook.previous_rules") : L.T("notebook.older_log");
     }
 
     private static string HistoryMetric(Record record, int metric)

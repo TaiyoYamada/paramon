@@ -45,8 +45,6 @@ public sealed partial class ParamonGame
         {
             Panel(R(125, 260, 950, 311));
             Text(R(167, 307, 866, 85), L.T("timeline.mismatch"), 30, white, true, true);
-            if (Button(R(380, 417, 440, 89), L.T("timeline.return"), gold, 28))
-                Go(Page.History);
             return;
         }
         var records = notebook.Entries;

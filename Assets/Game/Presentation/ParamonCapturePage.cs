@@ -28,13 +28,6 @@ public sealed partial class ParamonGame
         ResetDraft();
         playerName = player.Name;
         enemy = 1;
-        if (requestedPage.StartsWith("Prompt") && int.TryParse(requestedPage.Substring(6), out int prompt) &&
-            prompt >= 1 && prompt <= GameCopy.Settings.Length)
-        {
-            setting = prompt - 1;
-            Go(Page.Home);
-            return;
-        }
         bool inspect = requestedPage.StartsWith("Inspect");
         if ((inspect || requestedPage.StartsWith("Clothes")) &&
             int.TryParse(requestedPage.Substring(7), out int slot) && slot >= 1 &&
@@ -182,11 +175,8 @@ public sealed partial class ParamonGame
             SeekReplay(result.Decisions[result.Decisions.Count / 2].Tick);
             motionStart = replayTime;
             break;
-        case "SeedMode":
-        case "RandomMode":
-            randomSeed = requestedPage == "RandomMode";
-            Go(Page.Enemies);
-            Go(Page.Conditions);
+        case "BattleMode":
+            Go(Page.BattleMode);
             break;
         case "Flow":
             arena = 2;
@@ -494,7 +484,6 @@ public sealed partial class ParamonGame
         case "BatchAll":
         case "BatchChanged":
         case "BatchUnchanged":
-        case "CompareSeeds":
         case "BatchHistory":
         case "BatchHealth":
             batchEnemies[0] = true;
@@ -516,11 +505,6 @@ public sealed partial class ParamonGame
                 batchChangedOnly = requestedPage is "BatchChanged" or("BatchUnchan" + "ged");
                 if (requestedPage == "BatchHistory")
                     OpenBatchHistory();
-                if (requestedPage == "CompareSeeds")
-                {
-                    Go(Page.History);
-                    Go(Page.Conditions);
-                }
                 if (requestedPage == "BatchHealth")
                     batchMetric = 1;
             }

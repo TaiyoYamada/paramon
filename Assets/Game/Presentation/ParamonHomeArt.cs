@@ -68,7 +68,7 @@ public sealed partial class ParamonGame
             Go(Page.Learning);
         if (HomeAction(R(724, 697, 448, 119), L.T("dqn.fight"), orange, 36, null,
                        rise * HomeSettle(intro, .17f, .18f, spring: true), age))
-            Go(Page.Enemies);
+            Go(Page.BattleMode);
     }
 
     private void HomePersonality()

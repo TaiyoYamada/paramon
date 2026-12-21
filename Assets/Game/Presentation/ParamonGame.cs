@@ -17,6 +17,7 @@ public sealed partial class ParamonGame : MonoBehaviour
         Dress,
         Settings,
         Learning,
+        BattleMode,
         Enemies,
         Showcase,
         Battle,
@@ -27,8 +28,7 @@ public sealed partial class ParamonGame : MonoBehaviour
         Multiplayer,
         Presets,
         Batch,
-        BatchResult,
-        Conditions
+        BatchResult
     }
 
     [Serializable]
@@ -99,9 +99,8 @@ public sealed partial class ParamonGame : MonoBehaviour
 
     private readonly Color aqua = new Color32(89, 244, 223, 255);
     private Page page;
-    private Page returnFromHistory;
-    private Page returnFromEnemies;
-    private Page returnFromBatch;
+    private readonly Stack<(Page Page, Action Restore)> navigationHistory = new();
+    private Page returnFromHistory => navigationHistory.TryPeek(out var previous) ? previous.Page : Page.Home;
     private Player player;
     private MatchProfile peer;
     private Notebook notebook;
@@ -118,16 +117,17 @@ public sealed partial class ParamonGame : MonoBehaviour
     private Record ReferenceRecord =>
         referenceNumber == 0 ? null : notebook.Entries[notebook.Entries.Count - referenceNumber];
     private int resultReferenceNumber;
-    private int ComparisonIndex =>
-        resultReferenceNumber > 0? notebook.Entries.Count - resultReferenceNumber : 1;
+    private int ComparisonIndex => resultReferenceNumber > 0? notebook.Entries.Count -
+                                                               resultReferenceNumber
+        : notebook.Entries.IndexOf(latest) + 1;
     private static bool CurrentEnemy(Record record) =>
         record != null && record.Version == ProfileVersion && !record.Multiplayer &&
         !record.HasOpponentSettings && record.Rules == BattleSimulation.RulesVersion
         && record.Enemy >= 0 && record.Enemy < GameCopy.Models.Length;
-    private bool ShowResultComparison => CurrentEnemy(latest) && notebook.Entries.Count > 1 &&
-                                         CurrentEnemy(notebook.Entries[ComparisonIndex]) &&
-                                         (resultReferenceNumber > 0 ||
-                                          string.IsNullOrEmpty(notebook.Entries[ComparisonIndex].Batch));
+    private bool ShowResultComparison =>
+        CurrentEnemy(latest) && ComparisonIndex < notebook.Entries.Count &&
+        CurrentEnemy(notebook.Entries[ComparisonIndex]) &&
+        (resultReferenceNumber > 0 || string.IsNullOrEmpty(notebook.Entries[ComparisonIndex].Batch));
     private int setting;
     private int enemy;
     private int arena;
@@ -297,31 +297,22 @@ public sealed partial class ParamonGame : MonoBehaviour
         multiplayer?.Dispose();
     }
 
-    private void Go(Page destination)
+    private void Go(Page destination, Action restore = null)
     {
-        if (page == Page.Learning && destination != Page.Learning)
+        if (destination == Page.Home)
+            navigationHistory.Clear();
+        else if (destination == Page.Multiplayer && page == Page.Result &&
+                 navigationHistory.TryPeek(out var origin) && origin.Page == Page.Multiplayer)
         {
-            trainer = null;
-            editTrainingRoster = false;
-            generationsFromHistory = false;
+            Back();
+            return;
         }
-        StopMovePreview();
-        inRoom = false;
-        visiblePeer = null;
-        previousPreview = null;
-        dragSettings = null;
-        previewShotsPlayed = -1;
-        if (destination == Page.Enemies &&
-            (page == Page.Settings || page == Page.Learning || page == Page.Home))
-            returnFromEnemies = page;
-        if (destination == Page.Enemies && page == Page.Showcase)
-            enemyRosterPage = enemy / EnemiesPerPage;
-        if (destination == Page.Conditions)
-            returnFromConditions = page;
-        if (destination == Page.Batch && page != Page.BatchResult && page != Page.Conditions)
-            returnFromBatch = page;
-        if (destination == Page.History && page != Page.Conditions && page != Page.Timeline)
-            returnFromHistory = page;
+        else if (destination != page && page != Page.Battle &&
+                 !(page == Page.Result && destination == Page.Battle))
+        {
+            RememberPage(restore);
+        }
+
         if (destination == Page.Result)
             SaveResult();
         if (destination == Page.Learning && page == Page.BatchResult)
@@ -333,7 +324,7 @@ public sealed partial class ParamonGame : MonoBehaviour
         }
         if (destination == Page.Learning && page == Page.Result && CurrentEnemy(latest))
         {
-            referenceNumber = notebook.Entries.Count;
+            referenceNumber = notebook.Entries.Count - notebook.Entries.IndexOf(latest);
             undoReference = null;
             comparing = false;
         }
@@ -342,6 +333,119 @@ public sealed partial class ParamonGame : MonoBehaviour
             referenceNumber = 0;
             undoReference = null;
         }
+        ShowPage(destination);
+    }
+
+    private void RememberPage(Action restore = null)
+    {
+        switch (page)
+        {
+        case Page.Learning:
+            restore += CaptureLearningView();
+            break;
+        case Page.Result:
+            restore += CaptureBattleState();
+            break;
+        case Page.BatchResult:
+            var records = batchRecords.ToArray();
+            var previous = previousBatch;
+            var changes = batchChangedIndices.ToArray();
+            var summary = (comparableBatch, batchChangedOnly, batchOffset, batchMetric);
+            restore += () =>
+            {
+                batchRecords.Clear();
+                batchRecords.AddRange(records);
+                previousBatch = previous;
+                batchChangedIndices.Clear();
+                batchChangedIndices.AddRange(changes);
+                (comparableBatch, batchChangedOnly, batchOffset, batchMetric) = summary;
+            };
+            break;
+        case Page.History:
+            int count = notebook.Entries.Count;
+            int first = count - firstRecord;
+            int second = count - secondRecord;
+            var filters = (historyMetric, historyChangesOnly, largeSettings);
+            int offset = count - historyOffset;
+            restore += () =>
+            {
+                int currentCount = notebook.Entries.Count;
+                firstRecord = count == 0 ? 0 : currentCount - first;
+                secondRecord = count >= 2                             ? currentCount - second
+                               : currentCount > 1 && firstRecord == 0 ? 1
+                                                                      : 0;
+                historyOffset = count == 0 ? 0 : (currentCount - offset) / 5 * 5;
+                (historyMetric, historyChangesOnly, largeSettings) = filters;
+            };
+            break;
+        case Page.Enemies:
+        case Page.Showcase:
+            var selection = (enemy, enemyRosterPage, arena);
+            restore += () => (enemy, enemyRosterPage, arena) = selection;
+            break;
+        }
+        navigationHistory.Push((page, restore));
+    }
+
+    private Action CaptureBattleState()
+    {
+        var battle = (result, latest, recordedPeerOutfit, networkBattle, localSecond, saved);
+        var comparison = (resultReferenceNumber, resultMetric, enemy, arena);
+        return () =>
+        {
+            (result, latest, recordedPeerOutfit, networkBattle, localSecond, saved) = battle;
+            (resultReferenceNumber, resultMetric, enemy, arena) = comparison;
+        };
+    }
+
+    private void Back()
+    {
+        if (page == Page.Multiplayer)
+        {
+            var session = multiplayer.State;
+            bool joining = session is SessionState.Connecting or SessionState.Connected;
+            if (joining || session is SessionState.Browsing or SessionState.Hosting)
+            {
+                bool returnToRooms = joining && !multiplayer.IsHost;
+                DisconnectMultiplayer();
+                ShowPage(Page.Multiplayer);
+                if (returnToRooms)
+                    BrowseLobby();
+                return;
+            }
+        }
+        if (navigationHistory.TryPop(out var previous))
+            ShowPage(previous.Page, previous.Restore);
+        else
+            Go(Page.Home);
+    }
+
+    private void ShowPage(Page destination, Action restore = null)
+    {
+        if (page == Page.Learning)
+        {
+            trainer = null;
+            trainingClip = null;
+            editTrainingRoster = false;
+            comparing = false;
+        }
+        if (page == Page.Battle)
+            watchingBaseline = false;
+        bool staysInMatch = destination switch {
+            Page.Multiplayer or Page.Result or Page.History or Page.Timeline or Page.Replay => true,
+            Page.Battle => networkBattle,
+            _ => false
+        };
+        if (!staysInMatch)
+            DisconnectMultiplayer();
+        StopMovePreview();
+        StopEnemyMoveSound();
+        inRoom = false;
+        visiblePeer = null;
+        previousPreview = null;
+        dragSettings = null;
+        previewShotsPlayed = -1;
+        restore?.Invoke();
         if (destination == Page.Presets)
             pendingPresetAction = PresetAction.None;
         ignitionPending = destination == Page.Home;
@@ -556,8 +660,8 @@ public sealed partial class ParamonGame : MonoBehaviour
 
     private static int FixedSeed(int opponent) => 23087 + opponent;
 
-    private int SoloSeed(int opponent) => randomSeed ? UnityEngine.Random.Range(1, 999999999)
-                                                     : FixedSeed(opponent);
+    private int SoloSeed(int opponent) => capture && randomSeed ? UnityEngine.Random.Range(1, 999999999)
+                                                                : FixedSeed(opponent);
 
     private void StartSolo(int seed)
     {
@@ -668,7 +772,8 @@ public sealed partial class ParamonGame : MonoBehaviour
             multiplayer.MatchStarted += match =>
             {
                 MatchProfile host = ReadPeer(match.SettingsJson);
-                if (host == null || multiplayer.IsHost && peer == null)
+                if (page is not(Page.Multiplayer or Page.Battle) || host == null ||
+                    multiplayer.IsHost && peer == null)
                     return;
                 if (page == Page.Battle)
                     SaveResult();
@@ -718,13 +823,14 @@ public sealed partial class ParamonGame : MonoBehaviour
         return profile;
     }
 
-    private void LeaveMultiplayer()
+    private void DisconnectMultiplayer()
     {
+        if (multiplayer == null || multiplayer.State == SessionState.Idle)
+            return;
         multiplayer.Stop();
         previousSessionState = SessionState.Idle;
         peer = null;
         peerReady = false;
-        Go(Page.Home);
     }
 
     private static string Outcome(int outcome) => outcome == 1   ? L.T("game.victory")

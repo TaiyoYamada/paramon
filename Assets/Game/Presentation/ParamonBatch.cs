@@ -52,10 +52,6 @@ public sealed partial class ParamonGame
         Text(R(446, 438, 407, 57), move.Attack, 21, white, true);
         MoveHint(R(442, 503, 413, 78), move.Hint);
 
-        Panel(R(895, 487, 275, 115));
-        Text(R(915, 493, 231, 36), L.T("batch.battle_setup"), 20, white, false, true);
-        SeedKey(R(908, 532, 250, 57));
-
         Panel(R(423, 625, 749, 197));
         Text(R(450, 644, 248, 41), L.T("batch.selected"), 23, white, false, true);
         Text(R(450, 685, 248, 58), L.F("batch.roster_count", count, batchEnemies.Length), 36, gold, false,
@@ -65,10 +61,8 @@ public sealed partial class ParamonGame
         {
             Plate(R(452 + opponent * gap, 756, gap - 2, 10), batchEnemies[opponent] ? orange : ink, 2);
         }
-        string hint = count == 0   ? L.T("batch.tap_a_card_to_pick")
-                      : randomSeed ? L.T("batch.a_fresh_seed_for_each")
-                                   : L.T("batch.use_the_same_opponents_and");
-        Text(R(710, 646, 435, 55), hint, 20, muted);
+        if (count == 0)
+            Text(R(710, 646, 435, 55), L.T("batch.tap_a_card_to_pick"), 20, muted);
         if (Button(R(710, 716, 441, 75), L.T("batch.start_batch"), orange, 27, count > 0))
             RunBatch();
     }
@@ -134,7 +128,7 @@ public sealed partial class ParamonGame
             var (countChanged, name, from, to) =
                 GameCopy.FirstChange(previousBatch[0].Settings, batchRecords[0].Settings);
             Plate(R(518, 19, 319, 87), ink, 14);
-            Text(R(529, 23, 297, 33), L.T("batch.same_seeds"), 17, aqua, true, true);
+            Text(R(529, 23, 297, 33), L.T("batch.compare_last_run"), 17, aqua, true, true);
             string label = countChanged switch {
                 0 => L.T("match.same_settings"),
                 1 => $"{name}  {from} → {to}",
@@ -192,7 +186,7 @@ public sealed partial class ParamonGame
         {
             BatchSummary(190, L.T("batch.this_run"), batchRecords, current, maximum, orange);
             string message = previousBatch.Count == 0 ? L.T("batch.compare_next_batch")
-                                                      : L.T("batch.the_opponents_or_seeds_changed");
+                                                      : L.T("batch.cannot_compare_last_run");
             Text(R(390, 231, 742, 36), message, 20, muted);
         }
         if (batchMetric != 0)

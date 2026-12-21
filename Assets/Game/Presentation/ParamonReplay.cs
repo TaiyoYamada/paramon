@@ -105,16 +105,6 @@ public sealed partial class ParamonGame
         Text(R(500, 14, 200, 31), L.T("replay.replay"), 20, white, true, true);
         float shownTime = result.Frames[replayIndex].Time;
         Text(R(494, 43, 212, 34), L.F("replay.now_s", shownTime, result.Duration), 20, gold, true, true);
-        if (Button(R(491, 90, 218, 60),
-                   historyReplay != null ? L.T("batch.battle_log") : L.T("replay.results"), null, 21,
-                   symbol: ButtonIcon.Back))
-        {
-            replayPlaying = false;
-            if (!ReturnFromHistoryReplay())
-                Go(Page.Result);
-            return;
-        }
-
         Rect replayPanel = R(28, 565, 1144, 255);
         if (Event.current.type == EventType.Repaint)
         {
