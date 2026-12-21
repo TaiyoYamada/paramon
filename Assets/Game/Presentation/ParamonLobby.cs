@@ -90,8 +90,7 @@ public sealed partial class ParamonGame
         if (state == SessionState.Idle)
         {
             Badge(R(47, 139, 149, 163), ButtonIcon.Players);
-            Text(R(217, 151, 449, 62), L.T("lobby.play_with_a_friend"), 34, white, false, true);
-            Text(R(217, 217, 449, 72), L.T("lobby.join_the_same_wi_fi"), 22, muted);
+            Text(R(210, 164, 455, 117), L.T("lobby.join_the_same_wi_fi"), 26, white, false, true);
         }
         else
         {
@@ -106,10 +105,7 @@ public sealed partial class ParamonGame
         Text(R(698, 237, 438, 65), L.T("lobby.pick_a_nickname_not_your"), 20, muted);
 
         Panel(R(28, 350, 556, 451));
-        Plate(R(54, 374, 504, 156), Color.Lerp(ink, orange, .17f), 18, graphite);
-        WorkshopIcon(R(57, 376, 152, 152), 0);
-        Text(R(221, 390, 320, 61), L.T("lobby.host"), 30, orange, false, true);
-        Text(R(221, 442, 320, 77), L.T("lobby.tell_your_friend_your_room"), 22, white);
+        WorkshopIcon(R(203, 354, 206, 206), 0);
         Text(R(54, 546, 504, 49), L.T("lobby.room_name"), 24, white, false, true);
         roomName = NameField(R(54, 603, 504, 55), "room", roomName);
         if (Button(R(54, 690, 504, 84), L.T("lobby.create_room"), orange, 30))
@@ -122,11 +118,7 @@ public sealed partial class ParamonGame
         }
 
         Panel(R(616, 350, 556, 451));
-        Plate(R(642, 374, 504, 156), Color.Lerp(ink, aqua, .17f), 18, graphite);
-        WorkshopIcon(R(645, 376, 152, 152), 1);
-        Text(R(809, 390, 320, 61), L.T("lobby.join"), 30, aqua, false, true);
-        Text(R(809, 442, 320, 77), L.T("lobby.once_your_friend_makes_a"), 22, white);
-        Plate(R(642, 547, 504, 111), Color.Lerp(ink, aqua, .10f), 14, graphite);
+        WorkshopIcon(R(791, 354, 206, 206), 1);
         Text(R(664, 558, 460, 89), L.T("lobby.ask_for_the_room_name"), 24, white, true, true);
         if (Button(R(642, 690, 504, 84), L.T("lobby.find_room"), aqua, 30))
             BrowseLobby();

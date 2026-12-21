@@ -52,8 +52,6 @@ public sealed partial class ParamonGame
                                   _ => Vector3.down * 24 };
                 GUI.matrix *= Matrix4x4.Translate(origin * slide);
             }
-            if (page != Page.Battle && page != Page.Result && page != Page.Replay)
-                Header();
             if (Navigation())
             {
                 GUI.matrix = previous;
@@ -149,7 +147,7 @@ public sealed partial class ParamonGame
     private void Text(Rect rect, string value, int size = 28, Color? color = null, bool center = false,
                       bool bold = false) => RubyText.Draw(rect, value, size, color ?? white, center, bold);
 
-    private void Header()
+    private bool Navigation()
     {
         string title;
         switch (page)
@@ -182,6 +180,15 @@ public sealed partial class ParamonGame
             title = L.T("screen.pick_a_rival");
             break;
 
+        case Page.Battle:
+            title = L.T("rl.last");
+            break;
+        case Page.Result:
+            title = L.T("match.battle_results");
+            break;
+        case Page.Replay:
+            title = L.T("replay.replay");
+            break;
         case Page.Timeline:
             title = L.T("timeline.title");
             break;
@@ -203,22 +210,19 @@ public sealed partial class ParamonGame
         }
 
         float available = page == Page.History ? 353 : page == Page.Enemies ? 382 : 486;
-        float width = Mathf.Min(available, 212 + RubyText.TitleWidth(title, 35));
-        Strip(R(23, 18, width, 88), header, R(0, 0, 1, 1), .30f, .10f);
-        Text(R(175, 26, width - 202, 61), title, 35, white, false, true);
-    }
-
-    private bool Navigation()
-    {
-        var (x, y, height) = page switch { Page.Battle => (578f, 752f, 70f), Page.Replay => (515f, 90f, 60f),
-                                           Page.Result => (28f, 26f, 60f),
-                                           _ => (25f, 26f, 81f) };
-        if (Button(R(x, y, 58, height), "", symbol: ButtonIcon.Back))
+        bool compact = page is Page.Battle or Page.Replay;
+        int size = compact ? 26 : 35;
+        float y = compact ? 6 : 18;
+        float height = compact ? 68 : 88;
+        float width = Mathf.Min(available, 154 + RubyText.TitleWidth(title, size));
+        Strip(R(23, y, width, height), header, R(0, 0, 1, 1), .12f, .10f);
+        Text(R(92, y + 7, width - 138, height - 25), title, size, white, true, true);
+        if (Button(R(25, y + 6, 60, height - 7), "", symbol: ButtonIcon.Back))
         {
             Back();
             return true;
         }
-        if (Button(R(x + 61, y, 83, height), L.T("match.home"), size: 16))
+        if (Button(R(23 + width - 62, y + 6, 60, height - 7), "", symbol: ButtonIcon.Home))
         {
             Go(Page.Home);
             return true;

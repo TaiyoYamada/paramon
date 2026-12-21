@@ -20,21 +20,18 @@ public sealed partial class ParamonGame
 
     private void BattleMode()
     {
-        Rect solo = R(65, 167, 516, 581);
-        Rect pair = R(619, 167, 516, 581);
+        Rect solo = R(65, 191, 516, 514);
+        Rect pair = R(619, 191, 516, 514);
         Panel(solo);
         Panel(pair);
-        Head(R(131, 230, 220, 220), player.Outfit);
-        Portrait(R(319, 239, 194, 194), enemy + 1);
-        Badge(R(750, 207, 254, 254), ButtonIcon.Players);
-
-        Text(R(96, 470, 454, 63), L.T("match.solo_hint"), 26, white, true, true);
-        Text(R(650, 470, 454, 63), L.T("match.pair_hint"), 26, white, true, true);
+        Head(R(94, 246, 252, 252), player.Outfit);
+        Portrait(R(322, 258, 226, 226), enemy + 1);
+        Badge(R(728, 222, 298, 298), ButtonIcon.Players);
 
         bool playSolo = Press(solo, true);
         bool playTogether = Press(pair, true);
-        Rect soloLabel = Key(R(96, 567, 454, 117), orange, Down(solo));
-        Rect pairLabel = Key(R(650, 567, 454, 117), aqua, Down(pair));
+        Rect soloLabel = Key(R(96, 525, 454, 117), orange, Down(solo));
+        Rect pairLabel = Key(R(650, 525, 454, 117), aqua, Down(pair));
         Text(soloLabel, L.T("match.solo"), 37, ink, true, true);
         Text(pairLabel, L.T("homeart.local_play"), 37, ink, true, true);
         if (playSolo)
@@ -296,9 +293,11 @@ public sealed partial class ParamonGame
         if (lift < 1 && arrival > 0)
         {
             var resting = GUI.matrix;
-            float travel = 182 + Mathf.Max(0, resting.m13 / resting.m11);
-            GUI.matrix *= Matrix4x4.Translate(Vector3.down * ((lift + 1 - arrival) * travel));
-            CombatHud(frameIndex, elapsed);
+            float progress = lift + 1 - arrival;
+            float travel = 480 + Mathf.Max(0, resting.m03 / resting.m00);
+            CombatHud(frameIndex, elapsed, progress * travel);
+            GUI.matrix *= Matrix4x4.Translate(Vector3.down *
+                                              (progress * (100 + Mathf.Max(0, resting.m13 / resting.m11))));
             Panel(R(508, 28, 184, 69));
             Text(R(520, 31, 160, 60), L.F("lab.s", elapsed), 30, white, true, true);
             GUI.matrix = resting;
@@ -354,9 +353,9 @@ public sealed partial class ParamonGame
         float opacity = Mathf.SmoothStep(0, 1, age / .08f) * (1 - exit);
         float approach = Mathf.Clamp01(age / .18f);
         float slide = 1 - approach * approach * (3 - 2 * approach);
-        OpeningName(28 - 475 * slide, 74, networkBattle ? player.Name : L.T("lobby.you"), orange, opacity, 1,
+        OpeningName(28 - 475 * slide, 96, networkBattle ? player.Name : L.T("lobby.you"), orange, opacity, 1,
                     age);
-        OpeningName(722 + 475 * slide, 74, latest.DisplayName, aqua, opacity, -1, age);
+        OpeningName(722 + 475 * slide, 96, latest.DisplayName, aqua, opacity, -1, age);
 
         float impact = Mathf.Clamp01((age - .095f) / .10f);
         if (impact <= 0)
@@ -409,11 +408,11 @@ public sealed partial class ParamonGame
         Beam(point - new Vector2(0, reach), point + new Vector2(0, reach), 1.5f, flash);
     }
 
-    private void CombatHud(int index, float clock)
+    private void CombatHud(int index, float clock, float offset = 0)
     {
-        float y = page == Page.Replay ? 8 : 28;
-        CombatSide(R(28, y, 450, 155), index, clock, true);
-        CombatSide(R(722, y, 450, 155), index, clock, false);
+        const float y = 76;
+        CombatSide(R(28 - offset, y, 450, 155), index, clock, true);
+        CombatSide(R(722 + offset, y, 450, 155), index, clock, false);
     }
 
     private void CombatSide(Rect area, int index, float clock, bool left)
@@ -588,8 +587,7 @@ public sealed partial class ParamonGame
         if (Event.current.type == EventType.Repaint)
             GUI.DrawTextureWithTexCoords(R(525, 48, 634, 158), finishBoard,
                                          R(0, (latest.Outcome + 1) / 3f, 1, 1f / 3));
-        Text(R(585, 61, 201, 34), L.T("match.battle_results"), 21, white, true, true);
-        Text(R(580, 96, 212, 96), Outcome(latest.Outcome), latest.Outcome == 0 ? 46 : 62, accent, true, true);
+        Text(R(580, 78, 212, 96), Outcome(latest.Outcome), latest.Outcome == 0 ? 46 : 62, accent, true, true);
         if (won)
         {
             if (Event.current.type == EventType.Repaint)

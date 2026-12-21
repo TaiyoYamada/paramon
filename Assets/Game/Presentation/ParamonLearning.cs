@@ -250,12 +250,13 @@ public sealed partial class ParamonGame
             comparing = true;
             return;
         }
-        if (Button(R(940, 28, 232, 73), L.T("dqn.baseline"), slate, 20))
+        bool firstWatch = player.Generations.Count == 0 && !sawBaseline && !capture;
+        if (!firstWatch && Button(R(940, 28, 232, 73), L.T("dqn.baseline"), slate, 20))
             WatchBaseline();
 
         Panel(R(28, 126, 682, 565));
-        Text(R(48, 139, 642, 53), L.T("dqn.cards"), 25, white, false, true);
         int active = Array.FindAll(rewardCards, points => points != 0).Length;
+        Text(R(48, 139, 642, 53), $"{L.T("dqn.cards")}  {active}/5", 25, white, false, true);
         for (int row = 0; row < 6; row++)
         {
             int card = rewardPage * 6 + row;
@@ -272,7 +273,7 @@ public sealed partial class ParamonGame
         }
         if (Button(R(48, 618, 79, 54), "", enabled: rewardPage > 0, symbol: ButtonIcon.PreviousPage))
             rewardPage--;
-        Text(R(136, 620, 466, 50), $"{active}/5   ·   {rewardPage + 1}/4", 21, muted, true, true);
+        Text(R(136, 620, 466, 50), $"{rewardPage + 1}/4", 21, muted, true, true);
         if (Button(R(609, 618, 79, 54), "", enabled: rewardPage < 3, symbol: ButtonIcon.NextPage))
             rewardPage++;
 
@@ -300,7 +301,6 @@ public sealed partial class ParamonGame
             Text(R(752, 617, 400, 46), L.F("dqn.generation", generationIndex + 1), 21, muted, true, true);
 
         bool ready = DraftValid && (trainingMode != 1 || Array.Exists(trainingRivals, value => value));
-        bool firstWatch = player.Generations.Count == 0 && !sawBaseline && !capture;
         if (Button(R(609, 716, 563, 95), L.T(firstWatch ? "dqn.baseline" : "dqn.start"), orange, 27,
                    firstWatch || ready, ButtonIcon.Play))
         {

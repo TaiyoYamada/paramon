@@ -49,18 +49,18 @@ public sealed partial class ParamonGame
         var judgment = DecisionAt(result, replayTime, localSecond);
         if (judgment != null)
         {
-            Panel(R(29, 166, 405, 309));
-            Text(R(47, 170, 369, 42), L.F("dqn.decision", judgment.Tick * .1f), 21, white, false, true);
+            Panel(R(29, 234, 405, 265));
+            Text(R(47, 236, 369, 36), L.F("dqn.decision", judgment.Tick * .1f), 21, white, false, true);
             for (int i = 0; i < Dqn.ActionCount; i++)
             {
-                float y = 208 + i * 32;
+                float y = 272 + i * 27;
                 bool legal = (judgment.Mask & (1 << i)) != 0;
                 bool selected = i == (int)judgment.Action;
                 if (selected)
-                    Plate(R(39, y, 385, 31), slate, 8);
-                Text(R(47, y, 160, 31), AgentActionName(i), 18, selected ? gold : white);
-                Text(R(207, y, 107, 31), judgment.Q[i].ToString("0.000"), 18, white, true);
-                Text(R(315, y, 101, 31),
+                    Plate(R(39, y, 385, 26), slate, 8);
+                Text(R(47, y, 160, 26), AgentActionName(i), 18, selected ? gold : white);
+                Text(R(207, y, 107, 26), judgment.Q[i].ToString("0.000"), 18, white, true);
+                Text(R(315, y, 101, 26),
                      L.T(selected ? "dqn.selected"
                          : legal  ? "dqn.legal"
                                   : "dqn.masked"),
@@ -86,25 +86,24 @@ public sealed partial class ParamonGame
                                         _ => -1 };
             if (index >= 0 && latest.Settings.Trained)
             {
-                Plate(R(33, 166, 440, 43), ink, 11);
-                Text(R(43, 166, 123, 42), L.T("rl.policy"), 18, muted, true, true);
-                MoveIcon(R(177, 167, 40, 40), SettingIcons[index]);
-                Text(R(229, 166, 228, 42), GameCopy.Action(action), 21, gold, true, true);
+                Plate(R(33, 234, 440, 43), ink, 11);
+                Text(R(43, 234, 123, 42), L.T("rl.policy"), 18, muted, true, true);
+                MoveIcon(R(177, 235, 40, 40), SettingIcons[index]);
+                Text(R(229, 234, 228, 42), GameCopy.Action(action), 21, gold, true, true);
             }
             else if (index >= 0)
             {
                 var item = GameCopy.Settings[index];
-                Plate(R(33, 166, 440, 43), ink, 11);
-                Text(R(43, 166, 75, 42), L.T("notebook.settings"), 16, muted, true, true);
-                MoveIcon(R(122, 167, 40, 40), SettingIcons[index]);
-                Text(R(170, 166, 205, 42), item.Name, 19, white, false, true);
-                Text(R(377, 166, 86, 42), item.Format(latest.Settings.GetValue(index)), 21, gold, true, true);
+                Plate(R(33, 234, 440, 43), ink, 11);
+                Text(R(43, 234, 75, 42), L.T("notebook.settings"), 16, muted, true, true);
+                MoveIcon(R(122, 235, 40, 40), SettingIcons[index]);
+                Text(R(170, 234, 205, 42), item.Name, 19, white, false, true);
+                Text(R(377, 234, 86, 42), item.Format(latest.Settings.GetValue(index)), 21, gold, true, true);
             }
         }
         Panel(R(491, 10, 218, 72));
-        Text(R(500, 14, 200, 31), L.T("replay.replay"), 20, white, true, true);
         float shownTime = result.Frames[replayIndex].Time;
-        Text(R(494, 43, 212, 34), L.F("replay.now_s", shownTime, result.Duration), 20, gold, true, true);
+        Text(R(494, 19, 212, 50), L.F("replay.now_s", shownTime, result.Duration), 20, gold, true, true);
         Rect replayPanel = R(28, 565, 1144, 255);
         if (Event.current.type == EventType.Repaint)
         {
