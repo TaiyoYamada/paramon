@@ -197,8 +197,8 @@ internal static class BattleChecks
     private static BattleSettings CheckDqn()
     {
         var rewards = new int[Dqn.RewardCount];
-        rewards[0] = 3;
-        rewards[5] = -2;
+        rewards[(int)RewardEvent.Attack] = 3;
+        rewards[(int)RewardEvent.Health] = -2;
         var initial = new float[Dqn.WeightCount];
         var trainer = new Dqn(31, rewards, initial);
         var repeat = new Dqn(31, rewards, initial);
@@ -213,14 +213,14 @@ internal static class BattleChecks
                 var decision = run.Choose(0, state, mask);
                 if (decision.Action != AgentAction.Attack || decision.Mask != mask || decision.Tick != 0)
                     throw new InvalidOperationException("選べない行動を学習で選びました。");
-                run.Earn(1, RewardEvent.Hit, 2);
+                run.Earn(1, RewardEvent.Attack, 1.5f);
                 run.Earn(1, RewardEvent.Block);
-                run.Earn(2, RewardEvent.EnergyDepleted);
+                run.Earn(2, RewardEvent.Health);
                 run.Finish(3);
-                if (run.RewardEvents.Count != 2 || run.RewardEvents[0] != (1, RewardEvent.Hit, 2, 6) ||
-                    run.RewardEvents[1] != (2, RewardEvent.EnergyDepleted, 1, -2))
+                if (run.RewardEvents.Count != 2 || run.RewardEvents[0] != (1, RewardEvent.Attack, 4.5f) ||
+                    run.RewardEvents[1] != (2, RewardEvent.Health, -2f))
                     throw new InvalidOperationException("表示する報酬の時刻、種類、点数が一致しません。");
-                if (run.Score != 4 || run.Counts[0] != 2 || run.Counts[5] != 1)
+                if (run.Score != 2.5f)
                     throw new InvalidOperationException("報酬の内訳と合計が一致しません。");
             }
         }
@@ -284,24 +284,65 @@ internal static class BattleChecks
                 CheckDecisions(match.EnemyDecisions, match.Frames.Count, true);
             else if (match.EnemyDecisions.Count != 0)
                 throw new InvalidOperationException("従来の練習相手にDQNの判断が入りました。");
+            var frames = match.Frames;
+            int approachTick = 0, refillTick = 0;
+            foreach (var decision in match.Decisions)
+            {
+                if (decision.Action != AgentAction.Approach)
+                    continue;
+                var start = frames[decision.Tick - 1];
+                var end = frames[decision.Tick];
+                var rival = new Vector2(start.EnemyX, start.EnemyZ);
+                if (Vector2.Distance(rival, new Vector2(start.PlayerX, start.PlayerZ)) > 2.05f &&
+                    Vector2.Distance(rival, new Vector2(end.PlayerX, end.PlayerZ)) <= 2.05f)
+                {
+                    approachTick = decision.Tick;
+                    break;
+                }
+            }
+            for (int tick = 1; tick < frames.Count; tick++)
+            {
+                if (frames[tick - 1].Ammo <= 6 && frames[tick].Ammo > frames[tick - 1].Ammo)
+                {
+                    refillTick = tick;
+                    break;
+                }
+            }
+
             int lastTick = 0;
+            var totals = new float[Dqn.RewardCount];
             foreach (var reward in trainer.RewardEvents)
             {
-                if (reward.Tick < lastTick || reward.Tick >= match.Frames.Count ||
-                    reward.Points != rewards[(int)reward.Kind] * reward.Count)
-                    throw new InvalidOperationException("報酬を表示する順序、時刻、配点が不正です。");
-                lastTick = reward.Tick;
+                int tick = reward.Tick;
+                if (tick < 1 || tick < lastTick || tick >= frames.Count)
+                    throw new InvalidOperationException("報酬を表示する順序、時刻が不正です。");
+                float amount = reward.Kind switch {
+                    RewardEvent.Attack => (frames[tick - 1].EnemyHp - frames[tick].EnemyHp) / 10f,
+                    RewardEvent.Approach => tick == approachTick ? 1 : 0,
+                    RewardEvent.Refill => tick == refillTick ? 1 : 0,
+                    RewardEvent.Health => tick == frames.Count - 1 ? match.PlayerHp / 10f : 0,
+                    _ => 1
+                };
+                int index = (int)reward.Kind;
+                float expectedPoints = rewards[index] * amount;
+                if (amount <= 0 || Math.Abs(reward.Points - expectedPoints) > .00001f)
+                    throw new InvalidOperationException(
+                        $"{reward.Kind} の配点が試合の記録と一致しません。{tick} tick で {reward.Points} 点、期待値 {expectedPoints} 点。");
+                totals[index] += reward.Points;
+                lastTick = tick;
             }
-            // 姿を消した相手への近接攻撃は命中にも空振りにもならないため、空振りの差し引きは同型対戦で確かめる。
-            if (trainer.RewardEvents.Sum(item => item.Points) != trainer.Score ||
-                trainer.Counts[0] != match.PlayerStats.Hits ||
-                (mirror && trainer.Counts[1] != match.EnemyStats.IncomingAttacks - match.PlayerStats.Hits) ||
-                trainer.Counts[2] != match.PlayerStats.Dodges ||
-                trainer.Counts[3] != match.PlayerStats.Blocks ||
-                trainer.Counts[4] != match.EnemyStats.Hits - match.PlayerStats.Blocks ||
-                trainer.Counts[5] != match.PlayerStats.EnergyDepletions ||
-                trainer.Score != trainer.Counts.Zip(rewards, (count, reward) => count * reward).Sum())
-                throw new InvalidOperationException("練習試合の実績と学習時の配点が一致しません。");
+            float[] expected = { (match.EnemyMaxHp - match.EnemyHp) / 10f,
+                                 match.PlayerStats.Blocks,
+                                 match.PlayerStats.Dodges,
+                                 approachTick > 0 ? 1 : 0,
+                                 refillTick > 0 ? 1 : 0,
+                                 match.PlayerHp / 10f };
+            for (int i = 0; i < totals.Length; i++)
+                if (Math.Abs(totals[i] - rewards[i] * expected[i]) > .001f)
+                    throw new InvalidOperationException(
+                        $"{(RewardEvent)i} の合計が試合の記録と一致しません。");
+            if (Math.Abs(totals.Sum() - trainer.Score) > .001f)
+                throw new InvalidOperationException("報酬の内訳と合計が一致しません。");
         }
         if (!opponent.Weights.SequenceEqual(frozenOpponent) || trainer.Weights.SequenceEqual(frozenOpponent))
             throw new InvalidOperationException("練習で学習側と相手の重みを分けられていません。");
