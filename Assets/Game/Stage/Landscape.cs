@@ -57,7 +57,7 @@ internal sealed class Landscape
         ground.SetTexture("_Noise", noise);
         sky.SetTexture("_Noise", noise);
         var floor = GameObject.CreatePrimitive(PrimitiveType.Plane);
-        Object.Destroy(floor.GetComponent<Collider>());
+        Object.Destroy(floor.GetComponent<MeshCollider>());
         floor.transform.SetParent(root, false);
         floor.transform.localScale = Vector3.one * 3.6f;
         floor.GetComponent<Renderer>().sharedMaterial = ground;
