@@ -22,7 +22,7 @@ PM03のパレットは全員共通。主人公の青い外装色は `ActorModel.
 
 ### 音楽
 
-4曲とも16小節で、最後の音の残響を曲の先頭に重ねる。出力先は `Assets/Game/Presentation/Resources`。32 kHz、16ビット、ステレオのWAVにそろえる。ステージと曲の対応は `ParamonGear.ArenaTracks`、ファイル形式と長さの確認は `scripts/verify_assets.py` で行う。
+4曲とも16小節で、最後の音の残響を曲の先頭に重ねる。出力先は `Assets/Game/Presentation/Resources`。32 kHz、16ビット、ステレオのWAVにそろえる。`ParamonGear.cs` の `MusicTracks` に格納庫、空中都市、軌道ラボ、光の滝の順で曲を並べる。ファイル形式と長さは `scripts/verify_assets.py` で確認する。
 
 ### ホームとアプリアイコン
 

@@ -268,6 +268,7 @@ public sealed partial class ParamonGame : MonoBehaviour
 
     private void OnApplicationFocus(bool focused)
     {
+        SetMusicSuspended(!focused || applicationPaused);
         if (!capture)
             battlePlayback.Suspend();
     }
@@ -275,6 +276,7 @@ public sealed partial class ParamonGame : MonoBehaviour
     private void OnApplicationPause(bool paused)
     {
         applicationPaused = paused;
+        SetMusicSuspended(paused || !Application.isFocused);
         if (!capture)
             battlePlayback.Suspend();
         if (!paused)
@@ -377,7 +379,6 @@ public sealed partial class ParamonGame : MonoBehaviour
             BeginReplay();
             break;
         case Page.Battle:
-            matchTheme.clip = Resources.Load<AudioClip>(ArenaTracks[latest.Arena]);
             Stage.Show(0, MirrorFight ? 0 : latest.Enemy + 1, player.Outfit, recordedPeerOutfit,
                        latest.Arena);
             Stage.Display(result.Frames, 0, localSecond, 0, true);
