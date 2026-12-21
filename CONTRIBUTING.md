@@ -1,31 +1,31 @@
-# 開発規約
+# Contributing
 
-不具合や提案は Issue で受け付ける。外部からのプルリクエストは受け付けない。
+We accept bug reports and suggestions as issues. We do not accept pull requests from outside contributors.
 
-## 準備
+## Setup
 
-README の「必要なもの」を入れる。
+Install the tools listed under Requirements in the README.
 
-## ブランチとプルリクエスト
+## Branches and pull requests
 
-main から作業ブランチを切り、プルリクエストを出して main にマージする。main に直接 push しない。ブランチ名は `feat/対戦履歴`、`fix/開幕の連打` のように種類と内容を書く。本文は PR テンプレートに沿って書く。CI は main へのマージ後に走るので、プルリクエストを出す前に手元で `make verify` を通す。
+Create a working branch from main, open a pull request, and merge it into main. Do not push directly to main. Name the branch after the kind and subject of the change, such as `feat/battle-history` or `fix/opening-taps`. Write the pull request description by following the pull request template. CI runs only after a merge into main, so run `make verify` locally before you open a pull request.
 
-## コミット
+## Commits
 
-機能、修正、検証、文書でコミットを分ける。Conventional Commits に従い、説明を日本語で書く。例は `feat: 対戦履歴に設定の差を表示`。
+Keep features, fixes, tests, and documentation in separate commits. Follow Conventional Commits and write the description in Japanese, for example `feat: 対戦履歴に設定の差を表示`.
 
-## コードの置き場所
+## Where code goes
 
-戦闘ロジックは `Assets/Game/Battle` に置き、UI、通信、Notebook に複製しない。生成物を変えるときは生成元を直す。実験条件を変えたときは既存の生データを残し、別の実行結果として保存する。
+Put battle logic in `Assets/Game/Battle`, and do not copy it into the UI, networking code, or notebooks. To change a generated file, change its source instead. When you change experiment conditions, keep the existing raw data and save the new results as a separate run.
 
-## 検証
+## Verification
 
-`make verify` でフォーマット、lint、テストを確かめる。UI テストと E2E テストは行わない。画面は[撮影の手順](docs/capture.md)で撮って確かめる。
+Run `make verify` to check formatting, lint, and tests. The project has no UI tests or end-to-end tests. Check screens by capturing them as described in the [capture guide](docs/capture.md).
 
-## 不具合の報告と戦闘の調整
+## Bug reports and battle tuning
 
-不具合は Issue のテンプレートに、端末と再現条件を書く。戦闘を調整したときは、シード、設定、敵、評価項目を残す。戦闘結果の再現性と先後の対称性を保ち、数値探索の対象外については結論を広げない。
+Report bugs with the issue template, and include the device and the steps to reproduce. When you tune battles, record the seed, settings, opponents, and evaluation metrics. Keep battle results reproducible and symmetric between the first and second player, and do not extend conclusions beyond the range that the numerical search covered.
 
-## MacでCIを受け取る
+## Running CI on a Mac
 
-CIは `self-hosted`、`macOS`、`paramon` のラベルを持つランナーで動く。Apple Siliconの開発Macでは、管理権限のあるGitHub CLIでログインして `scripts/ci-once` を実行すると、公式ランナーを一時フォルダに用意して1ジョブを受け取る。実行ファイルのSHA-256を照合する。ジョブ終了時にランナーは登録を解除する。常設機を用意する場合は同じラベルとREADMEのツールを設定する。ランナーが停止している間はジョブがキューで待つ。
+CI runs on a runner with the `self-hosted`, `macOS`, and `paramon` labels. On an Apple silicon development Mac, log in to the GitHub CLI with an account that has admin access and run `scripts/ci-once`. The script sets up the official runner in a temporary folder, verifies the SHA-256 of the runner binary, and takes one job. The runner unregisters itself when the job ends. To set up a permanent machine, configure it with the same labels and the tools listed in the README. While no runner is active, jobs wait in the queue.
