@@ -8,8 +8,8 @@ select_capture_pages() {
             labels=(ホーム きせかえ AIをそだてる 設定の保存 バトルの種類 あいてをえらぶ 空中都市 軌道ラボ 光の滝 対戦結果 一括対戦 一括対戦の結果 対戦成績 ルーム ふりかえり 勝利)
             ;;
         learning)
-            pages=(Learning LearningProgress LearningResults LearningRedesign LearningPolicy)
-            labels=(Design VisibleBattle Score Redesign Policy)
+            pages=(Learning TrainingRoster LearningProgress LearningResults DqnHistory LearningRedesign LearningPolicy DqnBattle DqnReplay)
+            labels=(Design Opponents VisibleBattle Score BattleHistory Redesign Policy BattleDecision ReplayDecision)
             ;;
         speeds)
             pages=(Battle Battle2x Battle3x)

@@ -176,13 +176,36 @@ public sealed partial class ParamonGame
             CaptureGeneration();
             Go(Page.Home);
             break;
+        case "DqnHistory":
+            CaptureGeneration();
+            StartSolo(FixedSeed(enemy));
+            SaveResult();
+            rewardCards[(int)RewardEvent.Block] = 4;
+            CaptureGeneration();
+            StartSolo(FixedSeed(enemy));
+            SaveResult();
+            Go(Page.History);
+            break;
+        case "DqnBattle":
         case "DqnReplay":
             CaptureGeneration();
             StartSolo(FixedSeed(enemy));
-            Go(Page.Result);
-            Go(Page.Replay);
-            SeekReplay(result.Decisions[result.Decisions.Count / 2].Tick);
-            motionStart = replayTime;
+            int tick = result.Decisions[result.Decisions.Count / 2].Tick;
+            if (requestedPage == "DqnBattle")
+            {
+                frameIndex = tick;
+                elapsed = result.Frames[tick].Time;
+                Stage.Display(result.Frames, tick, localSecond, elapsed, true);
+                motionStart = elapsed;
+            }
+            else
+            {
+                Go(Page.Result);
+                Go(Page.Replay);
+                SeekReplay(tick);
+                motionStart = replayTime;
+            }
+            Stage.DecisionPanel = true;
             break;
         case "BattleMode":
             Go(Page.BattleMode);

@@ -6,7 +6,7 @@
 | --- | --- |
 | `scripts/capture` | Mac版から、対戦モードの選択、3会場、勝利と敗北、振り返りを含む標準セットを撮影し、Desktopの「PARAMON 7」に保存 |
 | `scripts/capture /保存先 settings` | 設定関連の画面を撮影。対象は scripts/capture-pages の settings を参照 |
-| `scripts/capture /保存先 learning` | 報酬の設定、学習中の対戦、得点の内訳、再設計、作戦を撮影 |
+| `scripts/capture /保存先 learning` | 報酬の設定、練習相手の選択、練習中の対戦、性格の変化、対戦成績、再設計、報酬の内訳、対戦中とリプレイで開いた「AIの頭の中」を撮影 |
 | `scripts/capture /保存先 speeds` | 同じ対戦場面の1倍・2倍・3倍の表示を撮影 |
 | `scripts/capture /保存先 effects` | 開幕と、弾、ガード、命中、回復、補充、炎、氷、雷、直接攻撃、回避、ためる動きを撮影 |
 | `scripts/capture /保存先 inspect` | きせかえで選んだ6か所を拡大して撮影 |
