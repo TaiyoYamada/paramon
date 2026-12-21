@@ -1,5 +1,6 @@
 name: 戦闘の調整
 description: 改善したい体験と、変更の効果を確かめる方法を記録する
+labels: ["戦闘の調整"]
 body:
   - type: textarea
     id: goal

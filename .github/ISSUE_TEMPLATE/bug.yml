@@ -1,6 +1,7 @@
 name: 不具合
 description: 戦闘、画面、通信で起きた不具合を記録する
 title: "[不具合] "
+labels: ["不具合"]
 body:
   - type: textarea
     id: observed
