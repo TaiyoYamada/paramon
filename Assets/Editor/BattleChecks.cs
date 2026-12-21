@@ -36,19 +36,7 @@ internal static class BattleChecks
             }
         }
 
-        var attack = CheckTraining(20, 1, 1);
-        var repeat = CheckTraining(20, 1, 1);
-        var evade = CheckTraining(0, 0, 5);
-        if (!attack.SamePolicy(repeat) || attack.SamePolicy(evade))
-            throw new InvalidOperationException("学習の再現性または報酬による行動差がありません。");
-        var winOnly = CheckTraining(30, 0, 0);
-        var noWin = CheckTraining(0, 1, 1);
-        if (winOnly.SamePolicy(noWin))
-            throw new InvalidOperationException("勝ち点の有無で作戦が変わりません。");
-        CheckTraining(0, 0, 0, 5);
-        CheckTraining(0, 0, 0, 0, 5);
-        CheckTraining(0, 0, 0, 0, 0, 5);
-        CheckTraining(10, 3, 2, 5, 4, 5);
+        var (attack, evade) = CheckVisibleTraining();
         var badPolicy = attack.Clone();
         badPolicy.Policy[0] = RewardTraining.ActionCount;
         if (badPolicy.ValidPolicy() || !attack.Trained)
@@ -56,7 +44,8 @@ internal static class BattleChecks
         badPolicy.Policy = new int[RewardTraining.StateCount - 1];
         if (badPolicy.ValidPolicy() || !JsonUtility.FromJson<BattleSettings>("{}").ValidPolicy())
             throw new InvalidOperationException("作戦の長さまたは旧形式の扱いが不正です。");
-        CheckWire(attack, badPolicy);
+        CheckWire(CheckDqn());
+        CheckDqnBattles();
         const int cases = 512;
         for (int seed = -cases / 2; seed < cases / 2; seed++)
         {
@@ -205,80 +194,209 @@ internal static class BattleChecks
             throw new InvalidOperationException("1戦の平均計算時間が60fpsの1フレームを超えました。");
     }
 
-    // The Unity parser must accept the guest's learned policy unchanged, not silently fall back.
-    private static void CheckWire(BattleSettings learned, BattleSettings malformed)
+    private static BattleSettings CheckDqn()
+    {
+        var rewards = new int[Dqn.RewardCount];
+        rewards[0] = 3;
+        rewards[5] = -2;
+        var initial = new float[Dqn.WeightCount];
+        var trainer = new Dqn(31, rewards, initial);
+        var repeat = new Dqn(31, rewards, initial);
+        var state = new float[Dqn.InputCount];
+        const int episodes = 32;
+        int mask = 1 << (int)AgentAction.Attack;
+        for (int episode = 0; episode < episodes; episode++)
+        {
+            foreach (var run in new[] { trainer, repeat })
+            {
+                run.Begin(episode, episodes);
+                var decision = run.Choose(0, state, mask);
+                if (decision.Action != AgentAction.Attack || decision.Mask != mask || decision.Tick != 0)
+                    throw new InvalidOperationException("選べない行動を学習で選びました。");
+                run.Earn(1, 0, 2);
+                run.Earn(2, 5);
+                run.Finish(3);
+                if (run.Score != 4 || run.Counts[0] != 2 || run.Counts[5] != 1)
+                    throw new InvalidOperationException("報酬の内訳と合計が一致しません。");
+            }
+        }
+
+        var chosen = Dqn.Evaluate(trainer.Weights, 5, state, mask);
+        if (chosen.Q[(int)AgentAction.Attack] <= 0 || initial.Any(value => value != 0) ||
+            !trainer.Weights.SequenceEqual(repeat.Weights))
+            throw new InvalidOperationException("重みの更新、複製、再現性の確認に失敗しました。");
+        int[] personality = Dqn.Personality(trainer.Weights);
+        if (personality.Length != 6 || personality.Any(value => value < 0 || value > 100))
+            throw new InvalidOperationException("性格測定の結果が範囲外です。");
+        var settings = BattleSettings.Default();
+        settings.Weights = trainer.Weights;
+        var copy = settings.Clone();
+        if (!copy.HasBrain || copy.Trained || !copy.SamePolicy(settings) ||
+            ReferenceEquals(copy.Weights, settings.Weights))
+            throw new InvalidOperationException("学習した重みの複製に失敗しました。");
+        return settings;
+    }
+
+    private static void CheckWire(BattleSettings learned)
     {
         var parser = typeof(ParamonGame).GetMethod("ReadPeer", BindingFlags.NonPublic | BindingFlags.Static);
-        BattleSettings Parse(BattleSettings settings)
+        int version = (int)typeof(ParamonGame)
+                          .GetField("WireVersion", BindingFlags.NonPublic | BindingFlags.Static)
+                          .GetRawConstantValue();
+        BattleSettings Parse(BattleSettings settings, int profileVersion)
         {
-            string json = @"{""Version"":2,""Name"":""A"",""Outfit"":[1,0,0,0,0,2],""Settings"":" +
-                          JsonUtility.ToJson(settings) + "}";
+            string json = @"{""Version"":" + profileVersion + @",""Name"":""A"",""Outfit"":[1,0,0,0,0,2]," +
+                          @"""Settings"":" + JsonUtility.ToJson(settings) + "}";
             object profile = parser.Invoke(null, new object[] { json });
             return profile == null ? null
                                    : (BattleSettings)profile.GetType().GetField("Settings").GetValue(profile);
         }
-        if (Parse(learned)?.SamePolicy(learned) != true || Parse(malformed) != null ||
-            Parse(BattleSettings.Default())?.Trained != false)
-            throw new InvalidOperationException("通信プロフィールの作戦を正しく受理・拒否できません。");
+        if (Parse(learned, version)?.SamePolicy(learned) != true || Parse(learned, 2) != null ||
+            Parse(BattleSettings.Default(), version)?.HasBrain != false)
+            throw new InvalidOperationException("通信プロフィールを正しく受理・拒否できません。");
         var invalid = learned.Clone();
-        invalid.Policy[1] = -1;
-        if (Parse(invalid) != null)
-            throw new InvalidOperationException("範囲外の作戦を受信しました。");
+        invalid.Weights = new float[Dqn.WeightCount - 1];
+        if (Parse(invalid, version) != null)
+            throw new InvalidOperationException("長さが異なる重みを受信しました。");
     }
 
-    private static BattleSettings CheckTraining(int win, int hit, int dodge, int block = 0, int healthy = 0,
-                                                int quick = 0)
+    private static void CheckDqnBattles()
     {
-        var run = new RewardTraining(win, hit, dodge, block, healthy, quick);
-        for (int i = 0; i < RewardTraining.Episodes; i++)
+        var rewards = new int[Dqn.RewardCount];
+        rewards[0] = 3;
+        rewards[7] = 2;
+        rewards[8] = -2;
+        rewards[23] = -1;
+        var trainer = new Dqn(79, rewards);
+        var player = BattleSettings.Default();
+        var opponent = BattleSettings.Default();
+        opponent.Weights = (float[])trainer.Weights.Clone();
+        float[] frozenOpponent = (float[])opponent.Weights.Clone();
+        int enemyCount = BattleSimulation.Enemies.Count;
+        for (int episode = 0; episode <= enemyCount; episode++)
         {
-            if (run.Completed != i || run.Learned != null || run.Evaluated != 0)
-                throw new InvalidOperationException("学習が終わる前に評価を始めています。");
-            run.Step();
+            bool mirror = episode == enemyCount;
+            trainer.Begin(episode, enemyCount + 1);
+            var match = BattleSimulation.Train(player, mirror ? -1 : episode, mirror ? opponent : null,
+                                               23087 + episode, trainer);
+            CheckDecisions(match.Decisions, match.Frames.Count, false);
+            if (mirror)
+                CheckDecisions(match.EnemyDecisions, match.Frames.Count, true);
+            else if (match.EnemyDecisions.Count != 0)
+                throw new InvalidOperationException("従来の練習相手にDQNの判断が入りました。");
+            if (trainer.Counts[0] != match.PlayerStats.Hits ||
+                trainer.Counts[7] != match.PlayerStats.Blocks ||
+                trainer.Counts[23] != (match.Frames.Count - 1) / 10 ||
+                trainer.Score != trainer.Counts.Zip(rewards, (count, reward) => count * reward).Sum())
+                throw new InvalidOperationException("練習試合の実績と学習時の配点が一致しません。");
         }
-        if (run.Learned?.Trained != true)
-            throw new InvalidOperationException("作戦が学習されていません。");
-        var frozen = run.Learned.Clone();
-        for (int i = 0; i < RewardTraining.EvaluationCount; i++)
-            run.Step();
-        if (!run.Done || !run.Learned.SamePolicy(frozen))
-            throw new InvalidOperationException("評価の結果が学習に混ざっています。");
-        for (int group = 0; group < RewardTraining.Rivals; group++)
-        {
-            CheckScore(group, BattleSettings.Default(), run.Before[group]);
-            CheckScore(group, frozen, run.After[group]);
-        }
-        return frozen;
+        if (!opponent.Weights.SequenceEqual(frozenOpponent) || trainer.Weights.SequenceEqual(frozenOpponent))
+            throw new InvalidOperationException("練習で学習側と相手の重みを分けられていません。");
 
-        void CheckScore(int group, BattleSettings settings, RewardTraining.Score score)
+        player.Weights = (float[])trainer.Weights.Clone();
+        float[] frozenPlayer = (float[])player.Weights.Clone();
+        var fixedMatch = BattleSimulation.Run(player, opponent, 23087);
+        var replay = BattleSimulation.Run(player, opponent, 23087);
+        CheckDecisions(fixedMatch.Decisions, fixedMatch.Frames.Count, true);
+        CheckDecisions(fixedMatch.EnemyDecisions, fixedMatch.Frames.Count, true);
+        if (!SameTrace(fixedMatch, replay) || !SameDecisions(fixedMatch.Decisions, replay.Decisions) ||
+            !SameDecisions(fixedMatch.EnemyDecisions, replay.EnemyDecisions) ||
+            !player.Weights.SequenceEqual(frozenPlayer) || !opponent.Weights.SequenceEqual(frozenOpponent))
+            throw new InvalidOperationException("固定対戦で判断または重みが変わりました。");
+
+        static bool SameDecisions(System.Collections.Generic.List<Decision> a,
+                                  System.Collections.Generic.List<Decision> b) =>
+            a.Count == b.Count &&
+            a.Zip(b, (left, right) => left.Tick == right.Tick && left.Mask == right.Mask &&
+                                      left.Action == right.Action && left.Q.SequenceEqual(right.Q))
+                .All(same => same);
+
+        static void CheckDecisions(System.Collections.Generic.List<Decision> decisions, int frames,
+                                   bool greedy)
         {
-            int wins = 0, hits = 0, dodges = 0, blocks = 0, healthyWins = 0, quickWins = 0, points = 0;
-            for (int round = 0; round < RewardTraining.Rounds; round++)
+            if (decisions.Count == 0)
+                throw new InvalidOperationException("DQNの判断が記録されていません。");
+            int previous = 0;
+            foreach (var decision in decisions)
             {
-                int seed = 524287 + (group * RewardTraining.Rounds + round) * 104729;
-                var result = BattleSimulation.Run(settings, RewardTraining.Opponent(group), seed);
-                if (result.Won)
-                    wins++;
-                hits += result.PlayerStats.Hits;
-                dodges += result.PlayerStats.Dodges;
-                blocks += result.PlayerStats.Blocks;
-                bool healthyWin = result.Won && result.PlayerHp >= 50;
-                bool quickWin = result.Won && result.Duration <= 12;
-                if (healthyWin)
-                    healthyWins++;
-                if (quickWin)
-                    quickWins++;
-                points += (result.Won ? win : 0) + Math.Min(8, result.PlayerStats.Hits) * hit +
-                          Math.Min(4, result.PlayerStats.Dodges) * dodge +
-                          Math.Min(4, result.PlayerStats.Blocks) * block + (healthyWin ? healthy : 0) +
-                          (quickWin ? quick : 0);
+                int chosen = (int)decision.Action;
+                if (decision.Tick <= previous || decision.Tick >= frames ||
+                    decision.Q.Length != Dqn.ActionCount ||
+                    decision.Q.Any(q => float.IsInfinity(q) || float.IsNaN(q)) ||
+                    (decision.Mask & (1 << chosen)) == 0)
+                    throw new InvalidOperationException("判断ログの時刻、Q値、合法手が不正です。");
+                if (greedy)
+                    for (int i = 0; i < decision.Q.Length; i++)
+                        if ((decision.Mask & (1 << i)) != 0 && decision.Q[i] > decision.Q[chosen])
+                            throw new InvalidOperationException(
+                                "固定対戦でQ値が最大の合法手を選びませんでした。");
+                previous = decision.Tick;
             }
-            if (score.Wins != wins || score.Hits != hits || score.Dodges != dodges ||
-                score.Blocks != blocks || score.Healthy != healthyWins || score.Quick != quickWins ||
-                score.Points != points)
-                throw new InvalidOperationException("同条件での学習前後比較と再戦の結果が一致しません。");
         }
     }
+
+    private static (BattleSettings attack, BattleSettings evade) CheckVisibleTraining()
+    {
+        const int seed = 23088, wolf = 1, dragon = 2, cobra = 15;
+        var guide = new RewardTraining(15, 1, 2, 3, 4, 5);
+        var lost = guide.Begin(cobra, seed);
+        var show = guide.Begin(cobra, seed);
+        var result = show.Battle;
+        var frozen = BattleSimulation.Run(BattleSettings.Default(), cobra, seed);
+        if (result.Frames[0].Time != 0 || result.Frames.Count <= 1 ||
+            result.Frames[result.Frames.Count - 1].Time != result.Duration ||
+            lost.Complete(lost.Battle, lost.Battle.Duration - .1f) != null ||
+            show.Complete(frozen, result.Duration) != null || show.Complete(result, float.NaN) != null ||
+            !SameTrace(lost.Battle, result))
+            throw new InvalidOperationException(
+                "表示されていない練習試合が反映されたか、再試行が変わりました。");
+        int[] counts = guide.Counts(result);
+        var stats = result.PlayerStats;
+        int expected = (result.Won ? 15 : 0) + Math.Min(stats.Hits, 8) + 2 * Math.Min(stats.Dodges, 4) +
+                       3 * Math.Min(stats.Blocks, 4) + (result.Won && result.PlayerHp >= 50 ? 4 : 0) +
+                       (result.Won && result.Duration <= 12 ? 5 : 0);
+        if (guide.Reward(result) != expected ||
+            counts.Zip(new[] { 15, 1, 2, 3, 4, 5 }, (n, w) => n * w).Sum() != expected)
+            throw new InvalidOperationException("表示するポイントの内訳と、学習に使った得点が一致しません。");
+
+        var first = show.Complete(result, result.Duration);
+        if (first?.Valid() != true || first.Completed != 1 || first.ByEnemy[cobra] != 1 ||
+            first.ByEnemy[wolf] != 0 || first.ByEnemy[dragon] != 0 || first.Visits.Sum() <= 0 ||
+            show.Complete(result, result.Duration) != null)
+            throw new InvalidOperationException("指定した相手との完走1戦を一度だけ学習できません。");
+        var original = JsonUtility.ToJson(first);
+        var restored = JsonUtility.FromJson<RewardTraining.Memory>(original);
+        var attack = RewardTraining.Policy(first);
+        if (restored?.Valid() != true || !attack.SamePolicy(RewardTraining.Policy(restored)))
+            throw new InvalidOperationException("アプリを開き直したときに学習状態が変わりました。");
+        var trial = BattleSimulation.Run(attack, dragon, seed);
+        if (!SameTrace(trial, BattleSimulation.Run(attack, dragon, seed)) ||
+            original != JsonUtility.ToJson(first))
+            throw new InvalidOperationException("腕だめしで作戦が変わるか、再現できません。");
+
+        var next = guide.Begin(wolf, seed, restored);
+        var twice = next.Complete(next.Battle, next.Battle.Duration);
+        if (twice?.Completed != 2 || twice.ByEnemy[cobra] != 1 || twice.ByEnemy[wolf] != 1 ||
+            twice.ByEnemy[dragon] != 0 || original != JsonUtility.ToJson(restored))
+            throw new InvalidOperationException("次の1戦で選んだ相手だけを記録できません。");
+        var alternate = new RewardTraining(0, 0, 5);
+        var reset = alternate.Begin(dragon, seed);
+        var startedOver = reset.Complete(reset.Battle, reset.Battle.Duration);
+        if (startedOver?.Completed != 1 || startedOver.ByEnemy[cobra] != 0 ||
+            startedOver.ByEnemy[dragon] != 1)
+            throw new InvalidOperationException("配点変更後の学習に前の相手が混ざっています。");
+        UnityEngine.Debug.Log("観戦学習検証：全コマ、完走1回、途中終了、決着の再表示、保存・復元、" +
+                              "腕だめし、相手の選び直し、配点の別実験");
+        return (attack, RewardTraining.Policy(startedOver));
+    }
+
+    private static bool SameTrace(BattleResult a, BattleResult b) =>
+        a.Frames.Count == b.Frames.Count
+        && a.Frames
+               .Zip(b.Frames, (x, y) => x.Time == y.Time && x.PlayerHp == y.PlayerHp &&
+                                        x.EnemyHp == y.EnemyHp && x.PlayerAction == y.PlayerAction &&
+                                        x.EnemyAction == y.EnemyAction)
+               .All(same => same);
 
     private static void CheckComparison()
     {
