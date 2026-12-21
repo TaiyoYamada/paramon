@@ -126,6 +126,10 @@ internal static class GameCopy
         }
         if (!before.SamePolicy(after))
         {
+            if (before.HasBrain || after.HasBrain)
+                return (count + 1, L.T("dqn.brain"),
+                        before.HasBrain ? L.T("dqn.weights_a") : L.T("dqn.weights_none"),
+                        after.HasBrain ? L.T("dqn.weights_b") : L.T("dqn.weights_none"));
             if (!before.Trained || !after.Trained)
                 return (count + 1, L.T("rl.policy"), before.Trained ? L.T("rl.ready") : L.T("rl.initial"),
                         after.Trained ? L.T("rl.ready") : L.T("rl.initial"));
