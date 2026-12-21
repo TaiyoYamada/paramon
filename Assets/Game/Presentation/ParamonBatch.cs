@@ -12,12 +12,11 @@ public sealed partial class ParamonGame
     private void Batch()
     {
         Panel(R(28, 124, 376, 698));
-        Text(R(48, 136, 335, 42), L.T("batch.who_s_in_the_batch"), 25, white, false, true);
         int first = batchRosterPage * EnemiesPerPage;
         for (int slot = 0; slot < EnemiesPerPage; slot++)
         {
             int opponent = first + slot;
-            Rect card = R(46 + slot % 2 * 175, 183 + slot / 2 * 101, 163, 95);
+            Rect card = R(46 + slot % 2 * 175, 143 + slot / 2 * 109, 163, 105);
             if (EnemyCard(card, opponent, batchEnemies[opponent]))
             {
                 batchPreviewEnemy = opponent;
@@ -45,12 +44,11 @@ public sealed partial class ParamonGame
 
         ArenaPicker();
         Panel(R(423, 124, 451, 478));
-        var move = GameCopy.EnemyMoves[batchPreviewEnemy];
         Text(R(446, 140, 407, 55), GameCopy.EnemyName(batchPreviewEnemy), 31, white, true, true);
-        EnemyMoveIcon(R(555, 198, 186, 186), batchPreviewEnemy);
-        Text(R(446, 384, 407, 54), move.Name, 29, gold, true, true);
-        Text(R(446, 438, 407, 57), move.Attack, 21, white, true);
-        MoveHint(R(442, 503, 413, 78), move.Hint);
+        Portrait(R(515, 204, 267, 267), batchPreviewEnemy + 1);
+        Plate(R(446, 482, 405, 99), ink, 15);
+        EnemyMoveIcon(R(460, 482, 99, 99), batchPreviewEnemy);
+        Text(R(568, 488, 269, 81), GameCopy.EnemyMoves[batchPreviewEnemy], 27, gold, true, true);
 
         Panel(R(423, 625, 749, 197));
         Text(R(450, 644, 248, 41), L.T("batch.selected"), 23, white, false, true);
@@ -61,9 +59,7 @@ public sealed partial class ParamonGame
         {
             Plate(R(452 + opponent * gap, 756, gap - 2, 10), batchEnemies[opponent] ? orange : ink, 2);
         }
-        if (count == 0)
-            Text(R(710, 646, 435, 55), L.T("batch.tap_a_card_to_pick"), 20, muted);
-        if (Button(R(710, 716, 441, 75), L.T("batch.start_batch"), orange, 27, count > 0))
+        if (Button(R(710, 675, 441, 88), L.T("batch.start_batch"), aqua, 27, count > 0, ButtonIcon.Play))
             RunBatch();
     }
 
@@ -136,7 +132,7 @@ public sealed partial class ParamonGame
             };
             Text(R(528, 55, 299, 45), label, 20, white, true, true);
         }
-        if (Button(R(849, 30, 323, 68), L.T("batch.tune"), white, 23, symbol: ButtonIcon.Settings))
+        if (Button(R(849, 30, 323, 68), L.T("dqn.design"), orange, 23, symbol: ButtonIcon.Settings))
             Go(Page.Learning);
         Panel(R(28, 124, 302, 698));
         Panel(R(350, 124, 822, 698));
@@ -224,7 +220,7 @@ public sealed partial class ParamonGame
             Plate(R(373, top, 775, rowHeight), ink, 8);
             Portrait(R(379, top + 1, 57, rowHeight - 2), record.Enemy + 1);
             Text(R(438, y, 164, 43), GameCopy.EnemyName(record.Enemy), 19, white, false, true);
-            Text(R(606, y, 90, 43), GameCopy.EnemyMoves[record.Enemy].Name, 15, muted);
+            EnemyMoveIcon(R(627, y, 43, 43), record.Enemy);
             BatchResultValue(currentColumn, y, record, maximum, orange);
             if (comparableBatch)
             {

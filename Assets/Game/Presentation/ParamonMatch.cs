@@ -24,8 +24,10 @@ public sealed partial class ParamonGame
         Rect pair = R(619, 191, 516, 514);
         Panel(solo);
         Panel(pair);
-        Head(R(94, 246, 252, 252), player.Outfit);
-        Portrait(R(322, 258, 226, 226), enemy + 1);
+        Head(R(78, 214, 257, 257), player.Outfit);
+        Portrait(R(343, 287, 213, 213), enemy + 1);
+        if (Event.current.type == EventType.Repaint)
+            GUI.DrawTexture(R(244, 326, 159, 106), versus);
         Badge(R(728, 222, 298, 298), ButtonIcon.Players);
 
         bool playSolo = Press(solo, true);
@@ -51,9 +53,10 @@ public sealed partial class ParamonGame
         // 会場と相手を入れ替えた時も、同じ場所で構えと技を見比べられる。
         arenaThumbnails ??= new[] { Resources.Load<Texture2D>("Grassland"),
                                     Resources.Load<Texture2D>("Ruins"), Resources.Load<Texture2D>("Falls") };
+        Record source = ReferenceRecord;
         for (int i = 0; i < arenaThumbnails.Length; i++)
         {
-            Rect stage = R(416 + 113 * i, 18, 109, 88);
+            Rect stage = source == null ? R(722 + 152 * i, 18, 146, 88) : R(416 + 113 * i, 18, 109, 88);
             if (PictureKey(stage, arenaThumbnails[i], 0, white, GameCopy.Arenas[i], arena == i, 17))
             {
                 arena = i;
@@ -84,23 +87,34 @@ public sealed partial class ParamonGame
         }
 
         Panel(R(722, 117, 450, 345));
-        Text(R(745, 127, 405, 58), GameCopy.EnemyName(enemy), 35, white, false, true);
-        var move = GameCopy.EnemyMoves[enemy];
-        EnemyMoveIcon(R(737, 190, 85, 85), enemy);
-        Text(R(828, 178, 321, 51), move.Name, 26, gold, false, true);
-        Text(R(828, 225, 321, 62), move.Attack, 21);
-        MoveHint(R(740, 291, 414, 74), move.Hint);
+        Text(R(746, 128, 247, 56), GameCopy.EnemyName(enemy), 31, white, false, true);
+        bool familiar = AlreadyPracticed(enemy);
+        var status = R(1001, 138, 148, 42);
+        Plate(status, ink, 13);
+        Text(status, L.T(familiar ? "rl.trainedRival" : "rl.unseenRival"), 18, familiar ? aqua : muted, true,
+             true);
+
+        Rect move = R(741, 193, 412, 161);
+        Plate(move, ink, 15);
+        EnemyMoveIcon(R(745, 193, 161, 161), enemy);
+        Text(R(910, 219, 229, 104), GameCopy.EnemyMoves[enemy], 29, gold, true, true);
         if (PlayingMovePreview)
         {
-            if (Button(R(741, 375, 412, 70), L.T("match.stop_move"), gold, 25))
+            float progress = Mathf.Clamp01((Time.unscaledTime - movePreviewStarted) / movePreviewDuration);
+            Plate(R(754, 348, 386 * progress, 5), aqua, 2);
+            if (Button(R(741, 370, 412, 76), L.T("match.stop_move"), gold, 25))
                 StopMovePreview();
         }
         else
         {
-            if (Button(R(741, 375, 201, 70), L.T("match.view_model"), white, 21) ||
+            if (Button(R(741, 370, 176, 76), L.T("match.view_model"), slate, 21) ||
                 Press(R(292, 180, 420, 285)))
+            {
                 Go(Page.Showcase);
-            if (Button(R(948, 375, 205, 70), L.T("match.watch_move"), aqua, 23))
+                return;
+            }
+            if (Button(R(925, 370, 228, 76), L.T("match.watch_move"), white, 23, symbol: ButtonIcon.Play) ||
+                Press(move))
                 PlayMovePreview();
         }
 
@@ -112,18 +126,10 @@ public sealed partial class ParamonGame
             Text(R(139, 111, 104, 38), L.T("lobby.you"), 19, ink, true, true);
             Text(R(488, 111, 168, 38), L.T("batch.opponent"), 19, ink, true, true);
         }
-        Record source = ReferenceRecord;
-        if (source?.Multiplayer == true)
+        if (source != null)
         {
             Panel(R(766, 15, 406, 92));
-            Text(R(776, 19, 386, 40), L.F("match.log_local_play", referenceNumber), 18, white, true, true);
-            Text(R(776, 59, 386, 38), L.T("match.use_these_settings"), 18, gold, true, true);
-        }
-        else if (source != null)
-        {
-            bool current = CurrentEnemy(source);
-            Panel(R(766, 15, 406, 92));
-            if (current)
+            if (CurrentEnemy(source))
             {
                 bool sameEnemy = source.Enemy == enemy;
                 Plate(R(778, 27, 66, 66), ink, 9);
@@ -135,31 +141,22 @@ public sealed partial class ParamonGame
             }
             else
             {
-                Text(R(776, 19, 386, 40), L.F("match.log", referenceNumber, source.DisplayName), 18, white,
-                     true, true);
-                Text(R(776, 59, 386, 38), L.T("match.use_these_settings"), 18, gold, true, true);
+                string label = source.Multiplayer ? L.F("match.log_local_play", referenceNumber)
+                                                  : L.F("match.log", referenceNumber, source.DisplayName);
+                Text(R(776, 19, 386, 72), label, 22, white, true, true);
             }
         }
 
-        else
-        {
-            Plate(R(766, 23, 398, 74), new Color32(16, 21, 31, 213), 15);
-            Text(R(780, 27, 371, 32), L.T("match.pick_an_arena"), 22, white, true, true);
-            bool familiar = AlreadyPracticed(enemy);
-            Text(R(780, 59, 371, 33), L.T(familiar ? "rl.trainedRival" : "rl.unseenRival"), 18,
-                 familiar ? aqua : gold, true, true);
-        }
-
-        if (Button(R(28, 746, 350, 72), L.T("match.batch"), null, 17))
+        if (Button(R(28, 746, 350, 72), L.T("match.batch"), null, 21))
         {
             batchPreviewEnemy = enemy;
             batchRosterPage = enemy / EnemiesPerPage;
             batchEnemies[enemy] = true;
             Go(Page.Batch);
         }
-        if (Button(R(390, 746, 350, 72), L.T("rl.rewardsShort"), white, 20, symbol: ButtonIcon.Settings))
+        if (Button(R(390, 746, 350, 72), L.T("dqn.design"), orange, 22, symbol: ButtonIcon.Settings))
             Go(Page.Learning);
-        if (Button(R(752, 746, 420, 72), L.T("rl.testBattle"), aqua, 22))
+        if (Button(R(752, 746, 420, 72), L.T("rl.testBattle"), aqua, 24, symbol: ButtonIcon.Play))
             StartSolo(SoloSeed(enemy));
     }
 
@@ -217,13 +214,6 @@ public sealed partial class ParamonGame
                                      R(opponent % 5 / 5f, (5 - opponent / 5) / 6f, 1f / 5, 1f / 6));
     }
 
-    private void MoveHint(Rect area, string hint)
-    {
-        Plate(area, ink, 12);
-        Text(R(area.x + 12, area.y + 6, 71, area.height - 12), L.T("batch.dodge_tip"), 19, aqua, true, true);
-        Text(R(area.x + 88, area.y + 4, area.width - 102, area.height - 8), hint, 20, white, false, true);
-    }
-
     private void RosterPages(Rect area, ref int index)
     {
         int pageCount = GameCopy.Models.Length / EnemiesPerPage;
@@ -242,10 +232,9 @@ public sealed partial class ParamonGame
         arenaThumbnails ??= new[] { Resources.Load<Texture2D>("Grassland"),
                                     Resources.Load<Texture2D>("Ruins"), Resources.Load<Texture2D>("Falls") };
         Panel(R(895, 124, 275, 478));
-        Text(R(913, 138, 239, 42), L.T("match.pick_an_arena"), 25, white, false, true);
         for (int index = 0; index < GameCopy.Arenas.Length; index++)
         {
-            Rect card = R(911, 192 + index * 116, 243, 105);
+            Rect card = R(911, 159 + index * 146, 243, 116);
             bool pressed = Press(card);
             bool selected = arena == index;
             venues ??= Resources.Load<Texture2D>("Venues");
@@ -255,21 +244,16 @@ public sealed partial class ParamonGame
             {
                 Color previous = GUI.color;
                 GUI.color = selected ? white : Color.Lerp(ink, white, .79f);
-                GUI.DrawTexture(R(face.x + 7, face.y + 9, 138, 87), arenaThumbnails[index],
+                GUI.DrawTexture(R(face.x + 7, face.y + 13, 138, 87), arenaThumbnails[index],
                                 ScaleMode.ScaleToFit);
                 GUI.color = previous;
             }
-            Text(R(face.x + 147, face.y + 3, 91, 99), GameCopy.Arenas[index], 17, white, true, true);
+            Text(R(face.x + 147, face.y + 8, 91, 99), GameCopy.Arenas[index], 17, white, true, true);
             if (selected)
                 SelectionTick(new Vector2(face.x + 17, face.y + 18));
             if (pressed)
-            {
                 arena = index;
-                if (page == Page.Enemies)
-                    ShowEnemy();
-            }
         }
-        Text(R(910, 551, 245, 37), L.T("match.arena_choice_won_t_affect"), 16, muted, true);
     }
 
     private void SelectionTick(Vector2 mark)
@@ -297,9 +281,13 @@ public sealed partial class ParamonGame
             float travel = 480 + Mathf.Max(0, resting.m03 / resting.m00);
             CombatHud(frameIndex, elapsed, progress * travel);
             GUI.matrix *= Matrix4x4.Translate(Vector3.down *
-                                              (progress * (100 + Mathf.Max(0, resting.m13 / resting.m11))));
-            Panel(R(508, 28, 184, 69));
-            Text(R(520, 31, 160, 60), L.F("lab.s", elapsed), 30, white, true, true);
+                                              (progress * (125 + Mathf.Max(0, resting.m13 / resting.m11))));
+            const float limit = BattleSimulation.MaxTicks / 10f;
+            float remaining = Mathf.Max(0, limit - elapsed);
+            Color timeColor = remaining <= 5 ? coral : white;
+            Panel(R(508, 28, 184, 92));
+            Text(R(520, 32, 160, 61), L.F("lab.s", remaining), 31, timeColor, true, true);
+            Gauge(R(528, 96, 144, 7), remaining, limit, remaining <= 5 ? coral : aqua, ink);
             GUI.matrix = resting;
         }
 
@@ -332,12 +320,12 @@ public sealed partial class ParamonGame
             }
             else
             {
-                if (Button(R(28, 752, 237, 70), L.F("match.x_speed", speed), speed > 1 ? gold : slate, 23,
+                if (Button(R(28, 752, 175, 70), L.F("match.x_speed", speed), speed > 1 ? gold : slate, 23,
                            symbol: speed == 1 ? ButtonIcon.NormalSpeed : ButtonIcon.FastSpeed))
                     speed = NextBattleSpeed(speed);
                 // ひとり・再戦・ローカルで使う右下の開始位置と、結果への操作を分離する。
                 if (BattlePlayback.CanSkip(openingComplete, elapsed, finishing) &&
-                    Button(R(286, 752, 280, 70), L.T("match.skip_to_results"), null, 22,
+                    Button(R(218, 752, 209, 70), L.T("match.skip_to_results"), null, 22,
                            symbol: ButtonIcon.Skip))
                     battlePlayback.RequestSkip(openingComplete, elapsed, finishing);
             }
@@ -411,8 +399,8 @@ public sealed partial class ParamonGame
     private void CombatHud(int index, float clock, float offset = 0)
     {
         const float y = 76;
-        CombatSide(R(28 - offset, y, 450, 155), index, clock, true);
-        CombatSide(R(722 + offset, y, 450, 155), index, clock, false);
+        CombatSide(R(28 - offset, y, 450, 127), index, clock, true);
+        CombatSide(R(722 + offset, y, 450, 127), index, clock, false);
     }
 
     private void CombatSide(Rect area, int index, float clock, bool left)
@@ -458,60 +446,52 @@ public sealed partial class ParamonGame
         Color team = left ? orange : aqua;
         float portraitX = left ? area.x + 13 : area.xMax - 101;
         float textX = left ? area.x + 112 : area.x + 17;
-        Rect portrait = R(portraitX, area.y + 16, 88, 123);
+        Rect portrait = R(portraitX, area.y + 13, 88, 101);
         gauges ??= Resources.Load<Texture2D>("Gauges");
         var tint = GUI.color;
         GUI.color *= steelTint;
         GUI.DrawTextureWithTexCoords(area, gauges, R(0, left ? .5f : 0, 1, .5f));
         GUI.color = tint;
         MatchPortrait(portrait, left, team, framed: false);
-        Text(R(textX, area.y + 6, 176, 42), left ? L.T("lobby.you") : latest.DisplayName, 24, white, false,
+        Text(R(textX, area.y + 3, 211, 36), left ? L.T("lobby.you") : latest.DisplayName, 22, white, false,
              true);
-        Text(R(textX + 177, area.y + 9, 144, 34), $"HP {hp:0.#}/{max:0.#}", 21, team, true, true);
-        HealthTrack(R(textX, area.y + 49, 321, 18), hp, max, trail,
+        Text(R(textX + 211, area.y + 3, 110, 36), $"HP {hp:0.#}", 23, team, true, true);
+        HealthTrack(R(textX, area.y + 39, 321, 19), hp, max, trail,
                     Color.Lerp(team, white, change > 0 ? reaction * .55f : 0));
 
-        Color actionFace = Color.Lerp(slate, team, .28f + actionLight * .58f);
-        Plate(R(textX, area.y + 75, 40, 40), actionFace, 9, graphite);
-        string actionName;
+        Color battery = energy <= 2 ? gold : team;
+        float y = area.y + 76;
+        Plate(R(textX, y, 236, 29), energy == 0 ? coral : muted, 5);
+        Plate(R(textX + 235, y + 7, 7, 15), energy == 0 ? coral : muted, 3);
+        Plate(R(textX + 2, y + 2, 232, 25), ink, 4);
+        for (int pip = 0; pip < BattleSimulation.MaxAmmo; pip++)
+            Plate(R(textX + 5 + pip * 18 + (pip / 3) * 4, y + 5, 16, 19), pip < energy ? battery : slate, 2,
+                  pip < energy ? enamel : graphite);
+
+        float center = textX + 287;
+        float side = 48 + 6 * actionLight;
+        Rect mark = R(center - side / 2, area.y + 90 - side / 2, side, side);
+        Plate(mark, Color.Lerp(slate, team, .28f + actionLight * .58f), 12, graphite);
         bool enemyMove =
             !MirrorFight && !left &&
             (action == BattleAction.Ability || action == BattleAction.Wait && frame.EnemyAttacks.Count > 0);
         if (enemyMove)
-        {
-            EnemyMoveIcon(R(textX - 5, area.y + 70, 50, 50), latest.Enemy);
-            actionName = GameCopy.EnemyMoves[latest.Enemy].Name;
-        }
+            EnemyMoveIcon(Inset(mark, -4), latest.Enemy);
         else if (action == BattleAction.Attack)
-        {
-            var element = playerFrame ? frame.PlayerElement : frame.EnemyElement;
-            ElementMark(R(textX - 5, area.y + 70, 50, 50), element);
-            actionName = GameCopy.Element(element) + L.T("match.shot");
-        }
+            ElementMark(Inset(mark, -4), playerFrame ? frame.PlayerElement : frame.EnemyElement);
         else
-        {
-            ActionMark(textX + 20, area.y + 95, action);
-            actionName = GameCopy.Action(action);
-        }
-        Text(R(textX + 48, area.y + 71, 272, 46), actionName, 22, white, false, true);
+            ActionMark(center, area.y + 90, action);
+
         if (change != 0 && reaction > 0)
         {
             float bounce = Mathf.Sin(Mathf.Clamp01((1 - reaction) * 3.5f) * Mathf.PI);
             Rect delta = R(portrait.x - 5, portrait.yMax - 35 - bounce * 3, 98, 34);
             Plate(R(delta.x, delta.y + 3, delta.width, delta.height), ink, 8);
             Plate(delta, change > 0 ? aqua : coral, 8, enamel);
-            Text(delta, "HP " + change.ToString("+0.#;−0.#"), 18, ink, true, true);
+            Text(delta, change.ToString("+0.#;−0.#"), 21, ink, true, true);
         }
         else
             Plate(R(portrait.x + 13, portrait.yMax - 10, portrait.width - 26, 3), team, 1.5f);
-
-        Text(R(textX, area.y + 116, 100, 26), L.T("match.energy"), 19, white);
-        Color battery = energy <= 2 ? gold : team;
-        for (int pip = 0; pip < BattleSimulation.MaxAmmo; pip++)
-            Plate(R(textX + 102 + pip * 11 + (pip / 3) * 4, area.y + 121, 9, 16),
-                  pip < energy ? battery : ink, 3, graphite);
-        Text(R(textX + 247, area.y + 114, 70, 30), $"{energy}/{BattleSimulation.MaxAmmo}", 21, battery, true,
-             true);
     }
 
     private static float FrameHp(BattleFrame frame, bool playerFrame) => playerFrame ? frame.PlayerHp
@@ -621,42 +601,52 @@ public sealed partial class ParamonGame
         Panel(R(512, 42, 660, 655));
         float age = Time.unscaledTime - entered;
         Color accent = AwardBoard(finishing && latest.Outcome > 0 ? age + FinishDuration : age);
-        Plate(R(534, 214, 616, 209), ink, 15);
+        bool details = resultMetric >= 0;
+        float rowHeight = details ? 67 : 132;
+        Plate(R(534, 214, 616, rowHeight * 2 + 75), ink, 15);
         Text(R(552, 218, 300, 43), L.T("combat.hp_left"), 24, white, false, true);
-        Text(R(859, 218, 271, 43), L.F("match.battle_time_s", latest.Time), 24, accent, true, true);
-        ResultHealth(R(548, 265, 588, 67), true, latest.PlayerHp,
+        Text(R(963, 218, 167, 43), L.F("lab.s", latest.Time), 24, accent, true, true);
+        ResultHealth(R(548, 265, 588, rowHeight), true, latest.PlayerHp,
                      localSecond ? result.EnemyMaxHp : result.PlayerMaxHp);
-        ResultHealth(R(548, 342, 588, 67), false, latest.OpponentHp,
+        ResultHealth(R(548, 275 + rowHeight, 588, rowHeight), false, latest.OpponentHp,
                      localSecond ? result.PlayerMaxHp : result.EnemyMaxHp);
 
-        ResultStat(R(534, 433, 200, 55), 3);
-        ResultStat(R(742, 433, 200, 55), 4);
-        ResultStat(R(950, 433, 200, 55), 5);
-        ResultStat(R(534, 493, 200, 55), 6);
-        ResultStat(R(742, 493, 408, 55), 7);
-        var stats = localSecond ? result.EnemyStats : result.PlayerStats;
-        string fact = resultMetric switch {
-            3 => L.T("match.all_shots_and_melee_attacks"),
-            4 => L.F("match.hits_attacks_blocks_count_as", stats.Hits, stats.Attacks),
-            5 => stats.IncomingAttacks > 0 ? L.F("match.dodges", stats.IncomingAttacks, stats.Dodges)
-                                           : L.T("match.no_attacks"),
-            6 => L.T("match.hp_you_got_back_by"),
-            7 => L.T("match.times_you_ran_out_of"),
-            _ when!MirrorFight &&latest.Outcome <
-                0 => GameCopy.EnemyMoves[latest.Enemy].Hint,
-            _ when!networkBattle &&!randomSeed &&notebook.Entries.Count ==
-                1 => L.T("match.change_one_setting_for_your"),
-            _ => L.T("match.tap_a_stat_to_see")
-        };
-        Text(R(539, 550, 606, 49), fact, 20, muted, true);
-        if (Button(R(534, 601, 616, 73), L.T("match.replay"), white, 26, symbol: ButtonIcon.Play))
+        if (details)
+        {
+            ResultStat(R(534, 433, 200, 55), 3);
+            ResultStat(R(742, 433, 200, 55), 4);
+            ResultStat(R(950, 433, 200, 55), 5);
+            ResultStat(R(534, 493, 200, 55), 6);
+            ResultStat(R(742, 493, 408, 55), 7);
+            var stats = localSecond ? result.EnemyStats : result.PlayerStats;
+            string fact = resultMetric switch {
+                3 => L.T("match.all_shots_and_melee_attacks"),
+                4 => L.F("match.hits_attacks_blocks_count_as", stats.Hits, stats.Attacks),
+                5 => stats.IncomingAttacks > 0 ? L.F("match.dodges", stats.IncomingAttacks, stats.Dodges)
+                                               : L.T("match.no_attacks"),
+                6 => L.T("match.hp_you_got_back_by"),
+                7 => L.T("match.times_you_ran_out_of"),
+                _ => L.T("match.tap_a_stat_to_see")
+            };
+            Text(R(539, 550, 606, 49), fact, 20, muted, true);
+            if (ShowResultComparison)
+                ResultComparison(notebook.Entries[ComparisonIndex]);
+        }
+
+        float buttonY = details ? 601 : 571;
+        float buttonHeight = details ? 73 : 103;
+        if (Button(R(534, buttonY, 238, buttonHeight), L.T(details ? "visual.close" : "visual.details"),
+                   slate, 24))
+        {
+            resultMetric = details ? -1 : 0;
+            Stage.CompareResults = !details && ShowResultComparison;
+        }
+        if (Button(R(784, buttonY, 366, buttonHeight), L.T("match.replay"), white, 26,
+                   symbol: ButtonIcon.Play))
         {
             Go(Page.Replay);
             return;
         }
-
-        if (ShowResultComparison)
-            ResultComparison(notebook.Entries[ComparisonIndex]);
 
         bool compare = ComparisonIndex < notebook.Entries.Count;
         string compareLabel = resultReferenceNumber > 0 ? L.F("match.compare_with_log", resultReferenceNumber)
@@ -680,8 +670,8 @@ public sealed partial class ParamonGame
             Go(Page.Learning);
 
         if (Button(networkBattle ? R(606, 723, 566, 94) : R(764, 723, 408, 94),
-                   L.T(networkBattle ? "match.back_to_room" : "match.rematch"), networkBattle ? orange : null,
-                   28))
+                   L.T(networkBattle ? "match.back_to_room" : "match.rematch"), aqua, 28,
+                   symbol: networkBattle ? ButtonIcon.Players : ButtonIcon.Restart))
         {
             if (networkBattle)
                 Go(Page.Multiplayer);
@@ -719,9 +709,9 @@ public sealed partial class ParamonGame
         Rect currentTag = R(384, 541, 87, 31);
         Plate(previousTag, aqua, 7, enamel);
         Plate(currentTag, orange, 7, enamel);
-        Text(previousTag, resultReferenceNumber > 0 ? $"B #{resultReferenceNumber}" : L.T("match.b_before"),
-             18, ink, true, true);
-        Text(currentTag, L.T("match.a_now"), 18, ink, true, true);
+        Text(previousTag, resultReferenceNumber > 0 ? $"#{resultReferenceNumber}" : L.T("match.previous"), 18,
+             ink, true, true);
+        Text(currentTag, L.T("match.current"), 18, ink, true, true);
         ResultComparisonArrow(556);
 
         var (changed, changedName, previousValue, currentValue) =
@@ -790,7 +780,7 @@ public sealed partial class ParamonGame
     private void ResultStat(Rect area, int metric)
     {
         if (Press(area))
-            resultMetric = resultMetric == metric ? -1 : metric;
+            resultMetric = resultMetric == metric ? 0 : metric;
         bool selected = metric == resultMetric;
         Rect content = Key(area, selected ? gold : slate, Down(area));
         Color text = selected ? ink : white;
@@ -807,11 +797,16 @@ public sealed partial class ParamonGame
     {
         Color team = left ? orange : aqua;
         Plate(area, Color.Lerp(ink, team, .12f), 10);
-        MatchPortrait(R(area.x + 5, area.y + 5, 58, 57), left, team);
-        Text(R(area.x + 77, area.y + 2, 306, 35), left ? L.T("lobby.you") : latest.DisplayName, 22, white,
-             false, true);
-        HealthTrack(R(area.x + 77, area.y + 43, 376, 13), hp, max, hp, team);
-        Text(R(area.x + 467, area.y + 8, 116, 48), $"{hp:0.#}/{max:0.#}", 25, team, true, true);
+        bool large = area.height > 100;
+        float size = large ? 108 : 57;
+        float x = area.x + (large ? 138 : 77);
+        float width = area.xMax - x - 18;
+        MatchPortrait(R(area.x + (area.height - size) / 2, area.center.y - size / 2, size, size), left, team);
+        Text(R(x, area.y + (large ? 13 : 2), width - 125, large ? 60 : 35),
+             left ? L.T("lobby.you") : latest.DisplayName, large ? 30 : 22, white, false, true);
+        Text(R(x + width - 125, area.y + (large ? 13 : 2), 125, large ? 60 : 35), hp.ToString("0.#"),
+             large ? 36 : 25, team, true, true);
+        HealthTrack(R(x, area.y + (large ? 84 : 43), width, large ? 24 : 13), hp, max, hp, team);
     }
 }
 }

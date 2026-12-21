@@ -71,7 +71,7 @@ internal static class GameCopy
 
     internal static string[] Models { get; private set; }
 
-    internal static (string Name, string Attack, string Hint)[] EnemyMoves { get; private set; }
+    internal static string[] EnemyMoves { get; private set; }
 
     internal static string[] Arenas { get; private set; }
     internal static string[] Slots { get; private set; }
@@ -250,37 +250,17 @@ internal static class GameCopy
                                 L.T("enemy.drill"),   L.T("enemy.magnet"),    L.T("enemy.spinner"),
                                 L.T("enemy.cactus"),  L.T("enemy.unicorn"),   L.T("enemy.ghost"),
                                 L.T("enemy.slime"),   L.T("enemy.twister"),   L.T("enemy.clock_owl") };
-        EnemyMoves = new(string Name, string Attack, string Hint)[] {
-            (L.T("enemy.golem.move"), L.T("enemy.golem.attack"), L.T("enemy.golem.hint")),
-            (L.T("enemy.volt_wolf.move"), L.T("enemy.volt_wolf.attack"), L.T("enemy.volt_wolf.hint")),
-            (L.T("enemy.dragon.move"), L.T("enemy.dragon.attack"), L.T("enemy.dragon.hint")),
-            (L.T("enemy.flytrap.move"), L.T("enemy.flytrap.attack"), L.T("enemy.flytrap.hint")),
-            (L.T("enemy.android.move"), L.T("enemy.android.attack"), L.T("enemy.android.hint")),
-            (L.T("enemy.hornet.move"), L.T("enemy.hornet.attack"), L.T("enemy.hornet.hint")),
-            (L.T("enemy.abyss.move"), L.T("enemy.abyss.attack"), L.T("enemy.abyss.hint")),
-            (L.T("enemy.falcon.move"), L.T("enemy.falcon.attack"), L.T("enemy.falcon.hint")),
-            (L.T("enemy.rex.move"), L.T("enemy.rex.attack"), L.T("enemy.rex.hint")),
-            (L.T("enemy.alien.move"), L.T("enemy.alien.attack"), L.T("enemy.alien.hint")),
-            (L.T("enemy.crab.move"), L.T("enemy.crab.attack"), L.T("enemy.crab.hint")),
-            (L.T("enemy.jelly.move"), L.T("enemy.jelly.attack"), L.T("enemy.jelly.hint")),
-            (L.T("enemy.manta.move"), L.T("enemy.manta.attack"), L.T("enemy.manta.hint")),
-            (L.T("enemy.scorpion.move"), L.T("enemy.scorpion.attack"), L.T("enemy.scorpion.hint")),
-            (L.T("enemy.shroom.move"), L.T("enemy.shroom.attack"), L.T("enemy.shroom.hint")),
-            (L.T("enemy.cobra.move"), L.T("enemy.cobra.attack"), L.T("enemy.cobra.hint")),
-            (L.T("enemy.turtle.move"), L.T("enemy.turtle.attack"), L.T("enemy.turtle.hint")),
-            (L.T("enemy.bat.move"), L.T("enemy.bat.attack"), L.T("enemy.bat.hint")),
-            (L.T("enemy.squid.move"), L.T("enemy.squid.attack"), L.T("enemy.squid.hint")),
-            (L.T("enemy.shark.move"), L.T("enemy.shark.attack"), L.T("enemy.shark.hint")),
-            (L.T("enemy.lantern.move"), L.T("enemy.lantern.attack"), L.T("enemy.lantern.hint")),
-            (L.T("enemy.drill.move"), L.T("enemy.drill.attack"), L.T("enemy.drill.hint")),
-            (L.T("enemy.magnet.move"), L.T("enemy.magnet.attack"), L.T("enemy.magnet.hint")),
-            (L.T("enemy.spinner.move"), L.T("enemy.spinner.attack"), L.T("enemy.spinner.hint")),
-            (L.T("enemy.cactus.move"), L.T("enemy.cactus.attack"), L.T("enemy.cactus.hint")),
-            (L.T("enemy.unicorn.move"), L.T("enemy.unicorn.attack"), L.T("enemy.unicorn.hint")),
-            (L.T("enemy.ghost.move"), L.T("enemy.ghost.attack"), L.T("enemy.ghost.hint")),
-            (L.T("enemy.slime.move"), L.T("enemy.slime.attack"), L.T("enemy.slime.hint")),
-            (L.T("enemy.twister.move"), L.T("enemy.twister.attack"), L.T("enemy.twister.hint")),
-            (L.T("enemy.clock_owl.move"), L.T("enemy.clock_owl.attack"), L.T("enemy.clock_owl.hint"))
+        EnemyMoves = new string[] {
+            L.T("enemy.golem.move"),   L.T("enemy.volt_wolf.move"), L.T("enemy.dragon.move"),
+            L.T("enemy.flytrap.move"), L.T("enemy.android.move"),   L.T("enemy.hornet.move"),
+            L.T("enemy.abyss.move"),   L.T("enemy.falcon.move"),    L.T("enemy.rex.move"),
+            L.T("enemy.alien.move"),   L.T("enemy.crab.move"),      L.T("enemy.jelly.move"),
+            L.T("enemy.manta.move"),   L.T("enemy.scorpion.move"),  L.T("enemy.shroom.move"),
+            L.T("enemy.cobra.move"),   L.T("enemy.turtle.move"),    L.T("enemy.bat.move"),
+            L.T("enemy.squid.move"),   L.T("enemy.shark.move"),     L.T("enemy.lantern.move"),
+            L.T("enemy.drill.move"),   L.T("enemy.magnet.move"),    L.T("enemy.spinner.move"),
+            L.T("enemy.cactus.move"),  L.T("enemy.unicorn.move"),   L.T("enemy.ghost.move"),
+            L.T("enemy.slime.move"),   L.T("enemy.twister.move"),   L.T("enemy.clock_owl.move")
         };
         Arenas = new string[] { L.T("combat.sky_city"), L.T("combat.orbit_lab"), L.T("combat.light_falls") };
         Slots = new string[] { L.T("combat.head"), L.T("combat.face"), L.T("combat.top"),

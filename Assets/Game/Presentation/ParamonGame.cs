@@ -478,7 +478,8 @@ public sealed partial class ParamonGame : MonoBehaviour
             ShowEnemy();
             break;
         case Page.Result:
-            Stage.Celebrate(player.Outfit, latest.Outcome, latest.Arena, ShowResultComparison);
+            Stage.Celebrate(player.Outfit, latest.Outcome, latest.Arena,
+                            resultMetric >= 0 && ShowResultComparison);
             break;
         case Page.Replay:
             BeginReplay();
@@ -681,9 +682,7 @@ public sealed partial class ParamonGame : MonoBehaviour
         latest.HasOpponentSettings = opponentSettings != null;
         resultReferenceNumber = MirrorFight ? 0 : referenceNumber;
         saved = false;
-        Record source = ReferenceRecord;
-        if (MirrorFight || !CurrentEnemy(source) || source.Enemy != enemy || source.Seed != seed)
-            resultMetric = -1;
+        resultMetric = -1;
         finishing = false;
         frameIndex = 0;
         elapsed = 0;

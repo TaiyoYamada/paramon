@@ -31,7 +31,8 @@ public sealed partial class Stage : MonoBehaviour
     float awardLead;
     Vector3 awardOrigin;
     Quaternion awardRotation;
-    bool compareResults;
+    public static bool CompareResults { get; set; }
+    float comparisonAmount;
     int outcome;
     GameObject ribbons;
     Material foil;
@@ -72,7 +73,7 @@ public sealed partial class Stage : MonoBehaviour
         instance.gameObject.SetActive(true);
         instance.landscape.Select(arena, home || dress);
         instance.LightStage(home || dress, arena);
-        if (home || (dress && !instance.dress) || showcase != instance.showcase)
+        if (home || selection || (dress && !instance.dress) || showcase != instance.showcase)
             instance.cameraReady = false;
         if (!dress)
             instance.inspectedSlot = -1;
@@ -124,7 +125,8 @@ public sealed partial class Stage : MonoBehaviour
             stage.awardRotation = Quaternion.identity;
         }
         stage.celebration = true;
-        stage.compareResults = compare;
+        CompareResults = compare;
+        stage.comparisonAmount = compare ? 1 : 0;
         stage.outcome = outcome;
         stage.cameraReady = false;
         if (outcome <= 0)
@@ -549,8 +551,8 @@ public sealed partial class Stage : MonoBehaviour
 
     void PresentResult(float age)
     {
-        float comparison = !compareResults ? 0 : awardLead > 0 ? Mathf.SmoothStep(0, 1, age / .36f) : 1;
-        var view = AwardView(age, comparison);
+        comparisonAmount = Mathf.MoveTowards(comparisonAmount, CompareResults ? 1 : 0, Time.deltaTime / .27f);
+        var view = AwardView(age, Mathf.SmoothStep(0, 1, comparisonAmount));
         actors[0].transform.SetPositionAndRotation(awardOrigin, awardRotation * Quaternion.Euler(0, 168, 0));
         Aim(view.Eye, view.Focus, 32);
         if (outcome <= 0)
@@ -604,20 +606,21 @@ public sealed partial class Stage : MonoBehaviour
             motion = Mathf.Clamp01((ActionTime - frameStarted) / motionDuration);
             Follow(age, motion);
         }
+        else if (selection)
+        {
+            // 広角だと手前の拳や鼻先が大きく写るため、選択画面の名札と一覧の間に引いて収める。
+            float distance = ViewHeight / (2 * 115 * Mathf.Tan(18 * Mathf.Deg2Rad));
+            actors[0].transform.SetPositionAndRotation(Vector3.left * 1.45f, Quaternion.Euler(0, 133, 0));
+            float offset = 1.15f + .35f * actors[1].DisplayOffset;
+            actors[1].transform.SetPositionAndRotation(Vector3.right * offset,
+                                                       Quaternion.Euler(0, actors[1].DisplayYaw, 0));
+            Aim(new Vector3(2.10f, 1.50f, -distance), new Vector3(2.10f, .19f, 0), 36);
+        }
         else if (actors[1])
         {
-            actors[0].transform.SetPositionAndRotation(Vector3.left * (selection ? 1.32f : 1.29f),
-                                                       Quaternion.Euler(0, 133, 0));
-            float enemyOffset = selection ? actors[1].DisplayOffset : .58f;
-            actors[1].transform.SetPositionAndRotation(
-                Vector3.right * enemyOffset, Quaternion.Euler(0, selection ? actors[1].DisplayYaw : 227, 0));
-            if (selection)
-            {
-                float distance = ViewHeight / (2 * 134 * Mathf.Tan(24 * Mathf.Deg2Rad));
-                Aim(new Vector3(1.81f, 1.75f, -distance), new Vector3(1.81f, .19f, 0), 48);
-            }
-            else
-                Aim(new Vector3(0, 1.70f, -7.0f), new Vector3(0, 1.02f, 0), 34);
+            actors[0].transform.SetPositionAndRotation(Vector3.left * 1.29f, Quaternion.Euler(0, 133, 0));
+            actors[1].transform.SetPositionAndRotation(Vector3.right * .58f, Quaternion.Euler(0, 227, 0));
+            Aim(new Vector3(0, 1.70f, -7.0f), new Vector3(0, 1.02f, 0), 34);
         }
         else
         {
