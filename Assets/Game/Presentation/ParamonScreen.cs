@@ -25,10 +25,10 @@ public sealed partial class ParamonGame
         var full = R(-safe.x / scale - (safe.width / scale - Width) * .5f,
                      -(Screen.height - safe.yMax) / scale - (safe.height / scale - Height) * .5f,
                      Screen.width / scale, Screen.height / scale);
-        bool garage = page is Page.Learning or Page.Options or Page.Terms or Page.Privacy ||
-                      page == Page.Presets || page is Page.History or Page.Timeline ||
-                      (page == Page.Multiplayer && !inRoom) || page == Page.Batch ||
-                      page == Page.BatchResult || page == Page.Conditions;
+        bool garage = page == Page.Learning && trainer == null ||
+                      page is Page.Options or Page.Terms or Page.Privacy || page == Page.Presets ||
+                      page is Page.History or Page.Timeline || (page == Page.Multiplayer && !inRoom) ||
+                      page == Page.Batch || page == Page.BatchResult || page == Page.Conditions;
         if (Event.current.type == EventType.Repaint)
         {
             if (garage)
@@ -164,6 +164,8 @@ public sealed partial class ParamonGame
             title = L.T("homeart.outfit");
             break;
         case Page.Learning:
+            title = L.T("dqn.design");
+            break;
         case Page.Settings:
             title = L.T("batch.tune");
             break;
@@ -212,6 +214,8 @@ public sealed partial class ParamonGame
                 Go(Page.History);
             else if (page == Page.History)
                 Go(returnFromHistory);
+            else if (page == Page.Learning && ReturnFromHistoryGenerations())
+                return;
             else if (page == Page.Conditions)
                 Go(returnFromConditions);
             else if (page == Page.Showcase)

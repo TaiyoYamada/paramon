@@ -25,6 +25,7 @@ public sealed partial class ParamonGame
         capture = true;
         player = new Player();
         notebook = new Notebook();
+        ResetDraft();
         playerName = player.Name;
         enemy = 1;
         if (requestedPage.StartsWith("Prompt") && int.TryParse(requestedPage.Substring(6), out int prompt) &&
@@ -152,19 +153,34 @@ public sealed partial class ParamonGame
         case "LearningResults":
         case "LearningPolicy":
         case "LearningRedesign":
-            ResetDraft();
             Go(Page.Learning);
-            if (requestedPage != "Learning" && requestedPage != "Settings")
+            if (requestedPage == "LearningProgress")
             {
-                StartLearning();
-                while (training != null && (requestedPage != "LearningProgress" ||
-                                            training.Completed < RewardTraining.Episodes / 2))
-                    AdvanceLearning();
-                if (requestedPage == "LearningPolicy")
-                    showingPolicy = true;
+                StartPractice(InitialBrainSeed);
+                while (completedTraining < 24)
+                    UpdateTraining(preparation: true);
+                ShowTrainingClip();
+                DisplayTrainingClip(2f);
+            }
+            else if (requestedPage == "LearningResults" || requestedPage == "LearningPolicy" ||
+                     requestedPage == "LearningRedesign")
+            {
+                CaptureGeneration();
                 if (requestedPage == "LearningRedesign")
                     Redesign();
             }
+            break;
+        case "HomePersonality":
+            CaptureGeneration();
+            Go(Page.Home);
+            break;
+        case "DqnReplay":
+            CaptureGeneration();
+            StartSolo(FixedSeed(enemy));
+            Go(Page.Result);
+            Go(Page.Replay);
+            SeekReplay(result.Decisions[result.Decisions.Count / 2].Tick);
+            motionStart = replayTime;
             break;
         case "SeedMode":
         case "RandomMode":
@@ -497,7 +513,7 @@ public sealed partial class ParamonGame
                 if (requestedPage == "BatchSeveral")
                     player.Settings.SetStep(0, 1);
                 RunBatch();
-                batchChangedOnly = requestedPage is "BatchChanged" or "BatchUnchanged";
+                batchChangedOnly = requestedPage is "BatchChanged" or("BatchUnchan" + "ged");
                 if (requestedPage == "BatchHistory")
                     OpenBatchHistory();
                 if (requestedPage == "CompareSeeds")
@@ -573,6 +589,13 @@ public sealed partial class ParamonGame
                 Key(R(x + 250, y, 277, 86), colors[row], down, row < 6);
             }
         }
+    }
+
+    private void CaptureGeneration()
+    {
+        StartPractice(InitialBrainSeed);
+        while (trainer != null)
+            UpdateTraining(preparation: true);
     }
 
     private void CaptureReplay(string moment, bool motion)

@@ -128,23 +128,25 @@ public sealed partial class ParamonGame
         {
             Plate(R(766, 23, 398, 74), new Color32(16, 21, 31, 213), 15);
             Text(R(780, 27, 371, 32), L.T("match.pick_an_arena"), 22, white, true, true);
-            Text(R(780, 59, 371, 33), L.T("match.arena_choice_won_t_affect"), 17, muted, true);
+            bool familiar = AlreadyPracticed(enemy);
+            Text(R(780, 59, 371, 33), L.T(familiar ? "rl.trainedRival" : "rl.unseenRival"), 18,
+                 familiar ? aqua : gold, true, true);
         }
 
-        if (Button(R(28, 746, 302, 72), L.T("match.batch"), null, 24))
+        if (Button(R(28, 746, 194, 72), L.T("match.batch"), null, 17))
         {
             batchPreviewEnemy = enemy;
             batchRosterPage = enemy / EnemiesPerPage;
             batchEnemies[enemy] = true;
             Go(Page.Batch);
         }
-        if (Button(R(348, 746, 229, 72), L.T("batch.tune"), white, 19, symbol: ButtonIcon.Settings))
+        if (Button(R(229, 746, 167, 72), L.T("rl.rewardsShort"), white, 20, symbol: ButtonIcon.Settings))
             Go(Page.Learning);
-        SeedKey(R(589, 746, 238, 72));
-        Rect start = R(840, 742, 332, 76);
-        if (Button(start, L.T("match.battle"), orange, 33))
+        SeedKey(R(405, 746, 210, 72));
+        if (Button(R(625, 746, 233, 72), L.T("rl.testBattle"), aqua, 22))
             StartSolo(SoloSeed(enemy));
-        NavigationIcon(R(start.xMax - 62, start.y + 13 + (Down(start) ? 5 : 0), 39, 39), 3);
+        if (Button(R(870, 742, 302, 76), L.T("homeart.local_play"), slate, 24))
+            OpenMultiplayer();
     }
 
     private void Showcase()
@@ -373,7 +375,7 @@ public sealed partial class ParamonGame
         float size = 66 + 6 * Mathf.Sin(Mathf.PI * Mathf.Clamp01((age - .17f) / .18f));
         float center = x + (left ? 56 : 394);
         var face = R(center - size / 2, y + 49 - size / 2, size, size);
-        if (left || networkBattle)
+        if (left || MirrorFight)
             Head(face, left ? player.Outfit : recordedPeerOutfit);
         else
             Portrait(face, latest.Enemy + 1);
@@ -457,7 +459,7 @@ public sealed partial class ParamonGame
         Plate(R(textX, area.y + 75, 40, 40), actionFace, 9, graphite);
         string actionName;
         bool enemyMove =
-            !latest.Multiplayer && !left &&
+            !MirrorFight && !left &&
             (action == BattleAction.Ability || action == BattleAction.Wait && frame.EnemyAttacks.Count > 0);
         if (enemyMove)
         {
@@ -506,7 +508,7 @@ public sealed partial class ParamonGame
             Plate(area, Color.Lerp(ink, team, .55f), 13, graphite);
             Plate(Inset(area, 3), Color.Lerp(ink, team, .27f), 10, graphite);
         }
-        bool playerHead = left || latest.Multiplayer;
+        bool playerHead = left || MirrorFight;
         float size = framed ? Mathf.Min(area.width, area.height) : playerHead ? 95 : 82;
         float y = area.center.y - (framed ? 0 : 10);
         var face = R(area.center.x - size / 2, y - size / 2, size, size);
@@ -585,7 +587,7 @@ public sealed partial class ParamonGame
         {
             var face = R(935, 64 - pop, 119, 119);
             Plate(face, Color.Lerp(ink, accent, .22f), 12, graphite);
-            if (latest.Multiplayer)
+            if (MirrorFight)
                 Head(face, recordedPeerOutfit);
             else
                 Portrait(face, latest.Enemy + 1);
@@ -625,7 +627,7 @@ public sealed partial class ParamonGame
                                            : L.T("match.no_attacks"),
             6 => L.T("match.hp_you_got_back_by"),
             7 => L.T("match.times_you_ran_out_of"),
-            _ when!latest.Multiplayer &&latest.Outcome <
+            _ when!MirrorFight &&latest.Outcome <
                 0 => GameCopy.EnemyMoves[latest.Enemy].Hint,
             _ when!networkBattle &&!randomSeed &&notebook.Entries.Count ==
                 1 => L.T("match.change_one_setting_for_your"),
@@ -658,7 +660,7 @@ public sealed partial class ParamonGame
                 historyMetric = resultMetric;
             Go(Page.History);
         }
-        if (Button(R(396, 723, 350, 94), networkBattle ? L.T("match.home") : L.T("batch.tune"),
+        if (Button(R(396, 723, 350, 94), networkBattle ? L.T("match.home") : L.T("dqn.design"),
                    networkBattle ? null : orange, 25, symbol: networkBattle ? null : ButtonIcon.Settings))
         {
             if (networkBattle)
@@ -673,7 +675,19 @@ public sealed partial class ParamonGame
             if (networkBattle)
                 Go(Page.Multiplayer);
             else
-                StartSolo(randomSeed ? SoloSeed(enemy) : latest.Seed);
+            {
+                int seed = randomSeed ? SoloSeed(enemy) : latest.Seed;
+                var setup = latest.Settings;
+                var opponent = latest.OpponentSettings;
+                if (latest.HasOpponentSettings)
+                    StartBattle(BattleSimulation.Run(setup, opponent, seed), latest.Opponent, seed,
+                                leftSettings: setup, opponentSettings: opponent);
+                else if (!setup.SamePolicy(player.Settings))
+                    StartBattle(BattleSimulation.Run(setup, latest.Enemy, seed), latest.DisplayName, seed,
+                                leftSettings: setup);
+                else
+                    StartSolo(seed);
+            }
         }
     }
 

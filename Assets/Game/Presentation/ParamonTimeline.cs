@@ -8,6 +8,27 @@ public sealed partial class ParamonGame
     private BattleComparison timeline;
     private int timelineSetting, timelineTick;
 
+    private static bool CanRecreate(Record record) => CurrentEnemy(record) ||
+                                                      (record != null && !record.Multiplayer &&
+                                                       record.Rules == BattleSimulation.RulesVersion &&
+                                                       record.Version == ProfileVersion &&
+                                                       record.Settings != null &&
+                                                       record.HasOpponentSettings &&
+                                                       record.OpponentSettings != null);
+
+    private static BattleResult Recreate(Record record)
+    {
+        if (!CanRecreate(record))
+            return null;
+        var match = record.HasOpponentSettings
+                        ? BattleSimulation.Run(record.Settings, record.OpponentSettings, record.Seed)
+                        : BattleSimulation.Run(record.Settings, record.Enemy, record.Seed);
+        return BattleComparison.Matches(match, record.Outcome, record.Time, record.PlayerHp,
+                                        record.OpponentHp)
+                   ? match
+                   : null;
+    }
+
     private void OpenTimeline(int index)
     {
         var b = Recreate(notebook.Entries[secondRecord]);
@@ -16,15 +37,6 @@ public sealed partial class ParamonGame
         timelineSetting = index;
         timelineTick = timeline == null ? 0 : Mathf.Max(0, timeline.FirstDifference);
         Go(Page.Timeline);
-
-        static BattleResult Recreate(Record record)
-        {
-            var match = BattleSimulation.Run(record.Settings, record.Enemy, record.Seed);
-            return BattleComparison.Matches(match, record.Outcome, record.Time, record.PlayerHp,
-                                            record.OpponentHp)
-                       ? match
-                       : null;
-        }
     }
 
     private void Timeline()
@@ -40,13 +52,18 @@ public sealed partial class ParamonGame
         var records = notebook.Entries;
         var b = records[secondRecord];
         var a = records[firstRecord];
-        var item = GameCopy.Settings[timelineSetting];
-        Plate(R(521, 25, 642, 75), ink, 17);
-        MoveIcon(R(535, 37, 52, 52), SettingIcons[timelineSetting]);
-        Text(R(599, 32, 290, 59), item.Name, 23, white, false, true);
-        Text(R(894, 32, 108, 59), item.Format(b.Settings.GetValue(timelineSetting)), 25, aqua, true, true);
-        Text(R(1002, 32, 34, 59), "→", 24, white, true, true);
-        Text(R(1036, 32, 110, 59), item.Format(a.Settings.GetValue(timelineSetting)), 25, orange, true, true);
+        if (timelineSetting >= 0)
+        {
+            var item = GameCopy.Settings[timelineSetting];
+            Plate(R(521, 25, 642, 75), ink, 17);
+            MoveIcon(R(535, 37, 52, 52), SettingIcons[timelineSetting]);
+            Text(R(599, 32, 290, 59), item.Name, 23, white, false, true);
+            Text(R(894, 32, 108, 59), item.Format(b.Settings.GetValue(timelineSetting)), 25, aqua, true,
+                 true);
+            Text(R(1002, 32, 34, 59), "→", 24, white, true, true);
+            Text(R(1036, 32, 110, 59), item.Format(a.Settings.GetValue(timelineSetting)), 25, orange, true,
+                 true);
+        }
 
         Panel(R(28, 124, 1144, 225));
         Panel(R(28, 361, 1144, 461));
@@ -108,8 +125,18 @@ public sealed partial class ParamonGame
             string time = second.ToString("0.#") + L.T("combat.s");
             Text(R(x - 61, graph.yMax + 14, 122, 44), time, 18, muted, true);
         }
-        Portrait(R(52, 745, 51, 48), a.Enemy + 1);
-        HistoryOpponentName(R(112, 741, 179, 55), a);
+        if (timelineSetting >= 0)
+        {
+            Portrait(R(52, 745, 51, 48), a.Enemy + 1);
+            HistoryOpponentName(R(112, 741, 179, 55), a);
+        }
+        else
+        {
+            Text(R(60, 727, 31, 37), "B", 18, aqua, true);
+            HistoryOpponentName(R(96, 719, 200, 53), b);
+            Text(R(60, 777, 31, 37), "A", 18, orange, true);
+            HistoryOpponentName(R(96, 769, 200, 53), a);
+        }
         Text(R(350, 779, 762, 27), L.T("replay.drag_to_skip_through_time"), 17, muted, true);
 
         void ShowMove(float x, BattleResult match)
@@ -121,8 +148,10 @@ public sealed partial class ParamonGame
                 return;
             }
             var move = match.Frames[timelineTick].PlayerAction;
+            var decision = DecisionAt(match, match.Frames[timelineTick].Time);
             ActionMark(x + 42, 282, move);
-            Text(R(x + 73, 250, 171, 64), GameCopy.Action(move), 26, white, true, true);
+            string label = decision == null ? GameCopy.Action(move) : AgentActionName((int)decision.Action);
+            Text(R(x + 73, 250, 171, 64), label, 26, white, true, true);
         }
 
         void Track(float top, bool self, string heading)

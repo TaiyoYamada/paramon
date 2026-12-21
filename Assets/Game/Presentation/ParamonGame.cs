@@ -39,6 +39,7 @@ public sealed partial class ParamonGame : MonoBehaviour
         public int Version;
         public int[] Outfit = { 1, 0, 0, 0, 0, 2 };
         public TrainingReport Report;
+        public List<Generation> Generations = new List<Generation>();
         public List<Preset> Presets = new List<Preset>();
     }
 
@@ -66,6 +67,8 @@ public sealed partial class ParamonGame : MonoBehaviour
         public float PlayerHp;
         public float OpponentHp;
         public BattleSettings Settings;
+        public BattleSettings OpponentSettings;
+        public bool HasOpponentSettings;
         public int Arena;
         public float[] Metrics;
         public bool NoIncomingAttacks;
@@ -118,10 +121,10 @@ public sealed partial class ParamonGame : MonoBehaviour
     private int ComparisonIndex =>
         resultReferenceNumber > 0? notebook.Entries.Count - resultReferenceNumber : 1;
     private static bool CurrentEnemy(Record record) =>
-        record != null && record.Version == ProfileVersion && !record.Multiplayer
-        && record.Rules == BattleSimulation.RulesVersion
+        record != null && record.Version == ProfileVersion && !record.Multiplayer &&
+        !record.HasOpponentSettings && record.Rules == BattleSimulation.RulesVersion
         && record.Enemy >= 0 && record.Enemy < GameCopy.Models.Length;
-    private bool ShowResultComparison => !latest.Multiplayer && notebook.Entries.Count > 1 &&
+    private bool ShowResultComparison => CurrentEnemy(latest) && notebook.Entries.Count > 1 &&
                                          CurrentEnemy(notebook.Entries[ComparisonIndex]) &&
                                          (resultReferenceNumber > 0 ||
                                           string.IsNullOrEmpty(notebook.Entries[ComparisonIndex].Batch));
@@ -180,6 +183,7 @@ public sealed partial class ParamonGame : MonoBehaviour
         LoadArt();
         player = LoadPlayer();
         notebook = LoadNotebook();
+        player.Generations ??= new List<Generation>();
         ResetDraft();
         if (player.Outfit == null || player.Outfit.Length != 6)
             player.Outfit = new int[6];
@@ -294,7 +298,11 @@ public sealed partial class ParamonGame : MonoBehaviour
     private void Go(Page destination)
     {
         if (page == Page.Learning && destination != Page.Learning)
-            training = null;
+        {
+            trainer = null;
+            editTrainingRoster = false;
+            generationsFromHistory = false;
+        }
         StopMovePreview();
         inRoom = false;
         visiblePeer = null;
@@ -321,13 +329,11 @@ public sealed partial class ParamonGame : MonoBehaviour
             resultMetric = -1;
             undoReference = null;
         }
-        if (destination == Page.Learning && page == Page.Result)
+        if (destination == Page.Learning && page == Page.Result && CurrentEnemy(latest))
         {
             referenceNumber = notebook.Entries.Count;
             undoReference = null;
             comparing = false;
-            redesigning = player.Settings.Trained;
-            showingPolicy = false;
         }
         if (destination == Page.Home || destination == Page.Battle)
         {
@@ -344,6 +350,8 @@ public sealed partial class ParamonGame : MonoBehaviour
         switch (page)
         {
         case Page.Home:
+            homeGenerationIndex = ActiveGenerationIndex;
+            goto case Page.Dress;
         case Page.Dress:
             Stage.Show(0, -1, player.Outfit, dress: page == Page.Dress, home: page == Page.Home);
             if (page == Page.Dress)
@@ -370,7 +378,7 @@ public sealed partial class ParamonGame : MonoBehaviour
             break;
         case Page.Battle:
             matchTheme.clip = Resources.Load<AudioClip>(ArenaTracks[latest.Arena]);
-            Stage.Show(0, networkBattle ? 0 : enemy + 1, player.Outfit, networkBattle ? peer.Outfit : null,
+            Stage.Show(0, MirrorFight ? 0 : latest.Enemy + 1, player.Outfit, recordedPeerOutfit,
                        latest.Arena);
             Stage.Display(result.Frames, 0, localSecond, 0, true);
             break;
@@ -388,8 +396,13 @@ public sealed partial class ParamonGame : MonoBehaviour
 
     private void Update()
     {
-        if (page == Page.Learning && !capture && training != null)
-            AdvanceLearning();
+        if (page == Page.Learning && trainer != null)
+        {
+            if (capture && Capture.MotionTime >= 0)
+                DisplayTrainingClip(2f + Capture.MotionTime * 3);
+            else if (!capture && !applicationPaused && Application.isFocused)
+                UpdateTraining();
+        }
         UpdateMovePreview();
         UpdateEnemyMoveSound();
         if (!capture && multiplayer != null)
@@ -524,6 +537,11 @@ public sealed partial class ParamonGame : MonoBehaviour
     {
         if (finishing)
             return;
+        if (watchingBaseline)
+        {
+            sawBaseline = true;
+            watchingBaseline = false;
+        }
         battlePlayback.CancelSkip();
         OpeningAge = OpeningDuration;
         elapsed = result.Duration;
@@ -548,15 +566,22 @@ public sealed partial class ParamonGame : MonoBehaviour
         StartBattle(BattleSimulation.Run(player.Settings, enemy, seed), GameCopy.EnemyName(enemy), seed);
     }
 
-    private void StartBattle(BattleResult battle, string opponent, int seed)
+    private bool MirrorFight => latest.Multiplayer || latest.HasOpponentSettings;
+
+    private void StartBattle(BattleResult battle, string opponent, int seed,
+                             BattleSettings leftSettings = null, BattleSettings opponentSettings = null)
     {
         result = battle;
-        recordedPeerOutfit = networkBattle ? peer.Outfit : null;
+        recordedPeerOutfit = networkBattle ? peer.Outfit : opponentSettings != null ? player.Outfit : null;
         latest = MakeRecord(battle, opponent, enemy, seed);
-        resultReferenceNumber = networkBattle ? 0 : referenceNumber;
+        if (leftSettings != null)
+            latest.Settings = leftSettings.Clone();
+        latest.OpponentSettings = opponentSettings?.Clone();
+        latest.HasOpponentSettings = opponentSettings != null;
+        resultReferenceNumber = MirrorFight ? 0 : referenceNumber;
         saved = false;
         Record source = ReferenceRecord;
-        if (networkBattle || !CurrentEnemy(source) || source.Enemy != enemy || source.Seed != seed)
+        if (MirrorFight || !CurrentEnemy(source) || source.Enemy != enemy || source.Seed != seed)
             resultMetric = -1;
         finishing = false;
         frameIndex = 0;

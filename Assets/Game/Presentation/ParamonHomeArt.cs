@@ -5,6 +5,7 @@ namespace Paramon.Presentation
 public sealed partial class ParamonGame
 {
     private readonly Texture2D[,] wardrobe = new Texture2D[6, 3];
+    private int homeGenerationIndex = -1;
     private Texture2D moves, balloon, crest, dock, instruments, igniter;
 
     private void WearPreview(Rect rect, int slot, int option)
@@ -60,7 +61,8 @@ public sealed partial class ParamonGame
                             balloon);
             Text(R(prompt.x + 42, prompt.y + 6 + press, 286, 41), L.T("rl.ask"), 22, ink, true, true);
             Text(R(prompt.x + 42, prompt.y + 45 + press, 161, 53),
-                 player.Settings.Trained ? L.T("rl.ready") : L.T("rl.initial"), 22, ink, true, true);
+                 (player.Settings.HasBrain || player.Settings.Trained) ? L.T("rl.ready") : L.T("rl.initial"),
+                 22, ink, true, true);
             Rect edit = Key(R(prompt.x + 207, prompt.y + 49 + press, 104, 48), gold, editing);
             Text(edit, L.T("homeart.edit"), 20, ink, true, true);
             GUI.matrix = resting;
@@ -71,9 +73,9 @@ public sealed partial class ParamonGame
         if (HomeTool(R(38, 195, 186, 190), ButtonIcon.Style, L.T("homeart.outfit"),
                      -12 * motionScale * HomeSettle(intro, .055f, .20f)))
             Go(Page.Dress);
-        if (HomeTool(R(38, 420, 186, 190), ButtonIcon.Notebook, L.T("batch.battle_log"),
-                     -12 * motionScale * HomeSettle(intro, .10f, .20f)))
-            Go(Page.History);
+
+        if (homeGenerationIndex >= 0)
+            HomePersonality();
 
         var options = R(878, 28, 190, 76);
         if (Button(options, L.T("options.title"), slate, 26))
@@ -90,15 +92,61 @@ public sealed partial class ParamonGame
         NavigationIcon(R(speaker.x - 26, speaker.y - 26, 52, 52), meter.mute ? 1 : 0);
 
         float rise = 14 * motionScale;
-        if (HomeAction(R(28, 714, 329, 102), L.T("homeart.local_play"), slate, 27, ButtonIcon.Players,
+        if (HomeAction(R(28, 714, 329, 102), L.T("dqn.records"), slate, 27, ButtonIcon.Notebook,
                        rise * HomeSettle(intro, .12f, .18f, spring: true), age))
-            OpenMultiplayer();
-        if (HomeAction(R(372, 714, 338, 102), L.T("batch.tune"), white, 29, ButtonIcon.Settings,
+            Go(Page.History);
+        if (HomeAction(R(372, 714, 338, 102), L.T("dqn.design"), white, 29, ButtonIcon.Settings,
                        rise * HomeSettle(intro, .145f, .18f, spring: true), age))
             Go(Page.Learning);
-        if (HomeAction(R(724, 697, 448, 119), L.T("homeart.practice"), orange, 36, null,
+        if (HomeAction(R(724, 697, 448, 119), L.T("dqn.fight"), orange, 36, null,
                        rise * HomeSettle(intro, .17f, .18f, spring: true), age))
             Go(Page.Enemies);
+    }
+
+    private void HomePersonality()
+    {
+        int[] scores = player.Generations[homeGenerationIndex].After;
+        var card = R(810, 264, 360, 393);
+        if (Press(card))
+        {
+            generationIndex = homeGenerationIndex;
+            comparing = true;
+            Go(Page.Learning);
+            return;
+        }
+
+        Panel(card);
+        Text(R(824, 275, 332, 54), PersonalityName(scores), 25, aqua, true, true);
+        Text(R(824, 609, 332, 31), L.F("dqn.generation", homeGenerationIndex + 1), 18, muted, true, true);
+        if (Event.current.type != EventType.Repaint)
+            return;
+        var center = new Vector2(990, 470);
+        const float radius = 88;
+        for (int i = 0; i < scores.Length; i++)
+        {
+            int next = (i + 1) % scores.Length;
+            Vector2 axis = PersonalityAxis(i);
+            Vector2 adjacent = PersonalityAxis(next);
+            Beam(center, center + axis * radius, 1, slate);
+            Beam(center + axis * radius, center + adjacent * radius, 1, muted);
+            Beam(center + axis * (radius * .5f), center + adjacent * (radius * .5f), 1, slate);
+
+            Vector2 value = center + axis * (radius * scores[i] / 100f);
+            Vector2 nextValue = center + adjacent * (radius * scores[next] / 100f);
+            Beam(value, nextValue, 3, aqua);
+            Plate(R(value.x - 3, value.y - 3, 6, 6), aqua, 3);
+
+            float y = center.y + axis.y * 110;
+            float x = center.x + axis.x * 136;
+            Text(R(x - 68, y - 24, 136, 27), L.T($"dqn.axis{i}"), 15, white, true, true);
+            Text(R(x - 68, y + 4, 136, 25), scores[i].ToString(), 17, aqua, true, true);
+        }
+
+        Vector2 PersonalityAxis(int index)
+        {
+            float angle = index * (2 * Mathf.PI / scores.Length);
+            return new Vector2(Mathf.Sin(angle), -Mathf.Cos(angle));
+        }
     }
 
     private static float HomeSettle(float age, float delay, float duration, bool spring = false)

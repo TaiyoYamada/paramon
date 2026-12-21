@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Paramon.Battle;
 using UnityEngine;
 
 namespace Paramon.Presentation
@@ -67,14 +68,70 @@ public sealed partial class ParamonGame
 
     private Texture2D recordPlates;
     private float pickedA = -1, pickedB = -1;
+    private (BattleResult Result, Record Latest, int[] Outfit, bool Network, bool Second,
+             bool Saved)? historyReplay;
+    private Record mismatchedReplay;
+    private bool generationsFromHistory;
+
+    private bool ReturnFromHistoryGenerations()
+    {
+        if (!generationsFromHistory)
+            return false;
+        generationsFromHistory = false;
+        comparing = false;
+        Page origin = returnFromHistory;
+        Go(Page.History);
+        returnFromHistory = origin;
+        return true;
+    }
+
+    private void OpenHistoryReplay(Record record)
+    {
+        var match = Recreate(record);
+        if (match == null)
+        {
+            mismatchedReplay = record;
+            return;
+        }
+        historyReplay = (result, latest, recordedPeerOutfit, networkBattle, localSecond, saved);
+        result = match;
+        latest = record;
+        recordedPeerOutfit = record.HasOpponentSettings ? player.Outfit : null;
+        networkBattle = localSecond = false;
+        saved = true;
+        Go(Page.Replay);
+    }
+
+    private bool ReturnFromHistoryReplay()
+    {
+        if (historyReplay == null)
+            return false;
+        (result, latest, recordedPeerOutfit, networkBattle, localSecond, saved) = historyReplay.Value;
+        historyReplay = null;
+        Page origin = returnFromHistory;
+        Go(Page.History);
+        returnFromHistory = origin;
+        return true;
+    }
 
     private void History()
     {
         Panel(R(28, 124, 343, 698));
         Panel(R(388, 124, 784, 698));
         var records = notebook.Entries;
-        Text(R(48, 141, 303, 46), L.T("notebook.battle_log") + records.Count + L.T("notebook.saved"), 25,
+        bool canChangeSettings = returnFromHistory != Page.Result || !networkBattle;
+        Text(R(48, 141, 171, 46), L.T("notebook.battle_log") + records.Count + L.T("notebook.saved"), 18,
              white, false, true);
+        if (Button(R(221, 141, 132, 48), L.T("dqn.generations"), slate, 17,
+                   canChangeSettings && player.Generations.Count > 0))
+        {
+            if (SelectedGeneration == null)
+                generationIndex = player.Generations.Count - 1;
+            generationsFromHistory = true;
+            comparing = true;
+            Go(Page.Learning);
+            return;
+        }
         if (records.Count == 0)
         {
             Badge(R(681, 186, 216, 216), ButtonIcon.Notebook);
@@ -149,8 +206,10 @@ public sealed partial class ParamonGame
 
         var first = records[firstRecord];
         var second = records.Count > 1 ? records[secondRecord] : null;
+        bool learned = first.Settings?.HasBrain == true || second?.Settings?.HasBrain == true;
+        bool generationFight = first.HasOpponentSettings || second?.HasOpponentSettings == true;
         int load = -1;
-        if (returnFromHistory != Page.Result || !networkBattle)
+        if (canChangeSettings)
         {
             if (Button(R(878, 30, 293, 68),
                        L.T("notebook.tune_with_a") + "  #" + (records.Count - firstRecord), orange, 22,
@@ -164,7 +223,7 @@ public sealed partial class ParamonGame
         }
         Text(R(409, 140, 239, 39), L.T("match.battle_results"), 25, white, false, true);
         bool hasConditions = CurrentEnemy(first) && CurrentEnemy(second);
-        if (hasConditions)
+        if (hasConditions && !learned)
         {
             bool sameOpponent = first.Enemy == second.Enemy;
             string opponent = sameOpponent ? L.T("match.same") : L.T("match.different");
@@ -178,7 +237,15 @@ public sealed partial class ParamonGame
                  true);
             NavigationIcon(R(face.xMax - 19, face.center.y - 10, 20, 20), 4);
         }
-        else
+        else if ((generationFight || learned) && CanRecreate(first) && CanRecreate(second))
+        {
+            if (Button(R(403, 177, 249, 52), L.T("timeline.open"), slate, 17))
+            {
+                OpenTimeline(-1);
+                return;
+            }
+        }
+        else if (!generationFight)
             Text(R(409, 177, 244, 51), HistoryConditions(first, second), 17, muted);
         // 変更の前後を見失わないように、結果の列も下のカードと同じ B → A に並べる。
         float columnA = second == null ? 660 : 909;
@@ -243,6 +310,33 @@ public sealed partial class ParamonGame
             if (changed == 1)
                 setting = changedIndex;
             LoadSettings(records[load].Settings, records.Count - load);
+            return;
+        }
+        if (learned || generationFight)
+        {
+            var area = R(401, heading, 756, 661 - heading);
+            if (learned)
+            {
+                if (first.Settings?.HasBrain == true)
+                    PersonalityTable(
+                        area, Dqn.Personality(first.Settings.Weights),
+                        second?.Settings?.HasBrain == true ? Dqn.Personality(second.Settings.Weights) : null,
+                        "A", "B");
+                else
+                    PersonalityTable(area, Dqn.Personality(second.Settings.Weights), null, "B", "");
+            }
+            if (CanRecreate(first) && Button(R(900, 682, 238, 61), "A  " + L.T("match.replay"), orange, 23))
+            {
+                OpenHistoryReplay(first);
+                return;
+            }
+            if (CanRecreate(second) && Button(R(641, 682, 238, 61), "B  " + L.T("match.replay"), aqua, 23))
+            {
+                OpenHistoryReplay(second);
+                return;
+            }
+            if (mismatchedReplay == first || (second != null && mismatchedReplay == second))
+                Text(R(414, 750, 721, 45), L.T("timeline.mismatch"), 18, coral, true);
             return;
         }
         if (!legacy && !mixed && (first.Settings.Trained || second?.Settings?.Trained == true))

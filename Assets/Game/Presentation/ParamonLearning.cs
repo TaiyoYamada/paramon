@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Paramon.Battle;
 using UnityEngine;
 
@@ -10,277 +11,482 @@ public sealed partial class ParamonGame
     private sealed class TrainingReport
     {
         public int Win, Hit, Dodge, Block, Healthy, Quick;
-        public int RewardVersion;
-        public RewardTraining.Score[] Before, After;
+        public int RewardVersion, Rival, Outcome;
+        public RewardTraining.Memory Memory;
+        public int[] Counts;
 
-        public bool Usable()
-        {
-            bool Complete(RewardTraining.Score[] scores) =>
-                scores?.Length == RewardTraining.Rivals && Array.TrueForAll(scores, score => score != null);
-            return Win >= 0 && Win <= 30 && Win % 5 == 0 && Hit >= 0 && Hit <= 5 && Dodge >= 0 &&
-                   Dodge <= 5 && Block >= 0 && Block <= 5 && Healthy >= 0 && Healthy <= 5 && Quick >= 0 &&
-                   Quick <= 5 && Win + Hit + Dodge + Block + Healthy + Quick > 0 && Complete(Before) &&
-                   Complete(After);
-        }
+        public bool HasWeights() =>
+            Win >= 0 && Win <= 30 && Win % 5 == 0 && Hit >= 0 && Hit <= 5 && Dodge >= 0 && Dodge <= 5 &&
+            Block >= 0 && Block <= 5 && Healthy >= 0 && Healthy <= 5 && Quick >= 0 && Quick <= 5 &&
+            Win + Hit + Dodge + Block + Healthy + Quick > 0;
+        public bool Usable() => RewardVersion == 3 && HasWeights() && Memory?.Valid() == true &&
+                                Counts?.Length == 6 && Rival >= 0 && Rival < BattleSimulation.Enemies.Count
+                                && Memory.ByEnemy[Rival] > 0;
     }
 
-    private RewardTraining training;
-    private int winPoints, hitPoints, dodgePoints, blockPoints, healthyPoints, quickPoints;
-    private bool comparing, redesigning, showingPolicy;
-    private int sampleEpisode, samplePoints;
+    private bool comparing;
+
+    private bool DraftValid => Array.Exists(rewardCards, points => points != 0);
+    private int ActiveGenerationIndex =>
+        player.Settings.HasBrain
+            ? player.Generations.FindLastIndex(generation => generation.Settings.SamePolicy(player.Settings))
+            : -1;
+
+    private bool AlreadyPracticed(int opponent)
+    {
+        int index = ActiveGenerationIndex;
+        if (index >= 0)
+            return player.Generations[index].Rivals?[opponent] > 0;
+        return player.Report?.Usable() == true && player.Report.Memory.ByEnemy[opponent] > 0;
+    }
 
     private void ResetDraft()
     {
-        if (!player.Settings.Trained || player.Report?.Usable() != true)
-            player.Report = null;
-        winPoints = player.Report?.Win ?? 0;
-        hitPoints = player.Report?.Hit ?? 1;
-        dodgePoints = player.Report?.Dodge ?? 1;
-        blockPoints = player.Report?.Block ?? 0;
-        healthyPoints = player.Report?.Healthy ?? 0;
-        quickPoints = player.Report?.Quick ?? 0;
-        comparing = redesigning = showingPolicy = false;
-    }
-
-    private void StartLearning()
-    {
-        training =
-            new RewardTraining(winPoints, hitPoints, dodgePoints, blockPoints, healthyPoints, quickPoints);
-        sampleEpisode = samplePoints = 0;
-        showingPolicy = false;
         comparing = false;
+        generationIndex = ActiveGenerationIndex;
+        if (generationIndex < 0)
+            generationIndex = player.Generations.Count - 1;
+        Array.Clear(rewardCards, 0, rewardCards.Length);
+        if (generationIndex >= 0)
+            Array.Copy(player.Generations[generationIndex].Rewards, rewardCards, rewardCards.Length);
+        else
+        {
+            rewardCards[0] = 1;
+            rewardCards[6] = 1;
+        }
     }
 
-    // Never train inside OnGUI: the same frame may be drawn more than once.
-    // Leaving before evaluation finishes keeps the previous policy and report intact.
-    private void AdvanceLearning()
+    [Serializable]
+    private sealed class Generation
     {
-        training.Step();
-        // Hold a sample long enough to read instead of flipping portraits every frame.
-        if (training.Completed == 1 || training.Completed % 24 == 0)
-        {
-            sampleEpisode = training.Completed;
-            samplePoints = training.LastPoints;
-        }
-        if (!training.Done)
+        public BattleSettings Settings;
+        public BattleSettings Initial;
+        public int[] RewardCounts;
+        public int[] Rivals;
+        public float[] Scores;
+        public int[] Before;
+        public int[] After;
+        public int[] Rewards;
+        public float Score;
+    }
+
+    private const int TrainingBattles = 120;
+    private const int InitialBrainSeed = 24027;
+    private readonly int[] rewardCards = new int[Dqn.RewardCount];
+    private readonly bool[] trainingRivals = new bool[BattleSimulation.Enemies.Count];
+    private readonly int[] rewardTotals = new int[Dqn.RewardCount];
+    private readonly int[] rivalTotals = new int[BattleSimulation.Enemies.Count];
+    private readonly List<float> scoreSamples = new List<float>();
+    private readonly List<int[]> personalitySamples = new List<int[]>();
+    private int rewardPage, trainingRosterPage, trainingMode, generationIndex;
+    private int completedTraining, trainingClipFrame;
+    private bool editTrainingRoster, resumeTraining, sawBaseline, watchingBaseline;
+    private float trainingClipTime;
+    private Dqn trainer;
+    private System.Random trainingRandom;
+    private BattleSettings trainingSetup, trainingInitial, trainingOpponent;
+    private BattleResult trainingClip;
+    private int trainingClipRival;
+    private float trainingScore;
+
+    private Generation SelectedGeneration =>
+        generationIndex >= 0 ? player.Generations[generationIndex] : null;
+    private static string AgentActionName(int action) => L.T($"dqn.action{action}");
+
+    private void StartPractice(int seed)
+    {
+        if (!DraftValid)
             return;
-        player.Settings = training.Learned.Clone();
-        player.Report =
-            new TrainingReport { Win = training.Win,     Hit = training.Hit,         Dodge = training.Dodge,
-                                 Block = training.Block, Healthy = training.Healthy, Quick = training.Quick,
-                                 RewardVersion = 2,      Before = training.Before,   After = training.After };
-        training = null;
-        comparing = true;
-        redesigning = false;
-        PersistPlayer();
+        trainer = new Dqn(seed, rewardCards, resumeTraining ? SelectedGeneration?.Settings.Weights : null);
+        trainingSetup = BattleSettings.Default();
+        trainingInitial = trainingSetup.Clone();
+        trainingInitial.Weights = (float[])trainer.Weights.Clone();
+        trainingOpponent = trainingMode == 2   ? SelectedGeneration.Settings.Clone()
+                           : trainingMode == 3 ? InitialBrainSettings()
+                                               : null;
+        trainingRandom = new System.Random(seed);
+        personalitySamples.Clear();
+        scoreSamples.Clear();
+        personalitySamples.Add(Dqn.Personality(trainer.Weights));
+        Array.Clear(rewardTotals, 0, rewardTotals.Length);
+        Array.Clear(rivalTotals, 0, rivalTotals.Length);
+        if (resumeTraining && SelectedGeneration?.Rivals != null)
+            Array.Copy(SelectedGeneration.Rivals, rivalTotals, rivalTotals.Length);
+        completedTraining = 0;
+        trainingScore = 0;
+        trainingClip = null;
+        comparing = false;
+        if (page != Page.Learning)
+            Go(Page.Learning);
+    }
+
+    private BattleSettings InitialBrainSettings()
+    {
+        var initial = new Dqn(InitialBrainSeed, rewardCards);
+        var setup = BattleSettings.Default();
+        setup.Weights = (float[])initial.Weights.Clone();
+        return setup;
+    }
+
+    private void WatchBaseline()
+    {
+        var setup = InitialBrainSettings();
+        enemy = 0;
+        networkBattle = localSecond = false;
+        watchingBaseline = true;
+        comparing = false;
+        StartBattle(BattleSimulation.Run(setup, enemy, FixedSeed(enemy)), GameCopy.EnemyName(enemy),
+                    FixedSeed(enemy), leftSettings: setup);
+        speed = 3;
+    }
+
+    private void UpdateTraining(bool preparation = false)
+    {
+        if (!preparation && trainingClip != null && trainingClipTime < Mathf.Min(trainingClip.Duration, 4))
+        {
+            DisplayTrainingClip(trainingClipTime + Time.unscaledDeltaTime * 3);
+            return;
+        }
+        if (completedTraining == TrainingBattles)
+        {
+            trainingSetup.Weights = (float[])trainer.Weights.Clone();
+            player.Generations.Add(
+                new Generation { Settings = trainingSetup.Clone(), Before = personalitySamples[0],
+                                 After = personalitySamples[personalitySamples.Count - 1],
+                                 Score = trainingScore, Rewards = (int[])rewardCards.Clone(),
+                                 Initial = trainingInitial, Scores = scoreSamples.ToArray(),
+                                 RewardCounts = (int[])rewardTotals.Clone(),
+                                 Rivals = (int[])rivalTotals.Clone() });
+            player.Settings = trainingSetup;
+            player.Report = null;
+            generationIndex = player.Generations.Count - 1;
+            trainer = null;
+            comparing = true;
+            Stage.Hide();
+            PersistPlayer();
+            return;
+        }
+
+        int rival = trainingRandom.Next(trainingRivals.Length);
+        if (trainingMode == 1)
+        {
+            while (!trainingRivals[rival])
+                rival = trainingRandom.Next(trainingRivals.Length);
+        }
+        if (trainingOpponent == null)
+            rivalTotals[rival]++;
+        trainer.Begin(completedTraining, TrainingBattles);
+        var battle =
+            BattleSimulation.Train(trainingSetup, rival, trainingOpponent, trainingRandom.Next(), trainer);
+        trainingScore += trainer.Score;
+        scoreSamples.Add(trainer.Score);
+        for (int i = 0; i < rewardTotals.Length; i++)
+            rewardTotals[i] += trainer.Counts[i];
+        completedTraining++;
+        if (completedTraining == 1 || completedTraining % 12 == 0)
+        {
+            personalitySamples.Add(Dqn.Personality(trainer.Weights));
+            trainingClip = battle;
+            trainingClipRival = rival;
+            trainingClipTime = trainingClipFrame = 0;
+            if (!preparation)
+                ShowTrainingClip();
+        }
+    }
+
+    private void ShowTrainingClip()
+    {
+        Stage.Show(0, trainingOpponent == null ? trainingClipRival + 1 : 0, player.Outfit, player.Outfit,
+                   arena: arena);
+        Stage.Display(trainingClip.Frames, 0, false, 0, true);
+    }
+
+    private void DisplayTrainingClip(float seconds)
+    {
+        trainingClipTime = Mathf.Min(seconds, trainingClip.Duration);
+        var frames = trainingClip.Frames;
+        while (trainingClipFrame + 1 < frames.Count && frames[trainingClipFrame + 1].Time <= trainingClipTime)
+            trainingClipFrame++;
+        Stage.Display(frames, trainingClipFrame, false, trainingClipTime, false);
     }
 
     private void Learning()
     {
-        if (training == null)
+        if (trainer != null)
         {
-            if (comparing)
-            {
-                if (Button(R(565, 28, 193, 73), showingPolicy ? L.T("rl.result") : L.T("rl.policy"), slate,
-                           21))
-                    showingPolicy = !showingPolicy;
-            }
-            else if (Button(R(565, 28, 193, 73), L.T("batch.battle_log"), slate, 21))
-                Go(Page.History);
-            if (Button(R(769, 28, 195, 73), L.T("lab.save_preset"), slate, 21))
-                Go(Page.Presets);
-            if (Button(R(975, 28, 197, 73), L.T("homeart.local_play"), slate, 21))
-                OpenMultiplayer();
-        }
-        int step = training != null ? 1 : comparing ? 2 : redesigning ? 3 : 0;
-        Phase(0, L.T("rl.design"));
-        Phase(1, L.T("rl.learn"));
-        Phase(2, L.T("rl.compare"));
-        Phase(3, L.T("rl.again"));
-
-        if (training != null)
             TrainingProgress();
-        else if (comparing)
-            LearningResults();
-        else
-            RewardDesign();
-
-        void Phase(int index, string label)
+            return;
+        }
+        if (comparing && SelectedGeneration != null)
         {
-            float x = 28 + index * 293;
-            bool current = index == step;
-            Plate(R(x, 128, 265, 60), current ? gold : ink, 13);
-            Text(R(x + 9, 130, 247, 54), $"{index+1}   {label}", 22, current ? ink : white, true, true);
-            if (index < 3)
-                Text(R(x + 265, 130, 28, 54), "→", 20, muted, true, true);
+            Generations();
+            return;
+        }
+        if (editTrainingRoster)
+        {
+            TrainingRoster();
+            return;
+        }
+        if (Button(R(497, 28, 200, 73), L.T("lab.save_preset"), slate, 17))
+            Go(Page.Presets);
+        if (Button(R(707, 28, 223, 73), L.T("dqn.generations"), slate, 20, player.Generations.Count > 0))
+            comparing = true;
+        if (Button(R(940, 28, 232, 73), L.T("dqn.baseline"), slate, 20))
+            WatchBaseline();
+
+        Panel(R(28, 126, 682, 565));
+        Text(R(48, 139, 642, 53), L.T("dqn.cards"), 25, white, false, true);
+        int active = Array.FindAll(rewardCards, points => points != 0).Length;
+        for (int row = 0; row < 6; row++)
+        {
+            int card = rewardPage * 6 + row;
+            float y = 196 + row * 69;
+            int points = rewardCards[card];
+            Plate(R(48, y, 642, 61), ink, 9);
+            Text(R(61, y, 357, 60), L.T($"dqn.reward{card}"), 22, white);
+            bool canChange = points != 0 || active < 5;
+            if (Button(R(411, y + 3, 60, 54), "−", slate, 25, canChange && points > -5))
+                rewardCards[card]--;
+            Text(R(477, y, 123, 61), points.ToString("+0;-0;0"), 24, points < 0 ? coral : gold, true, true);
+            if (Button(R(615, y + 3, 60, 54), "+", slate, 25, canChange && points < 5))
+                rewardCards[card]++;
+        }
+        if (Button(R(48, 618, 79, 54), "", enabled: rewardPage > 0, symbol: ButtonIcon.PreviousPage))
+            rewardPage--;
+        Text(R(136, 620, 466, 50), $"{active}/5   ·   {rewardPage + 1}/4", 21, muted, true, true);
+        if (Button(R(609, 618, 79, 54), "", enabled: rewardPage < 3, symbol: ButtonIcon.NextPage))
+            rewardPage++;
+
+        Panel(R(732, 126, 440, 565));
+        Text(R(752, 139, 400, 53), L.T("dqn.rival"), 25, white, false, true);
+        for (int i = 0; i < 4; i++)
+        {
+            if (Button(R(752, 196 + i * 67, 400, 59), L.T($"dqn.rival{i}"), trainingMode == i ? aqua : slate,
+                       22, i != 2 || SelectedGeneration != null))
+            {
+                trainingMode = i;
+                editTrainingRoster = i == 1;
+            }
+        }
+        Text(R(752, 480, 400, 50), L.T("dqn.initialization"), 22, white, false, true);
+        if (Button(R(752, 535, 190, 64), L.T("dqn.random"), resumeTraining ? slate : aqua, 19))
+            resumeTraining = false;
+        if (Button(R(949, 535, 203, 64), L.T("dqn.resume"), resumeTraining ? aqua : slate, 19,
+                   SelectedGeneration != null))
+            resumeTraining = true;
+        if (SelectedGeneration != null)
+            Text(R(752, 617, 400, 46), L.F("dqn.generation", generationIndex + 1), 21, muted, true, true);
+
+        bool ready = DraftValid && (trainingMode != 1 || Array.Exists(trainingRivals, value => value));
+        bool firstWatch = player.Generations.Count == 0 && !sawBaseline && !capture;
+        if (Button(R(609, 716, 563, 95), L.T(firstWatch ? "dqn.baseline" : "dqn.start"), orange, 27,
+                   firstWatch || ready, ButtonIcon.Play))
+        {
+            if (firstWatch)
+                WatchBaseline();
+            else
+                StartPractice(player.Generations.Count == 0 ? InitialBrainSeed
+                                                            : UnityEngine.Random.Range(1, int.MaxValue));
         }
     }
 
-    private void RewardDesign()
+    private void TrainingRoster()
     {
-        bool valid = winPoints + hitPoints + dodgePoints + blockPoints + healthyPoints + quickPoints > 0;
-        Panel(R(28, 211, 697, 482));
-        Text(R(60, 231, 630, 57), valid ? L.T("rl.points") : L.T("rl.need"), 29, valid ? white : coral, false,
-             true);
-        Row(293, L.T("rl.win"), L.T("rl.winNote"), gold, ref winPoints, 5, 30);
-        Row(357, L.T("rl.hit"), L.T("rl.hitNote"), orange, ref hitPoints, 1, 5);
-        Row(421, L.T("rl.dodge"), L.T("rl.dodgeNote"), aqua, ref dodgePoints, 1, 5);
-        Row(485, L.T("rl.block"), L.T("rl.blockNote"), aqua, ref blockPoints, 1, 5);
-        Row(549, L.T("rl.healthy"), L.T("rl.healthyNote"), gold, ref healthyPoints, 1, 5);
-        Row(613, L.T("rl.quick"), L.T("rl.quickNote"), gold, ref quickPoints, 1, 5);
-        Panel(R(744, 211, 428, 482));
-        Text(R(766, 230, 384, 47), L.T("rl.rivals"), 25, aqua, true, true);
-        for (int i = 0; i < 2; i++)
+        Panel(R(28, 126, 1144, 565));
+        Text(R(48, 142, 1104, 54), L.T("dqn.rival1"), 27, white, true, true);
+        for (int i = 0; i < 10; i++)
         {
-            int model = RewardTraining.Opponent(i);
-            float x = 765 + i * 196;
-            Portrait(R(x + 27, 280, 130, 131), model + 1);
-            Text(R(x, 407, 183, 44), GameCopy.EnemyName(model), 20, white, true, true);
+            int rival = trainingRosterPage * 10 + i;
+            if (Button(R(54 + i % 2 * 551, 210 + i / 2 * 81, 535, 71), GameCopy.EnemyName(rival),
+                       trainingRivals[rival] ? aqua : slate, 22))
+                trainingRivals[rival] = !trainingRivals[rival];
         }
-        Plate(R(768, 465, 380, 107), ink, 15);
-        Portrait(R(774, 469, 94, 94), RewardTraining.Opponent(2) + 1);
-        Text(R(871, 473, 265, 38), L.T("rl.holdout"), 19, gold, true, true);
-        Text(R(871, 513, 265, 41), GameCopy.EnemyName(RewardTraining.Opponent(2)), 24, white, true, true);
-        Text(R(769, 580, 378, 47), L.T("rl.goal"), 21, white, true, true);
-        Text(R(769, 629, 378, 37), L.T("rl.reset"), 19, muted, true);
-        if (player.Report != null && Button(R(28, 721, 258, 91), L.T("rl.result"), slate, 23))
-            comparing = true;
-        float left = player.Report == null ? 28 : 303;
-        if (Button(R(left, 721, 586 - left, 91), L.T("homeart.practice"), slate, 24))
-            Go(Page.Enemies);
-        if (Button(R(604, 710, 568, 108), L.T("rl.start"), orange, 31, valid, ButtonIcon.Play))
-            StartLearning();
-
-        void Row(float y, string label, string note, Color color, ref int points, int unit, int limit)
-        {
-            Plate(R(52, y, 649, 59), ink, 11);
-            Text(R(69, y, 184, 59), label, 23, color, false, true);
-            Text(R(256, y, 202, 59), note, 17, muted);
-            if (Button(R(462, y + 2, 60, 55), "−", slate, 25, points > 0))
-                points -= unit;
-            Text(R(527, y, 99, 59), $"+{points} pt", 24, white, true, true);
-            if (Button(R(628, y + 2, 60, 55), "+", color, 25, points < limit))
-                points += unit;
-        }
+        if (Button(R(52, 723, 102, 73), "", enabled: trainingRosterPage > 0, symbol: ButtonIcon.PreviousPage))
+            trainingRosterPage--;
+        if (Button(R(169, 723, 102, 73), "", enabled: trainingRosterPage < 2, symbol: ButtonIcon.NextPage))
+            trainingRosterPage++;
+        if (Button(R(745, 723, 424, 73), L.T("dqn.done"), gold, 23))
+            editTrainingRoster = false;
     }
 
     private void TrainingProgress()
     {
-        bool testing = training.Completed == RewardTraining.Episodes;
-        int n = testing ? training.Evaluated : training.Completed;
-        int total = testing ? RewardTraining.EvaluationCount : RewardTraining.Episodes;
-        int opponent = RewardTraining.Opponent(testing ? n / RewardTraining.Rounds
-                                                       : Mathf.Max(0, sampleEpisode - 1) % 2);
-        Panel(R(117, 225, 966, 469));
-        Text(R(148, 248, 904, 58), testing ? L.T("rl.test") : L.T("rl.trial"), 31, white, true, true);
-        Head(R(325, 329, 142, 142), player.Outfit);
-        Text(R(485, 342, 230, 109), "VS", 56, gold, true, true);
-        Portrait(R(727, 310, 180, 180), opponent + 1);
-        Text(R(174, 488, 852, 61), $"{n} / {total}", 35, aqua, true, true);
-        Gauge(R(198, 561, 804, 25), n, total, aqua, ink);
-        Text(R(174, 601, 852, 54),
-             testing  ? L.T("rl.testNote")
-             : n == 0 ? ""
-                      : $"{L.T("rl.last")}  #{sampleEpisode}    +{samplePoints} pt",
-             23, white, true, true);
-        if (Button(R(433, 723, 334, 88), L.T("rl.cancel"), slate, 24))
-            training = null;
+        if (trainingClip != null)
+        {
+            var frame = trainingClip.Frames[trainingClipFrame];
+            string rival = trainingOpponent == null ? GameCopy.EnemyName(trainingClipRival)
+                                                    : L.T($"dqn.rival{trainingMode}");
+            Panel(R(29, 132, 420, 177));
+            Text(R(45, 138, 390, 50), rival, 23, aqua, true, true);
+            Text(R(45, 191, 390, 50), $"HP {frame.PlayerHp:0} · {frame.EnemyHp:0}", 24, white, true, true);
+            Decision judgment = DecisionAt(trainingClip, frame.Time);
+            if (judgment != null)
+                Text(R(45, 244, 390, 50), L.F("dqn.commentary", AgentActionName((int)judgment.Action)), 22,
+                     gold, true, true);
+        }
+        Panel(R(467, 132, 705, 160));
+        int row = 0;
+        for (int i = 0; i < rewardCards.Length; i++)
+        {
+            if (rewardCards[i] == 0)
+                continue;
+            float x = 480 + row % 3 * 226;
+            float y = 143 + row / 3 * 70;
+            Text(R(x, y, 218, 39), L.T($"dqn.reward{i}"), 16, white, true, true);
+            Text(R(x, y + 38, 218, 27), $"{rewardTotals[i]} × {rewardCards[i]:+0;-0}", 18, gold, true, true);
+            row++;
+        }
+
+        Panel(R(29, 603, 1143, 215));
+        Text(R(52, 615, 775, 44),
+             L.F("dqn.progress", completedTraining, TrainingBattles, trainer.Epsilon, trainingScore), 23,
+             white, false, true);
+        int[] sample = personalitySamples[personalitySamples.Count - 1];
+        Text(R(836, 615, 311, 44), PersonalityName(sample), 22, aqua, true, true);
+        for (int i = 0; i < sample.Length; i++)
+        {
+            int axis = i;
+            float x = 52 + i % 3 * 366;
+            float y = 671 + i / 3 * 62;
+            Text(R(x, y, 135, 42), L.T($"dqn.axis{i}"), 17, white);
+            Text(R(x + 135, y, 52, 42), sample[i].ToString(), 18, aqua, true, true);
+            DrawLearningCurve(R(x + 194, y + 7, 154, 29), personalitySamples.Count,
+                              index => personalitySamples[index][axis], 0, 100, aqua);
+        }
     }
 
-    private void LearningResults()
+    private static string PersonalityName(int[] scores)
     {
-        TrainingReport report = player.Report;
-        Panel(R(28, 211, 1144, 479));
-        if (showingPolicy)
-            PolicyTable(R(54, 232, 1092, 394), player.Settings, null, L.T("rl.policy"), "");
-        else
+        int highest = 0;
+        for (int i = 1; i < scores.Length; i++)
+            if (scores[i] > scores[highest])
+                highest = i;
+        return L.T($"dqn.type{highest}");
+    }
+
+    private void Generations()
+    {
+        if (Button(R(587, 28, 94, 73), "", enabled: generationIndex > 0, symbol: ButtonIcon.PreviousPage))
+            generationIndex--;
+        Text(R(689, 28, 292, 73), L.F("dqn.generation", generationIndex + 1), 26, white, true, true);
+        if (Button(R(985, 28, 94, 73), "", enabled: generationIndex + 1 < player.Generations.Count,
+                   symbol: ButtonIcon.NextPage))
+            generationIndex++;
+        var generation = SelectedGeneration;
+        Panel(R(28, 127, 1144, 561));
+        PersonalityTable(R(49, 152, 610, 445), generation.Before, generation.After, L.T("dqn.before"),
+                         L.T("dqn.after"));
+        Text(R(689, 148, 450, 52), L.F("dqn.score", generation.Score), 24, gold, true, true);
+        if (generation.Scores?.Length > 1)
+            DrawLearningCurve(R(711, 220, 405, 126), generation.Scores.Length,
+                              index => generation.Scores[index], Mathf.Min(0, Mathf.Min(generation.Scores)),
+                              Mathf.Max(1, Mathf.Max(generation.Scores)), gold);
+        int row = 0;
+        for (int i = 0; i < generation.Rewards.Length; i++)
         {
-            Text(R(57, 230, 396, 61), L.T("rl.beforeAfter"), 30, white, false, true);
-            if (report.RewardVersion == 0)
-                Text(R(456, 233, 687, 53), L.T("rl.oldReward"), 19, muted, true, true);
-            else
-            {
-                Text(
-                    R(456, 224, 687, 35),
-                    $"{L.T("rl.win")} +{report.Win}   {L.T("rl.hit")} +{report.Hit}   {L.T("rl.dodge")} +{report.Dodge}",
-                    18, gold, true, true);
-                Text(
-                    R(456, 258, 687, 34),
-                    $"{L.T("rl.block")} +{report.Block}   {L.T("rl.healthy")} +{report.Healthy}   {L.T("rl.quick")} +{report.Quick}",
-                    18, gold, true, true);
-            }
-            Text(R(58, 295, 255, 40), L.T("rl.testNote"), 17, muted, true);
-            Label(0, L.T("rl.wins"));
-            Label(1, L.T("rl.hits"));
-            Label(2, L.T("rl.dodges"));
-            Label(3, L.T("rl.blocks"));
-            Label(4, L.T("rl.healthyMetric"));
-            Label(5, L.T("rl.quickMetric"));
-            Label(6, L.T("rl.total"));
-            bool tradeoff = false;
-            for (int i = 0; i < RewardTraining.Rivals; i++)
-            {
-                var a = report.Before[i];
-                var b = report.After[i];
-                float y = 342 + i * 89;
-                bool fresh = i == RewardTraining.Rivals - 1;
-                tradeoff |= b.Points > a.Points && b.Wins <= a.Wins;
-                Plate(R(54, y, 1092, 81), ink, 14);
-                Portrait(R(64, y + 3, 73, 73), RewardTraining.Opponent(i) + 1);
-                if (fresh)
-                    Text(R(148, y + 1, 165, 32), L.T("rl.holdout"), 16, gold, false, true);
-                Text(R(148, y + (fresh ? 30 : 11), 165, fresh ? 43 : 58),
-                     GameCopy.EnemyName(RewardTraining.Opponent(i)), 21, white, false, true);
-                Values(0, a.Wins, b.Wins, y);
-                Values(1, a.Hits, b.Hits, y);
-                Values(2, a.Dodges, b.Dodges, y);
-                if (report.RewardVersion == 0)
-                    Text(R(673, y, 351, 81), "—", 20, muted, true, true);
-                else
-                {
-                    Values(3, a.Blocks, b.Blocks, y);
-                    Values(4, a.Healthy, b.Healthy, y);
-                    Values(5, a.Quick, b.Quick, y);
-                }
-                Values(6, a.Points, b.Points, y);
-            }
-            Text(R(54, 608, 1092, 37), tradeoff ? L.T("rl.trade") : L.T("rl.hint"), 22, gold, true, true);
-            if (report.RewardVersion != 0)
-                Text(R(54, 643, 1092, 29), L.T("rl.capped"), 17, muted, true, true);
+            if (generation.Rewards[i] == 0)
+                continue;
+            float y = 368 + row * 49;
+            Text(R(689, y, 300, 44), L.T($"dqn.reward{i}"), 17, white);
+            if (generation.RewardCounts != null)
+                Text(R(990, y, 159, 44), $"{generation.RewardCounts[i]} × {generation.Rewards[i]:+0;-0}", 18,
+                     gold, true);
+            row++;
         }
-        if (showingPolicy || report.RewardVersion == 0)
-            Text(R(54, 645, 1092, 31), L.T("rl.saved"), 17, muted, true);
-        if (Button(R(28, 717, 552, 96), L.T("rl.change"), aqua, 28))
+        bool active = player.Settings.SamePolicy(generation.Settings);
+        if (Button(R(28, 709, 222, 100), L.T("dqn.design"), slate, 21))
+            Redesign();
+        if (Button(R(258, 709, 222, 100), L.T("dqn.resume"), aqua, 18))
         {
+            Array.Copy(generation.Rewards, rewardCards, rewardCards.Length);
+            resumeTraining = true;
             Redesign();
         }
-        if (Button(R(601, 717, 571, 96), L.T("homeart.practice"), orange, 29, true, ButtonIcon.Play))
-            Go(Page.Enemies);
-
-        void Label(int column, string label) =>
-            Text(R(320 + column * 117, 293, 117, 43), label, 17, aqua, true, true);
-        void Values(int column, int before, int after, float y)
+        if (Button(R(488, 709, 200, 100), L.T(active ? "dqn.saved" : "dqn.use"), slate, 17, !active))
         {
-            float x = 320 + column * 117;
-            Text(R(x, y, 41, 81), before.ToString(), 18, muted, true);
-            Text(R(x + 41, y, 29, 81), "→", 16, slate, true, true);
-            Text(R(x + 70, y, 46, 81), after.ToString(), 21,
-                 after > before   ? aqua
-                 : after < before ? coral
-                                  : white,
-                 true, true);
+            UseGeneration(generation);
+        }
+        if (Button(R(697, 709, 224, 100), L.T(active ? "dqn.initialDuel" : "dqn.duel"), orange, 17,
+                   !active || generation.Initial != null))
+        {
+            networkBattle = localSecond = false;
+            var rival = active ? generation.Initial : generation.Settings;
+            string name = active ? L.T("dqn.before") : L.F("dqn.generation", generationIndex + 1);
+            int seed = SoloSeed(enemy);
+            StartBattle(BattleSimulation.Run(player.Settings, rival, seed), name, seed,
+                        opponentSettings: rival);
+        }
+        if (Button(R(930, 709, 242, 100), L.T("rl.testBattle"), aqua, 21))
+        {
+            UseGeneration(generation);
+            Go(Page.Enemies);
+        }
+    }
+
+    private void UseGeneration(Generation generation)
+    {
+        player.Settings = generation.Settings.Clone();
+        player.Report = null;
+        Array.Copy(generation.Rewards, rewardCards, rewardCards.Length);
+        PersistPlayer();
+    }
+
+    private void DrawLearningCurve(Rect area, int count, Func<int, float> sample, float min, float max,
+                                   Color color)
+    {
+        if (Event.current.type != EventType.Repaint || count < 2)
+            return;
+        Plate(area, ink, 6);
+        var previous =
+            new Vector2(area.x, Mathf.Lerp(area.yMax, area.y, Mathf.InverseLerp(min, max, sample(0))));
+        for (int i = 1; i < count; i++)
+        {
+            float x = Mathf.Lerp(area.x, area.xMax, i / (float)(count - 1));
+            float y = Mathf.Lerp(area.yMax, area.y, Mathf.InverseLerp(min, max, sample(i)));
+            var point = new Vector2(x, y);
+            Beam(previous, point, 2, color);
+            previous = point;
         }
     }
 
     private void Redesign()
     {
-        comparing = showingPolicy = false;
-        redesigning = true;
+        comparing = false;
+    }
+
+    private void PersonalityTable(Rect area, int[] first, int[] second, string left, string right)
+    {
+        float h = area.height / 7;
+        float width = area.width / 3;
+        Text(R(area.x + width, area.y, width, h), $"{left}  {PersonalityName(first)}", 16, orange, true,
+             true);
+        if (second != null)
+            Text(R(area.x + 2 * width, area.y, width, h), $"{right}  {PersonalityName(second)}", 16, aqua,
+                 true, true);
+        for (int i = 0; i < first.Length; i++)
+        {
+            float y = area.y + (i + 1) * h;
+            Plate(R(area.x, y, area.width, h - 3), ink, 8);
+            Text(R(area.x + 10, y, width - 10, h), L.T($"dqn.axis{i}"), 22, white);
+            Text(R(area.x + width, y, width, h), first[i].ToString(), 22, orange, true, true);
+            if (second != null)
+                Text(R(area.x + 2 * width, y, width, h), second[i].ToString(), 22, aqua, true, true);
+        }
     }
 
     private void PolicyTable(Rect area, BattleSettings first, BattleSettings second, string left,
                              string right, bool reversed = false)
     {
+        if (first.HasBrain || second?.HasBrain == true)
+        {
+            if (!first.HasBrain)
+                PersonalityTable(area, Dqn.Personality(second.Weights), null, right, "");
+            else
+                PersonalityTable(area, Dqn.Personality(first.Weights),
+                                 second?.HasBrain == true ? Dqn.Personality(second.Weights) : null, left,
+                                 right);
+            return;
+        }
         float h = area.height / (RewardTraining.StateCount + 1);
         Plate(R(area.x, area.y, area.width, h - 2), ink, 8);
         Cell(0, 0, "HP", muted);

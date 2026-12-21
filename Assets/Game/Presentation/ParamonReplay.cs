@@ -17,8 +17,8 @@ public sealed partial class ParamonGame
         replayIndex = 0;
         replayTime = 0;
         replayPlaying = false;
-        Stage.Show(0, latest.Multiplayer ? 0 : latest.Enemy + 1, player.Outfit, recordedPeerOutfit,
-                   latest.Arena, replay: true);
+        Stage.Show(0, MirrorFight ? 0 : latest.Enemy + 1, player.Outfit, recordedPeerOutfit, latest.Arena,
+                   replay: true);
         Stage.Display(result.Frames, 0, localSecond, 0, true);
     }
 
@@ -80,10 +80,13 @@ public sealed partial class ParamonGame
         Text(R(500, 14, 200, 31), L.T("replay.replay"), 20, white, true, true);
         float shownTime = result.Frames[replayIndex].Time;
         Text(R(494, 43, 212, 34), L.F("replay.now_s", shownTime, result.Duration), 20, gold, true, true);
-        if (Button(R(491, 90, 218, 60), L.T("replay.results"), null, 21, symbol: ButtonIcon.Back))
+        if (Button(R(491, 90, 218, 60),
+                   historyReplay != null ? L.T("batch.battle_log") : L.T("replay.results"), null, 21,
+                   symbol: ButtonIcon.Back))
         {
             replayPlaying = false;
-            Go(Page.Result);
+            if (!ReturnFromHistoryReplay())
+                Go(Page.Result);
             return;
         }
 
@@ -138,6 +141,20 @@ public sealed partial class ParamonGame
         }
         if (Button(R(804, 744, 344, 65), L.T("replay.next_event"), null, 22, !ended, ButtonIcon.NextEvent))
             JumpReplay(1);
+    }
+
+    private static Decision DecisionAt(BattleResult battle, float seconds, bool second = false)
+    {
+        var decisions = second ? battle.EnemyDecisions : battle.Decisions;
+        if (decisions == null || decisions.Count == 0)
+            return null;
+        int tick = Mathf.FloorToInt(seconds * 10 + .001f);
+        for (int i = decisions.Count - 1; i >= 0; i--)
+        {
+            if (decisions[i].Tick <= tick)
+                return decisions[i];
+        }
+        return null;
     }
 
     private float ReplayHp(BattleFrame frame, bool left) => FrameHp(frame, left != localSecond);
