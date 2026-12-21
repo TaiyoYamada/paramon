@@ -1,6 +1,6 @@
 # PARAMON の美術素材
 
-Unity が読み込むデータはリポジトリに含める。遊ぶときも、Unity で書き出すときも外部の画像サービスにアクセスしない。生成用の Blender は 5.2.3 LTS を使用した。撮影と見比べには `Logs/ArtDirection/` を使う。アプリに入れるのは採用した画像とモデルだけ。
+Unity が読み込むデータはリポジトリに含める。遊ぶときも、Unity で書き出すときも外部の画像サービスにアクセスしない。生成用の Blender は 5.2.3 LTS を使用した。アプリに入れるのは採用した画像とモデルだけ。
 
 ## 機体と発着場
 
@@ -18,83 +18,21 @@ PM03のパレットは全員共通。主人公の青い外装色は `ActorModel.
 
 動く機体の映り込みは床面で反転したカメラから [Camera.RenderWithShader](https://docs.unity3d.com/6000.3/Documentation/ScriptReference/Camera.RenderWithShader.html) で撮る。対象は `ParamonMirror` タグのある機体だけ。`Mirror.shader` で384×256の色と輪郭を描き、床の傷に応じて参照位置とぼけの強さを変える。腕や足が床から離れるほど反射を薄くする。
 
-## 素材の再制作
-
-リポジトリ直下で次の変数を設定し、作り直す素材の行を実行する。Blenderで直接保存するものと、確認用の書き出し先からコピーするものがある。既存の `.meta` はそのまま使う。
-
-```sh
-blender=/Applications/Blender.app/Contents/MacOS/Blender
-ui="$PWD/Assets/Game/Presentation/Resources"
-stage="$PWD/Assets/Game/Stage/Resources"
-```
+## 画面と音楽の素材
 
 ### 音楽
 
-```sh
-"$blender" -b --python-exit-code 1 --python scripts/render_music.py
-```
-
-4曲とも16小節で、最後の音の残響を曲の先頭に重ねる。出力先は `Assets/Game/Presentation/Resources`。32 kHz、16ビット、ステレオのWAVにそろえる。ステージと曲の対応は `ParamonGear.ArenaTracks`、合成と音量の確認は `scripts/render_music.py`、ファイル形式と長さの確認は `scripts/verify_assets.py` で行う。
+4曲とも16小節で、最後の音の残響を曲の先頭に重ねる。出力先は `Assets/Game/Presentation/Resources`。32 kHz、16ビット、ステレオのWAVにそろえる。ステージと曲の対応は `ParamonGear.ArenaTracks`、ファイル形式と長さの確認は `scripts/verify_assets.py` で行う。
 
 ### ホームとアプリアイコン
 
 アプリアイコンは1024×1024のRGB画像を使う。`InterfaceTextures` で圧縮とミップマップを切り、この原寸から端末ごとの大きさに縮小する。
 
-```sh
-"$blender" -b --python-exit-code 1 --python scripts/render_mark.py -- --width 2016 --samples 128
-cp Logs/ArtDirection/Mark.png "$ui/"
-"$blender" -b --python-exit-code 1 --python scripts/render_dock.py -- --samples 768 --output "$ui/Dock.png"
-"$blender" -b --python-exit-code 1 --python scripts/render_instruments.py -- --size 1024 --samples 384 --output "$ui/Instruments.png"
-"$blender" -b --python-exit-code 1 --python scripts/render_igniter.py -- --scale 4 --samples 384 --output "$ui/Igniter.png"
-"$blender" -b --python-exit-code 1 --python scripts/render_balloon.py -- --width 1728 --samples 512 --output "$ui/Balloon.png"
-```
-
 ### 共通の部品と設定画面
 
-```sh
-"$blender" -b --python-exit-code 1 --python scripts/render_switchgear.py -- --scale 1 --samples 240 --output "$ui/Keys.png"
-"$blender" -b --python-exit-code 1 --python scripts/render_chassis.py -- --size 1024 --samples 224 --output "$ui/Panel.png"
-"$blender" -b --python-exit-code 1 --python scripts/render_header.py -- --height 320 --samples 192
-cp Logs/ArtDirection/Controls/Header.png "$ui/"
-"$blender" -b --python-exit-code 1 --python scripts/render_navigation.py -- --samples 512 --output "$ui/Navigation.png"
-"$blender" -b --python-exit-code 1 --python scripts/render_tags.py -- --samples 640 --output "$ui/Tags.png"
-"$blender" -b --python-exit-code 1 --python scripts/render_throttle.py -- --scale 3 --samples 224 --output "$ui/Throttle.png"
-"$blender" -b --python-exit-code 1 --python scripts/render_cartridges.py -- --width 640 --samples 192 --output "$ui/Cartridges.png"
-"$blender" -b --python-exit-code 1 --python scripts/render_records.py -- --width 1228 --samples 256 --output "$ui/Records.png"
-"$blender" -b --python-exit-code 1 --python scripts/render_adjusters.py -- --scale 4 --samples 384 --output "$ui/Adjusters.png"
-"$blender" -b --python-exit-code 1 --python scripts/render_switches.py -- --production --samples 384
-"$blender" -b --python-exit-code 1 --python scripts/render_venues.py -- --scale 4 --samples 384
-"$blender" -b --python-exit-code 1 --python scripts/render_wardrobe.py -- --final
-"$blender" -b --python-exit-code 1 --python scripts/render_turn.py -- --final
-"$blender" -b --python-exit-code 1 --python scripts/render_workshop.py -- --size 512 --samples 256
-cp Logs/ArtDirection/Workshop/Workshop.png "$ui/"
-"$blender" -b --python-exit-code 1 --python scripts/render_elements.py -- --size 512 --samples 256
-cp Logs/ArtDirection/Elements/Elements.png "$ui/"
-```
-
-`Keys.png` は7色の通常と押下を収録する。指を載せる面の高さを変えて、それぞれ照明を計算する。接地影は四隅を含めて金属のフレームの外側で滑らかに消す。幅の狭いボタンは、反射をそろえた中央部の一部を両端と同じ画素密度で切り出す。中央だけに粗いミップが選ばれると、音量や戻るのボタンに縦の帯が入るため。`Panel.png` は9分割で描き、四隅の留め具が伸びないようにする。見出しや計器が共有する材質と撮影の処理は `render_keys.py` にある。
+`Keys.png` は7色の通常と押下を収録する。指を載せる面の高さを変えて、それぞれ照明を計算する。接地影は四隅を含めて金属のフレームの外側で滑らかに消す。幅の狭いボタンは、反射をそろえた中央部の一部を両端と同じ画素密度で切り出す。中央だけに粗いミップが選ばれると、音量や戻るのボタンに縦の帯が入るため。`Panel.png` は9分割で描き、四隅の留め具が伸びないようにする。
 
 ### 対戦とリプレイ
-
-```sh
-"$blender" -b --python-exit-code 1 --python scripts/render_moves.py -- --size 320 --samples 192 --output "$ui/Abilities.png"
-"$blender" -b --python-exit-code 1 --python scripts/render_playback.py -- --size 384 --samples 192 --output "$ui/Playback.png"
-"$blender" -b --python-exit-code 1 --python scripts/render_trophy.py -- --size 448 --samples 128 --output "$ui/Cup.png"
-"$blender" -b --python-exit-code 1 --python scripts/render_equipment.py -- --size 384 --samples 160 --output "$ui/Stats.png"
-"$blender" -b --python-exit-code 1 --python scripts/render_equipment.py -- --options --size 512 --samples 320 --output "$ui/Options.png"
-"$blender" -b --python-exit-code 1 --python scripts/render_gauges.py -- --scale 4 --samples 256 --output "$ui/Gauges.png"
-"$blender" -b --python-exit-code 1 --python scripts/render_versus.py -- --samples 64
-"$blender" -b --python-exit-code 1 --python scripts/render_lineup.py -- --samples 192
-"$blender" -b --python-exit-code 1 --python scripts/render_finish.py -- --height 448 --samples 256
-cp Logs/ArtDirection/Finish/Finish.png "$ui/"
-"$blender" -b --python-exit-code 1 --python scripts/render_conditions.py -- --size 512 --samples 192
-cp Logs/ArtDirection/Conditions/Conditions.png "$ui/"
-"$blender" -b --python-exit-code 1 --python scripts/render_crest.py -- --height 768 --samples 384
-cp Logs/ArtDirection/Crest/Crest.png "$ui/"
-"$blender" -b --python-exit-code 1 --python scripts/render_actions.py -- --size 448 --samples 160 --output "$ui/Moves.png"
-"$blender" -b --python-exit-code 1 --python scripts/render_timecode.py
-"$blender" -b --python-exit-code 1 --python scripts/render_replay.py -- --samples 512
-```
 
 `Abilities.png` は相手の固有技30種をモデルID順に左上から5列6行に並べる。`Moves.png` は設定と対戦で共用する4列3行の行動アイコン。ガードと回復の継続時間には時計を重ねる。`Cup.png` は4列4行の回転で、左上から右へ毎秒24コマで進み、右下の正面で止まる。`Playback.png` は4列2行の再生キー。`Gauges.png` は上段が自機のオレンジ、下段が相手の青緑。体力ゲージと文字はUnityで重ねる。
 
@@ -108,16 +46,7 @@ cp Logs/ArtDirection/Crest/Crest.png "$ui/"
 
 ## 格納庫と起動画面
 
-`render_hangar.py` が `render_skyport.py` の雲海、建物、発進路を組み立て、ホームの背景と起動画面、反射用の全周画像を出力する。整備室の窓に使う風景を更新するときは、先に最初の行で原画を作る。
-
-```sh
-"$blender" -b --python-exit-code 1 --python scripts/stages/panorama.py -- Grassland --card --width 1984 --samples 24 --output "$PWD/scripts/stages/art/Grassland.png"
-"$blender" -b --python-exit-code 1 --python scripts/render_hangar.py -- --width 4096 --samples 192 --output "$stage/LaunchBay.png"
-"$blender" -b --python-exit-code 1 --python scripts/render_hangar.py -- --opening --width 2048 --samples 128 --output "$stage/Opening.png"
-"$blender" -b --python-exit-code 1 --python scripts/render_hangar.py -- --launch --width 1440 --samples 144 --output "$PWD/Assets/Artwork/FirstFrame.png"
-"$blender" -b --python-exit-code 1 --python scripts/render_hangar.py -- --reflection --width 2048 --samples 112 --output "$stage/HangarLight.exr"
-"$blender" -b --python-exit-code 1 --python scripts/render_hangar.py -- --workshop --width 2048 --samples 48 --output "$ui/Hangar.png"
-```
+ホームの背景、起動画面、反射用の全周画像は、雲海、建物、発進路を組み立てた同じ場面から撮る。
 
 格納庫はホームときせかえで共通。発進路と整備用アームの向こうに雲海と浮かぶ空港が見える。室内をあらかじめ描くため、主人公の足元に落ちる影とキャラクターの動きだけを端末上で計算できる。画角を変えるときは `LaunchBay.cginc` とホームのカメラ、足元の床の境界を同時に確認する。
 
@@ -135,20 +64,11 @@ iPadの起動中はホームと同じ格納庫を表示する。[Appleの起動�
 
 ## 全周の遠景と圧縮
 
-`ruins.py` の惑星と環は同じ自転軸を使う。環の濃淡は氷とちりの密度を中心からの距離で変えて描く。正面のほかに、経度67度には六枚の集光鏡、経度−151度には昇降機の中継所がある。`falls.py` では空中水路と貯水槽が滝の一部を隠す。構造物を変えたら滝のカラー画像と流れの情報を一緒に作り直す。
+軌道ラボの惑星と環は同じ自転軸を使う。環の濃淡は氷とちりの密度を中心からの距離で変えて描く。正面のほかに、経度67度には六枚の集光鏡、経度−151度には昇降機の中継所がある。光の滝では空中水路と貯水槽が滝の一部を隠す。構造物を変えたら滝のカラー画像と流れの情報を一緒に作り直す。
 
 Blenderの正距円筒カメラで俯角15度から仰角30度までを描く。空中都市は雲海の上の高層ビルと浮遊環、軌道ラボは惑星を望む宇宙施設、光の滝は光が流れ落ちる巨大な構造物。会場の順と内部名はそれぞれ `Grassland`、`Ruins`、`Falls` のまま。`Vista.cginc` で空、床、機体の反射の経度と緯度をそろえる。`Backdrop.shader` で経度の境界をまたぐ微分の差を直す。
 
-```sh
-mkdir -p Logs/ArtDirection/World
-"$blender" -b --python-exit-code 1 --python scripts/stages/panorama.py -- Grassland --width 8192 --samples 48 --output "$PWD/Logs/ArtDirection/World/GrasslandSky.png"
-"$blender" -b --python-exit-code 1 --python scripts/stages/panorama.py -- Ruins --width 8192 --samples 192 --output "$PWD/Logs/ArtDirection/World/RuinsSky.png"
-"$blender" -b --python-exit-code 1 --python scripts/stages/panorama.py -- Falls --width 8192 --samples 160 --output "$PWD/Logs/ArtDirection/World/FallsSky.png"
-"$blender" -b --python-exit-code 1 --python scripts/stages/panorama.py -- Falls --flow --width 8192 --samples 48 --output "$PWD/Logs/ArtDirection/World/RiverFlow.png"
-cp Logs/ArtDirection/World/{GrasslandSky,RuinsSky,FallsSky,RiverFlow}.png Assets/Game/Stage/Resources/
-```
-
-光の滝の流れに `scripts/stages/flow.py` で[頂点の色属性](https://docs.blender.org/api/main/bpy.types.AttributeGroupMesh.html)を付け、同じカメラで見える割合、落下時間、筋ごとの位相をRGBに保存する。上端との高低差を h m として、緑は `sqrt(2h/9.81)/6`。遮られた場所は黒く、輪郭では見える割合で3成分すべてが小さくなる。
+光の滝の流れには[頂点の色属性](https://docs.blender.org/api/main/bpy.types.AttributeGroupMesh.html)を付け、同じカメラで見える割合、落下時間、筋ごとの位相をRGBに保存する。上端との高低差を h m として、緑は `sqrt(2h/9.81)/6`。遮られた場所は黒く、輪郭では見える割合で3成分すべてが小さくなる。
 
 Unity側では `RiverFlow.png` を色補正せず、緑と青を赤で割って時間と位相を戻す。現在の再生時刻から各点への落下時間を引くと、その水が上端を通った時刻になる。同じ時刻の水に同じ明暗を乗せて流す。背景の座標や構造物は動かさない。`scripts/capture-motion Flow 195` でカメラを固定した相手選択画面を撮れる。
 
@@ -170,13 +90,7 @@ experiments/.venv/bin/python scripts/texture_report.py Logs/before.log Logs/Mac.
 
 ## 会場選択の画像
 
-3会場とも対戦用の風景を別のカメラから撮る。640×256の横長の画像を会場カードの窓に収める。格納庫の窓用の原画は `scripts/stages/art` に分けて置く。
-
-```sh
-"$blender" -b --python-exit-code 1 --python scripts/stages/panorama.py -- Grassland --card --width 640 --samples 48 --output "$PWD/Assets/Game/Stage/Resources/Grassland.png"
-"$blender" -b --python-exit-code 1 --python scripts/stages/panorama.py -- Ruins --card --width 640 --samples 192 --output "$PWD/Assets/Game/Stage/Resources/Ruins.png"
-"$blender" -b --python-exit-code 1 --python scripts/stages/panorama.py -- Falls --card --width 640 --samples 144 --output "$PWD/Assets/Game/Stage/Resources/Falls.png"
-```
+3会場とも対戦用の風景を別のカメラから撮る。640×256の横長の画像を会場カードの窓に収める。
 
 ## ロゴ
 
@@ -191,10 +105,6 @@ experiments/.venv/bin/python scripts/texture_report.py Logs/before.log Logs/Mac.
 目は薄い1つの曲面にそろえて描き、突出した眼球や球状の反射を重ねない。機械は淡い角丸の表示、生き物は彩色レンズ、精霊は模様として描き分ける。視線の向き・輪郭は各モデルで調整し、試合とカードは同じ目の形状を使う。装甲・ひれ・飾り羽は、各断面を進行方向に直交させ、先端に向かって断面をねじり、中央に別の材質の細い稜線を半分ほど埋め込む。関節・頭部以外の形状は維持し、相手用の共通パレットに目専用の色を加えた。主人公と練習用の的のモデルは変えていない。
 
 `RivalRelief.png` は縦横1024画素のデータ画像で、Rはねじと切削溝、Gは重なった鱗、Bは羽弁と葉脈、Aは水紋の高さ。色補正や透過処理をせずに読み込み、折り返しは両方向とも繰り返しにする。Unityでは相手の材質分類の下位3ビットに1〜4を入れ、元の座標の3方向から同じチャンネルを引く。模様は法線の傾き、明るさ、光沢に反映する。
-
-```sh
-experiments/.venv/bin/python scripts/render_rival_relief.py
-```
 
 対戦相手の陰影は256本の光線で計算した。カード画像は24サンプルで撮影した。
 
@@ -230,7 +140,7 @@ scripts/capture-motion Move1 180 "$shots/動き"
 
 頂点色の赤には表面の種類を渡す。岩は32、生物の表皮は64、ドラゴンと恐竜の鱗は80、綾織りは128、スカーフは207、襟や手首のリブは255、その他は0。モデルの部位ごとの座標を使うため、袖が動いても模様が布と一緒に動く。織り目の幅が画面上の2画素に近づくと模様を消す。鱗の溝は16×16個の点を不規則にずらし、近い2点までの距離の差を使って描く。金具と布が同じ関節にあるときは、同じ材質にまとめない。パレット順を変更するときは `ActorModel.Load` の布の色番号も確認する。
 
-服の形や色を変えたときは、`scripts/editor Portraits` で着替えの見本を作り直す。ホームのジャケットと対戦記録の手帳は `render_instruments.py` で個別に造形している。
+服の形や色を変えたときは、`scripts/editor Portraits` で着替えの見本を作り直す。ホームのジャケットと対戦記録の手帳は個別に造形している。
 
 ## 相手の表面と表情
 

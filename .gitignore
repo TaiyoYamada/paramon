@@ -13,3 +13,8 @@ __pycache__/
 .ipynb_checkpoints/
 .swiftpm/
 *.xcuserstate
+
+# Blender で UI の画像と舞台の遠景を作るスクリプト。手元だけに置く。
+/scripts/render_*.py
+/scripts/icon_*.py
+/scripts/stages/
