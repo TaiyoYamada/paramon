@@ -146,8 +146,10 @@ public sealed partial class ParamonGame
             Color outcome = OutcomeColor(record.Outcome);
             Plate(R(253, y + 8, 88, 28), ink, 6);
             Text(R(256, y + 8, 82, 28), Outcome(record.Outcome), 17, outcome, true, true);
-            HistoryOpponentName(R(100, y + 37, 119, 52), record);
-            if (Button(R(286, y + 39, 57, 51), "A", selectedA ? orange : null, 24))
+            HistoryOpponentName(R(100, y + 37, records.Count > 1 ? 102 : 225, 52), record);
+            if (records.Count == 1)
+                continue;
+            if (Button(R(276, y + 36, 69, 57), L.T("history.right"), selectedA ? orange : null, 19))
             {
                 if (secondRecord == index)
                 {
@@ -157,7 +159,7 @@ public sealed partial class ParamonGame
                 firstRecord = index;
                 pickedA = Time.unscaledTime;
             }
-            if (Button(R(224, y + 39, 57, 51), "B", selectedB ? aqua : null, 24, records.Count > 1))
+            if (Button(R(205, y + 36, 69, 57), L.T("history.left"), selectedB ? aqua : null, 19))
             {
                 if (firstRecord == index)
                 {
@@ -178,18 +180,19 @@ public sealed partial class ParamonGame
         var first = records[firstRecord];
         var second = records.Count > 1 ? records[secondRecord] : null;
         bool learned = first.Settings?.HasBrain == true || second?.Settings?.HasBrain == true;
-        bool generationFight = first.HasOpponentSettings || second?.HasOpponentSettings == true;
+        bool mirror = first.HasOpponentSettings || second?.HasOpponentSettings == true;
+        string right = "#" + (records.Count - firstRecord);
+        string left = "#" + (records.Count - secondRecord);
+        float columnA = second == null ? 660 : 909;
+        const float columnB = 660;
         int load = -1;
         if (canChangeSettings)
         {
-            if (Button(R(878, 30, 293, 68),
-                       L.T("notebook.tune_with_a") + "  #" + (records.Count - firstRecord), orange, 22,
+            if (Button(R(second == null ? 569 : 878, 30, 293, 68), L.F("history.use", right), orange, 22,
                        first.Version == ProfileVersion))
                 load = firstRecord;
-            if (Button(R(569, 30, 293, 68),
-                       L.T("notebook.tune_with_b") +
-                           (second == null ? "" : "  #" + (records.Count - secondRecord)),
-                       aqua, 22, second?.Version == ProfileVersion))
+            if (second != null && Button(R(569, 30, 293, 68), L.F("history.use", left), aqua, 22,
+                                         second.Version == ProfileVersion))
                 load = secondRecord;
         }
         Text(R(409, 140, 239, 39), L.T("match.battle_results"), 25, white, false, true);
@@ -200,7 +203,7 @@ public sealed partial class ParamonGame
             Text(R(409, 177, 244, 51),
                  L.T(sameOpponent ? "match.same_opponent" : "notebook.different_opponents"), 17, muted);
         }
-        else if ((generationFight || learned) && CanRecreate(first) && CanRecreate(second))
+        else if ((mirror || learned) && CanRecreate(first) && CanRecreate(second))
         {
             if (Button(R(403, 177, 249, 52), L.T("timeline.open"), slate, 17))
             {
@@ -208,17 +211,13 @@ public sealed partial class ParamonGame
                 return;
             }
         }
-        else if (!generationFight)
-            Text(R(409, 177, 244, 51), HistoryConditions(first, second), 17, muted);
-        // 変更の前後を見失わないように、結果の列も下のカードと同じ B → A に並べる。
-        float columnA = second == null ? 660 : 909;
-        const float columnB = 660;
-        HistoryFighter(R(columnA, 140, 236, 83), first, records.Count - firstRecord, "A", orange);
+        else if (!mirror)
+            Text(R(409, 177, 244, 51), HistoryConditions(first, second, left, right), 17, muted);
+        HistoryFighter(R(columnA, 140, 236, 83), first, right, orange);
         if (second != null)
-            HistoryFighter(R(columnB, 140, 236, 83), second, records.Count - secondRecord, "B", aqua);
+            HistoryFighter(R(columnB, 140, 236, 83), second, left, aqua);
 
-        if (Button(R(386, 30, 169, 68),
-                   largeSettings ? L.T("notebook.back_to_chart") : L.T("notebook.expand_settings"),
+        if (Button(R(386, 30, 169, 68), largeSettings ? L.T("notebook.back_to_chart") : L.T("history.zoom"),
                    largeSettings ? gold : null, 21))
             largeSettings = !largeSettings;
         if (!largeSettings)
@@ -275,25 +274,51 @@ public sealed partial class ParamonGame
             LoadSettings(records[load].Settings, records.Count - load);
             return;
         }
-        if (learned || generationFight)
+        if (learned || mirror)
         {
-            var area = R(401, heading, 756, 661 - heading);
             if (learned)
             {
-                if (first.Settings?.HasBrain == true)
-                    PersonalityTable(
-                        area, Dqn.Personality(first.Settings.Weights),
-                        second?.Settings?.HasBrain == true ? Dqn.Personality(second.Settings.Weights) : null,
-                        "A", "B");
-                else
-                    PersonalityTable(area, Dqn.Personality(second.Settings.Weights), null, "B", "");
+                int[] firstScores =
+                    first.Settings?.HasBrain == true ? Dqn.Personality(first.Settings.Weights) : null;
+                int[] secondScores =
+                    second?.Settings?.HasBrain == true ? Dqn.Personality(second.Settings.Weights) : null;
+                float height = (661 - heading) / 7;
+                Text(R(409, heading, 238, height), L.T("history.personality"), 21, white, false, true);
+                for (int i = 0; i < 6; i++)
+                {
+                    float y = heading + (i + 1) * height;
+                    Plate(R(401, y, 756, height - 3), ink, 8);
+                    Text(R(414, y, 231, height), L.T($"dqn.axis{i}"), 19, white);
+                }
+                ShowPersonality(columnA, firstScores, right, orange);
+                if (second != null)
+                    ShowPersonality(columnB, secondScores, left, aqua);
+
+                void ShowPersonality(float x, int[] scores, string label, Color color)
+                {
+                    if (scores == null)
+                    {
+                        Text(R(x, heading, 236, height), "―", 20, muted, true);
+                        return;
+                    }
+                    Text(R(x, heading, 236, height), label + "  " + PersonalityName(scores), 19, color, true,
+                         true);
+                    for (int i = 0; i < scores.Length; i++)
+                    {
+                        float y = heading + (i + 1) * height;
+                        Text(R(x + 10, y, 65, height), scores[i].ToString(), 20, color, false, true);
+                        Gauge(R(x + 82, y + height / 2 - 5, 141, 9), scores[i], 100, color);
+                    }
+                }
             }
-            if (CanRecreate(first) && Button(R(900, 682, 238, 61), "A  " + L.T("match.replay"), orange, 23))
+            if (CanRecreate(first) &&
+                Button(R(columnA, 682, 236, 69), right + "  " + L.T("history.replay"), orange, 22))
             {
                 OpenHistoryReplay(first);
                 return;
             }
-            if (CanRecreate(second) && Button(R(641, 682, 238, 61), "B  " + L.T("match.replay"), aqua, 23))
+            if (CanRecreate(second) &&
+                Button(R(columnB, 682, 236, 69), left + "  " + L.T("history.replay"), aqua, 22))
             {
                 OpenHistoryReplay(second);
                 return;
@@ -306,9 +331,9 @@ public sealed partial class ParamonGame
         {
             var area = R(401, heading, 756, 766 - heading);
             if (second == null)
-                PolicyTable(area, first.Settings, null, "A", "");
+                PolicyTable(area, first.Settings, null, right, "");
             else
-                PolicyTable(area, second.Settings, first.Settings, "B", "A", reversed: true);
+                PolicyTable(area, second.Settings, first.Settings, left, right, reversed: true);
             return;
         }
         if (historyChangesOnly && changed >= 5 && changed <= 9)
@@ -321,8 +346,6 @@ public sealed partial class ParamonGame
         bool showNoChanges = historyChangesOnly && comparable && changed == 0;
         bool aBatch = !string.IsNullOrEmpty(first.Batch);
         bool bBatch = !string.IsNullOrEmpty(second?.Batch);
-        bool aNext = comparable && !aBatch && !bBatch && secondRecord == firstRecord + 1;
-        bool bNext = comparable && !aBatch && !bBatch && firstRecord == secondRecord + 1;
         int shown = 0;
         for (int index = 0; index < GameCopy.Settings.Length; index++)
         {
@@ -363,8 +386,9 @@ public sealed partial class ParamonGame
                     string hpChange = L.T("notebook.your_hp_left") + " " + hp.ToString("+0.#;-0.#;0");
                     string timeChange = L.T("notebook.battle_time") + " " +
                                         duration.ToString("+0.0;-0.0;0.0") + L.T("combat.s");
-                    Text(R(426, card.yMax + 5, 707, 46), "B → A    " + hpChange + "     " + timeChange, 21,
-                         white, true, true);
+                    Text(R(426, card.yMax + 5, 707, 46),
+                         left + " → " + right + "    " + hpChange + "     " + timeChange, 21, white, true,
+                         true);
                     if (Button(R(559, card.yMax + 54, 441, 68), L.T("timeline.open"), gold, 25,
                                symbol: ButtonIcon.NextPage))
                         OpenTimeline(index);
@@ -413,22 +437,20 @@ public sealed partial class ParamonGame
                                  historyChangesOnly ? L.T("notebook.show_all") : L.T("notebook.changes_only"),
                                  historyChangesOnly ? gold : null, 18))
             historyChangesOnly = !historyChangesOnly;
-        string headingA = aNext ? L.T("notebook.a_after") : bNext ? L.T("notebook.a_before") : "A";
-        string headingB = aNext ? L.T("match.b_before") : bNext ? L.T("notebook.b_after") : "B";
         if (showCards)
         {
-            Text(R(725, heading, 143, 45), headingB + "  #" + (records.Count - secondRecord), 20, aqua, true,
-                 true);
+            Text(R(725, heading, 143, 45), left, 21, aqua, true, true);
             Text(R(873, heading, 61, 45), "→", 24, white, true, true);
-            Text(R(937, heading, 179, 45), headingA + "  #" + (records.Count - firstRecord), 20, orange, true,
-                 true);
+            Text(R(937, heading, 179, 45), right, 21, orange, true, true);
         }
         else if (!showNoChanges)
-            Text(R(second == null ? 714 : 821, heading, 93, 45), headingA, 20, orange, true, true);
-        if (comparable && !showCards && !showNoChanges)
         {
-            Text(R(714, heading, 93, 45), headingB, 20, aqua, true, true);
-            Text(R(943, heading, 205, 45), L.T("notebook.change_from_b_to_a"), 18, white, false, true);
+            Text(R(second == null ? 714 : 821, heading, 93, 45), right, 20, orange, true, true);
+            if (comparable)
+            {
+                Text(R(714, heading, 93, 45), left, 20, aqua, true, true);
+                Text(R(943, heading, 205, 45), L.T("history.delta"), 18, white, false, true);
+            }
         }
         if (showNoChanges)
         {
@@ -446,18 +468,16 @@ public sealed partial class ParamonGame
                  first.Seed == second.Seed)
             note = L.T("notebook.isolate_change");
         else if (aBatch && bBatch)
-            note = first.Batch == second.Batch ? L.T("notebook.a_and_b_are_from")
-                                               : L.T("notebook.different_batches");
-        else if (aBatch || bBatch)
-            note = (aBatch ? "A" : "B") + L.T("notebook.is_the_only_log_from");
-        else if (aNext || bNext)
-            note = (aNext ? L.T("notebook.a_comes_right_after_b") : L.T("notebook.b_comes_right_after_a")) +
-                   L.T("notebook.period");
+            note =
+                first.Batch == second.Batch ? L.T("history.same_batch") : L.T("notebook.different_batches");
+        else if (second != null && (aBatch || bBatch))
+            note = (aBatch ? right : left) + L.T("notebook.is_the_only_log_from");
         else
-            note = L.T("notebook.there_are_other_logs_between");
-        if (second != null || (!largeSettings && historyMetric == 5))
-            Text(R(409, 775, 741, 34), !largeSettings && historyMetric == 5 ? GameCopy.DodgeRateHelp : note,
-                 18, muted);
+            note = "";
+        if (!largeSettings && historyMetric == 5)
+            note = GameCopy.DodgeRateHelp;
+        if (note.Length > 0)
+            Text(R(409, 775, 741, 34), note, 18, muted);
 
         int Digits(int index) => legacy ? index == 0 || index == 5 ? 1 : 0 : GameCopy.Settings[index].Digits;
 
@@ -494,19 +514,9 @@ public sealed partial class ParamonGame
         Rect badgeA = R(area.xMax - 15 - badgeWidth, badgeB.y, badgeWidth, badgeHeight);
         Plate(badgeB, ink, 8);
         Plate(badgeA, ink, 8);
-        float markerWidth = 25 * scale;
-        Rect markerB = R(badgeB.x + 5, badgeB.y + 6 * scale, markerWidth, 28 * scale);
-        Rect markerA = R(badgeA.x + 5, markerB.y, markerWidth, markerB.height);
-        Plate(markerB, aqua, 5);
-        Plate(markerA, orange, 5);
-        int markerSize = Mathf.RoundToInt(17 * scale);
-        Text(markerB, "B", markerSize, ink, true, true);
-        Text(markerA, "A", markerSize, ink, true, true);
         int valueSize = Mathf.RoundToInt(24 * scale);
-        Text(R(markerB.xMax + 2, badgeB.y, badgeB.xMax - markerB.xMax - 5, badgeHeight), valueB, valueSize,
-             aqua, true, true);
-        Text(R(markerA.xMax + 2, badgeA.y, badgeA.xMax - markerA.xMax - 5, badgeHeight), valueA, valueSize,
-             orange, true, true);
+        Text(badgeB, valueB, valueSize, aqua, true, true);
+        Text(badgeA, valueA, valueSize, orange, true, true);
         float changeWidth = badgeA.x - badgeB.xMax - 8;
         Text(R(middle - changeWidth / 2, badgeB.y, changeWidth, badgeHeight), change,
              Mathf.RoundToInt(22 * scale), white, true, true);
@@ -539,25 +549,23 @@ public sealed partial class ParamonGame
         Plate(R(xA - 3 * scale, y - 9 * scale, 6 * scale, 18 * scale), orange, 3 * scale);
     }
 
-    private void HistoryFighter(Rect area, Record record, int number, string marker, Color color,
-                                bool self = false)
+    private void HistoryFighter(Rect area, Record record, string number, Color color, bool self = false)
     {
         Plate(area, ink, 12);
         Rect badge = R(area.x + 8, area.y + 6, 57, 70);
         Plate(badge, new Color(color.r, color.g, color.b, .14f), 8);
-        bool hasPortrait = self || CurrentEnemy(record);
-        var face = R(badge.x - 1, badge.y - 2, 59, 55);
-        if (self)
-            Head(face, null);
-        else if (hasPortrait)
-            Portrait(face, record.Enemy + 1);
-        Rect tab = hasPortrait ? R(badge.x, badge.y + 50, badge.width, 20) : badge;
-        Plate(tab, color, 7);
-        Text(tab, marker, hasPortrait ? 16 : 30, ink, true, true);
-        Text(R(area.x + 76, area.y + 4, 55, 26), "#" + number, 18, color, false, true);
+        if (self || record.HasOpponentSettings)
+            Head(badge, self ? player.Outfit : null);
+        else if (CurrentEnemy(record))
+            Portrait(badge, record.Enemy + 1);
+        else
+            Badge(badge, record.Multiplayer ? ButtonIcon.Players : ButtonIcon.Notebook);
+        var tag = R(area.x + 76, area.y + 5, 62, 29);
+        Plate(tag, color, 6);
+        Text(tag, number, 18, ink, true, true);
         Text(R(area.x + 139, area.y + 4, 87, 26), Outcome(record.Outcome), 17, OutcomeColor(record.Outcome),
              true, true);
-        var name = R(area.x + 76, area.y + 30, area.width - 86, 51);
+        var name = R(area.x + 76, area.y + 35, area.width - 86, 46);
         if (self)
             Text(name, L.T("lobby.you"), 23, white, false, true);
         else
@@ -583,12 +591,12 @@ public sealed partial class ParamonGame
              opponent.Substring(split + separator.Length), 16, muted, false, true);
     }
 
-    private static string HistoryConditions(Record first, Record second)
+    private static string HistoryConditions(Record first, Record second, string left, string right)
     {
         if (second == null)
             return L.T("notebook.play_one_more_battle_to");
         if (first.Multiplayer != second.Multiplayer)
-            return (first.Multiplayer ? "A" : "B") + L.T("notebook.is_the_only_local_play");
+            return (first.Multiplayer ? right : left) + L.T("notebook.is_the_only_local_play");
         if (first.Multiplayer)
             return L.T("notebook.both_are_local_play_your");
         if (first.Version != second.Version || first.Rules != second.Rules)

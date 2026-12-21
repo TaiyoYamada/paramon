@@ -50,6 +50,8 @@ public sealed partial class ParamonGame
         var records = notebook.Entries;
         var b = records[secondRecord];
         var a = records[firstRecord];
+        string left = "#" + (records.Count - secondRecord);
+        string right = "#" + (records.Count - firstRecord);
         if (timelineSetting >= 0)
         {
             var item = GameCopy.Settings[timelineSetting];
@@ -102,8 +104,8 @@ public sealed partial class ParamonGame
         else
             Text(R(355, 276, 490, 50), L.T("timeline.step"), 21, muted, true);
 
-        HistoryFighter(R(65, 147, 255, 82), b, records.Count - secondRecord, "B", aqua, self: true);
-        HistoryFighter(R(880, 147, 255, 82), a, records.Count - firstRecord, "A", orange, self: true);
+        HistoryFighter(R(65, 147, 255, 82), b, left, aqua, self: true);
+        HistoryFighter(R(880, 147, 255, 82), a, right, orange, self: true);
         if (Event.current.type != EventType.Repaint)
             return;
         int interval = Mathf.Max(1, Mathf.CeilToInt(timeline.Duration / 5));
@@ -130,10 +132,10 @@ public sealed partial class ParamonGame
         }
         else
         {
-            Text(R(60, 727, 31, 37), "B", 18, aqua, true);
-            HistoryOpponentName(R(96, 719, 200, 53), b);
-            Text(R(60, 777, 31, 37), "A", 18, orange, true);
-            HistoryOpponentName(R(96, 769, 200, 53), a);
+            Text(R(56, 727, 60, 37), left, 18, aqua, true);
+            HistoryOpponentName(R(119, 719, 184, 53), b);
+            Text(R(56, 777, 60, 37), right, 18, orange, true);
+            HistoryOpponentName(R(119, 769, 184, 53), a);
         }
         Text(R(350, 779, 762, 27), L.T("replay.drag_to_skip_through_time"), 17, muted, true);
 
@@ -168,17 +170,17 @@ public sealed partial class ParamonGame
                      slate);
             HpLine(area, timeline.B, self, timeline.Duration, aqua, 8);
             HpLine(area, timeline.A, self, timeline.Duration, orange, 4);
-            Value(top + 35, "B", timeline.B, aqua, 10);
-            Value(top + 87, "A", timeline.A, orange, 6);
+            Value(top + 35, left, timeline.B, aqua, 10);
+            Value(top + 87, right, timeline.A, orange, 6);
 
             void Value(float y, string label, BattleResult match, Color color, int radius)
             {
-                var badge = R(65, y, 43, 39);
+                var badge = R(65, y, 72, 39);
                 Plate(badge, color, 8);
                 Text(badge, label, 21, ink, true, true);
                 bool ended = timelineTick >= match.Frames.Count;
                 float hp = FrameHp(match.Frames[Mathf.Min(timelineTick, match.Frames.Count - 1)], self);
-                Text(R(118, y - 1, 134, 42), hp.ToString("0.#"), 28, ended ? muted : color, false, true);
+                Text(R(150, y - 1, 104, 42), hp.ToString("0.#"), 28, ended ? muted : color, false, true);
                 if (!ended)
                 {
                     float point = area.yMax - area.height * hp / BattleSimulation.MaxHp;
