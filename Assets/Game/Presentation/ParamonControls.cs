@@ -266,9 +266,6 @@ public sealed partial class ParamonGame
         float source = uv.width - left - right;
         // 小さなキーでは中央だけ粗いミップが選ばれる。平らな部分を両端と同じ密度で切り出す。
         float span = texture == keys ? Mathf.Min(source, middle / unit) : source;
-        // 見出しは斜線のない中央部分だけを文字の背景に使う。
-        if (texture == header)
-            span = .4f;
         GUI.DrawTextureWithTexCoords(R(screen.x + start, screen.y, middle, screen.height), texture,
                                      R(uv.x + left + (source - span) / 2, uv.y, span, uv.height));
         GUI.DrawTextureWithTexCoords(R(screen.xMax - end, screen.y, end, screen.height), texture,
@@ -333,8 +330,10 @@ public sealed partial class ParamonGame
                 GUI.color *= foreground;
             if (label.Length == 0)
             {
-                if (symbol is ButtonIcon.Back or ButtonIcon.Home)
-                    side = Mathf.Min(side, content.width * .8f);
+                if (symbol == ButtonIcon.Home)
+                    side = content.width * .59f;
+                else if (symbol == ButtonIcon.Back)
+                    side = content.width * .72f;
                 Badge(R(content.center.x - side / 2, content.center.y - side / 2, side, side), symbol.Value);
                 GUI.color = tint;
                 return;

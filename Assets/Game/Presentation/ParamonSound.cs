@@ -12,6 +12,9 @@ public sealed partial class ParamonGame
     private AudioClip tap;
     private AudioClip confirm;
     private AudioClip paired;
+    private AudioClip rewardGain;
+    private AudioClip rewardLoss;
+    private float lastRewardAt = float.NegativeInfinity;
     private AudioClip[] stepTaps;
     private AudioClip opening;
     private AudioClip victory;
@@ -68,6 +71,17 @@ public sealed partial class ParamonGame
         AddVoice(accepted, .036f, .126f, 655, 659, .14f, .09f, .41f);
         AddResonance(accepted, .036f, .068f, 1287, .062f);
         confirm = CreateSound("Confirm", accepted);
+
+        var gain = SoundBuffer(.19f);
+        AddResonance(gain, 0, .12f, 784, .23f);
+        AddVoice(gain, .044f, .14f, 1150, 1175, .21f, .07f, .37f);
+        AddResonance(gain, .044f, .08f, 2349, .054f);
+        rewardGain = CreateSound("Reward up", gain);
+
+        var loss = SoundBuffer(.15f);
+        AddVoice(loss, 0, .094f, 392, 330, .18f, .08f, .49f);
+        AddResonance(loss, .045f, .1f, 262, .26f);
+        rewardLoss = CreateSound("Reward down", loss);
 
         var greeting = SoundBuffer(.53f);
         AddResonance(greeting, 0, .16f, 523.25f, .25f);
@@ -259,6 +273,15 @@ public sealed partial class ParamonGame
         lastUiSoundAt = now;
         if (primary)
             lastConfirmSoundAt = now;
+    }
+
+    private void PlayRewardSound(bool positive)
+    {
+        float now = Time.unscaledTime;
+        if (meter.mute || now - lastRewardAt < .13f)
+            return;
+        lastRewardAt = now;
+        meter.PlayOneShot(positive ? rewardGain : rewardLoss, .65f);
     }
 
     private void PlayStepSound(int step)

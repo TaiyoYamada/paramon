@@ -58,7 +58,9 @@ public sealed partial class ParamonGame : MonoBehaviour
         public int Rules;
         public string Date;
         public string Opponent;
-        public string DisplayName => CurrentEnemy(this) ? GameCopy.EnemyName(Enemy) : Opponent;
+        public string DisplayName => HasOpponentSettings  ? L.T("grow.previous")
+                                     : CurrentEnemy(this) ? GameCopy.EnemyName(Enemy)
+                                                          : Opponent;
         public bool Multiplayer;
         public int Enemy;
         public int Seed;
@@ -326,7 +328,7 @@ public sealed partial class ParamonGame : MonoBehaviour
         {
             referenceNumber = notebook.Entries.Count - notebook.Entries.IndexOf(latest);
             undoReference = null;
-            comparing = false;
+            viewedGeneration = null;
         }
         if (destination == Page.Home || destination == Page.Battle)
         {
@@ -427,10 +429,9 @@ public sealed partial class ParamonGame : MonoBehaviour
             trainer = null;
             trainingClip = null;
             editTrainingRoster = false;
-            comparing = false;
+            generationDetails = false;
+            viewedGeneration = null;
         }
-        if (page == Page.Battle)
-            watchingBaseline = false;
         bool staysInMatch = destination switch {
             Page.Multiplayer or Page.Result or Page.History or Page.Timeline or Page.Replay => true,
             Page.Battle => networkBattle,
@@ -504,7 +505,7 @@ public sealed partial class ParamonGame : MonoBehaviour
         if (page == Page.Learning && trainer != null)
         {
             if (capture && Capture.MotionTime >= 0)
-                DisplayTrainingClip(2f + Capture.MotionTime * 3);
+                DisplayTrainingClip(motionStart + Capture.MotionTime * 2);
             else if (!capture && !applicationPaused && Application.isFocused)
                 UpdateTraining();
         }
@@ -642,11 +643,6 @@ public sealed partial class ParamonGame : MonoBehaviour
     {
         if (finishing)
             return;
-        if (watchingBaseline)
-        {
-            sawBaseline = true;
-            watchingBaseline = false;
-        }
         battlePlayback.CancelSkip();
         OpeningAge = OpeningDuration;
         elapsed = result.Duration;

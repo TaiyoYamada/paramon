@@ -140,6 +140,11 @@ public sealed partial class ParamonGame
             player.Settings.SetStep(5, 8);
             Go(Page.Settings);
             break;
+        case "TrainingRoster":
+            Go(Page.Learning);
+            editTrainingRoster = true;
+            rosterDraft[0] = rosterDraft[2] = rosterDraft[8] = true;
+            break;
         case "Settings":
         case "Learning":
         case "LearningProgress":
@@ -155,12 +160,14 @@ public sealed partial class ParamonGame
                 while (completedTraining < 24)
                     UpdateTraining(preparation: true);
                 ShowTrainingClip();
-                DisplayTrainingClip(2f);
+                motionStart = trainingClipTime + 1.5f;
+                DisplayTrainingClip(motionStart);
             }
             else if (requestedPage == "LearningResults" || requestedPage == "LearningPolicy" ||
                      requestedPage == "LearningRedesign")
             {
                 CaptureGeneration();
+                generationDetails = requestedPage == "LearningPolicy";
                 if (requestedPage == "LearningRedesign")
                     Redesign();
             }

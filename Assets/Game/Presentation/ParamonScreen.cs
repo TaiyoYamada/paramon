@@ -165,7 +165,10 @@ public sealed partial class ParamonGame
             title = L.T("homeart.outfit");
             break;
         case Page.Learning:
-            title = L.T("dqn.design");
+            title = trainer != null             ? L.T("grow.training")
+                    : viewedGeneration.HasValue ? L.T("dqn.generations")
+                    : editTrainingRoster        ? L.T("dqn.rival")
+                                                : L.T("dqn.design");
             break;
         case Page.Settings:
             title = L.T("batch.tune");
@@ -209,20 +212,31 @@ public sealed partial class ParamonGame
             break;
         }
 
-        float available = page == Page.History ? 353 : page == Page.Enemies ? 382 : 486;
         bool compact = page is Page.Battle or Page.Replay;
-        int size = compact ? 26 : 35;
-        float y = compact ? 6 : 18;
-        float height = compact ? 68 : 88;
-        float width = Mathf.Min(available, 154 + RubyText.TitleWidth(title, size));
-        Strip(R(23, y, width, height), header, R(0, 0, 1, 1), .12f, .10f);
-        Text(R(92, y + 7, width - 138, height - 25), title, size, white, true, true);
-        if (Button(R(25, y + 6, 60, height - 7), "", symbol: ButtonIcon.Back))
+        float y = compact ? 5 : 21;
+        float height = compact ? 67 : 84;
+        float side = compact ? 68 : 82;
+        float available = page == Page.History ? 348 : page == Page.Enemies ? 378 : compact ? 452 : 480;
+        int size = compact ? 25 : 31;
+        float space = available - 2 * side;
+        while (size > 18 && RubyText.TitleWidth(title, size) + 24 > space)
+            size--;
+        float titleWidth = Mathf.Clamp(RubyText.TitleWidth(title, size) + 36, 134, space);
+        float homeX = 28 + side + titleWidth;
+        // 端の飾りを切り、左右のキーの下まで無地の部分を伸ばす。
+        Strip(R(28 + side - 24, y + 3, titleWidth + 48, height - 9), header, R(.33f, 0, .45f, 1), .04f, .04f);
+        Text(R(28 + side, y, titleWidth, height - 14), title, size, white, true, true);
+        if (page == Page.BattleMode)
+        {
+            Plate(R(767, 28, 405, 68), ink, 16);
+            Text(R(777, 28, 385, 66), L.T("rl.frozen"), 22, aqua, true, true);
+        }
+        if (Button(R(28, y, side, height), "", symbol: ButtonIcon.Back))
         {
             Back();
             return true;
         }
-        if (Button(R(23 + width - 62, y + 6, 60, height - 7), "", symbol: ButtonIcon.Home))
+        if (Button(R(homeX, y, side, height), "", symbol: ButtonIcon.Home))
         {
             Go(Page.Home);
             return true;

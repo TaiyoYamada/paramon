@@ -35,7 +35,7 @@ public sealed partial class ParamonGame
             float x = 28 - 14 * motionScale * HomeSettle(intro, 0, .20f);
             GUI.DrawTexture(R(x, 1, 423, 141), wordmark, ScaleMode.ScaleToFit);
         }
-        if (Press(R(346, 85, 395, 602), playSound: false) && Stage.React())
+        if (Press(R(346, 85, 395, 580), playSound: false) && Stage.React())
             PlayGear(visorReply);
 
         if (HomeTool(R(38, 195, 186, 190), ButtonIcon.Style, L.T("homeart.outfit"),
@@ -43,7 +43,7 @@ public sealed partial class ParamonGame
             Go(Page.Dress);
 
         if (homeGenerationIndex >= 0)
-            HomePersonality();
+            HomePersonality(intro);
 
         var options = R(878, 28, 190, 76);
         if (Button(options, L.T("options.title"), slate, 26))
@@ -60,36 +60,51 @@ public sealed partial class ParamonGame
         NavigationIcon(R(speaker.x - 26, speaker.y - 26, 52, 52), meter.mute ? 1 : 0);
 
         float rise = 14 * motionScale;
-        if (HomeAction(R(28, 714, 329, 102), L.T("dqn.records"), slate, 27, ButtonIcon.Notebook,
+        if (HomeAction(R(28, 702, 277, 118), L.T("dqn.records"), slate,
                        rise * HomeSettle(intro, .12f, .18f, spring: true), age))
             Go(Page.History);
-        if (HomeAction(R(372, 714, 338, 102), L.T("dqn.design"), white, 29, ButtonIcon.Settings,
+        if (HomeAction(R(308, 669, 500, 152), L.T("dqn.design"), orange,
                        rise * HomeSettle(intro, .145f, .18f, spring: true), age))
             Go(Page.Learning);
-        if (HomeAction(R(724, 697, 448, 119), L.T("dqn.fight"), orange, 36, null,
+        if (HomeAction(R(812, 683, 360, 137), L.T("dqn.fight"), aqua,
                        rise * HomeSettle(intro, .17f, .18f, spring: true), age))
             Go(Page.BattleMode);
     }
 
-    private void HomePersonality()
+    private void PersonalityIcon(Rect area, int axis)
+    {
+        if (axis == 5)
+            StatIcon(area, 4);
+        else
+            MoveIcon(area, axis switch {
+                0 => 0,
+                1 => 1,
+                2 => 2,
+                3 => 5,
+                _ => 10
+            });
+    }
+
+    private void HomePersonality(float intro)
     {
         int[] scores = player.Generations[homeGenerationIndex].After;
-        var card = R(810, 264, 360, 393);
+        var card = R(850, 287, 320, 343);
         if (Press(card))
         {
-            generationIndex = homeGenerationIndex;
-            comparing = true;
+            viewedGeneration = homeGenerationIndex;
             Go(Page.Learning);
             return;
         }
 
         Panel(card);
-        Text(R(824, 275, 332, 54), PersonalityName(scores), 25, aqua, true, true);
-        Text(R(824, 609, 332, 31), L.F("dqn.generation", homeGenerationIndex + 1), 18, muted, true, true);
+        Text(R(861, 297, 298, 56), PersonalityName(scores), 26, aqua, true, true);
+        ButtonTitle(Key(R(869, 550, 282, 67), slate, Down(card)), L.T("dqn.generations"), 19, white,
+                    ButtonIcon.NextPage);
         if (Event.current.type != EventType.Repaint)
             return;
-        var center = new Vector2(990, 470);
-        const float radius = 88;
+        var center = new Vector2(1010, 452);
+        const float radius = 65;
+        float reach = radius * Mathf.SmoothStep(0, 1, (intro - .05f) / .35f);
         for (int i = 0; i < scores.Length; i++)
         {
             int next = (i + 1) % scores.Length;
@@ -99,15 +114,13 @@ public sealed partial class ParamonGame
             Beam(center + axis * radius, center + adjacent * radius, 1, muted);
             Beam(center + axis * (radius * .5f), center + adjacent * (radius * .5f), 1, slate);
 
-            Vector2 value = center + axis * (radius * scores[i] / 100f);
-            Vector2 nextValue = center + adjacent * (radius * scores[next] / 100f);
-            Beam(value, nextValue, 3, aqua);
+            Vector2 value = center + axis * (reach * scores[i] / 100f);
+            Vector2 nextValue = center + adjacent * (reach * scores[next] / 100f);
+            Beam(value, nextValue, 4, aqua);
             Plate(R(value.x - 3, value.y - 3, 6, 6), aqua, 3);
 
-            float y = center.y + axis.y * 110;
-            float x = center.x + axis.x * 136;
-            Text(R(x - 68, y - 24, 136, 27), L.T($"dqn.axis{i}"), 15, white, true, true);
-            Text(R(x - 68, y + 4, 136, 25), scores[i].ToString(), 17, aqua, true, true);
+            var icon = center + axis * 85;
+            PersonalityIcon(R(icon.x - 20, icon.y - 20, 40, 40), i);
         }
 
         Vector2 PersonalityAxis(int index)
@@ -125,8 +138,7 @@ public sealed partial class ParamonGame
         return remaining * remaining * (remaining - bounce);
     }
 
-    private bool HomeAction(Rect rect, string label, Color face, int size, ButtonIcon? symbol, float offset,
-                            float age)
+    private bool HomeAction(Rect rect, string label, Color face, float offset, float age)
     {
         // 表示位置から押し始めても、止まるまで同じ範囲で指を離せるようにする。
         var hit = R(rect.x, rect.y - 4, rect.width, rect.height + 18);
@@ -138,10 +150,16 @@ public sealed partial class ParamonGame
         bool pushed = Down(hit);
         var resting = GUI.matrix;
         GUI.matrix *= Matrix4x4.Translate(Vector3.up * offset);
-        if (symbol.HasValue)
+        if (face == slate)
+        {
+            ButtonTitle(Key(rect, face, pushed), label, 28, white, ButtonIcon.Notebook);
+        }
+        else if (face == aqua)
         {
             Rect content = Key(rect, face, pushed);
-            ButtonTitle(content, label, size, face == slate ? white : ink, symbol);
+            GUI.DrawTextureWithTexCoords(R(content.x + 18, content.center.y - 49, 100, 100), cup,
+                                         R(.75f, 0, .25f, .25f));
+            Text(R(content.x + 109, content.center.y - 45, 202, 87), label, 37, ink, true, true);
         }
         else
         {
@@ -152,14 +170,15 @@ public sealed partial class ParamonGame
             {
                 var tint = GUI.color;
                 GUI.color = new Color(1, 1, 1, Mathf.Sin(Mathf.PI * shine));
-                GUI.DrawTextureWithTexCoords(R(rect.x + 53, rect.y + 12, 342, 68), reflection,
+                GUI.DrawTextureWithTexCoords(R(rect.x + 53, rect.y + 15, 388, 86), reflection,
                                              R(.75f - 2.5f * shine, 0, 2, 1));
                 GUI.color = tint;
             }
-            float y = rect.y + 49 + (pushed ? 8 : 0);
+            float y = rect.y + 63 + (pushed ? 9 : 0);
             float pulse = pushed ? 3 : Mathf.Sin(age * 3f) * 3;
-            Text(R(rect.x + 40, y - 36, 304, 72), label, size, ink, true, true);
-            NavigationIcon(R(rect.x + 344 + pulse, y - 26, 52, 52), 3);
+            Head(R(rect.x + 43, y - 63, 126, 126), player.Outfit);
+            Text(R(rect.x + 158, y - 50, 230, 93), label, 44, ink, true, true);
+            NavigationIcon(R(rect.x + 393 + pulse, y - 27, 54, 54), 3);
         }
         GUI.matrix = resting;
         return clicked;

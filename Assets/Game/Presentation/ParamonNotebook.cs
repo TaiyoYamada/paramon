@@ -98,9 +98,7 @@ public sealed partial class ParamonGame
         if (Button(R(221, 141, 132, 48), L.T("dqn.generations"), slate, 17,
                    canChangeSettings && player.Generations.Count > 0))
         {
-            if (SelectedGeneration == null)
-                generationIndex = player.Generations.Count - 1;
-            comparing = true;
+            viewedGeneration = player.Generations.Count - 1;
             Go(Page.Learning);
             return;
         }
