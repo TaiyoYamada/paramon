@@ -7,14 +7,22 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[2]
 RESULTS = ROOT / "experiments/results"
-SOURCES = sorted((ROOT / "Assets/Game/Battle").glob("*.cs")) + [
-    ROOT / "experiments/BattleCli.cs"
-]
+CLI_SOURCE = ROOT / "experiments/BattleCli.cs"
+SOURCES = sorted((ROOT / "Assets/Game/Battle").glob("*.cs")) + [CLI_SOURCE]
 
 
 class BattleCli:
     def __init__(self, sources=SOURCES, name="BattleCli"):
-        default_mono = "/Applications/Unity/Hub/Editor/6000.3.29f1/Unity.app/Contents/Resources/Scripting/MonoBleedingEdge"
+        version_file = ROOT / "ProjectSettings/ProjectVersion.txt"
+        version = next(
+            line.split()[1]
+            for line in version_file.read_text().splitlines()
+            if line.startswith("m_EditorVersion:")
+        )
+        default_mono = (
+            f"/Applications/Unity/Hub/Editor/{version}/Unity.app/Contents"
+            "/Resources/Scripting/MonoBleedingEdge"
+        )
         mono_dir = Path(os.environ.get("UNITY_MONO", default_mono))
         self.mono = mono_dir / "bin/mono"
         self.executable = ROOT / "experiments/.build" / f"{name}.exe"
