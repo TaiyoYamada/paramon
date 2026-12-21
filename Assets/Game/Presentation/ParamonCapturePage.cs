@@ -152,7 +152,7 @@ public sealed partial class ParamonGame
         case "LearningPolicy":
         case "LearningRedesign":
             Go(Page.Learning);
-            int[] sampleRewards = { 3, -1, 2, 1, -2, -1 };
+            int[] sampleRewards = { 3, 1, 2, 2, 1, 1 };
             sampleRewards.CopyTo(rewardCards, 0);
             if (requestedPage == "LearningProgress")
             {

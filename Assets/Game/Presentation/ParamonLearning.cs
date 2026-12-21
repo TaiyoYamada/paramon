@@ -40,15 +40,26 @@ public sealed partial class ParamonGame
         return player.Report?.Usable() == true && player.Report.Memory.ByEnemy[opponent] > 0;
     }
 
-    // 旧世代の内訳と翻訳キーは、24項目だったときの番号を使う。
     private static readonly int[] LegacyRewardIds = { 0, 5, 6, 7, 8, 21 };
 
     private void LoadRewards(Generation generation)
     {
-        for (int i = 0; i < rewardCards.Length; i++)
+        if (generation.HasRewardPoints)
         {
-            int index = generation.Rewards.Length == Dqn.RewardCount ? i : LegacyRewardIds[i];
-            rewardCards[i] = generation.Rewards[index];
+            generation.Rewards.CopyTo(rewardCards, 0);
+            return;
+        }
+
+        // 旧6項目の空振り・被弾・エネルギー切れを新項目の配点に流用しない。
+        Array.Clear(rewardCards, 0, rewardCards.Length);
+        bool six = generation.Rewards.Length == Dqn.RewardCount;
+        rewardCards[(int)RewardEvent.Attack] = generation.Rewards[0];
+        rewardCards[(int)RewardEvent.Block] = generation.Rewards[six ? 3 : 7];
+        rewardCards[(int)RewardEvent.Dodge] = generation.Rewards[six ? 2 : 6];
+        if (!six)
+        {
+            rewardCards[(int)RewardEvent.Approach] = generation.Rewards[10];
+            rewardCards[(int)RewardEvent.Refill] = generation.Rewards[20];
         }
     }
 
@@ -63,7 +74,7 @@ public sealed partial class ParamonGame
             LoadRewards(SelectedGeneration);
         else
         {
-            rewardCards[(int)RewardEvent.Hit] = 1;
+            rewardCards[(int)RewardEvent.Attack] = 1;
             rewardCards[(int)RewardEvent.Dodge] = 1;
         }
     }
@@ -74,6 +85,8 @@ public sealed partial class ParamonGame
         public BattleSettings Settings;
         public BattleSettings Initial;
         public int[] RewardCounts;
+        public float[] RewardPoints;
+        public bool HasRewardPoints => RewardPoints?.Length == Dqn.RewardCount;
         public int[] Rivals;
         public float[] Scores;
         public int[] Before;
@@ -86,14 +99,14 @@ public sealed partial class ParamonGame
     private const int InitialBrainSeed = 24027;
     private readonly int[] rewardCards = new int[Dqn.RewardCount];
     private readonly bool[] trainingRivals = new bool[BattleSimulation.Enemies.Count];
-    private readonly int[] rewardTotals = new int[Dqn.RewardCount];
+    private readonly float[] rewardTotals = new float[Dqn.RewardCount];
     private readonly int[] rivalTotals = new int[BattleSimulation.Enemies.Count];
     private readonly List<float> scoreSamples = new List<float>();
     private int[] initialPersonality, currentPersonality;
-    private readonly List<(int Tick, RewardEvent Kind, int Count, int Points)> clipRewards = new();
-    private readonly int[] visibleCounts = new int[Dqn.RewardCount];
+    private readonly List<(int Tick, RewardEvent Kind, float Points)> clipRewards = new();
+    private readonly float[] visiblePoints = new float[Dqn.RewardCount];
     private readonly int[] lastRewardTick = new int[Dqn.RewardCount];
-    private readonly int[] lastRewardPoints = new int[Dqn.RewardCount];
+    private readonly float[] lastRewardPoints = new float[Dqn.RewardCount];
     private enum TrainingMode
     {
         Automatic,
@@ -108,6 +121,8 @@ public sealed partial class ParamonGame
     private bool editTrainingRoster, resumeTraining, generationDetails;
     private float trainingClipTime, trainingClipEnd, rewardAnimationTime;
     private int nextClipReward;
+    private int rewardHint;
+    private float rewardHintUntil;
     private Dqn trainer;
     private System.Random trainingRandom;
     private BattleSettings trainingSetup, trainingInitial, trainingOpponent;
@@ -196,12 +211,12 @@ public sealed partial class ParamonGame
         if (completedTraining == TrainingBattles)
         {
             trainingSetup.Weights = (float[])trainer.Weights.Clone();
-            player.Generations.Add(
-                new Generation { Settings = trainingSetup.Clone(), Before = initialPersonality,
-                                 After = currentPersonality, Score = trainingScore,
-                                 Rewards = (int[])rewardCards.Clone(), Initial = trainingInitial,
-                                 Scores = scoreSamples.ToArray(), RewardCounts = (int[])rewardTotals.Clone(),
-                                 Rivals = (int[])rivalTotals.Clone() });
+            player.Generations.Add(new Generation {
+                Settings = trainingSetup.Clone(), Before = initialPersonality, After = currentPersonality,
+                Score = trainingScore, Rewards = (int[])rewardCards.Clone(), Initial = trainingInitial,
+                Scores = scoreSamples.ToArray(), RewardPoints = (float[])rewardTotals.Clone(),
+                Rivals = (int[])rivalTotals.Clone()
+            });
             player.Settings = trainingSetup;
             player.Report = null;
             generationIndex = player.Generations.Count - 1;
@@ -235,17 +250,28 @@ public sealed partial class ParamonGame
             // 次の試合でDQNの記録が消えても、映っている試合の報酬だけを表示する。
             clipRewards.Clear();
             clipRewards.AddRange(trainer.RewardEvents);
-            rewardTotals.CopyTo(visibleCounts, 0);
+            rewardTotals.CopyTo(visiblePoints, 0);
             Array.Fill(lastRewardTick, -100);
             nextClipReward = 0;
             trainingClipFrame = clipRewards.Count == 0 ? 0 : Mathf.Max(0, clipRewards[0].Tick - 10);
+            // 冒頭の得点だけでなく、試合終了時の体力の報酬も見せる。
+            if (completedTraining % 24 == 0 && clipRewards.Count > 0 &&
+                clipRewards[clipRewards.Count - 1].Kind == RewardEvent.Health)
+            {
+                trainingClipFrame = Mathf.Max(0, battle.Frames.Count - 31);
+                while (clipRewards[nextClipReward].Tick < trainingClipFrame)
+                {
+                    var reward = clipRewards[nextClipReward++];
+                    visiblePoints[(int)reward.Kind] += reward.Points;
+                }
+            }
             rewardAnimationTime = trainingClipTime = battle.Frames[trainingClipFrame].Time;
             trainingClipEnd = Mathf.Min(trainingClipTime + 3.4f, battle.Duration);
             if (!preparation)
                 ShowTrainingClip();
         }
-        for (int i = 0; i < rewardTotals.Length; i++)
-            rewardTotals[i] += trainer.Counts[i];
+        foreach (var reward in trainer.RewardEvents)
+            rewardTotals[(int)reward.Kind] += reward.Points;
     }
 
     private void ShowTrainingClip()
@@ -267,7 +293,7 @@ public sealed partial class ParamonGame
         {
             var reward = clipRewards[nextClipReward++];
             int i = (int)reward.Kind;
-            visibleCounts[i] += reward.Count;
+            visiblePoints[i] += reward.Points;
             if (lastRewardTick[i] != reward.Tick)
                 lastRewardPoints[i] = 0;
             lastRewardPoints[i] += reward.Points;
@@ -310,8 +336,9 @@ public sealed partial class ParamonGame
 
         Panel(R(28, 126, 698, 565));
         Text(R(52, 140, 185, 50), L.T("dqn.cards"), 27, gold, false, true);
-        Text(R(238, 140, 465, 50), L.T(DraftValid ? "grow.effect" : "grow.empty"), 20,
-             DraftValid ? muted : gold, true, true);
+        bool showHint = Time.unscaledTime < rewardHintUntil;
+        string hint = showHint ? $"grow.hint{rewardHint}" : DraftValid ? "grow.effect" : "grow.empty";
+        Text(R(220, 140, 486, 50), L.T(hint), 20, showHint ? aqua : DraftValid ? muted : gold, true, true);
         for (int i = 0; i < rewardCards.Length; i++)
         {
             float x = 48 + i % 3 * 222;
@@ -322,7 +349,15 @@ public sealed partial class ParamonGame
             Plate(card, points == 0 ? slate : Color.Lerp(slate, accent, .6f), 17, graphite);
             Plate(Inset(card, 3), ink, 14);
             RewardIcon(R(x + 54, y + 2, 106, 106), i);
-            Text(R(x + 8, y + 105, 198, 48), L.T($"dqn.reward{LegacyRewardIds[i]}"), 22, white, true, true);
+            Text(R(x + 8, y + 105, 198, 48), L.T($"grow.reward{i}"), 22, white, true, true);
+            bool selected = showHint && i == rewardHint;
+            Plate(R(x + 171, y + 11, 32, 32), selected ? aqua : slate, 16);
+            Text(R(x + 171, y + 10, 32, 32), "?", 20, selected ? ink : white, true, true);
+            if (Press(R(x, y, 214, 153)))
+            {
+                rewardHint = i;
+                rewardHintUntil = selected ? 0 : Time.unscaledTime + 4;
+            }
             if (Button(R(x + 6, y + 155, 68, 70), "−", slate, 29, points > -5))
                 rewardCards[i]--;
             Text(R(x + 73, y + 152, 68, 65), points.ToString("+0;-0;0"), 33, accent, true, true);
@@ -387,12 +422,14 @@ public sealed partial class ParamonGame
 
     private void RewardIcon(Rect area, int index)
     {
-        if (index == (int)RewardEvent.Block)
-            MoveIcon(area, 1);
+        if (index == (int)RewardEvent.Health)
+            StatIcon(area, 1);
         else
-            StatIcon(area, (RewardEvent)index switch { RewardEvent.Hit => 4, RewardEvent.Miss => 3,
-                                                       RewardEvent.Dodge => 5, RewardEvent.DamageTaken => 1,
-                                                       _ => 7 });
+            MoveIcon(area,
+                     (RewardEvent)index switch { RewardEvent.Attack => 0, RewardEvent.Block => 1,
+                                                 RewardEvent.Dodge => 2, RewardEvent.Approach => 6,
+                                                 RewardEvent.Refill => 4,
+                                                 _ => throw new ArgumentOutOfRangeException(nameof(index)) });
     }
 
     private void TrainingRoster()
@@ -476,8 +513,8 @@ public sealed partial class ParamonGame
                 GUI.color *= new Color(1, 1, 1, .38f);
             RewardIcon(R(x + 38 - size / 2, 763 - size / 2, size, size), i);
             GUI.color = tint;
-            Text(R(x + 75, 730, 96, 65), rewardCards[i] == 0 ? "−" : $"×{visibleCounts[i]}", 23,
-                 rewardCards[i] == 0 ? muted : white, true, true);
+            Text(R(x + 75, 730, 96, 65), rewardCards[i] == 0 ? "−" : visiblePoints[i].ToString("+0.#;-0.#;0"),
+                 21, rewardCards[i] == 0 ? muted : white, true, true);
 
             if (age >= 1.65f)
                 continue;
@@ -486,7 +523,7 @@ public sealed partial class ParamonGame
             Plate(R(x + 5, y, 168, 71), accent, 26, graphite);
             Plate(R(x + 8, y + 3, 162, 65), ink, 23);
             RewardIcon(R(x + 10, y + 3, 65, 65), i);
-            Text(R(x + 75, y, 86, 68), lastRewardPoints[i].ToString("+0;-0"), 39, accent, true, true);
+            Text(R(x + 75, y, 86, 68), lastRewardPoints[i].ToString("+0.##;-0.##"), 31, accent, true, true);
             GUI.color = tint;
         }
     }
@@ -521,7 +558,7 @@ public sealed partial class ParamonGame
         {
             PersonalityTable(R(49, 152, 610, 445), generation.Before, generation.After, L.T("dqn.before"),
                              L.T("dqn.after"));
-            Text(R(689, 148, 450, 52), L.F("dqn.score", generation.Score), 24, gold, true, true);
+            decimal displayedScore = generation.HasRewardPoints ? 0 : (decimal)generation.Score;
             if (generation.Scores?.Length > 1)
                 DrawLearningCurve(R(711, 220, 405, 126), generation.Scores.Length,
                                   index => generation.Scores[index],
@@ -533,13 +570,27 @@ public sealed partial class ParamonGame
                 if (generation.Rewards[i] == 0)
                     continue;
                 float y = 368 + row * 49;
-                int id = generation.Rewards.Length == Dqn.RewardCount ? LegacyRewardIds[i] : i;
-                Text(R(689, y, 300, 44), L.T($"dqn.reward{id}"), 17, white);
-                if (generation.RewardCounts != null)
-                    Text(R(990, y, 159, 44), $"{generation.RewardCounts[i]} × {generation.Rewards[i]:+0;-0}",
-                         18, gold, true);
+                if (generation.HasRewardPoints)
+                {
+                    RewardIcon(R(695, y, 45, 45), i);
+                    Text(R(752, y, 150, 44), L.T($"grow.reward{i}"), 20, white);
+                    Text(R(905, y, 69, 44), generation.Rewards[i].ToString("+0;-0"), 19, muted, true);
+                    // 内訳を足した値と合計が一致するよう、表示するときだけ先に丸める。
+                    decimal points = Math.Round((decimal)generation.RewardPoints[i], 2);
+                    displayedScore += points;
+                    Text(R(984, y, 165, 44), points.ToString("+0.##;-0.##;0"), 22, gold, true);
+                }
+                else
+                {
+                    int id = generation.Rewards.Length == Dqn.RewardCount ? LegacyRewardIds[i] : i;
+                    Text(R(689, y, 300, 44), L.T($"dqn.reward{id}"), 17, white);
+                    if (generation.RewardCounts?.Length == generation.Rewards.Length)
+                        Text(R(990, y, 159, 44),
+                             $"{generation.RewardCounts[i]} × {generation.Rewards[i]:+0;-0}", 18, gold, true);
+                }
                 row++;
             }
+            Text(R(689, 148, 450, 52), L.F("dqn.score", displayedScore), 24, gold, true, true);
         }
         else
         {

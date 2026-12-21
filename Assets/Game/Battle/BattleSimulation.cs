@@ -182,6 +182,7 @@ public static class BattleSimulation
     public const int MaxTicks = 320;
     private const float ArenaLimit = 6;
     private const float MeleeReach = 2.05f;
+    private const float HpPerReward = 10f;
     private const float HurtRadius = 0.48f;
 
     // 実演も本戦と同じ判断を使う。移動中か、攻撃を中断できる時だけ防御に移る。
@@ -353,10 +354,13 @@ public static class BattleSimulation
         var decisions = new List<Decision>();
         var enemyDecisions = new List<Decision>();
         var frames = new List<BattleFrame>(MaxTicks + 1) { Snapshot(0, player, enemy, 0, 0) };
+        bool approached = false;
+        bool refilled = false;
         for (int tick = 1; tick <= MaxTicks; tick++)
         {
             Point playerStart = player.Position;
             Point enemyStart = enemy.Position;
+            int ammoBefore = player.Ammo;
             // 同時にため終わる2人が、互いの予告だけで攻撃を取り消し続けるのを防ぐ。
             bool simultaneous = player.ChargingTogether(enemy);
             float playerThreat = player.Threat(enemyStart, simultaneous);
@@ -382,8 +386,27 @@ public static class BattleSimulation
                                               playerDecision, playerDodge);
             bool enemyMelee = enemy.Advance(playerStart, playerThreat, variance, spread, fatigue,
                                             decision: enemyDecision, agentDodge: enemyDodge);
+            if (trainer != null)
+            {
+                // 相手が近づいた分は含めず、往復や補充の繰り返しにも点を付けない。
+                if (!approached && playerDecision?.Action == AgentAction.Approach &&
+                    (enemyStart - playerStart).Length > MeleeReach &&
+                    (enemyStart - player.Position).Length <= MeleeReach)
+                {
+                    trainer.Earn(tick, RewardEvent.Approach);
+                    approached = true;
+                }
+                if (!refilled && ammoBefore <= MaxAmmo / 2 && player.Ammo > ammoBefore)
+                {
+                    trainer.Earn(tick, RewardEvent.Refill);
+                    refilled = true;
+                }
+            }
             float playerDamage = enemy.Resolve(player, enemyMelee);
+            float hpBefore = enemy.Hp;
             float enemyDamage = player.Resolve(enemy, playerMelee);
+            if (enemy.Hp < hpBefore)
+                trainer?.Earn(tick, RewardEvent.Attack, (hpBefore - enemy.Hp) / HpPerReward);
             if (!learningRules && tick > ExhaustionStart)
             {
                 float exhaustion = 0.45f + (tick - ExhaustionStart) * 0.04f;
@@ -394,6 +417,7 @@ public static class BattleSimulation
             if (player.Hp <= 0 || enemy.Hp <= 0)
                 break;
         }
+        trainer?.Earn(player.Tick, RewardEvent.Health, player.Hp / HpPerReward);
         trainer?.Finish(player.Tick);
         return new BattleResult(frames, player.Stats, enemy.Stats, decisions, enemyDecisions);
     }
@@ -1560,10 +1584,7 @@ public static class BattleSimulation
         {
             Ammo -= cost;
             if (Ammo == 0)
-            {
                 Stats.EnergyDepletions++;
-                trainer?.Earn(Tick, RewardEvent.EnergyDepleted);
-            }
         }
 
         private bool Swing(float variance, float fatigue)
@@ -1644,7 +1665,6 @@ public static class BattleSimulation
             target.Stats.IncomingAttacks++;
             if (!hit)
             {
-                trainer?.Earn(Tick, RewardEvent.Miss);
                 if (evaded)
                 {
                     target.Stats.Dodges++;
@@ -1656,7 +1676,6 @@ public static class BattleSimulation
             if (target.Hidden)
                 return 0;
             Stats.Hits++;
-            trainer?.Earn(Tick, RewardEvent.Hit);
             if (element == BattleElement.Ice)
                 target.iceTicks = model == 7 ? 14 : 7;
             if (target.Action == BattleAction.Guard)
@@ -1665,10 +1684,6 @@ public static class BattleSimulation
                 target.trainer?.Earn(Tick, RewardEvent.Block);
                 damage *= element == BattleElement.Lightning ? (model == 22 ? 0.76f : 0.62f)
                                                              : (target.model == 1 ? 0.18f : 0.32f);
-            }
-            else
-            {
-                target.trainer?.Earn(Tick, RewardEvent.DamageTaken);
             }
             return damage;
         }
