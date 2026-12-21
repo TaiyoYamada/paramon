@@ -24,6 +24,8 @@ public sealed partial class Stage : MonoBehaviour
     bool dress;
     int inspectedSlot = -1;
     bool replay;
+    public static bool DecisionPanel { get; set; }
+    float panelProgress;
     float? battleClock;
     float ActionTime =>
         battleClock.HasValue ? battleClock.Value + (finished ? Time.time - started : 0) : Time.time;
@@ -82,6 +84,8 @@ public sealed partial class Stage : MonoBehaviour
         instance.meeting = false;
         instance.dress = dress;
         instance.replay = replay;
+        DecisionPanel = false;
+        instance.panelProgress = 0;
         instance.battleClock = null;
         instance.lineUp = 1;
         instance.celebration = false;
@@ -789,7 +793,12 @@ public sealed partial class Stage : MonoBehaviour
         const float fieldOfView = 36;
         // 横幅が狭いiPadでも、遠くから向き合うときに翼や尾とスカーフを画角に入れる。
         float radius = Mathf.Max(1.04f, Mathf.Max(actors[0].GroundRadius, actors[1].GroundRadius));
-        float slope = lens.aspect * Mathf.Tan(.5f * fieldOfView * Mathf.Deg2Rad);
+        // 判断を開くときだけ右のパネルを除いた範囲に2体を収める。
+        panelProgress = Mathf.MoveTowards(panelProgress, DecisionPanel && !finished ? 1 : 0,
+                                          Capture.Still ? 1 : Time.unscaledDeltaTime / .2f);
+        float panel = Mathf.SmoothStep(0, 1, panelProgress);
+        float tangent = Mathf.Tan(.5f * fieldOfView * Mathf.Deg2Rad);
+        float slope = Mathf.Lerp(lens.aspect, 780 / ViewHeight, panel) * tangent;
         float minimum = (separation * .5f + radius * Mathf.Sqrt(1 + slope * slope) + .14f) / slope;
         float approach = 1 - Mathf.SmoothStep(0, 1, lineUp);
         distance = Mathf.Max(minimum, distance * (1 - .064f * approach)) + margins.z;
@@ -821,6 +830,7 @@ public sealed partial class Stage : MonoBehaviour
             distance = Mathf.Max(distance, 10.95f * framing);
             focus -= angle * Vector3.up * (distance * .059f / framing);
         }
+        focus += angle * Vector3.right * (panel * 185 / ViewHeight * 2 * distance * tangent);
         var eye = focus + angle * Vector3.back * distance;
         if (settle > 0)
         {

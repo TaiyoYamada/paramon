@@ -86,6 +86,8 @@ public sealed partial class ParamonGame
                 break;
             case Page.Battle:
                 Battle();
+                if (!finishing && !battlePlayback.SkipPending && elapsed > 0)
+                    DecisionView(false);
                 break;
             case Page.Replay:
                 Replay();
