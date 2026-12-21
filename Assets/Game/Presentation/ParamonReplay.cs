@@ -46,7 +46,32 @@ public sealed partial class ParamonGame
     private void Replay()
     {
         CombatHud(replayIndex, replayTime);
-        if (!replayPlaying && Event.current.type == EventType.Repaint)
+        var judgment = DecisionAt(result, replayTime, localSecond);
+        if (judgment != null)
+        {
+            Panel(R(29, 166, 405, 309));
+            Text(R(47, 170, 369, 42), L.F("dqn.decision", judgment.Tick * .1f), 21, white, false, true);
+            for (int i = 0; i < Dqn.ActionCount; i++)
+            {
+                float y = 208 + i * 32;
+                bool legal = (judgment.Mask & (1 << i)) != 0;
+                bool selected = i == (int)judgment.Action;
+                if (selected)
+                    Plate(R(39, y, 385, 31), slate, 8);
+                Text(R(47, y, 160, 31), AgentActionName(i), 18, selected ? gold : white);
+                Text(R(207, y, 107, 31), judgment.Q[i].ToString("0.000"), 18, white, true);
+                Text(R(315, y, 101, 31),
+                     L.T(selected ? "dqn.selected"
+                         : legal  ? "dqn.legal"
+                                  : "dqn.masked"),
+                     17,
+                     selected ? gold
+                     : legal  ? aqua
+                              : muted,
+                     true);
+            }
+        }
+        else if (!latest.Settings.HasBrain && !replayPlaying && Event.current.type == EventType.Repaint)
         {
             // HPの変化は直前の行動によることがある。現在の行動に関係する設定は自分の顔の下に出す。
             var frame = result.Frames[replayIndex];
