@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Paramon.Battle
 {
@@ -71,6 +72,9 @@ public sealed class Dqn
     public float Loss { get; private set; }
     public int[] Counts { get; } = new int[RewardCount];
     public float Score { get; private set; }
+    private readonly List<(int Tick, RewardEvent Kind, int Count, int Points)> rewardEvents =
+        new List<(int Tick, RewardEvent Kind, int Count, int Points)>();
+    public IReadOnlyList<(int Tick, RewardEvent Kind, int Count, int Points)> RewardEvents => rewardEvents;
 
     public Dqn(int seed, int[] rewards, float[] prior = null)
     {
@@ -112,6 +116,7 @@ public sealed class Dqn
     public void Begin(int episode, int total)
     {
         Array.Clear(Counts, 0, Counts.Length);
+        rewardEvents.Clear();
         Score = 0;
         previousState = null;
         float progress = episode / (float)Math.Max(1, total - 1);
@@ -153,6 +158,8 @@ public sealed class Dqn
         Counts[index] += count;
         float points = (float)rewards[index] * count;
         Score += points;
+        if (points != 0)
+            rewardEvents.Add((tick, reward, count, (int)points));
         if (previousState != null && points != 0)
             previousReward += points * Discount(tick - previousTick);
     }

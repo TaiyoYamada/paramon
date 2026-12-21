@@ -214,8 +214,12 @@ internal static class BattleChecks
                 if (decision.Action != AgentAction.Attack || decision.Mask != mask || decision.Tick != 0)
                     throw new InvalidOperationException("選べない行動を学習で選びました。");
                 run.Earn(1, RewardEvent.Hit, 2);
+                run.Earn(1, RewardEvent.Block);
                 run.Earn(2, RewardEvent.EnergyDepleted);
                 run.Finish(3);
+                if (run.RewardEvents.Count != 2 || run.RewardEvents[0] != (1, RewardEvent.Hit, 2, 6) ||
+                    run.RewardEvents[1] != (2, RewardEvent.EnergyDepleted, 1, -2))
+                    throw new InvalidOperationException("表示する報酬の時刻、種類、点数が一致しません。");
                 if (run.Score != 4 || run.Counts[0] != 2 || run.Counts[5] != 1)
                     throw new InvalidOperationException("報酬の内訳と合計が一致しません。");
             }
@@ -280,8 +284,17 @@ internal static class BattleChecks
                 CheckDecisions(match.EnemyDecisions, match.Frames.Count, true);
             else if (match.EnemyDecisions.Count != 0)
                 throw new InvalidOperationException("従来の練習相手にDQNの判断が入りました。");
+            int lastTick = 0;
+            foreach (var reward in trainer.RewardEvents)
+            {
+                if (reward.Tick < lastTick || reward.Tick >= match.Frames.Count ||
+                    reward.Points != rewards[(int)reward.Kind] * reward.Count)
+                    throw new InvalidOperationException("報酬を表示する順序、時刻、配点が不正です。");
+                lastTick = reward.Tick;
+            }
             // 姿を消した相手への近接攻撃は命中にも空振りにもならないため、空振りの差し引きは同型対戦で確かめる。
-            if (trainer.Counts[0] != match.PlayerStats.Hits ||
+            if (trainer.RewardEvents.Sum(item => item.Points) != trainer.Score ||
+                trainer.Counts[0] != match.PlayerStats.Hits ||
                 (mirror && trainer.Counts[1] != match.EnemyStats.IncomingAttacks - match.PlayerStats.Hits) ||
                 trainer.Counts[2] != match.PlayerStats.Dodges ||
                 trainer.Counts[3] != match.PlayerStats.Blocks ||
