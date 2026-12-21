@@ -218,6 +218,7 @@ public sealed partial class ParamonGame : MonoBehaviour
     }
 
     private const int ProfileVersion = 2;
+    private const int WireVersion = 3;
 
     private static Player LoadPlayer()
     {
@@ -619,7 +620,7 @@ public sealed partial class ParamonGame : MonoBehaviour
 
     private string MatchProfileJson()
     {
-        return JsonUtility.ToJson(new MatchProfile { Version = ProfileVersion, Name = player.Name,
+        return JsonUtility.ToJson(new MatchProfile { Version = WireVersion, Name = player.Name,
                                                      Settings = player.Settings, Outfit = player.Outfit });
     }
 
@@ -669,8 +670,8 @@ public sealed partial class ParamonGame : MonoBehaviour
         {
             return null;
         }
-        if (profile?.Settings == null || !profile.Settings.ValidPolicy() ||
-            profile.Version != ProfileVersion || profile.Outfit?.Length != 6)
+        if (profile?.Settings == null || !profile.Settings.ValidPolicy() || profile.Version != WireVersion ||
+            profile.Outfit?.Length != 6)
             return null;
         foreach (int piece in profile.Outfit)
         {
