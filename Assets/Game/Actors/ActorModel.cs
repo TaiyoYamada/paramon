@@ -590,9 +590,8 @@ public sealed class ActorModel : MonoBehaviour
                                                         .18f * Mathf.Sin(phase * .49f);
 
     public void Pose(string action, float phase, float jolt = 0, float sideSign = 1,
-                     float reactionAge = float.PositiveInfinity, float promptFocus = 0,
-                     bool encourage = false, int outfitSlot = -1, float windup = 0, bool closeStrike = false,
-                     float impactAge = float.PositiveInfinity)
+                     float reactionAge = float.PositiveInfinity, bool encourage = false, int outfitSlot = -1,
+                     float windup = 0, bool closeStrike = false, float impactAge = float.PositiveInfinity)
     {
         if (species == TrainingTarget)
         {
@@ -767,8 +766,7 @@ public sealed class ActorModel : MonoBehaviour
             float straighten = HomeGesture(beat, 18.52f, .73f, .64f, 1.21f);
             float adjust = HomeGesture(beat, 4.72f, .65f, .42f, 1.02f) - .7f * straighten;
             float notice = HomeGesture(reactionAge, 0, .115f, .45f, .42f);
-            float attention = Mathf.Max(notice, promptFocus);
-            float idle = 1 - attention;
+            float idle = 1 - notice;
             float anticipation = encourage ? HomeGesture(reactionAge, 0, .13f, .02f, .16f) : 0;
             float nod = encourage ? HomeGesture(reactionAge, .27f, .115f, .015f, .20f) : 0;
             if (encourage)
@@ -793,24 +791,21 @@ public sealed class ActorModel : MonoBehaviour
             tilt = Mathf.Lerp(5, 1.5f, wake) + (3 * checkDeck - 3 * straighten) * idle +
                    9.5f * encouragement - 4 * anticipation;
             lean = 3.8f + (3 * adjust + 2 * listen) * idle - 4 * wave + 2.8f * encouragement;
-            twist = -5 + (13 * followScan - 4 * adjust) * idle - 2 * wave + encouragement - promptFocus;
+            twist = -5 + (13 * followScan - 4 * adjust) * idle - 2 * wave + encouragement;
             look = Mathf.Lerp(12, 1, wake) + (-4 * scan + 8 * checkDeck - 3 * straighten) * idle + 11 * nod -
                    4 * notice;
             headYaw = Mathf.Lerp(8, 19, wake) +
                       (28 * scan - 4 * followScan - 25 * listen - 13 * checkDeck) * idle + 5 * notice +
                       8 * wave;
             headRoll = (5 * scan - 8 * listen + 3 * checkDeck) * idle - 3.5f * wave + 2 * encouragement;
-            headYaw = Mathf.Lerp(headYaw, -8, promptFocus);
-            look = Mathf.Lerp(look, -4.5f, promptFocus);
-            headRoll = Mathf.Lerp(headRoll, .5f, promptFocus);
 
-            earTwitch = (HomeGesture(beat, 6.97f, .079f, .02f, .18f) + .43f * scan) * idle + .38f * attention;
+            earTwitch = (HomeGesture(beat, 6.97f, .079f, .02f, .18f) + .43f * scan) * idle + .38f * notice;
             homeBlink =
                 HomeGesture(beat, 1.42f, .069f, .016f, .116f) + HomeGesture(beat, 4.09f, .068f, .016f, .11f) +
                 HomeGesture(beat, 9.11f, .058f, .031f, .115f) + HomeGesture(beat, 9.41f, .059f, .01f, .086f) +
                 HomeGesture(beat, 14.8f, .09f, .03f, .136f) + HomeGesture(beat, 19.75f, .077f, .013f, .12f) +
                 HomeGesture(beat, 22.17f, .074f, .02f, .12f);
-            homeBlink *= 1 - attention;
+            homeBlink *= idle;
             arms = 5 + 2.5f * breath;
             guard = -23 - 3 * breath;
             spread = 7 + 3 * wave;

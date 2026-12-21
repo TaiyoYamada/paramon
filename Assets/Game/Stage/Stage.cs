@@ -59,8 +59,6 @@ public sealed partial class Stage : MonoBehaviour
     float reacted = -10;
     int outfitReactionSlot = -1;
     bool homeEncouragement;
-    float homePromptFocus;
-    bool promptHeld;
     float ReactionClock => Capture.MotionTime >= 0 ? Capture.MotionTime : Time.time;
     bool cameraReady;
     float atmosphere;
@@ -103,8 +101,6 @@ public sealed partial class Stage : MonoBehaviour
         instance.reacted = -10;
         instance.outfitReactionSlot = -1;
         instance.homeEncouragement = false;
-        instance.homePromptFocus = 0;
-        instance.promptHeld = false;
         instance.Spawn(0, leftModel, outfit);
         instance.Spawn(1, rightModel, otherOutfit ?? new int[6]);
         instance.lens.rect = new Rect(0, 0, 1, 1);
@@ -224,8 +220,6 @@ public sealed partial class Stage : MonoBehaviour
     public static void Turn(float degrees) => instance.turn += degrees;
 
     internal static int RaisedFeet => instance.actors[0].RaisedFeet | (instance.actors[1].RaisedFeet << 4);
-
-    public static void LookAtPrompt(bool pressed) => instance.promptHeld = pressed;
 
     public static bool React(int slot = -1)
     {
@@ -680,13 +674,8 @@ public sealed partial class Stage : MonoBehaviour
                 else if (meeting)
                     actor.Pose("ready", age, sideSign: side == 0 ? 1 : -1);
                 else if (home)
-                {
-                    homePromptFocus = Mathf.MoveTowards(homePromptFocus, promptHeld ? 1 : 0,
-                                                        Time.unscaledDeltaTime / (promptHeld ? .15f : .25f));
                     actor.Pose("home", age, reactionAge: ReactionClock - reacted,
-                               promptFocus: Mathf.SmoothStep(0, 1, homePromptFocus),
                                encourage: homeEncouragement);
-                }
                 else if (dress && preview < 0 && frame == null)
                     actor.Pose("dress", age, reactionAge: ReactionClock - reacted,
                                outfitSlot: outfitReactionSlot);

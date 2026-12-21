@@ -6,7 +6,7 @@ public sealed partial class ParamonGame
 {
     private readonly Texture2D[,] wardrobe = new Texture2D[6, 3];
     private int homeGenerationIndex = -1;
-    private Texture2D moves, balloon, crest, dock, instruments, igniter;
+    private Texture2D moves, crest, dock, instruments, igniter;
 
     private void WearPreview(Rect rect, int slot, int option)
     {
@@ -37,38 +37,6 @@ public sealed partial class ParamonGame
         }
         if (Press(R(346, 85, 395, 602), playSound: false) && Stage.React())
             PlayGear(visorReply);
-
-        Rect prompt = R(827, 121, 343, 111);
-        bool openSettings = Press(prompt);
-        if (Event.current.type == EventType.Repaint)
-        {
-            balloon ??= Resources.Load<Texture2D>("Balloon");
-            bool editing = Down(prompt);
-            Stage.LookAtPrompt(editing);
-            float press = editing ? 5 : 0;
-            var resting = GUI.matrix;
-            float spring = motionScale * HomeSettle(intro, .20f, .18f, spring: true);
-            if (spring != 0)
-            {
-                // 横幅を保つと、弾む間もルビの文字サイズが変わらない。
-                var tip = new Vector3(prompt.x + 5, prompt.y + 79 + press, 0);
-                var scale = new Vector3(1, 1 - .095f * spring, 1);
-                GUI.matrix =
-                    resting * Matrix4x4.TRS(tip, Quaternion.identity, scale) * Matrix4x4.Translate(-tip);
-            }
-            // 影の余白だけを広げて、本体と文字の位置をそろえる。
-            GUI.DrawTexture(R(prompt.x - 33, prompt.y + press - 33, prompt.width + 66, prompt.height + 66),
-                            balloon);
-            Text(R(prompt.x + 42, prompt.y + 6 + press, 286, 41), L.T("rl.ask"), 22, ink, true, true);
-            Text(R(prompt.x + 42, prompt.y + 45 + press, 161, 53),
-                 (player.Settings.HasBrain || player.Settings.Trained) ? L.T("rl.ready") : L.T("rl.initial"),
-                 22, ink, true, true);
-            Rect edit = Key(R(prompt.x + 207, prompt.y + 49 + press, 104, 48), gold, editing);
-            Text(edit, L.T("homeart.edit"), 20, ink, true, true);
-            GUI.matrix = resting;
-        }
-        if (openSettings)
-            Go(Page.Learning);
 
         if (HomeTool(R(38, 195, 186, 190), ButtonIcon.Style, L.T("homeart.outfit"),
                      -12 * motionScale * HomeSettle(intro, .055f, .20f)))

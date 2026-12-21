@@ -56,7 +56,6 @@ atlas_sizes = {
     "Abilities.png": (1600, 1920),
     "Adjusters.png": (1472, 928),
     "Companions.png": (2048, 1024),
-    "Balloon.png": (1728, 768),
     "Conditions.png": (1024, 512),
     "Cartridges.png": (640, 1200),
     "Records.png": (1228, 1152),
