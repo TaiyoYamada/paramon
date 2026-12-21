@@ -10,14 +10,27 @@ public sealed class BattleSettings
 
     // 未学習の旧プロフィールでは null または空配列。対戦中は参照だけに使う。
     public int[] Policy = Array.Empty<int>();
-    public bool Trained => Policy != null && Policy.Length == RewardTraining.StateCount && ValidPolicy();
-    public bool ValidPolicy() => Policy == null || Policy.Length == 0 ||
-                                 (Policy.Length == RewardTraining.StateCount &&
-                                  Array.TrueForAll(Policy, action => action >= 0 &&
-                                                                     action < RewardTraining.ActionCount));
+    public float[] Weights = Array.Empty<float>();
+    public bool HasBrain => Dqn.ValidWeights(Weights);
+    public bool Trained =>
+        Policy != null && Policy.Length == RewardTraining.StateCount && ValidLegacyPolicy();
+    public bool ValidPolicy() => ValidLegacyPolicy() && (Weights == null || Weights.Length == 0 || HasBrain);
+    private bool ValidLegacyPolicy() =>
+        Policy == null || Policy.Length == 0 ||
+        (Policy.Length == RewardTraining.StateCount &&
+         Array.TrueForAll(Policy, action => action >= 0 && action < RewardTraining.ActionCount));
 
     public bool SamePolicy(BattleSettings other)
     {
+        if (HasBrain || other.HasBrain)
+        {
+            if (!HasBrain || !other.HasBrain)
+                return false;
+            for (int i = 0; i < Weights.Length; i++)
+                if (Weights[i] != other.Weights[i])
+                    return false;
+            return true;
+        }
         if (!Trained || !other.Trained)
             return Trained == other.Trained;
         for (int i = 0; i < Policy.Length; i++)
@@ -45,6 +58,7 @@ public sealed class BattleSettings
     {
         var copy = (BattleSettings)MemberwiseClone();
         copy.Policy = Policy == null ? Array.Empty<int>() : (int[])Policy.Clone();
+        copy.Weights = Weights == null ? Array.Empty<float>() : (float[])Weights.Clone();
         return copy;
     }
 
@@ -131,8 +145,10 @@ public sealed class BattleSettings
     internal BattleSettings Normalized()
     {
         BattleSettings settings = Clone();
-        if (!settings.ValidPolicy())
+        if (!settings.ValidLegacyPolicy())
             settings.Policy = Array.Empty<int>();
+        if (!settings.HasBrain)
+            settings.Weights = Array.Empty<float>();
         for (int index = 0; index < ParameterCount; index++)
             settings.SetStep(index, GetStep(index));
         return settings;
@@ -147,13 +163,8 @@ public sealed class RewardTraining
 {
     public const int StateCount = 8;
     public const int ActionCount = 4;
-    public const int Episodes = 96;
-    public const int Rounds = 4;
     public const int HitCap = 8, DefenseCap = 4, HealthyHp = 50, QuickSeconds = 12;
-    public const int Rivals = 3;
-    public const int EvaluationCount = Rounds * Rivals;
-    private static readonly int[] Opponents = { 0, 1, 2 };
-    public static int Opponent(int group) => Opponents[group];
+    private const int Pairs = StateCount * ActionCount;
 
     // 0: 基本、1: 近くで連射、2: 距離を取って回避、3: ガードと早めの回復。
     // 強さや命中率を直接変えず、従来の行動範囲内で選ぶ。
@@ -172,50 +183,87 @@ public sealed class RewardTraining
                                                                        (distance <= 3.4f ? 1 : 0);
 
     [Serializable]
-    public sealed class Score
+    public sealed class Memory
     {
-        public int Wins;
-        public int Hits;
-        public int Dodges;
-        public int Blocks;
-        public int Healthy;
-        public int Quick;
-        public int Points;
+        public long[] Totals = new long[Pairs];
+        public int[] Visits = new int[Pairs];
+        public int[] ByEnemy = new int[BattleSimulation.Enemies.Count];
+        public int Completed;
 
-        internal void Add(BattleResult result, int points)
+        public bool Valid() =>
+            Totals?.Length == Pairs && Visits?.Length == Pairs
+            && ByEnemy?.Length == BattleSimulation.Enemies.Count
+            && Completed > 0 && Array.TrueForAll(Totals, n => n >= 0) &&
+            Array.TrueForAll(Visits, n => n >= 0) && Array.TrueForAll(ByEnemy, n => n >= 0);
+
+        internal Memory Copy() => new Memory { Totals = (long[])Totals.Clone(),
+                                               Visits = (int[])Visits.Clone(),
+                                               ByEnemy = (int[])ByEnemy.Clone(), Completed = Completed };
+    }
+
+    public sealed class Episode
+    {
+        private readonly RewardTraining trainer;
+        private readonly int rival;
+        private readonly Memory memory;
+        private readonly int[] choices = new int[BattleSimulation.MaxTicks];
+        private readonly int[] pointsAtChoice = new int[BattleSimulation.MaxTicks];
+        private uint random;
+        private int count;
+        private bool consumed;
+
+        internal Episode(RewardTraining trainer, int rival, int seed, Memory memory)
         {
-            if (result.Won)
-                Wins++;
-            Hits += result.PlayerStats.Hits;
-            Dodges += result.PlayerStats.Dodges;
-            Blocks += result.PlayerStats.Blocks;
-            if (HealthyWin(result))
-                Healthy++;
-            if (QuickWin(result))
-                Quick++;
-            Points += points;
+            this.trainer = trainer;
+            this.rival = rival;
+            this.memory = memory;
+            random = unchecked((uint)seed * 0x9E3779B9u + (uint)memory.Completed * 31337u + 0x42567893u);
+        }
+
+        public BattleResult Battle { get; internal set; }
+        public int Rival => rival;
+
+        private int Next(int range)
+        {
+            random = unchecked(random * 1664525u + 1013904223u);
+            return (int)(((ulong)random * (uint)range) >> 32);
+        }
+
+        internal int Choose(int state, BattleStats stats)
+        {
+            int rate = 65 - Math.Min(55, 5 * Math.Min(11, memory.Completed));
+            int action = Next(100) < rate ? Next(ActionCount) : Best(memory, state);
+            choices[count] = state * ActionCount + action;
+            pointsAtChoice[count++] = trainer.Points(stats);
+            return action;
+        }
+
+        // 結果の再表示や途中離脱では、値表も作戦も更新しない。
+        public Memory Complete(BattleResult shown, float elapsed)
+        {
+            if (consumed || shown == null || !ReferenceEquals(shown, Battle) || !(elapsed >= Battle.Duration))
+                return null;
+            consumed = true;
+            int reward = trainer.Reward(Battle);
+            var next = memory.Copy();
+            for (int i = 0; i < count; i++)
+            {
+                int pair = choices[i];
+                next.Totals[pair] += reward - pointsAtChoice[i];
+                next.Visits[pair]++;
+            }
+            next.ByEnemy[rival]++;
+            next.Completed++;
+            return next;
         }
     }
 
-    private readonly float[,] values = new float[StateCount, ActionCount];
-    private readonly int[,] visits = new int[StateCount, ActionCount];
-    private readonly int[] choices = new int[BattleSimulation.MaxTicks];
-    private readonly int[] pointsAtChoice = new int[BattleSimulation.MaxTicks];
-    private int count;
-    private uint random = 0x42567893u;
     public int Win { get; }
     public int Hit { get; }
     public int Dodge { get; }
     public int Block { get; }
     public int Healthy { get; }
     public int Quick { get; }
-    public int Completed { get; private set; }
-    public int LastPoints { get; private set; }
-    public int Evaluated { get; private set; }
-    public bool Done => Evaluated == EvaluationCount;
-    public BattleSettings Learned { get; private set; }
-    public Score[] Before { get; } = { new Score(), new Score(), new Score() };
-    public Score[] After { get; } = { new Score(), new Score(), new Score() };
 
     public RewardTraining(int win, int hit, int dodge, int block = 0, int healthy = 0, int quick = 0)
     {
@@ -231,79 +279,56 @@ public sealed class RewardTraining
         Quick = quick;
     }
 
-    private int Best(int state)
+    private static int Best(Memory memory, int state)
     {
         int best = 0;
-        for (int i = 1; i < ActionCount; i++)
-            if (values[state, i] > values[state, best])
+        double score = 0;
+        for (int i = 0; i < ActionCount; i++)
+        {
+            int pair = state * ActionCount + i;
+            double mean = memory.Visits[pair] == 0 ? 0 : (double)memory.Totals[pair] / memory.Visits[pair];
+            if (mean > score)
+            {
                 best = i;
+                score = mean;
+            }
+        }
         return best;
     }
 
-    private int Next(int range)
+    public static BattleSettings Policy(Memory memory)
     {
-        random = unchecked(random * 1664525u + 1013904223u);
-        return (int)(((ulong)random * (uint)range) >> 32);
+        var settings = BattleSettings.Default();
+        if (memory?.Valid() != true)
+            return settings;
+        settings.Policy = new int[StateCount];
+        for (int state = 0; state < StateCount; state++)
+            settings.Policy[state] = Best(memory, state);
+        return settings;
     }
 
-    // Cap event bonuses by battle so repeated low-value contacts cannot score without limit.
+    // 回数の上限はバトル単位。ポイントがつく回数を結果にも表示する。
     private int Points(BattleStats stats) =>
         Hit * Math.Min(stats.Hits, HitCap) + Dodge * Math.Min(stats.Dodges, DefenseCap) +
         Block * Math.Min(stats.Blocks, DefenseCap);
-    private static bool HealthyWin(BattleResult result) => result.Won && result.PlayerHp >= HealthyHp;
-    private static bool QuickWin(BattleResult result) => result.Won && result.Duration <= QuickSeconds;
-    private int Reward(BattleResult result) => Points(result.PlayerStats) + (result.Won ? Win : 0) +
-                                               (HealthyWin(result) ? Healthy : 0) +
-                                               (QuickWin(result) ? Quick : 0);
 
-    internal int Choose(int state, BattleStats stats)
-    {
-        // ε-greedy。戦闘の乱数とは別系列。試す割合を序盤の65%から終盤の約10%に下げる。
-        int action = Next(100) < 65 - 55 * Completed / Episodes ? Next(ActionCount) : Best(state);
-        choices[count] = state * ActionCount + action;
-        pointsAtChoice[count++] = Points(stats);
-        return action;
-    }
+    public int[] Counts(BattleResult result) => new[] { result.Won ? 1 : 0,
+                                                        Math.Min(result.PlayerStats.Hits, HitCap),
+                                                        Math.Min(result.PlayerStats.Dodges, DefenseCap),
+                                                        Math.Min(result.PlayerStats.Blocks, DefenseCap),
+                                                        result.Won && result.PlayerHp >= HealthyHp ? 1 : 0,
+                                                        result.Won && result.Duration <= QuickSeconds ? 1
+                                                                                                      : 0 };
 
-    private void Train()
-    {
-        count = 0;
-        int rival = Opponents[Completed % (Rivals - 1)];
-        var result = BattleSimulation.Practice(rival, 77113 + 31337 * Completed, this);
-        LastPoints = Reward(result);
-        // 毎訪問モンテカルロ法。選択より前に得ていた分を除き、終局までの報酬を平均する。
-        for (int i = 0; i < count; i++)
-        {
-            int state = choices[i] / ActionCount, action = choices[i] % ActionCount;
-            int sample = LastPoints - pointsAtChoice[i];
-            values[state, action] += (sample - values[state, action]) / ++visits[state, action];
-        }
-        if (++Completed != Episodes)
-            return;
-        Learned = BattleSettings.Default();
-        Learned.Policy = new int[StateCount];
-        for (int state = 0; state < StateCount; state++)
-            Learned.Policy[state] = Best(state);
-    }
+    public int Reward(BattleResult result) => Points(result.PlayerStats) + (result.Won ? Win : 0) +
+                                              (result.Won && result.PlayerHp >= HealthyHp ? Healthy : 0) +
+                                              (result.Won && result.Duration <= QuickSeconds ? Quick : 0);
 
-    // 1回の呼び出しで練習1戦か比較1組。評価結果は学習に戻さない。
-    public void Step()
+    public Episode Begin(int enemy, int seed, Memory prior = null)
     {
-        if (Done)
-            return;
-        if (Completed < Episodes)
-        {
-            Train();
-            return;
-        }
-        int group = Evaluated / Rounds;
-        int seed = 524287 + Evaluated * 104729;
-        int enemy = Opponents[group];
-        var before = BattleSimulation.Run(BattleSettings.Default(), enemy, seed);
-        var after = BattleSimulation.Run(Learned, enemy, seed);
-        Before[group].Add(before, Reward(before));
-        After[group].Add(after, Reward(after));
-        Evaluated++;
+        var episode = new Episode(this, enemy, seed, prior?.Valid() == true ? prior.Copy() : new Memory());
+        episode.Battle = BattleSimulation.Practice(enemy, seed, episode);
+        return episode;
     }
 }
 }
