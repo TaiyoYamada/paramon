@@ -1,17 +1,17 @@
-## 概要
-<!-- どんな場面で何に困っていたか、変更後はどうなるかを書いてください。 -->
+## Summary
+<!-- Describe who had what problem in which situation, and what happens after this change. -->
 
-## 関連 Issue
-<!-- 例: Closes #12 -->
+## Related issues
+<!-- Example: Closes #12 -->
 
-## 変更内容
-<!-- 何をどう変えたかを書いてください。画面の変更には、同じ条件で撮った変更前後の画像を添えます。 -->
+## Changes
+<!-- Describe what you changed and how. For screen changes, attach before and after images captured under the same conditions. -->
 
-## 確認したこと
-<!-- 実行したコマンドと結果を書いてください。戦闘の変更には相手、設定、シード、実験結果の場所を、通信の変更には端末と OS を添えます。 -->
+## Verification
+<!-- List the commands you ran and their results. For battle changes, include the opponents, settings, seed, and location of the experiment results. For networking changes, include the devices and OS versions. -->
 
-## 未確認のこと
-<!-- 確かめていない項目があれば書いてください。 -->
+## Not verified
+<!-- List anything you have not checked. -->
 
-## レビューで見てほしい点
-<!-- 特に見てほしい箇所や、迷った判断を書いてください。 -->
+## Review focus
+<!-- Point out the parts you want reviewed closely and the decisions you were unsure about. -->

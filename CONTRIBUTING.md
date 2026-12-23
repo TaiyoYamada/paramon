@@ -8,11 +8,11 @@ Install the tools listed under Requirements in the README.
 
 ## Branches and pull requests
 
-Create a working branch from main, open a pull request, and merge it into main. Do not push directly to main. Name the branch after the kind and subject of the change, such as `feat/battle-history` or `fix/opening-taps`. Write the pull request description by following the pull request template. CI runs only after a merge into main, so run `make verify` locally before you open a pull request.
+Create a working branch from main, open a pull request, and merge it into main. Do not push directly to main. Name the branch after the kind and subject of the change, such as `feat/battle-history` or `fix/opening-taps`. Write issues and pull requests in English, and follow the pull request template for the description. CI runs only after a merge into main, so run `make verify` locally before you open a pull request.
 
 ## Commits
 
-Keep features, fixes, tests, and documentation in separate commits. Follow Conventional Commits and write the description in Japanese, for example `feat: 対戦履歴に設定の差を表示`.
+Keep features, fixes, tests, and documentation in separate commits. Follow Conventional Commits and write the description in English, for example `feat: show setting differences in match history`.
 
 ## Where code goes
 

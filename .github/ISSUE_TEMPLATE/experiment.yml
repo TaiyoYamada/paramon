@@ -1,16 +1,16 @@
-name: 戦闘の調整
-description: 改善したい体験と、変更の効果を確かめる方法を記録する
-labels: ["戦闘の調整"]
+name: Battle tuning
+description: Describe the experience to improve and how to measure the effect of the change
+labels: ["battle tuning"]
 body:
   - type: textarea
     id: goal
     attributes:
-      label: 誰のどの判断を変えたいか
+      label: Whose decision should change, and which decision
     validations:
       required: true
   - type: textarea
     id: experiment
     attributes:
-      label: 比較条件、測定項目、完了条件
+      label: Conditions to compare, metrics, and completion criteria
     validations:
       required: true
