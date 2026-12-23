@@ -2,20 +2,41 @@ name: Verify
 on:
   push:
     branches: [main]
+  pull_request:
 
 permissions:
   contents: read
 
 concurrency:
-  group: verify-main
-  cancel-in-progress: false
+  group: verify-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   verify:
-    runs-on: [self-hosted, macOS, paramon]
+    runs-on: xcode-27
     timeout-minutes: 30
+    env:
+      # イメージの既定は Xcode 27.1 なので、README の版を選ぶ。
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - run: make verify
+      - uses: astral-sh/setup-uv@v10.4.2
+      - name: Install formatters and linters
+        run: |
+          tools="$RUNNER_TEMP/tools"
+          mkdir "$tools"
+          cd "$tools"
+          curl -fsSL --retry 2 -o swiftformat.zip https://github.com/nicklockwood/SwiftFormat/releases/download/0.59.1/swiftformat.zip
+          curl -fsSL --retry 2 -o swiftlint.zip https://github.com/realm/SwiftLint/releases/download/0.65.1/portable_swiftlint.zip
+          shasum -a 256 -c - <<'SUMS'
+          8b6289b608a44e73cd3851c3589dbd7c553f32cc805aa54b3a496ce2b90febe7  swiftformat.zip
+          c1e429b0599cf1b516f369a2d9ec04eaf0e436f3c12b637df8851fa52ff694d0  swiftlint.zip
+          SUMS
+          unzip -q swiftformat.zip swiftformat
+          unzip -q swiftlint.zip swiftlint
+          UV_TOOL_BIN_DIR="$tools" uv tool install clang-format==23.1.2
+          # イメージに入っている別の版の SwiftFormat より先に見つかるようにする。
+          echo "$tools" >> "$GITHUB_PATH"
+      - run: make ci XCODEBUILD=xcodebuild

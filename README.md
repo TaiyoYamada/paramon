@@ -26,8 +26,9 @@ A 3D auto-battler for iPad in which players design rewards and a character learn
 | `make lint` | Check formatting and run static analysis |
 | `make test` | Verify assets, ruby text, battles, and networking |
 | `make verify` | Run lint and tests |
+| `make ci` | Run the same checks as `make verify`, except the battle tests in Unity |
 
-CI runs on a self-hosted Mac on every push to main.
+CI runs `make ci` on a GitHub-hosted macOS runner for every pull request and every push to main. Unity does not run in CI, so run `make verify` locally to test battles.
 
 ## Documentation
 
