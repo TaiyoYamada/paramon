@@ -16,6 +16,7 @@ public sealed partial class ParamonGame
         Settings,
         Players,
         Back,
+        Home,
         PreviousPage,
         NextPage,
         // Playback の左上から右下の順。
@@ -329,6 +330,10 @@ public sealed partial class ParamonGame
                 GUI.color *= foreground;
             if (label.Length == 0)
             {
+                if (symbol == ButtonIcon.Home)
+                    side = content.width * .59f;
+                else if (symbol == ButtonIcon.Back)
+                    side = content.width * .72f;
                 Badge(R(content.center.x - side / 2, content.center.y - side / 2, side, side), symbol.Value);
                 GUI.color = tint;
                 return;
@@ -374,6 +379,22 @@ public sealed partial class ParamonGame
     {
         if (Event.current.type != EventType.Repaint)
             return;
+        if (icon == ButtonIcon.Home)
+        {
+            Vector2 center = rect.center;
+            float unit = rect.width / 10;
+            Vector2 peak = center + Vector2.down * 3.8f * unit;
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Beam(peak, center + new Vector2(4.5f * side, 0) * unit, 1.4f * unit, white);
+                Fill(R(center.x + (side < 0 ? -3.3f : 1) * unit, center.y - 1.5f * unit, 2.3f * unit,
+                       5.1f * unit),
+                     white);
+            }
+            Fill(R(center.x - 2.2f * unit, center.y - 2.6f * unit, 4.4f * unit, 3.6f * unit), white);
+            Fill(R(center.x - unit, center.y - 3.6f * unit, 2 * unit, 1.5f * unit), white);
+            return;
+        }
         if (icon == ButtonIcon.Back || icon == ButtonIcon.PreviousPage || icon == ButtonIcon.NextPage)
         {
             NavigationIcon(rect, icon == ButtonIcon.Back ? 2 : 4, icon == ButtonIcon.PreviousPage);

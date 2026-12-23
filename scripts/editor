@@ -3,7 +3,8 @@ set -eu
 cd "$(dirname "$0")/.."
 mkdir -p Logs
 method=${1:-}
-editor="/Applications/Unity/Hub/Editor/6000.3.29f1/Unity.app/Contents/MacOS/Unity"
+version=$(awk '$1 == "m_EditorVersion:" { print $2; exit }' ProjectSettings/ProjectVersion.txt)
+editor="/Applications/Unity/Hub/Editor/$version/Unity.app/Contents/MacOS/Unity"
 log="Logs/${method:-import}.log"
 set -- -projectPath "$PWD" -batchmode -quit -logFile "$log"
 case "$method" in

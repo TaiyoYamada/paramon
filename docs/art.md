@@ -22,7 +22,7 @@ PM03のパレットは全員共通。主人公の青い外装色は `ActorModel.
 
 ### 音楽
 
-4曲とも16小節で、最後の音の残響を曲の先頭に重ねる。出力先は `Assets/Game/Presentation/Resources`。32 kHz、16ビット、ステレオのWAVにそろえる。ステージと曲の対応は `ParamonGear.ArenaTracks`、ファイル形式と長さの確認は `scripts/verify_assets.py` で行う。
+4曲とも16小節で、最後の音の残響を曲の先頭に重ねる。出力先は `Assets/Game/Presentation/Resources`。32 kHz、16ビット、ステレオのWAVにそろえる。`ParamonGear.cs` の `MusicTracks` に格納庫、空中都市、軌道ラボ、光の滝の順で曲を並べる。ファイル形式と長さは `scripts/verify_assets.py` で確認する。
 
 ### ホームとアプリアイコン
 
@@ -76,8 +76,6 @@ Unityの [TextureImporter](https://docs.unity3d.com/6000.3/Documentation/ScriptR
 
 ## UIの画像と出力サイズ
 
-ホームの吹き出しは操作できる範囲が360×120で、周囲の影のために各辺に36ずつ余白を取る。余白のうち外側24で影を透明にする。Blenderで4倍の1728×768として出力し、文字とタップ範囲は本体の位置を使う。
-
 画像を画面上で小さく描くとき、縮小用の画像がないとロゴや行動アイコンの輪郭に階段が出る。UIのミップマップは、整備室の背景を除いて残す。顔と装備の画像、キー、ナビゲーションには個別のインポート設定を使う。これを保ちながら圧縮するため、固定の枠に描く画像は[縦横を近い2の累乗に合わせる](https://docs.unity3d.com/6000.3/Documentation/ScriptReference/TextureImporterNPOTScale.html)。リプレイの卓ときせかえの部位カードは、大きいiPadでも奥行や細い縫い目を残すため上の寸法にそろえる。キー・見出し・ロゴは描画時に画像の縦横比を使うため元の寸法を維持する。
 
 `scripts/editor Mac` の実行後、`Logs/Mac.log` の `Used Assets` にUnityが出力した概算値を集計できる。差を比べるときは、最初のログを別名で保存し、次の書き出しの後に次のように渡す。
@@ -98,7 +96,7 @@ experiments/.venv/bin/python scripts/texture_report.py Logs/before.log Logs/Mac.
 
 左側の「きせかえ」と「対戦成績」は `Dock.png` の台座に `Instruments.png` のジャケットと手帳を重ねる。台座の上段は通常、下段は押下。216角の台座の中央に絵と名前を置き、押したときは両方を7ポイント下げる。主ボタンは `Igniter.png` の左半分が通常、右半分が押下で、文字と矢印をUnityで重ねる。
 
-`Navigation.png` は左から音あり、消音、戻る、明るいボタンの進む矢印、暗いボタンの進む矢印。特に対戦成績で相手とシードを比べるボタンは小さいため、白い矢印を使っている。
+`Navigation.png` は左から音あり、消音、戻る、明るいボタンの進む矢印、暗いボタンの進む矢印。
 
 ## 30体のモデルと撮影
 

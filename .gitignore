@@ -14,6 +14,12 @@ __pycache__/
 .swiftpm/
 *.xcuserstate
 
+# Unity が初回に生成する Package Manager の画面設定。
+/ProjectSettings/PackageManagerSettings.asset
+
+# 途中の実験結果。記録として残す run だけを git add -f で加える。
+/experiments/results/runs/
+
 # Blender で UI の画像と舞台の遠景を作るスクリプト。手元だけに置く。
 /scripts/render_*.py
 /scripts/icon_*.py

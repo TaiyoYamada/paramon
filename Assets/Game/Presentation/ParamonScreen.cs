@@ -1,5 +1,3 @@
-using System;
-using Paramon.Battle;
 using UnityEngine;
 
 namespace Paramon.Presentation
@@ -25,10 +23,10 @@ public sealed partial class ParamonGame
         var full = R(-safe.x / scale - (safe.width / scale - Width) * .5f,
                      -(Screen.height - safe.yMax) / scale - (safe.height / scale - Height) * .5f,
                      Screen.width / scale, Screen.height / scale);
-        bool garage = page is Page.Learning or Page.Options or Page.Terms or Page.Privacy ||
-                      page == Page.Presets || page is Page.History or Page.Timeline ||
-                      (page == Page.Multiplayer && !inRoom) || page == Page.Batch ||
-                      page == Page.BatchResult || page == Page.Conditions;
+        bool garage = page == Page.Learning && trainer == null ||
+                      page is Page.Options or Page.Terms or Page.Privacy || page == Page.Presets ||
+                      page is Page.History or Page.Timeline || (page == Page.Multiplayer && !inRoom) ||
+                      page == Page.Batch || page == Page.BatchResult || page == Page.BattleMode;
         if (Event.current.type == EventType.Repaint)
         {
             if (garage)
@@ -54,8 +52,11 @@ public sealed partial class ParamonGame
                                   _ => Vector3.down * 24 };
                 GUI.matrix *= Matrix4x4.Translate(origin * slide);
             }
-            if (page != Page.Battle && page != Page.Result && page != Page.Replay)
-                Header();
+            if (Navigation())
+            {
+                GUI.matrix = previous;
+                return;
+            }
             switch (page)
             {
             case Page.Options:
@@ -77,11 +78,16 @@ public sealed partial class ParamonGame
             case Page.Showcase:
                 Showcase();
                 break;
+            case Page.BattleMode:
+                BattleMode();
+                break;
             case Page.Enemies:
                 Enemies();
                 break;
             case Page.Battle:
                 Battle();
+                if (!finishing && !battlePlayback.SkipPending && elapsed > 0)
+                    DecisionView(false);
                 break;
             case Page.Replay:
                 Replay();
@@ -103,9 +109,6 @@ public sealed partial class ParamonGame
                 break;
             case Page.Batch:
                 Batch();
-                break;
-            case Page.Conditions:
-                Conditions();
                 break;
             case Page.BatchResult:
                 BatchResult();
@@ -146,7 +149,7 @@ public sealed partial class ParamonGame
     private void Text(Rect rect, string value, int size = 28, Color? color = null, bool center = false,
                       bool bold = false) => RubyText.Draw(rect, value, size, color ?? white, center, bold);
 
-    private void Header()
+    private bool Navigation()
     {
         string title;
         switch (page)
@@ -164,16 +167,33 @@ public sealed partial class ParamonGame
             title = L.T("homeart.outfit");
             break;
         case Page.Learning:
+            title = trainer != null             ? L.T("grow.training")
+                    : viewedGeneration.HasValue ? L.T("dqn.generations")
+                    : editTrainingRoster        ? L.T("dqn.rival")
+                                                : L.T("dqn.design");
+            break;
         case Page.Settings:
             title = L.T("batch.tune");
             break;
         case Page.Showcase:
             title = GameCopy.EnemyName(enemy);
             break;
+        case Page.BattleMode:
+            title = L.T("dqn.fight");
+            break;
         case Page.Enemies:
             title = L.T("screen.pick_a_rival");
             break;
 
+        case Page.Battle:
+            title = L.T("rl.last");
+            break;
+        case Page.Result:
+            title = L.T("match.battle_results");
+            break;
+        case Page.Replay:
+            title = L.T("replay.replay");
+            break;
         case Page.Timeline:
             title = L.T("timeline.title");
             break;
@@ -186,9 +206,6 @@ public sealed partial class ParamonGame
         case Page.Batch:
             title = L.T("match.batch");
             break;
-        case Page.Conditions:
-            title = L.T("batch.battle_setup");
-            break;
         case Page.BatchResult:
             title = L.T("screen.batch_results");
             break;
@@ -197,37 +214,36 @@ public sealed partial class ParamonGame
             break;
         }
 
-        float available = page == Page.History ? 353 : page == Page.Enemies ? 382 : 486;
-        float width = Mathf.Min(available, 212 + RubyText.TitleWidth(title, 35));
-        Strip(R(23, 18, width, 88), header, R(0, 0, 1, 1), .30f, .10f);
-        Text(R(175, 26, width - 202, 61), title, 35, white, false, true);
-        var back = R(25, 26, 102, 81);
-        if (Button(back, "", null, 24))
+        bool compact = page is Page.Battle or Page.Replay;
+        float y = compact ? 5 : 21;
+        float height = compact ? 67 : 84;
+        float side = compact ? 68 : 82;
+        float available = page == Page.History ? 348 : page == Page.Enemies ? 378 : compact ? 452 : 480;
+        int size = compact ? 25 : 31;
+        float space = available - 2 * side;
+        while (size > 18 && RubyText.TitleWidth(title, size) + 24 > space)
+            size--;
+        float titleWidth = Mathf.Clamp(RubyText.TitleWidth(title, size) + 36, 134, space);
+        float homeX = 28 + side + titleWidth;
+        // 端の飾りを切り、左右のキーの下まで無地の部分を伸ばす。
+        Strip(R(28 + side - 24, y + 3, titleWidth + 48, height - 9), header, R(.33f, 0, .45f, 1), .04f, .04f);
+        Text(R(28 + side, y, titleWidth, height - 14), title, size, white, true, true);
+        if (page == Page.BattleMode)
         {
-            if (page == Page.Multiplayer)
-                LeaveMultiplayer();
-            else if (page is Page.Terms or Page.Privacy)
-                Go(Page.Options);
-            else if (page == Page.Timeline)
-                Go(Page.History);
-            else if (page == Page.History)
-                Go(returnFromHistory);
-            else if (page == Page.Conditions)
-                Go(returnFromConditions);
-            else if (page == Page.Showcase)
-                Go(Page.Enemies);
-            else if (page == Page.Enemies)
-                Go(returnFromEnemies);
-            else if (page == Page.Presets)
-                Go(Page.Learning);
-            else if (page == Page.BatchResult)
-                Go(Page.Batch);
-            else if (page == Page.Batch)
-                Go(returnFromBatch);
-            else
-                Go(Page.Home);
+            Plate(R(767, 28, 405, 68), ink, 16);
+            Text(R(777, 28, 385, 66), L.T("rl.frozen"), 22, aqua, true, true);
         }
-        NavigationIcon(R(50, 37 + (Down(back) ? 5 : 0), 51, 51), 2);
+        if (Button(R(28, y, side, height), "", symbol: ButtonIcon.Back))
+        {
+            Back();
+            return true;
+        }
+        if (Button(R(homeX, y, side, height), "", symbol: ButtonIcon.Home))
+        {
+            Go(Page.Home);
+            return true;
+        }
+        return false;
     }
 }
 }

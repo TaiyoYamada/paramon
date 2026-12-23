@@ -17,9 +17,16 @@ public sealed class BattleComparison
         A = a;
         // 片方が決着した後は、同じ時刻の行動を比べられない。
         int common = Math.Min(b.Frames.Count, a.Frames.Count);
+        int decisionA = 0, decisionB = 0;
+        AgentAction? actionA = null, actionB = null;
         for (int tick = 0; tick < common; tick++)
         {
-            if (a.Frames[tick].PlayerAction == b.Frames[tick].PlayerAction)
+            if (decisionA < a.Decisions.Count && a.Decisions[decisionA].Tick == tick)
+                actionA = a.Decisions[decisionA++].Action;
+            if (decisionB < b.Decisions.Count && b.Decisions[decisionB].Tick == tick)
+                actionB = b.Decisions[decisionB++].Action;
+            if (a.Frames[tick].PlayerAction == b.Frames[tick].PlayerAction &&
+                (!actionA.HasValue || !actionB.HasValue || actionA == actionB))
                 continue;
             FirstDifference = tick;
             break;

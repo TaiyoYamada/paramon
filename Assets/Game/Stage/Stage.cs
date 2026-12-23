@@ -24,6 +24,8 @@ public sealed partial class Stage : MonoBehaviour
     bool dress;
     int inspectedSlot = -1;
     bool replay;
+    public static bool DecisionPanel { get; set; }
+    float panelProgress;
     float? battleClock;
     float ActionTime =>
         battleClock.HasValue ? battleClock.Value + (finished ? Time.time - started : 0) : Time.time;
@@ -31,7 +33,8 @@ public sealed partial class Stage : MonoBehaviour
     float awardLead;
     Vector3 awardOrigin;
     Quaternion awardRotation;
-    bool compareResults;
+    public static bool CompareResults { get; set; }
+    float comparisonAmount;
     int outcome;
     GameObject ribbons;
     Material foil;
@@ -59,8 +62,6 @@ public sealed partial class Stage : MonoBehaviour
     float reacted = -10;
     int outfitReactionSlot = -1;
     bool homeEncouragement;
-    float homePromptFocus;
-    bool promptHeld;
     float ReactionClock => Capture.MotionTime >= 0 ? Capture.MotionTime : Time.time;
     bool cameraReady;
     float atmosphere;
@@ -74,7 +75,7 @@ public sealed partial class Stage : MonoBehaviour
         instance.gameObject.SetActive(true);
         instance.landscape.Select(arena, home || dress);
         instance.LightStage(home || dress, arena);
-        if (home || (dress && !instance.dress) || showcase != instance.showcase)
+        if (home || selection || (dress && !instance.dress) || showcase != instance.showcase)
             instance.cameraReady = false;
         if (!dress)
             instance.inspectedSlot = -1;
@@ -83,6 +84,8 @@ public sealed partial class Stage : MonoBehaviour
         instance.meeting = false;
         instance.dress = dress;
         instance.replay = replay;
+        DecisionPanel = false;
+        instance.panelProgress = 0;
         instance.battleClock = null;
         instance.lineUp = 1;
         instance.celebration = false;
@@ -103,8 +106,6 @@ public sealed partial class Stage : MonoBehaviour
         instance.reacted = -10;
         instance.outfitReactionSlot = -1;
         instance.homeEncouragement = false;
-        instance.homePromptFocus = 0;
-        instance.promptHeld = false;
         instance.Spawn(0, leftModel, outfit);
         instance.Spawn(1, rightModel, otherOutfit ?? new int[6]);
         instance.lens.rect = new Rect(0, 0, 1, 1);
@@ -128,7 +129,8 @@ public sealed partial class Stage : MonoBehaviour
             stage.awardRotation = Quaternion.identity;
         }
         stage.celebration = true;
-        stage.compareResults = compare;
+        CompareResults = compare;
+        stage.comparisonAmount = compare ? 1 : 0;
         stage.outcome = outcome;
         stage.cameraReady = false;
         if (outcome <= 0)
@@ -224,8 +226,6 @@ public sealed partial class Stage : MonoBehaviour
     public static void Turn(float degrees) => instance.turn += degrees;
 
     internal static int RaisedFeet => instance.actors[0].RaisedFeet | (instance.actors[1].RaisedFeet << 4);
-
-    public static void LookAtPrompt(bool pressed) => instance.promptHeld = pressed;
 
     public static bool React(int slot = -1)
     {
@@ -555,8 +555,8 @@ public sealed partial class Stage : MonoBehaviour
 
     void PresentResult(float age)
     {
-        float comparison = !compareResults ? 0 : awardLead > 0 ? Mathf.SmoothStep(0, 1, age / .36f) : 1;
-        var view = AwardView(age, comparison);
+        comparisonAmount = Mathf.MoveTowards(comparisonAmount, CompareResults ? 1 : 0, Time.deltaTime / .27f);
+        var view = AwardView(age, Mathf.SmoothStep(0, 1, comparisonAmount));
         actors[0].transform.SetPositionAndRotation(awardOrigin, awardRotation * Quaternion.Euler(0, 168, 0));
         Aim(view.Eye, view.Focus, 32);
         if (outcome <= 0)
@@ -610,20 +610,21 @@ public sealed partial class Stage : MonoBehaviour
             motion = Mathf.Clamp01((ActionTime - frameStarted) / motionDuration);
             Follow(age, motion);
         }
+        else if (selection)
+        {
+            // 広角だと手前の拳や鼻先が大きく写るため、選択画面の名札と一覧の間に引いて収める。
+            float distance = ViewHeight / (2 * 115 * Mathf.Tan(18 * Mathf.Deg2Rad));
+            actors[0].transform.SetPositionAndRotation(Vector3.left * 1.45f, Quaternion.Euler(0, 133, 0));
+            float offset = 1.15f + .35f * actors[1].DisplayOffset;
+            actors[1].transform.SetPositionAndRotation(Vector3.right * offset,
+                                                       Quaternion.Euler(0, actors[1].DisplayYaw, 0));
+            Aim(new Vector3(2.10f, 1.50f, -distance), new Vector3(2.10f, .19f, 0), 36);
+        }
         else if (actors[1])
         {
-            actors[0].transform.SetPositionAndRotation(Vector3.left * (selection ? 1.32f : 1.29f),
-                                                       Quaternion.Euler(0, 133, 0));
-            float enemyOffset = selection ? actors[1].DisplayOffset : .58f;
-            actors[1].transform.SetPositionAndRotation(
-                Vector3.right * enemyOffset, Quaternion.Euler(0, selection ? actors[1].DisplayYaw : 227, 0));
-            if (selection)
-            {
-                float distance = ViewHeight / (2 * 134 * Mathf.Tan(24 * Mathf.Deg2Rad));
-                Aim(new Vector3(1.81f, 1.75f, -distance), new Vector3(1.81f, .19f, 0), 48);
-            }
-            else
-                Aim(new Vector3(0, 1.70f, -7.0f), new Vector3(0, 1.02f, 0), 34);
+            actors[0].transform.SetPositionAndRotation(Vector3.left * 1.29f, Quaternion.Euler(0, 133, 0));
+            actors[1].transform.SetPositionAndRotation(Vector3.right * .58f, Quaternion.Euler(0, 227, 0));
+            Aim(new Vector3(0, 1.70f, -7.0f), new Vector3(0, 1.02f, 0), 34);
         }
         else
         {
@@ -680,13 +681,8 @@ public sealed partial class Stage : MonoBehaviour
                 else if (meeting)
                     actor.Pose("ready", age, sideSign: side == 0 ? 1 : -1);
                 else if (home)
-                {
-                    homePromptFocus = Mathf.MoveTowards(homePromptFocus, promptHeld ? 1 : 0,
-                                                        Time.unscaledDeltaTime / (promptHeld ? .15f : .25f));
                     actor.Pose("home", age, reactionAge: ReactionClock - reacted,
-                               promptFocus: Mathf.SmoothStep(0, 1, homePromptFocus),
                                encourage: homeEncouragement);
-                }
                 else if (dress && preview < 0 && frame == null)
                     actor.Pose("dress", age, reactionAge: ReactionClock - reacted,
                                outfitSlot: outfitReactionSlot);
@@ -797,7 +793,12 @@ public sealed partial class Stage : MonoBehaviour
         const float fieldOfView = 36;
         // 横幅が狭いiPadでも、遠くから向き合うときに翼や尾とスカーフを画角に入れる。
         float radius = Mathf.Max(1.04f, Mathf.Max(actors[0].GroundRadius, actors[1].GroundRadius));
-        float slope = lens.aspect * Mathf.Tan(.5f * fieldOfView * Mathf.Deg2Rad);
+        // 判断を開くときだけ右のパネルを除いた範囲に2体を収める。
+        panelProgress = Mathf.MoveTowards(panelProgress, DecisionPanel && !finished ? 1 : 0,
+                                          Capture.Still ? 1 : Time.unscaledDeltaTime / .2f);
+        float panel = Mathf.SmoothStep(0, 1, panelProgress);
+        float tangent = Mathf.Tan(.5f * fieldOfView * Mathf.Deg2Rad);
+        float slope = Mathf.Lerp(lens.aspect, 780 / ViewHeight, panel) * tangent;
         float minimum = (separation * .5f + radius * Mathf.Sqrt(1 + slope * slope) + .14f) / slope;
         float approach = 1 - Mathf.SmoothStep(0, 1, lineUp);
         distance = Mathf.Max(minimum, distance * (1 - .064f * approach)) + margins.z;
@@ -829,6 +830,7 @@ public sealed partial class Stage : MonoBehaviour
             distance = Mathf.Max(distance, 10.95f * framing);
             focus -= angle * Vector3.up * (distance * .059f / framing);
         }
+        focus += angle * Vector3.right * (panel * 185 / ViewHeight * 2 * distance * tangent);
         var eye = focus + angle * Vector3.back * distance;
         if (settle > 0)
         {

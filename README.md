@@ -4,7 +4,7 @@ A 3D auto-battler for iPad in which players design rewards and a character learn
 
 ## Requirements
 
-- Unity 6000.3.29f1 with iOS Build Support
+- The Unity version specified in [ProjectVersion.txt](ProjectSettings/ProjectVersion.txt), with iOS Build Support
 - Xcode 27.2
 - uv, Python 3, clang-format 23.1.2, SwiftFormat 0.59.1, SwiftLint 0.65.1, xcb
 
@@ -26,8 +26,9 @@ A 3D auto-battler for iPad in which players design rewards and a character learn
 | `make lint` | Check formatting and run static analysis |
 | `make test` | Verify assets, ruby text, battles, and networking |
 | `make verify` | Run lint and tests |
+| `make ci` | Run the same checks as `make verify`, except the battle tests in Unity |
 
-CI runs on a self-hosted Mac on every push to main.
+CI runs `make ci` on a GitHub-hosted macOS runner for every pull request and every push to main. Unity does not run in CI, so run `make verify` locally to test battles.
 
 ## Documentation
 

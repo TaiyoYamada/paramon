@@ -1,18 +1,18 @@
-name: 不具合
-description: 戦闘、画面、通信で起きた不具合を記録する
-title: "[不具合] "
-labels: ["不具合"]
+name: Bug
+description: Report a bug in battles, screens, or networking
+title: "[Bug] "
+labels: ["bug"]
 body:
   - type: textarea
     id: observed
     attributes:
-      label: 起きたことと期待した動作
+      label: What happened and what you expected
     validations:
       required: true
   - type: textarea
     id: reproduce
     attributes:
-      label: 再現手順
-      description: 対戦相手、設定値、シード、端末、OS、ビルドを記入してください。
+      label: Steps to reproduce
+      description: Include the opponent, settings, seed, device, OS, and build.
     validations:
       required: true

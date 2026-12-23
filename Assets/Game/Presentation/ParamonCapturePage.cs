@@ -25,15 +25,9 @@ public sealed partial class ParamonGame
         capture = true;
         player = new Player();
         notebook = new Notebook();
+        ResetDraft();
         playerName = player.Name;
         enemy = 1;
-        if (requestedPage.StartsWith("Prompt") && int.TryParse(requestedPage.Substring(6), out int prompt) &&
-            prompt >= 1 && prompt <= GameCopy.Settings.Length)
-        {
-            setting = prompt - 1;
-            Go(Page.Home);
-            return;
-        }
         bool inspect = requestedPage.StartsWith("Inspect");
         if ((inspect || requestedPage.StartsWith("Clothes")) &&
             int.TryParse(requestedPage.Substring(7), out int slot) && slot >= 1 &&
@@ -146,31 +140,75 @@ public sealed partial class ParamonGame
             player.Settings.SetStep(5, 8);
             Go(Page.Settings);
             break;
+        case "TrainingRoster":
+            Go(Page.Learning);
+            editTrainingRoster = true;
+            rosterDraft[0] = rosterDraft[2] = rosterDraft[8] = true;
+            break;
         case "Settings":
         case "Learning":
         case "LearningProgress":
         case "LearningResults":
         case "LearningPolicy":
         case "LearningRedesign":
-            ResetDraft();
             Go(Page.Learning);
-            if (requestedPage != "Learning" && requestedPage != "Settings")
+            int[] sampleRewards = { 3, 1, 2, 2, 1, 1 };
+            sampleRewards.CopyTo(rewardCards, 0);
+            if (requestedPage == "LearningProgress")
             {
-                StartLearning();
-                while (training != null && (requestedPage != "LearningProgress" ||
-                                            training.Completed < RewardTraining.Episodes / 2))
-                    AdvanceLearning();
-                if (requestedPage == "LearningPolicy")
-                    showingPolicy = true;
+                StartPractice(InitialBrainSeed);
+                while (completedTraining < 24)
+                    UpdateTraining(preparation: true);
+                ShowTrainingClip();
+                motionStart = trainingClipTime + 1.5f;
+                DisplayTrainingClip(motionStart);
+            }
+            else if (requestedPage == "LearningResults" || requestedPage == "LearningPolicy" ||
+                     requestedPage == "LearningRedesign")
+            {
+                CaptureGeneration();
+                generationDetails = requestedPage == "LearningPolicy";
                 if (requestedPage == "LearningRedesign")
                     Redesign();
             }
             break;
-        case "SeedMode":
-        case "RandomMode":
-            randomSeed = requestedPage == "RandomMode";
-            Go(Page.Enemies);
-            Go(Page.Conditions);
+        case "HomePersonality":
+            CaptureGeneration();
+            Go(Page.Home);
+            break;
+        case "DqnHistory":
+            CaptureGeneration();
+            StartSolo(FixedSeed(enemy));
+            SaveResult();
+            rewardCards[(int)RewardEvent.Block] = 4;
+            CaptureGeneration();
+            StartSolo(FixedSeed(enemy));
+            SaveResult();
+            Go(Page.History);
+            break;
+        case "DqnBattle":
+        case "DqnReplay":
+            CaptureGeneration();
+            StartSolo(FixedSeed(enemy));
+            int tick = result.Decisions[result.Decisions.Count / 2].Tick;
+            if (requestedPage == "DqnBattle")
+            {
+                frameIndex = tick;
+                elapsed = result.Frames[tick].Time;
+                Stage.Display(result.Frames, tick, localSecond, elapsed, true);
+                motionStart = elapsed;
+            }
+            else
+            {
+                Go(Page.Result);
+                Go(Page.Replay);
+                SeekReplay(tick);
+                motionStart = replayTime;
+            }
+            Stage.DecisionPanel = true;
+            break;
+        case "BattleMode":
+            Go(Page.BattleMode);
             break;
         case "Flow":
             arena = 2;
@@ -478,7 +516,6 @@ public sealed partial class ParamonGame
         case "BatchAll":
         case "BatchChanged":
         case "BatchUnchanged":
-        case "CompareSeeds":
         case "BatchHistory":
         case "BatchHealth":
             batchEnemies[0] = true;
@@ -497,14 +534,9 @@ public sealed partial class ParamonGame
                 if (requestedPage == "BatchSeveral")
                     player.Settings.SetStep(0, 1);
                 RunBatch();
-                batchChangedOnly = requestedPage is "BatchChanged" or "BatchUnchanged";
+                batchChangedOnly = requestedPage is "BatchChanged" or("BatchUnchan" + "ged");
                 if (requestedPage == "BatchHistory")
                     OpenBatchHistory();
-                if (requestedPage == "CompareSeeds")
-                {
-                    Go(Page.History);
-                    Go(Page.Conditions);
-                }
                 if (requestedPage == "BatchHealth")
                     batchMetric = 1;
             }
@@ -573,6 +605,13 @@ public sealed partial class ParamonGame
                 Key(R(x + 250, y, 277, 86), colors[row], down, row < 6);
             }
         }
+    }
+
+    private void CaptureGeneration()
+    {
+        StartPractice(InitialBrainSeed);
+        while (trainer != null)
+            UpdateTraining(preparation: true);
     }
 
     private void CaptureReplay(string moment, bool motion)

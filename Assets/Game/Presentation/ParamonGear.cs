@@ -10,11 +10,12 @@ public sealed partial class ParamonGame
     private const float LandingDuckGain = .35f;
     private const float MusicDuckHold = .14f;
     private const float MusicDuckRelease = .24f;
-    private AudioSource bayTheme, matchTheme;
-    private static readonly string[] ArenaTracks = { "MatchTheme", "OrbitTheme", "FallsTheme" };
+    private static readonly string[] MusicTracks = { "BayTheme", "MatchTheme", "OrbitTheme", "FallsTheme" };
+    private readonly AudioSource[] musicSources = new AudioSource[MusicTracks.Length];
+    private readonly float[] musicGains = new float[MusicTracks.Length];
+    private readonly bool[] musicStarted = new bool[MusicTracks.Length];
+    private bool musicSuspended;
     private AudioSource landingSource;
-    private float bayThemeLevel;
-    private float matchThemeLevel;
     private float lastPrioritySoundAt = float.NegativeInfinity;
     private AudioClip ignition, visorReply, latch, release;
     private readonly AudioClip[] sole = new AudioClip[2];
@@ -25,9 +26,15 @@ public sealed partial class ParamonGame
 
     private void LoadGearSounds()
     {
-        bayTheme = Loop();
-        bayTheme.clip = Resources.Load<AudioClip>("BayTheme");
-        matchTheme = Loop();
+        for (int i = 0; i < MusicTracks.Length; i++)
+        {
+            var source = gameObject.AddComponent<AudioSource>();
+            source.playOnAwake = false;
+            source.loop = true;
+            source.volume = 0;
+            source.clip = Resources.Load<AudioClip>(MusicTracks[i]);
+            musicSources[i] = source;
+        }
         landingSource = gameObject.AddComponent<AudioSource>();
         landingSource.playOnAwake = false;
         var startup = SoundBuffer(.92f);
@@ -71,13 +78,20 @@ public sealed partial class ParamonGame
         }
     }
 
-    private AudioSource Loop()
+    private void SetMusicSuspended(bool suspended)
     {
-        var source = gameObject.AddComponent<AudioSource>();
-        source.playOnAwake = false;
-        source.loop = true;
-        source.volume = 0;
-        return source;
+        if (capture || musicSuspended == suspended)
+            return;
+        musicSuspended = suspended;
+        for (int i = 0; i < musicSources.Length; i++)
+        {
+            if (musicGains[i] == 0)
+                continue;
+            if (suspended)
+                musicSources[i].Pause();
+            else
+                musicSources[i].UnPause();
+        }
     }
 
     private float MixClock => capture ? Capture.MotionTime : Time.unscaledTime;
@@ -90,31 +104,44 @@ public sealed partial class ParamonGame
         if (meter.mute || lastSoundResult != result || now < lastPrioritySoundAt)
             lastPrioritySoundAt = float.NegativeInfinity;
 
-        // 数値を比べるときは静かにし、実演の弾と目盛りの音を残す。
-        bool lobby = page is Page.Options or Page.Terms or Page.Privacy || page == Page.Home ||
-                     page == Page.Dress || page == Page.Enemies || page == Page.Showcase;
-        bool fighting = page == Page.Battle && !finishing;
+        bool battleMusic = page is Page.Battle or Page.Replay;
+        int currentTrack = battleMusic ? latest.Arena + 1 : 0;
         float bayTarget = PlayingMovePreview && effectLevel > 0 ? .21f * MusicDuckGain : .21f;
         float duckAge = now - lastPrioritySoundAt;
         float recovery = Mathf.SmoothStep(0, 1, (duckAge - MusicDuckHold) / MusicDuckRelease);
-        Fade(bayTheme, lobby ? bayTarget : 0, ref bayThemeLevel);
-        Fade(matchTheme, fighting ? .235f : 0, ref matchThemeLevel, Mathf.Lerp(MusicDuckGain, 1, recovery));
+
+        if (!musicSuspended)
+        {
+            float delta = capture ? 1f / 60 : Time.unscaledDeltaTime;
+            for (int i = 0; i < musicSources.Length; i++)
+            {
+                var source = musicSources[i];
+                float target = i == currentTrack ? (i == 0 ? bayTarget : .235f) : 0;
+                float duck = i == 0 ? 1 : Mathf.Lerp(MusicDuckGain, 1, recovery);
+                float previousGain = musicGains[i];
+                musicGains[i] = Mathf.MoveTowards(previousGain, target, delta * (target > 0 ? .32f : .68f));
+                source.volume = musicGains[i] * duck * Gains[musicLevel];
+                source.mute = meter.mute;
+                // 画面を切り替えても曲の途中から続けられるよう、フェード後に一時停止する。
+                if (previousGain > 0 && musicGains[i] == 0)
+                    source.Pause();
+                else if (previousGain == 0 && musicGains[i] > 0)
+                {
+                    if (musicStarted[i])
+                        source.UnPause();
+                    else
+                    {
+                        source.Play();
+                        musicStarted[i] = true;
+                    }
+                }
+            }
+        }
+
         landingSource.mute = meter.mute;
         landingSource.volume = Gains[effectLevel] * Mathf.Lerp(LandingDuckGain, 1, recovery);
         if (meter.mute && movePreviewAudio && movePreviewAudio.isPlaying)
             movePreviewAudio.Stop();
-
-        void Fade(AudioSource source, float target, ref float level, float gain = 1)
-        {
-            source.mute = meter.mute;
-            if (target > 0 && !source.isPlaying)
-                source.Play();
-            float delta = capture ? 1f / 60 : Time.unscaledDeltaTime;
-            level = Mathf.MoveTowards(level, target, delta * (target > 0 ? .32f : .68f));
-            source.volume = level * gain * Gains[musicLevel];
-            if (level == 0 && source.isPlaying)
-                source.Stop();
-        }
     }
 
     private void DuckForBattleSound(float now)
@@ -124,7 +151,8 @@ public sealed partial class ParamonGame
 
         // ミックスの更新と接地音の後に鳴るので、このコマから音量を下げる。
         lastPrioritySoundAt = now;
-        matchTheme.volume = matchThemeLevel * MusicDuckGain * Gains[musicLevel];
+        int track = latest.Arena + 1;
+        musicSources[track].volume = musicGains[track] * MusicDuckGain * Gains[musicLevel];
         landingSource.volume = LandingDuckGain * Gains[effectLevel];
     }
 

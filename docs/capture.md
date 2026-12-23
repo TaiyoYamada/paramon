@@ -4,15 +4,15 @@
 
 | コマンド | 内容 |
 | --- | --- |
-| `scripts/capture` | Mac版から3舞台、勝利と敗北、振り返りを含む標準セットを撮影し、Desktopの「PARAMON 7」に保存 |
+| `scripts/capture` | Mac版から、対戦モードの選択、3会場、勝利と敗北、振り返りを含む標準セットを撮影し、Desktopの「PARAMON 7」に保存 |
 | `scripts/capture /保存先 settings` | 設定関連の画面を撮影。対象は scripts/capture-pages の settings を参照 |
-| `scripts/capture /保存先 learning` | 報酬の設定、学習中の対戦、得点の内訳、再設計、作戦を撮影 |
+| `scripts/capture /保存先 learning` | 報酬の設定、練習相手の選択、練習中の対戦、性格の変化、対戦成績、再設計、報酬の内訳、対戦中とリプレイで開いた「AIの頭の中」を撮影 |
 | `scripts/capture /保存先 speeds` | 同じ対戦場面の1倍・2倍・3倍の表示を撮影 |
 | `scripts/capture /保存先 effects` | 開幕と、弾、ガード、命中、回復、補充、炎、氷、雷、直接攻撃、回避、ためる動きを撮影 |
 | `scripts/capture /保存先 inspect` | きせかえで選んだ6か所を拡大して撮影 |
 | `scripts/capture-models /保存先 showcase` | 3会場を順に使い、相手30体を1体ずつ大きく撮影 |
 | `scripts/capture /保存先 clothes` | 着替える6か所、装備なし、左右の向きを含む9枚を撮影 |
-| `scripts/capture /保存先 details` | 保存数やシードの選択、以前の値との比較、HPが変化した場面と2戦の行動比較を含む46枚を撮影 |
+| `scripts/capture /保存先 details` | 設定の保存と削除、以前の値との比較、HPが変化した場面、2戦の行動比較を含む43枚を撮影 |
 | `scripts/capture /保存先 components` | 通常時と押したときのボタンを7色、3通りの幅で撮影 |
 | `scripts/capture /保存先 rooms` | 通信せずにルームの検索から入室・切断までの見本6枚を撮影 |
 | `scripts/capture /保存先 options` | 設定、利用規約案、プライバシーポリシー案を各1枚撮影 |

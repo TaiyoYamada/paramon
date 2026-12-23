@@ -11,14 +11,16 @@ public sealed partial class ParamonGame
     private int replayIndex;
     private float replayTime;
     private bool replayPlaying;
+    private bool showReplaySettings;
 
     private void BeginReplay()
     {
         replayIndex = 0;
         replayTime = 0;
         replayPlaying = false;
-        Stage.Show(0, latest.Multiplayer ? 0 : latest.Enemy + 1, player.Outfit, recordedPeerOutfit,
-                   latest.Arena, replay: true);
+        showReplaySettings = false;
+        Stage.Show(0, MirrorFight ? 0 : latest.Enemy + 1, player.Outfit, recordedPeerOutfit, latest.Arena,
+                   replay: true);
         Stage.Display(result.Frames, 0, localSecond, 0, true);
     }
 
@@ -43,10 +45,78 @@ public sealed partial class ParamonGame
         replayTime = time;
     }
 
+    private void DecisionView(bool replay)
+    {
+        var choices = localSecond ? result.EnemyDecisions : result.Decisions;
+        if (choices == null || choices.Count == 0)
+            return;
+
+        var key = R(906, 5, 266, 67);
+        if (Button(key, L.T(Stage.DecisionPanel ? "visual.close" : "visual.brain"),
+                   Stage.DecisionPanel ? aqua : slate, 22))
+        {
+            Stage.DecisionPanel = !Stage.DecisionPanel;
+            if (replay && Stage.DecisionPanel)
+            {
+                replayPlaying = false;
+                if (replayIndex < choices[0].Tick)
+                    SeekReplay(choices[0].Tick);
+            }
+        }
+        if (!Stage.DecisionPanel || Event.current.type != EventType.Repaint)
+            return;
+        var decision = DecisionAt(result, replay ? replayTime : elapsed, localSecond);
+        if (decision == null)
+            return;
+
+        const float top = 214;
+        Panel(R(830, top, 342, 315));
+        Text(R(849, top + 6, 213, 38), L.F("dqn.decision", decision.Tick * .1f), 19, white, false, true);
+        SelectionTick(new Vector2(1060, top + 26));
+        Text(R(1073, top + 8, 80, 35), L.T("dqn.selected"), 16, gold, true, true);
+
+        // Q値の正負を同じ目盛りで示す。選べない行動も推定値自体は残す。
+        float scale = .001f;
+        foreach (float q in decision.Q)
+            scale = Mathf.Max(scale, Mathf.Abs(q));
+        for (int i = 0; i < Dqn.ActionCount; i++)
+        {
+            float y = top + 48 + 31 * i;
+            bool legal = (decision.Mask & (1 << i)) != 0;
+            bool selected = i == (int)decision.Action;
+            if (selected)
+            {
+                Plate(R(841, y, 320, 31), slate, 7);
+                SelectionTick(new Vector2(856, y + 16));
+            }
+            Color tone = selected ? gold : legal ? white : steelTint;
+            Text(R(871, y, 108, 31), AgentActionName(i), 16, tone, false, true);
+            if (legal)
+            {
+                float width = 45 * decision.Q[i] / scale;
+                Plate(R(979, y + 13, 92, 6), ink, 3);
+                Plate(R(1025 + Mathf.Min(width, 0), y + 11, Mathf.Abs(width), 10),
+                      selected    ? gold
+                      : width < 0 ? coral
+                                  : aqua,
+                      4);
+                Fill(R(1024, y + 7, 2, 17), white);
+            }
+            else
+                Text(R(979, y, 92, 31), L.T("dqn.masked"), 14, steelTint, true, true);
+            Text(R(1073, y, 85, 31), decision.Q[i].ToString("0.000"), 17, tone, true);
+        }
+    }
+
     private void Replay()
     {
+        if (latest.Settings.HasBrain)
+            DecisionView(true);
+        else if (Button(R(906, 5, 266, 67), L.T(showReplaySettings ? "visual.close" : "notebook.settings"),
+                        showReplaySettings ? aqua : slate, 22))
+            showReplaySettings = !showReplaySettings;
         CombatHud(replayIndex, replayTime);
-        if (!replayPlaying && Event.current.type == EventType.Repaint)
+        if (showReplaySettings && Event.current.type == EventType.Repaint)
         {
             // HPの変化は直前の行動によることがある。現在の行動に関係する設定は自分の顔の下に出す。
             var frame = result.Frames[replayIndex];
@@ -61,32 +131,24 @@ public sealed partial class ParamonGame
                                         _ => -1 };
             if (index >= 0 && latest.Settings.Trained)
             {
-                Plate(R(33, 166, 440, 43), ink, 11);
-                Text(R(43, 166, 123, 42), L.T("rl.policy"), 18, muted, true, true);
-                MoveIcon(R(177, 167, 40, 40), SettingIcons[index]);
-                Text(R(229, 166, 228, 42), GameCopy.Action(action), 21, gold, true, true);
+                Plate(R(33, 234, 440, 43), ink, 11);
+                Text(R(43, 234, 123, 42), L.T("rl.policy"), 18, muted, true, true);
+                MoveIcon(R(177, 235, 40, 40), SettingIcons[index]);
+                Text(R(229, 234, 228, 42), GameCopy.Action(action), 21, gold, true, true);
             }
             else if (index >= 0)
             {
                 var item = GameCopy.Settings[index];
-                Plate(R(33, 166, 440, 43), ink, 11);
-                Text(R(43, 166, 75, 42), L.T("notebook.settings"), 16, muted, true, true);
-                MoveIcon(R(122, 167, 40, 40), SettingIcons[index]);
-                Text(R(170, 166, 205, 42), item.Name, 19, white, false, true);
-                Text(R(377, 166, 86, 42), item.Format(latest.Settings.GetValue(index)), 21, gold, true, true);
+                Plate(R(33, 234, 440, 43), ink, 11);
+                Text(R(43, 234, 75, 42), L.T("notebook.settings"), 16, muted, true, true);
+                MoveIcon(R(122, 235, 40, 40), SettingIcons[index]);
+                Text(R(170, 234, 205, 42), item.Name, 19, white, false, true);
+                Text(R(377, 234, 86, 42), item.Format(latest.Settings.GetValue(index)), 21, gold, true, true);
             }
         }
         Panel(R(491, 10, 218, 72));
-        Text(R(500, 14, 200, 31), L.T("replay.replay"), 20, white, true, true);
         float shownTime = result.Frames[replayIndex].Time;
-        Text(R(494, 43, 212, 34), L.F("replay.now_s", shownTime, result.Duration), 20, gold, true, true);
-        if (Button(R(491, 90, 218, 60), L.T("replay.results"), null, 21, symbol: ButtonIcon.Back))
-        {
-            replayPlaying = false;
-            Go(Page.Result);
-            return;
-        }
-
+        Text(R(494, 19, 212, 50), L.F("replay.now_s", shownTime, result.Duration), 20, gold, true, true);
         Rect replayPanel = R(28, 565, 1144, 255);
         if (Event.current.type == EventType.Repaint)
         {
@@ -101,11 +163,9 @@ public sealed partial class ParamonGame
         Text(R(269, 571, 90, 43), L.T("lobby.you"), 19, white);
         Plate(R(368, 590, 24, 7), aqua, 3);
         Text(R(399, 571, 111, 43), L.T("batch.opponent"), 19, white);
-        Text(R(526, 571, 155, 43), L.T("replay.lost"), 19, coral, false, true);
-        Text(R(687, 571, 147, 43), L.T("replay.gained"), 19, replayHeal, false, true);
         Rect seekHint = R(835, 576, 303, 34);
         Plate(seekHint, ink, 8);
-        Text(seekHint, L.T("replay.drag_to_skip_through_time"), 20, white, true, true);
+        Text(seekHint, L.T("replay.drag_to_skip_through_time"), 18, white, true, true);
 
         Rect chart = R(107, 619, 1029, 74);
         ReplayChart(chart);
@@ -138,6 +198,20 @@ public sealed partial class ParamonGame
         }
         if (Button(R(804, 744, 344, 65), L.T("replay.next_event"), null, 22, !ended, ButtonIcon.NextEvent))
             JumpReplay(1);
+    }
+
+    private static Decision DecisionAt(BattleResult battle, float seconds, bool second = false)
+    {
+        var decisions = second ? battle.EnemyDecisions : battle.Decisions;
+        if (decisions == null || decisions.Count == 0)
+            return null;
+        int tick = Mathf.FloorToInt(seconds * 10 + .001f);
+        for (int i = decisions.Count - 1; i >= 0; i--)
+        {
+            if (decisions[i].Tick <= tick)
+                return decisions[i];
+        }
+        return null;
     }
 
     private float ReplayHp(BattleFrame frame, bool left) => FrameHp(frame, left != localSecond);

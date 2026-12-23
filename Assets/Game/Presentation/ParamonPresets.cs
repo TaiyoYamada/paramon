@@ -250,7 +250,7 @@ public sealed partial class ParamonGame
         Text(R(483, 338, 446, 43), chosen?.Name ?? L.T("presets.current_setup"), 28, white, false, true);
         var shown = chosen?.Settings ?? player.Settings;
         int changes = GameCopy.FirstChange(player.Settings, shown).Count;
-        if (shown.Trained || player.Settings.Trained)
+        if (shown.HasBrain || shown.Trained || player.Settings.HasBrain || player.Settings.Trained)
             PolicyTable(R(482, 409, 668, 313), shown, chosen == null ? null : player.Settings,
                         L.T("rl.policy"), L.T("presets.current_setup"));
         else

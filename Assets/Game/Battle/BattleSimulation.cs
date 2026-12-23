@@ -158,12 +158,17 @@ public sealed class BattleResult
     public BattleStats PlayerStats { get; }
     public BattleStats EnemyStats { get; }
     public IReadOnlyList<BattleFrame> Frames { get; }
+    public List<Decision> Decisions { get; }
+    public List<Decision> EnemyDecisions { get; }
 
-    internal BattleResult(List<BattleFrame> frames, BattleStats playerStats, BattleStats enemyStats)
+    internal BattleResult(List<BattleFrame> frames, BattleStats playerStats, BattleStats enemyStats,
+                          List<Decision> decisions, List<Decision> enemyDecisions)
     {
         Frames = frames.AsReadOnly();
         PlayerStats = playerStats;
         EnemyStats = enemyStats;
+        Decisions = decisions;
+        EnemyDecisions = enemyDecisions;
     }
 }
 
@@ -177,6 +182,7 @@ public static class BattleSimulation
     public const int MaxTicks = 320;
     private const float ArenaLimit = 6;
     private const float MeleeReach = 2.05f;
+    private const float HpPerReward = 10f;
     private const float HurtRadius = 0.48f;
 
     // 実演も本戦と同じ判断を使う。移動中か、攻撃を中断できる時だけ防御に移る。
@@ -319,50 +325,101 @@ public static class BattleSimulation
         return Simulate(settings, opponent, seed, 0);
     }
 
-    internal static BattleResult Practice(int enemyIndex, int seed, RewardTraining training)
+    public static BattleResult Train(BattleSettings player, int enemyIndex, BattleSettings opponent, int seed,
+                                     Dqn trainer)
+    {
+        if (opponent != null)
+            return Simulate(player, opponent, seed, 0, trainer: trainer);
+        EnemyProfile rival = Enemies[enemyIndex];
+        return Simulate(player, rival.Settings, seed, rival.ModelIndex, trainer: trainer);
+    }
+
+    internal static BattleResult Practice(int enemyIndex, int seed, RewardTraining.Episode training)
     {
         var rival = Enemies[enemyIndex];
         return Simulate(BattleSettings.Default(), rival.Settings, seed, rival.ModelIndex, training);
     }
 
     private static BattleResult Simulate(BattleSettings settings, BattleSettings opponent, int seed,
-                                         int model, RewardTraining training = null)
+                                         int model, RewardTraining.Episode training = null,
+                                         Dqn trainer = null)
     {
         uint random = unchecked((uint)seed) ^ 0x9E3779B9u;
         float spacing = 2.4f + Roll(ref random) * 0.8f;
-        var player = new Fighter(settings.Normalized(), 0, new Point(-spacing, 0), 1, training);
-        var enemy = new Fighter(opponent.Normalized(), model, new Point(spacing, 0), -1);
-        var frames = new List<BattleFrame>(training == null ? MaxTicks + 1 : 1);
-        if (training == null)
-            frames.Add(Snapshot(0, player, enemy, 0, 0));
+        bool learningRules = trainer != null || settings.HasBrain || opponent.HasBrain;
+        var player = new Fighter(settings.Normalized(), 0, new Point(-spacing, 0), 1, training, learningRules,
+                                 trainer);
+        var enemy = new Fighter(opponent.Normalized(), model, new Point(spacing, 0), -1,
+                                learningRules: learningRules);
+        var decisions = new List<Decision>();
+        var enemyDecisions = new List<Decision>();
+        var frames = new List<BattleFrame>(MaxTicks + 1) { Snapshot(0, player, enemy, 0, 0) };
+        bool approached = false;
+        bool refilled = false;
         for (int tick = 1; tick <= MaxTicks; tick++)
         {
             Point playerStart = player.Position;
             Point enemyStart = enemy.Position;
+            int ammoBefore = player.Ammo;
             // 同時にため終わる2人が、互いの予告だけで攻撃を取り消し続けるのを防ぐ。
             bool simultaneous = player.ChargingTogether(enemy);
             float playerThreat = player.Threat(enemyStart, simultaneous);
             float enemyThreat = enemy.Threat(playerStart, simultaneous);
             float variance = 0.55f + Roll(ref random) * 0.28f;
             float spread = (Roll(ref random) - 0.5f) * 0.18f;
-            float fatigue = 1 + Math.Max(0, tick - FatigueStart) / 32f;
-            bool playerMelee = player.Advance(enemyStart, enemyThreat, variance, spread, fatigue, enemy);
-            bool enemyMelee = enemy.Advance(playerStart, playerThreat, variance, spread, fatigue);
+            float fatigue = learningRules ? 1 : 1 + Math.Max(0, tick - FatigueStart) / 32f;
+            player.Tick = tick;
+            enemy.Tick = tick;
+            Decision playerDecision = player.Decide(enemy, enemyThreat);
+            Decision enemyDecision = enemy.Decide(player, playerThreat);
+            if (playerDecision != null)
+                decisions.Add(playerDecision);
+            if (enemyDecision != null)
+                enemyDecisions.Add(enemyDecision);
+            Point playerDodge = playerDecision?.Action == AgentAction.Dodge
+                                    ? player.AgentDodgeDirection(enemy, enemyStart)
+                                    : default;
+            Point enemyDodge = enemyDecision?.Action == AgentAction.Dodge
+                                   ? enemy.AgentDodgeDirection(player, playerStart)
+                                   : default;
+            bool playerMelee = player.Advance(enemyStart, enemyThreat, variance, spread, fatigue, enemy,
+                                              playerDecision, playerDodge);
+            bool enemyMelee = enemy.Advance(playerStart, playerThreat, variance, spread, fatigue,
+                                            decision: enemyDecision, agentDodge: enemyDodge);
+            if (trainer != null)
+            {
+                // 相手が近づいた分は含めず、往復や補充の繰り返しにも点を付けない。
+                if (!approached && playerDecision?.Action == AgentAction.Approach &&
+                    (enemyStart - playerStart).Length > MeleeReach &&
+                    (enemyStart - player.Position).Length <= MeleeReach)
+                {
+                    trainer.Earn(tick, RewardEvent.Approach);
+                    approached = true;
+                }
+                if (!refilled && ammoBefore <= MaxAmmo / 2 && player.Ammo > ammoBefore)
+                {
+                    trainer.Earn(tick, RewardEvent.Refill);
+                    refilled = true;
+                }
+            }
             float playerDamage = enemy.Resolve(player, enemyMelee);
+            float hpBefore = enemy.Hp;
             float enemyDamage = player.Resolve(enemy, playerMelee);
-            if (tick > ExhaustionStart)
+            if (enemy.Hp < hpBefore)
+                trainer?.Earn(tick, RewardEvent.Attack, (hpBefore - enemy.Hp) / HpPerReward);
+            if (!learningRules && tick > ExhaustionStart)
             {
                 float exhaustion = 0.45f + (tick - ExhaustionStart) * 0.04f;
                 player.Hp = Math.Max(0, player.Hp - exhaustion);
                 enemy.Hp = Math.Max(0, enemy.Hp - exhaustion);
             }
-            // 学習中は描画しないので、勝敗判定用の最終フレームだけを残す。
-            if (training == null || tick == MaxTicks || player.Hp <= 0 || enemy.Hp <= 0)
-                frames.Add(Snapshot(tick, player, enemy, playerDamage, enemyDamage));
+            frames.Add(Snapshot(tick, player, enemy, playerDamage, enemyDamage));
             if (player.Hp <= 0 || enemy.Hp <= 0)
                 break;
         }
-        return new BattleResult(frames, player.Stats, enemy.Stats);
+        trainer?.Earn(player.Tick, RewardEvent.Health, player.Hp / HpPerReward);
+        trainer?.Finish(player.Tick);
+        return new BattleResult(frames, player.Stats, enemy.Stats, decisions, enemyDecisions);
     }
 
     private static float Roll(ref uint random)
@@ -547,8 +604,14 @@ public static class BattleSimulation
     private sealed class Fighter
     {
         private readonly BattleSettings settings;
-        private readonly RewardTraining training;
+        private readonly RewardTraining.Episode training;
         private readonly bool trained;
+        private readonly bool learningRules;
+        private readonly bool usesAgent;
+        private readonly Dqn trainer;
+        private AgentAction previousAction = AgentAction.Side;
+        private bool previousDodgeRight;
+        public int Tick;
         private readonly int model;
         private readonly int chargeTicks;
         private readonly EnemyMove enemyMove;
@@ -591,11 +654,14 @@ public static class BattleSimulation
         private float BoltDamage => 6.5f + 11f * settings.ChargeTime;
 
         public Fighter(BattleSettings settings, int model, Point position, int side,
-                       RewardTraining training = null)
+                       RewardTraining.Episode training = null, bool learningRules = false, Dqn trainer = null)
         {
             this.settings = settings;
             this.training = training;
             trained = settings.Trained;
+            this.learningRules = learningRules;
+            this.trainer = trainer;
+            usesAgent = trainer != null || settings.HasBrain;
             this.model = model;
             Position = position;
             Facing = new Point(side, 0);
@@ -659,8 +725,199 @@ public static class BattleSimulation
             return total;
         }
 
+        private float AgentDodgeDanger(Point target)
+        {
+            float danger = DodgeDanger(target);
+            foreach (Shot shot in Shots)
+                if (Intersects(shot, target - shot.Position))
+                    danger += shot.Damage;
+            return danger;
+        }
+
+        private bool Charging =>
+            Action == BattleAction.Charge || (Action == BattleAction.Ability && attackTick == 0);
+
+        public Decision Decide(Fighter other, float threat)
+        {
+            if (!usesAgent || remaining > 1 || Action == BattleAction.Refill || Action == BattleAction.Charge)
+                return null;
+
+            Point offset = other.Position - Position;
+            bool canDodge = dodgeCooldown <= 1 && Ammo >= DodgeCost(settings);
+            int mask = Dqn.LegalMask(Ammo, MaxAmmo, guardCooldown <= 1, canDodge);
+
+            Point projectile = default;
+            Point velocity = default;
+            float nearest = float.PositiveInfinity;
+            foreach (Shot shot in other.Shots)
+            {
+                Point relative = shot.Position - Position;
+                if (relative.LengthSquared >= nearest)
+                    continue;
+                nearest = relative.LengthSquared;
+                projectile = relative;
+                velocity = shot.Direction * shot.Speed;
+            }
+
+            foreach (Strike strike in other.strikes)
+            {
+                if (strike.Speed <= 0 || strike.IsWarning || strike.Harmless)
+                    continue;
+                Point relative = strike.To - Position;
+                if (relative.LengthSquared >= nearest)
+                    continue;
+                nearest = relative.LengthSquared;
+                projectile = relative;
+                velocity = strike.Direction * strike.Speed;
+            }
+
+            float[] state = { Hp / MaxHp,
+                              other.Hp / MaxHp,
+                              Ammo / (float)MaxAmmo,
+                              other.Ammo / (float)MaxAmmo,
+                              offset.Length / (2 * ArenaLimit),
+                              Math.Min(1, threat / 25),
+                              other.Charging ? 1 : 0,
+                              other.Action == BattleAction.Refill ? 1 : 0,
+                              Position.X / ArenaLimit,
+                              Position.Z / ArenaLimit,
+                              other.Position.X / ArenaLimit,
+                              other.Position.Z / ArenaLimit,
+                              projectile.X / (2 * ArenaLimit),
+                              projectile.Z / (2 * ArenaLimit),
+                              velocity.X,
+                              velocity.Z,
+                              (int)previousAction / (float)(Dqn.ActionCount - 1),
+                              (int)other.previousAction / (float)(Dqn.ActionCount - 1),
+                              (MaxTicks - Tick) / (float)MaxTicks,
+                              canDodge ? 1 : 0 };
+            return trainer != null ? trainer.Choose(Tick, state, mask)
+                                   : Dqn.Evaluate(settings.Weights, Tick, state, mask);
+        }
+
+        public Point AgentDodgeDirection(Fighter other, Point target)
+        {
+            Point forward = (target - Position).Unit(Facing);
+            Point best = forward.Side * (previousDodgeRight ? -1 : 1);
+            float leastDanger =
+                other.AgentDodgeDanger(ClampToArena(Position + best * settings.DodgeDistance));
+            foreach (Point direction in new[] { best * -1, forward * -1, forward })
+            {
+                float danger =
+                    other.AgentDodgeDanger(ClampToArena(Position + direction * settings.DodgeDistance));
+                if (danger < leastDanger)
+                {
+                    leastDanger = danger;
+                    best = direction;
+                }
+            }
+            return best;
+        }
+
+        private bool AdvanceAgent(Point target, Decision decision, Point agentDodge, float variance,
+                                  float spread)
+        {
+            if (remaining > 0)
+            {
+                if (Action == BattleAction.Dodge)
+                    Move(dodgeStep);
+                return false;
+            }
+            if (Action == BattleAction.Charge)
+                return AgentAttack(target, variance, spread, true);
+            if (Action == BattleAction.Refill)
+            {
+                RefillAmmo();
+                Start(BattleAction.Wait, 1);
+                return false;
+            }
+
+            previousAction = decision.Action;
+            switch (decision.Action)
+            {
+            case AgentAction.Approach:
+            case AgentAction.Retreat:
+            case AgentAction.Side:
+                Point direction = Facing;
+                if (decision.Action == AgentAction.Retreat)
+                    direction = Facing * -1;
+                if (decision.Action == AgentAction.Side)
+                {
+                    direction = Facing.Side;
+                    if ((Position + direction * 0.64f).Length > ArenaLimit)
+                        direction = direction * -1;
+                }
+                Move(direction * (iceTicks > 0 ? 0.35f : 0.64f));
+                Start(BattleAction.Move, 2);
+                return false;
+            case AgentAction.Attack:
+                aim = Facing;
+                return AgentAttack(target, variance, spread, false);
+            case AgentAction.Power:
+                aim = Facing;
+                Start(BattleAction.Charge, chargeTicks);
+                return false;
+            case AgentAction.Dodge:
+                previousDodgeRight = !previousDodgeRight;
+                Dodge(agentDodge);
+                return false;
+            case AgentAction.Guard:
+                Guard();
+                return false;
+            case AgentAction.Refill:
+                Start(BattleAction.Refill, Ticks(settings.RefillDuration));
+                return false;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(decision));
+            }
+        }
+
+        private bool AgentAttack(Point target, float variance, float spread, bool power)
+        {
+            Spend(power ? 2 : 1);
+            Stats.Attacks++;
+            float damage = (power ? 22 : 14) * variance;
+            int recovery = power ? 7 : 4;
+            if ((target - Position).Length <= Reach)
+            {
+                meleeDamage = damage;
+                Start(BattleAction.Melee, recovery);
+                return true;
+            }
+
+            Point heading = (aim + aim.Side * spread).Unit(aim);
+            Shots.Add(new Shot { Position = Position + heading * 0.48f, Direction = heading,
+                                 Element = Element, Speed = BoltStep(settings.ChargeTime), Damage = damage,
+                                 Radius = Element == BattleElement.Lightning ? 0.14f : 0.22f });
+            Start(BattleAction.Attack, recovery);
+            return false;
+        }
+
+        private void Dodge(Point direction)
+        {
+            dodgeOrigin = Position;
+            Spend(DodgeCost(settings));
+            dodgeCooldown = 16 + settings.GetStep(5);
+            int steps = DodgeTicks(settings.DodgeDistance);
+            dodgeStep = direction * (settings.DodgeDistance / steps);
+            Move(dodgeStep);
+            Start(BattleAction.Dodge, steps);
+        }
+
+        private void Guard()
+        {
+            int ticks = Ticks(settings.GuardDuration);
+            guardCooldown = ticks + 6;
+            Start(BattleAction.Guard, ticks);
+        }
+
+        private void RefillAmmo()
+        {
+            Ammo = Math.Min(MaxAmmo, Ammo + Refill(settings.RefillDuration));
+        }
+
         public bool Advance(Point target, float threat, float variance, float spread, float fatigue,
-                            Fighter attacker = null)
+                            Fighter attacker = null, Decision decision = null, Point agentDodge = default)
         {
             guardCooldown = Math.Max(0, guardCooldown - 1);
             dodgeCooldown = Math.Max(0, dodgeCooldown - 1);
@@ -669,6 +926,8 @@ public static class BattleSimulation
             Point difference = target - Position;
             float distance = difference.Length;
             Facing = difference.Unit(Facing);
+            if (usesAgent)
+                return AdvanceAgent(target, decision, agentDodge, variance, spread);
             if (enemyMove != null && Action == BattleAction.Ability)
             {
                 if (remaining == 0)
@@ -687,20 +946,14 @@ public static class BattleSimulation
                     sideways = sideways * -1;
                 if (attacker?.enemyMove != null)
                     sideways = attacker.DodgeDirection(Position, Facing, sideways, settings.DodgeDistance);
-                dodgeOrigin = Position;
-                Spend(DodgeCost(settings));
-                dodgeCooldown = 16 + settings.GetStep(5);
-                int steps = DodgeTicks(settings.DodgeDistance);
-                dodgeStep = sideways * (settings.DodgeDistance / steps);
-                Move(dodgeStep);
-                Start(BattleAction.Dodge, steps);
+                previousAction = AgentAction.Dodge;
+                Dodge(sideways);
                 return false;
             }
             if (defense == BattleAction.Guard)
             {
-                int ticks = Ticks(settings.GuardDuration);
-                guardCooldown = ticks + 6;
-                Start(BattleAction.Guard, ticks);
+                previousAction = AgentAction.Guard;
+                Guard();
                 return false;
             }
 
@@ -736,7 +989,7 @@ public static class BattleSimulation
                 Stats.Healing += recovered;
                 break;
             case BattleAction.Refill:
-                Ammo = Math.Min(MaxAmmo, Ammo + Refill(settings.RefillDuration));
+                RefillAmmo();
                 break;
             }
 
@@ -748,20 +1001,25 @@ public static class BattleSimulation
                 RewardTraining.Apply(settings, action);
             }
 
-            if (heals > 0 && Hp <= settings.HealStart && Hp <= MaxHp - 7 && Ammo >= 2)
+            if (!learningRules && heals > 0 && Hp <= settings.HealStart && Hp <= MaxHp - 7 && Ammo >= 2)
             {
                 heals--;
                 Spend(2);
                 Start(BattleAction.Heal, Ticks(settings.HealDuration));
             }
             else if (Ammo <= 2)
+            {
+                previousAction = AgentAction.Refill;
                 Start(BattleAction.Refill, Ticks(settings.RefillDuration));
+            }
             else if (Math.Abs(distance - settings.PreferredDistance) > 0.48f && approachTicks < 5)
             {
                 approachTicks++;
                 float speed = model == 2 ? 0.45f : 0.34f;
                 float walk = Math.Min(speed, Math.Abs(distance - settings.PreferredDistance));
-                Point direction = Facing * (distance > settings.PreferredDistance ? 1 : -1);
+                bool forward = distance > settings.PreferredDistance;
+                previousAction = forward ? AgentAction.Approach : AgentAction.Retreat;
+                Point direction = Facing * (forward ? 1 : -1);
                 Point previous = Position;
                 Move(direction * (iceTicks > 0 ? walk * 0.55f : walk));
                 if ((Position - previous).LengthSquared < 0.0025f)
@@ -777,6 +1035,7 @@ public static class BattleSimulation
         private void StartCharge(Point target)
         {
             approachTicks = 0;
+            previousAction = AgentAction.Power;
             aim = Facing;
             if (enemyMove == null)
             {
@@ -1407,7 +1666,10 @@ public static class BattleSimulation
             if (!hit)
             {
                 if (evaded)
+                {
                     target.Stats.Dodges++;
+                    target.trainer?.Earn(Tick, RewardEvent.Dodge);
+                }
                 return 0;
             }
 
@@ -1416,12 +1678,14 @@ public static class BattleSimulation
             Stats.Hits++;
             if (element == BattleElement.Ice)
                 target.iceTicks = model == 7 ? 14 : 7;
-            if (target.Action != BattleAction.Guard)
-                return damage;
-            target.Stats.Blocks++;
-            if (element == BattleElement.Lightning)
-                return damage * (model == 22 ? 0.76f : 0.62f);
-            return damage * (target.model == 1 ? 0.18f : 0.32f);
+            if (target.Action == BattleAction.Guard)
+            {
+                target.Stats.Blocks++;
+                target.trainer?.Earn(Tick, RewardEvent.Block);
+                damage *= element == BattleElement.Lightning ? (model == 22 ? 0.76f : 0.62f)
+                                                             : (target.model == 1 ? 0.18f : 0.32f);
+            }
+            return damage;
         }
     }
 }

@@ -57,7 +57,7 @@ internal sealed class Landscape
         ground.SetTexture("_Noise", noise);
         sky.SetTexture("_Noise", noise);
         var floor = GameObject.CreatePrimitive(PrimitiveType.Plane);
-        Object.Destroy(floor.GetComponent<Collider>());
+        Object.Destroy(floor.GetComponent<MeshCollider>());
         floor.transform.SetParent(root, false);
         floor.transform.localScale = Vector3.one * 3.6f;
         floor.GetComponent<Renderer>().sharedMaterial = ground;
@@ -305,7 +305,7 @@ internal sealed class Landscape
         float climb = Mathf.Sin(bank);
         float turn = Mathf.Cos(bank);
         const float speed = 4.1f;
-        // スカーフの上を越え、右側の吹き出しに届く前に降りる。
+        // スカーフに重ならないように、上を越えてから降りる。
         float crest = t + 1.03f;
         float rise = .48f * Mathf.Exp(-.5f * crest * crest);
         var position = new Vector3(t * speed, 3.35f - .86f * climb + rise, 35 - 4.15f * turn);
