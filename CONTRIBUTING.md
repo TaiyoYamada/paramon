@@ -16,7 +16,7 @@ Keep features, fixes, tests, and documentation in separate commits. Follow Conve
 
 ## Where code goes
 
-Put battle logic in `Assets/Game/Battle`, and do not copy it into the UI, networking code, or notebooks. To change a generated file, change its source instead. When you change experiment conditions, keep the existing raw data and save the new results as a separate run.
+Put battle logic in `Assets/Game/Battle`, and do not copy it into the UI, networking code, or notebooks. To change a generated file, change its source instead. When you change experiment conditions, keep the existing raw data and save the new results as a separate run. Git ignores new runs in `experiments/results/runs`. Add a run with `git add -f` only when `experiments/results/latest` points to it or a document cites it.
 
 ## Verification
 
